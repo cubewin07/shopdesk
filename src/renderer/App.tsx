@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Shop } from '../core/domain';
 import { AddShopDialog } from './components/AddShopDialog';
 import { BrowserToolbar } from './components/BrowserToolbar';
+import { DownloadToast } from './components/DownloadToast';
 import { EmptyState } from './components/EmptyState';
 import { InboxView } from './components/inbox/InboxView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
@@ -80,6 +81,7 @@ export function App() {
         </div>
       </div>
       {adding && <AddShopDialog add={api.shops.add} onAdded={(s) => openShop(s.id)} onClose={() => setAdding(false)} />}
+      <DownloadToast />
       {removing && <RemoveShopDialog shop={removing} onConfirm={(deleteData) => api.shops.remove(removing.id, deleteData)} onClose={() => setRemoving(null)} />}
     </div>
   );

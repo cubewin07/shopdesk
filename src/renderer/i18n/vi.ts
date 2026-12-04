@@ -78,6 +78,10 @@ export const vi = {
     home: 'Trang chủ',
     address: 'Địa chỉ trang',
     badAddress: 'Địa chỉ không hợp lệ',
+    downloaded: (name: string) => `Đã tải xuống “${name}”`,
+    downloadFailed: (name: string) => `Tải xuống thất bại: ${name}`,
+    showInFolder: 'Mở thư mục',
+    close: 'Đóng',
   },
   settings: {
     shopsTitle: 'Các shop',

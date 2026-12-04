@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -56,5 +56,18 @@ test('pop-ups and new-tab links open in shop windows and close with the shop', a
   await page.getByTestId('remove-Shop thử').click();
   await page.getByTestId('confirm-remove').click();
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+  await app.close();
+});
+
+test('downloads go to the downloads folder without overwriting, with a notice', async () => {
+  const { app, page, shopPage, downloads } = await launchWithFakeShop();
+  await shopPage.getByTestId('link-export').click();
+  await expect(page.getByTestId('download-toast')).toContainText('Đã tải xuống “export.csv”');
+  await shopPage.getByTestId('link-export').click();
+  await expect(page.getByTestId('download-toast')).toContainText('Đã tải xuống “export (1).csv”');
+  expect(existsSync(path.join(downloads, 'export.csv'))).toBe(true);
+  expect(readFileSync(path.join(downloads, 'export (1).csv'), 'utf8')).toContain('2781');
+  await expect(shopPage.getByTestId('fake-seller-center')).toBeVisible(); // the page stayed put
+  await page.screenshot({ path: path.join(root, 'test-results', 'screens', '5-download.png') });
   await app.close();
 });

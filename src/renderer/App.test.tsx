@@ -56,7 +56,7 @@ beforeEach(() => {
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1' })),
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}) },
-    browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null) },
+    browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {
       listeners.push(fn);
