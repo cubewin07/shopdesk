@@ -1,0 +1,97 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { partitionFor } from '../domain';
+import { MIGRATION_COUNT, openDb, type Database } from './db';
+import { DuplicateShopNameError, SHOP_COLORS, ShopsRepo } from './shops-repo';
+
+let db: Database;
+let repo: ShopsRepo;
+
+beforeEach(() => {
+  db = openDb(':memory:');
+  repo = new ShopsRepo(db);
+});
+
+describe('ShopsRepo', () => {
+  test('create returns a draft_only, active shop with its partition and a palette color', () => {
+    const shop = repo.create({ platform: 'fake', displayName: 'Shop thử' });
+    expect(shop.mode).toBe('draft_only');
+    expect(shop.status).toBe('active');
+    expect(shop.partition).toBe(partitionFor(shop.id));
+    expect(SHOP_COLORS).toHaveLength(8);
+    expect(SHOP_COLORS).toContain(shop.color);
+    expect(shop.proxy).toBeNull();
+    expect(repo.get(shop.id)).toEqual(shop);
+  });
+
+  test('stores proxy without the password, only hasPassword', () => {
+    const shop = repo.create({
+      platform: 'shopee',
+      displayName: 'A',
+      proxy: { scheme: 'http', host: '1.2.3.4', port: 8080, username: 'u', password: 'secret' },
+    });
+    expect(shop.proxy).toEqual({ scheme: 'http', host: '1.2.3.4', port: 8080, username: 'u', hasPassword: true });
+    const raw = db.prepare('SELECT * FROM shops').all();
+    expect(JSON.stringify(raw)).not.toContain('secret');
+  });
+
+  test('list returns shops ordered by creation', () => {
+    const a = repo.create({ platform: 'fake', displayName: 'A' });
+    const b = repo.create({ platform: 'fake', displayName: 'B' });
+    expect(repo.list().map((s) => s.id)).toEqual([a.id, b.id]);
+  });
+
+  test('duplicate name on the same platform throws DuplicateShopNameError', () => {
+    repo.create({ platform: 'shopee', displayName: 'Shop 1' });
+    expect(() => repo.create({ platform: 'shopee', displayName: 'Shop 1' })).toThrow(DuplicateShopNameError);
+  });
+
+  test('same name on a different platform is allowed', () => {
+    repo.create({ platform: 'shopee', displayName: 'Shop 1' });
+    expect(() => repo.create({ platform: 'tiktok', displayName: 'Shop 1' })).not.toThrow();
+  });
+
+  test('remove hides the shop but keeps its data, and frees the name', () => {
+    const shop = repo.create({ platform: 'fake', displayName: 'A' });
+    db.prepare("INSERT INTO conversations (id, shop_id, platform_conversation_id) VALUES ('c1', ?, 'p1')").run(shop.id);
+    repo.remove(shop.id);
+    expect(repo.get(shop.id)).toBeNull();
+    expect(repo.list()).toEqual([]);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM conversations').get()).toEqual({ n: 1 });
+    expect(() => repo.create({ platform: 'fake', displayName: 'A' })).not.toThrow();
+  });
+
+  test('purge deletes the shop and its conversations', () => {
+    const shop = repo.create({ platform: 'fake', displayName: 'A' });
+    db.prepare("INSERT INTO conversations (id, shop_id, platform_conversation_id) VALUES ('c1', ?, 'p1')").run(shop.id);
+    repo.purge(shop.id);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM shops').get()).toEqual({ n: 0 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM conversations').get()).toEqual({ n: 0 });
+  });
+
+  test('update changes mode and status', () => {
+    const shop = repo.create({ platform: 'fake', displayName: 'A' });
+    const updated = repo.update(shop.id, { mode: 'auto', status: 'needs_login' });
+    expect(updated.mode).toBe('auto');
+    expect(repo.get(shop.id)?.status).toBe('needs_login');
+  });
+});
+
+describe('openDb', () => {
+  test('applies each migration once across reopenings', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'sd-')), 'db.sqlite');
+    openDb(file).close();
+    const again = openDb(file);
+    expect(again.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: MIGRATION_COUNT });
+    expect(MIGRATION_COUNT).toBeGreaterThanOrEqual(1);
+  });
+
+  test('creates every spec table', () => {
+    const names = (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((r) => r.name);
+    for (const t of ['shops', 'conversations', 'messages', 'orders', 'products', 'handbooks', 'escalations', 'outbox', 'audit_log', 'settings']) {
+      expect(names).toContain(t);
+    }
+  });
+});
