@@ -70,6 +70,15 @@ export const vi = {
     hoursAgo: (n: number) => `${n} giờ`,
     daysAgo: (n: number) => `${n} ngày`,
   },
+  browser: {
+    back: 'Quay lại',
+    forward: 'Tiến tới',
+    reload: 'Tải lại',
+    stop: 'Dừng',
+    home: 'Trang chủ',
+    address: 'Địa chỉ trang',
+    badAddress: 'Địa chỉ không hợp lệ',
+  },
   settings: {
     shopsTitle: 'Các shop',
     mode: 'Chế độ Claude',

@@ -13,6 +13,13 @@ async function launch(userData: string): Promise<{ app: ElectronApplication; pag
   return { app, page };
 }
 
+async function findPage(app: ElectronApplication, testId: string): Promise<Page> {
+  for (const p of app.context().pages()) {
+    if ((await p.locator(`[data-testid="${testId}"]`).count()) > 0) return p;
+  }
+  throw new Error(`no page with ${testId}`);
+}
+
 test('add a fake shop, survive a restart, then remove it', async () => {
   const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
 
@@ -35,6 +42,16 @@ test('add a fake shop, survive a restart, then remove it', async () => {
       return false;
     })
     .toBe(true);
+
+  // the toolbar drives the shop page like a browser tab: follow a link, then go back
+  const shopPage = await findPage(app, 'fake-seller-center');
+  await shopPage.getByTestId('link-orders').click();
+  await expect(shopPage.getByTestId('fake-orders')).toBeVisible();
+  await expect(page.getByTestId('nav-address')).toHaveValue('fake-seller://center/orders.html');
+  await page.getByTestId('nav-back').click();
+  await expect(shopPage.getByTestId('fake-seller-center')).toBeVisible();
+  await expect(page.getByTestId('nav-forward')).toBeEnabled();
+  await page.screenshot({ path: path.join(shotsDir, '1b-toolbar.png') });
 
   // duplicate name is rejected with the Vietnamese message
   await page.getByTestId('add-shop').click();
