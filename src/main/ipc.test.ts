@@ -8,6 +8,7 @@ import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { CHANNELS } from '../shared/ipc';
 import { ConnectorHost } from './connectors/connector-host';
+import { DownloadRegistry } from './browser/downloads';
 import { registerIpc, type IpcMainLike } from './ipc';
 import { ShopManager } from './shops/shop-manager';
 import type { ViewHost } from './shops/view-host';
@@ -42,10 +43,14 @@ let bus: EventBus;
 let sent: { channel: string; payload: unknown }[];
 let bounds: unknown[];
 let db: ReturnType<typeof openDb>;
+let downloads: DownloadRegistry;
+let revealed: string[];
 
 beforeEach(() => {
   db = openDb(':memory:');
   bus = new EventBus();
+  downloads = new DownloadRegistry();
+  revealed = [];
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
@@ -67,7 +72,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host });
+  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p) });
 });
 
 describe('registerIpc', () => {
@@ -192,5 +197,20 @@ describe('browser ipc', () => {
   test('state comes from the view host', async () => {
     const id = await addShop();
     expect(await ipc.invoke(CHANNELS.browserState, id)).toMatchObject({ shopId: id, canGoForward: true });
+  });
+});
+
+describe('downloads ipc', () => {
+  test('reveals a recorded download by id', async () => {
+    const id = downloads.add('/tmp/dl/export.csv');
+    await ipc.invoke(CHANNELS.browserShowInFolder, id);
+    expect(revealed).toEqual(['/tmp/dl/export.csv']);
+  });
+
+  test('never reveals unknown ids or raw paths', async () => {
+    await expect(ipc.invoke(CHANNELS.browserShowInFolder, 'nope')).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.browserShowInFolder, '/etc/passwd')).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.browserShowInFolder, 42)).rejects.toThrow();
+    expect(revealed).toEqual([]);
   });
 });

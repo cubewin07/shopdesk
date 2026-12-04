@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, protocol, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
@@ -8,6 +8,7 @@ import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerIpc } from './ipc';
+import { DownloadRegistry } from './browser/downloads';
 import { FAKE_SELLER_SCHEME } from './browser/fake-site';
 import { createLogger } from './logger';
 import { startNotifications } from './notifications';
@@ -79,7 +80,12 @@ app.whenReady().then(async () => {
   const db = openDb(path.join(app.getPath('userData'), 'shopdesk.sqlite'));
   const bus = new EventBus();
   const window = createWindow();
-  viewHost = new ElectronViewHost(window, (state) => bus.emit({ type: 'browser.state', state }));
+  const downloads = new DownloadRegistry();
+  viewHost = new ElectronViewHost(window, {
+    onNavState: (state) => bus.emit({ type: 'browser.state', state }),
+    // SHOPDESK_DOWNLOAD_DIR is for e2e tests only.
+    downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
+  });
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
@@ -117,7 +123,7 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p) });
   await manager.start();
 });
 

@@ -22,6 +22,7 @@ const api: ShopDeskApi = {
   browser: {
     navigate: (shopId, cmd) => ipcRenderer.invoke(CHANNELS.browserNavigate, shopId, cmd),
     state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),
+    showInFolder: (downloadId) => ipcRenderer.invoke(CHANNELS.browserShowInFolder, downloadId),
   },
   layout: {
     setContentBounds: (bounds) => ipcRenderer.send(CHANNELS.layoutBounds, bounds),

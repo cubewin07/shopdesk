@@ -1,11 +1,14 @@
 import { app, session, WebContentsView, type BaseWindow, type BrowserWindow, type Rectangle, type Session, type WebContents } from 'electron';
+import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
 import type { PageHandle } from '../../connectors/types';
 import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
+import { uniqueDownloadPath, type DownloadRegistry } from '../browser/downloads';
 import { popupAction, type PopupSource } from '../browser/popup-policy';
+import type { AppEvent } from '../../core/events';
 import type { ViewHost } from './view-host';
 
 const errorPage = (url: string, reason: string) =>
@@ -33,9 +36,15 @@ export class ElectronViewHost implements ViewHost {
   private visible: string | null = null;
   private bounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
 
+  private readonly sessionsWithDownloads = new WeakSet<Session>();
+  private readonly reservedDownloads = new Set<string>();
+
   constructor(
     private readonly window: BaseWindow,
-    private readonly onNavState: (s: NavState) => void = () => {},
+    private readonly opts: {
+      onNavState?: (s: NavState) => void;
+      downloads?: { dir: string; registry: DownloadRegistry; onDone: (e: Extract<AppEvent, { type: 'download.done' }>) => void };
+    } = {},
   ) {}
 
   /** Area of the main window reserved for the shop workspace (sent by the renderer). */
@@ -61,6 +70,7 @@ export class ElectronViewHost implements ViewHost {
       });
     }
 
+    this.handleDownloads(shop, ses);
     // plugins: Chromium's PDF viewer, so shipping labels open instead of downloading.
     const make = () => new WebContentsView({ webPreferences: { session: ses, ...SAFE_PREFS, plugins: true, backgroundThrottling: false } });
     const workspace = make();
@@ -75,12 +85,30 @@ export class ElectronViewHost implements ViewHost {
     });
     const report = () => {
       const state = this.navState(shop.id);
-      if (state) this.onNavState(state);
+      if (state) this.opts.onNavState?.(state);
     };
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading', 'page-title-updated'] as const) {
       workspace.webContents.on(ev as 'did-navigate', report);
     }
     this.views.set(shop.id, { partition: shop.partition, workspace, worker, popups });
+  }
+
+  /** Downloads (order exports, labels) go straight to the Downloads folder, never overwriting. */
+  private handleDownloads(shop: Shop, ses: Session): void {
+    const cfg = this.opts.downloads;
+    if (!cfg || this.sessionsWithDownloads.has(ses)) return;
+    this.sessionsWithDownloads.add(ses);
+    ses.on('will-download', (_e, item) => {
+      // Reserve the name too: two downloads of the same file can be in flight at once.
+      const savePath = uniqueDownloadPath(cfg.dir, item.getFilename(), (p) => existsSync(p) || this.reservedDownloads.has(p));
+      this.reservedDownloads.add(savePath);
+      item.setSavePath(savePath); // synchronously: suppresses the save dialog
+      item.once('done', (_ev, state) => {
+        this.reservedDownloads.delete(savePath);
+        const downloadId = cfg.registry.add(savePath);
+        cfg.onDone({ type: 'download.done', shopId: shop.id, downloadId, filename: path.basename(savePath), state });
+      });
+    });
   }
 
   /**

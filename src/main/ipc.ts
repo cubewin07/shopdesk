@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { NavCommand } from '../core/browser';
 import { NewShopInputSchema } from '../core/domain';
 import { normalizeAddress } from './browser/address';
+import type { DownloadRegistry } from './browser/downloads';
 import type { EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
@@ -47,9 +48,11 @@ function parseNav(raw: unknown): NavCommand {
 export interface InboxIpcDeps {
   inbox: InboxStore;
   host: ConnectorHost;
+  downloads: DownloadRegistry;
+  showItemInFolder: (filePath: string) => void;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -83,6 +86,11 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
 
   ipc.handle(CHANNELS.browserNavigate, (_e, id, raw) => manager.navigate(Id.parse(id), parseNav(raw)));
   ipc.handle(CHANNELS.browserState, (_e, id) => manager.navState(Id.parse(id)));
+  ipc.handle(CHANNELS.browserShowInFolder, (_e, id) => {
+    const filePath = downloads.pathOf(Id.parse(id));
+    if (!filePath) throw new Error('unknown download');
+    showItemInFolder(filePath);
+  });
 
   ipc.on(CHANNELS.layoutBounds, (_e, raw) => {
     const b = Bounds.safeParse(raw);

@@ -18,6 +18,7 @@ export const CHANNELS = {
   devSimulateBuyer: 'dev:simulateBuyer',
   browserNavigate: 'browser:navigate',
   browserState: 'browser:state',
+  browserShowInFolder: 'browser:showInFolder',
   events: 'events',
 } as const;
 
@@ -58,6 +59,8 @@ export interface ShopDeskApi {
   browser: {
     navigate(shopId: string, cmd: NavCommand): Promise<void>;
     state(shopId: string): Promise<NavState | null>;
+    /** Reveal a finished download in Finder, by the id from its `download.done` event. */
+    showInFolder(downloadId: string): Promise<void>;
   };
   layout: { setContentBounds(bounds: ContentBounds): void };
   onEvent(fn: (e: AppEvent) => void): () => void;
