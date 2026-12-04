@@ -4,7 +4,7 @@ import { loadPolicy } from '../policy/config';
 import { OutboxProcessor } from './processor';
 import { outboxFixture } from './test-helpers';
 
-function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>) {
+function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number) {
   const f = outboxFixture();
   const sleeps: number[] = [];
   let onSleep: () => void = () => {};
@@ -18,6 +18,7 @@ function setup(send: (shopId: string, convId: string, text: string) => Promise<S
       onSleep();
     },
     random: () => 0.5,
+    typingMsPerChar,
   });
   const enqueue = (text: string) => f.outbox.enqueue({ conversationId: f.conversationId, text, origin: 'human_app', basedOnMessageId: f.inbox.stats(f.conversationId).latestMessageId });
   return { ...f, processor, sleeps, enqueue, setOnSleep: (fn: () => void) => (onSleep = fn) };
@@ -36,6 +37,13 @@ describe('OutboxProcessor', () => {
     expect(s.sleeps[0]).toBeLessThanOrEqual(8000 + typing);
     expect(s.db.prepare('SELECT status, platform_message_id FROM outbox').get()).toEqual({ status: 'sent', platform_message_id: 'sent-1' });
     expect(s.events.some((e) => e.type === 'outbox.sent')).toBe(true);
+  });
+
+  test('typing delay can be turned off (fast pacing for e2e)', async () => {
+    const s = setup(async () => ({ ok: true, platformMessageId: 'p' }), 0);
+    s.enqueue('Dạ còn ạ');
+    await s.processor.kick(s.shop.id);
+    expect(s.sleeps[0]).toBe(5500);
   });
 
   test('retries a failing send and succeeds on the 3rd attempt', async () => {

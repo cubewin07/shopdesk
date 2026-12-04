@@ -19,6 +19,8 @@ export interface ConnectorHostDeps {
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   log?: (msg: string, details?: unknown) => void;
+  /** e2e only (SHOPDESK_FAST_PACING=1): near-zero gaps and no typing delay. */
+  fastPacing?: boolean;
 }
 
 const BACKFILL_CONVERSATIONS = 50;
@@ -40,7 +42,11 @@ export class ConnectorHost {
         const c = this.connectors.get(shopId);
         return c ? c.sendText(platformConversationId, text) : { ok: false, error: 'not_attached' };
       },
-      policyFor: (shopId) => loadPolicy().platforms[deps.repo.get(shopId)?.platform ?? 'fake'],
+      policyFor: (shopId) => {
+        const policy = loadPolicy().platforms[deps.repo.get(shopId)?.platform ?? 'fake'];
+        return deps.fastPacing ? { ...policy, minGapMs: 0, maxGapMs: 50 } : policy;
+      },
+      typingMsPerChar: deps.fastPacing ? 0 : undefined,
       sleep: deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
       random: deps.random ?? Math.random,
     });

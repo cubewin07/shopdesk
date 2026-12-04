@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, safeStorage } from 'electron';
 import path from 'node:path';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
@@ -9,6 +9,7 @@ import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerIpc } from './ipc';
 import { createLogger } from './logger';
+import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
 import { ShopManager } from './shops/shop-manager';
@@ -79,7 +80,23 @@ app.whenReady().then(async () => {
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
-  const connectors = new ConnectorHost({ repo, inbox, outbox, bus, views: viewHost, log: (msg, details) => log.info(details ?? {}, msg) });
+  const connectors = new ConnectorHost({
+    repo,
+    inbox,
+    outbox,
+    bus,
+    views: viewHost,
+    log: (msg, details) => log.info(details ?? {}, msg),
+    fastPacing: process.env.SHOPDESK_FAST_PACING === '1',
+  });
+  startNotifications(bus, {
+    inbox,
+    repo,
+    notify: (title, body) => {
+      if (Notification.isSupported()) new Notification({ title, body }).show();
+    },
+    isFocused: () => !window.isDestroyed() && window.isFocused(),
+  });
   manager = new ShopManager({
     repo,
     bus,

@@ -13,6 +13,8 @@ export interface OutboxProcessorDeps {
   sleep: (ms: number) => Promise<void>;
   random: () => number;
   maxAttempts?: number;
+  /** Simulated typing time per character (default 40 ms); 0 disables it. */
+  typingMsPerChar?: number;
 }
 
 const TYPING_MS_PER_CHAR = 40;
@@ -53,7 +55,7 @@ export class OutboxProcessor {
     const { outbox, inbox, send, sleep } = this.deps;
     const policy = this.deps.policyFor(item.shopId);
     const gap = policy.minGapMs + this.deps.random() * (policy.maxGapMs - policy.minGapMs);
-    await sleep(Math.round(gap + Math.min(TYPING_MS_PER_CHAR * item.text.length, MAX_TYPING_MS)));
+    await sleep(Math.round(gap + Math.min((this.deps.typingMsPerChar ?? TYPING_MS_PER_CHAR) * item.text.length, MAX_TYPING_MS)));
 
     if (outbox.get(item.id)?.status !== 'queued') return; // dropped while we waited
     if (!isFresh(inbox.messages(item.conversationId, 1000), item.basedOnMessageId)) {
