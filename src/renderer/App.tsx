@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Shop } from '../core/domain';
+import { AddShopDialog } from './components/AddShopDialog';
+import { EmptyState } from './components/EmptyState';
+import { RemoveShopDialog } from './components/RemoveShopDialog';
+import { SettingsView } from './components/SettingsView';
+import { ShopRail } from './components/ShopRail';
+import { TopTabs, type TabId } from './components/TopTabs';
+import { vi } from './i18n/vi';
+import { useShops } from './state/useShops';
+
+export function App() {
+  const api = window.shopdesk;
+  const { shops } = useShops();
+  const [tab, setTab] = useState<TabId | null>('settings');
+  const [activeShopId, setActiveShopId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Shop | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // The shop's Seller Center is a native view laid over this area; keep main informed of its bounds.
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const report = () => {
+      const r = el.getBoundingClientRect();
+      api.layout.setContentBounds({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) });
+    };
+    report();
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    window.addEventListener('resize', report);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', report);
+    };
+  }, [api]);
+
+  // A removed shop that was open falls back to the empty state.
+  useEffect(() => {
+    if (activeShopId && !shops.some((s) => s.id === activeShopId)) setActiveShopId(null);
+  }, [shops, activeShopId]);
+
+  const openShop = (id: string) => {
+    setActiveShopId(id);
+    setTab(null);
+    void api.shops.show(id);
+  };
+  const openTab = (t: TabId) => {
+    setTab(t);
+    setActiveShopId(null);
+    void api.shops.show(null);
+  };
+  // Native views draw above HTML: hide the shop while a dialog is open.
+  const dialogOpen = adding || removing !== null;
+  useEffect(() => {
+    if (activeShopId) void api.shops.show(dialogOpen ? null : activeShopId);
+  }, [dialogOpen, activeShopId, api]);
+
+  return (
+    <div className="flex h-screen text-gray-900">
+      <ShopRail shops={shops} activeShopId={activeShopId} onSelect={openShop} onAdd={() => setAdding(true)} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopTabs active={tab} onSelect={openTab} />
+        <div ref={contentRef} className="relative flex-1 overflow-auto">
+          {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
+          {tab !== null && tab !== 'settings' && <EmptyState text={vi.comingSoon} />}
+          {tab === null && !activeShopId && <EmptyState text={shops.length ? vi.pickShop : vi.noShops} />}
+        </div>
+      </div>
+      {adding && <AddShopDialog add={api.shops.add} onAdded={(s) => openShop(s.id)} onClose={() => setAdding(false)} />}
+      {removing && <RemoveShopDialog shop={removing} onConfirm={(deleteData) => api.shops.remove(removing.id, deleteData)} onClose={() => setRemoving(null)} />}
+    </div>
+  );
+}
