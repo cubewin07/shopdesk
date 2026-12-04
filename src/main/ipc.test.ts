@@ -57,7 +57,9 @@ beforeEach(() => {
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
-  const host = new ConnectorHost({ repo, inbox, outbox, orders: new OrdersStore(db), products: new ProductsStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
+  const orders = new OrdersStore(db);
+  const products = new ProductsStore(db);
+  const host = new ConnectorHost({ repo, inbox, outbox, orders, products, bus, views: noopViews, sleep: () => new Promise(() => {}) });
   const manager = new ShopManager({
     repo,
     bus,
@@ -74,7 +76,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p) });
+  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products });
 });
 
 describe('registerIpc', () => {
@@ -214,5 +216,51 @@ describe('downloads ipc', () => {
     await expect(ipc.invoke(CHANNELS.browserShowInFolder, '/etc/passwd')).rejects.toThrow();
     await expect(ipc.invoke(CHANNELS.browserShowInFolder, 42)).rejects.toThrow();
     expect(revealed).toEqual([]);
+  });
+});
+
+describe('orders and products ipc', () => {
+  async function addFake() {
+    const res = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'Shop thử' })) as { shop: { id: string } };
+    await vi.waitFor(async () => {
+      if (((await ipc.invoke(CHANNELS.ordersList, {})) as unknown[]).length === 0) throw new Error('not synced yet');
+    });
+    return res.shop.id;
+  }
+
+  test('orders:list filters by status', async () => {
+    await addFake();
+    expect(((await ipc.invoke(CHANNELS.ordersList, { status: 'return_refund' })) as { platformOrderId: string }[]).map((o) => o.platformOrderId)).toEqual(['2790']);
+  });
+
+  test('bad filters are rejected', async () => {
+    await expect(ipc.invoke(CHANNELS.ordersList, { status: 'lost' })).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.ordersList, { from: 'yesterday' })).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.ordersList, { limit: 0 })).rejects.toThrow();
+  });
+
+  test("orders:forConversation returns the buyer's orders", async () => {
+    await addFake();
+    const items = (await ipc.invoke(CHANNELS.inboxList, { view: 'all' })) as InboxItem[];
+    const ha = items.find((i) => i.buyerName === 'Khách Hà')!;
+    const orders = (await ipc.invoke(CHANNELS.ordersForConversation, ha.id)) as { platformOrderId: string }[];
+    expect(orders.map((o) => o.platformOrderId).sort()).toEqual(['2779', '2781']);
+  });
+
+  test('products:search ignores accents', async () => {
+    await addFake();
+    expect(((await ipc.invoke(CHANNELS.productsSearch, { query: 'ao thun' })) as { name: string }[]).map((p) => p.name)).toEqual(['ÁO THUN BASIC']);
+    await expect(ipc.invoke(CHANNELS.productsSearch, { query: 'x'.repeat(101) })).rejects.toThrow();
+  });
+
+  test('dev:simulateOrderUpdate works for fake shops only', async () => {
+    const id = await addFake();
+    await ipc.invoke(CHANNELS.devSimulateOrderUpdate, id, '2781', 'delivered');
+    const all = (await ipc.invoke(CHANNELS.ordersList, { status: 'delivered' })) as { platformOrderId: string }[];
+    expect(all.map((o) => o.platformOrderId)).toEqual(['2781']);
+    await expect(ipc.invoke(CHANNELS.devSimulateOrderUpdate, id, '2781', 'lost')).rejects.toThrow();
+    const real = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'shopee', displayName: 'Thật' })) as { shop: { id: string } };
+    await new Promise((r) => setTimeout(r, 0));
+    await expect(ipc.invoke(CHANNELS.devSimulateOrderUpdate, real.shop.id, '2781', 'delivered')).rejects.toThrow();
   });
 });

@@ -18,6 +18,14 @@ const api: ShopDeskApi = {
   },
   dev: {
     simulateBuyerMessage: (shopId, text, conversationId) => ipcRenderer.invoke(CHANNELS.devSimulateBuyer, shopId, text, conversationId),
+    simulateOrderUpdate: (shopId, platformOrderId, status) => ipcRenderer.invoke(CHANNELS.devSimulateOrderUpdate, shopId, platformOrderId, status),
+  },
+  orders: {
+    list: (filter) => ipcRenderer.invoke(CHANNELS.ordersList, filter),
+    forConversation: (conversationId) => ipcRenderer.invoke(CHANNELS.ordersForConversation, conversationId),
+  },
+  products: {
+    search: (q) => ipcRenderer.invoke(CHANNELS.productsSearch, q),
   },
   browser: {
     navigate: (shopId, cmd) => ipcRenderer.invoke(CHANNELS.browserNavigate, shopId, cmd),

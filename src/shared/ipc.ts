@@ -3,6 +3,9 @@ import type { NewShopInput, Shop, ShopMode } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, StoredMessage } from '../core/inbox/inbox-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
+import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
+import type { StoredProduct } from '../core/orders/products-store';
+import type { OrderStatus } from '../connectors/types';
 
 export const CHANNELS = {
   shopsList: 'shops:list',
@@ -19,6 +22,10 @@ export const CHANNELS = {
   browserNavigate: 'browser:navigate',
   browserState: 'browser:state',
   browserShowInFolder: 'browser:showInFolder',
+  ordersList: 'orders:list',
+  ordersForConversation: 'orders:forConversation',
+  productsSearch: 'products:search',
+  devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
   events: 'events',
 } as const;
 
@@ -54,7 +61,16 @@ export interface ShopDeskApi {
     send(req: SendReplyRequest): Promise<EnqueueResult>;
   };
   /** Fake shops only: lets a tester play the buyer. */
-  dev: { simulateBuyerMessage(shopId: string, text: string, conversationId?: string): Promise<void> };
+  dev: {
+    simulateBuyerMessage(shopId: string, text: string, conversationId?: string): Promise<void>;
+    simulateOrderUpdate(shopId: string, platformOrderId: string, status: OrderStatus): Promise<void>;
+  };
+  /** Read-only orders and products (G4, G5). */
+  orders: {
+    list(filter: OrderFilter): Promise<StoredOrder[]>;
+    forConversation(conversationId: string): Promise<StoredOrder[]>;
+  };
+  products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
   /** The visible shop's workspace, driven like a browser tab. */
   browser: {
     navigate(shopId: string, cmd: NavCommand): Promise<void>;

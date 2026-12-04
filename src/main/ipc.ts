@@ -5,6 +5,8 @@ import { normalizeAddress } from './browser/address';
 import type { DownloadRegistry } from './browser/downloads';
 import type { EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
+import type { OrdersStore } from '../core/orders/orders-store';
+import type { ProductsStore } from '../core/orders/products-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
 import { FakeConnector } from '../connectors/fake/fake-connector';
 import type { ConnectorHost } from './connectors/connector-host';
@@ -45,14 +47,28 @@ function parseNav(raw: unknown): NavCommand {
   return { kind: 'go', url };
 }
 
+const OrderStatusSchema = z.enum(['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other']);
+const DateBound = z.string().regex(/^\d{4}-\d{2}-\d{2}/).refine((v) => !Number.isNaN(Date.parse(v)));
+const OrderFilterSchema = z.object({
+  shopId: Id.optional(),
+  status: OrderStatusSchema.optional(),
+  buyerId: Id.optional(),
+  from: DateBound.optional(),
+  to: DateBound.optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+});
+const ProductQuery = z.object({ shopId: Id.optional(), query: z.string().max(100) });
+
 export interface InboxIpcDeps {
   inbox: InboxStore;
   host: ConnectorHost;
   downloads: DownloadRegistry;
   showItemInFolder: (filePath: string) => void;
+  orders: OrdersStore;
+  products: ProductsStore;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, orders, products }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -90,6 +106,15 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
     const filePath = downloads.pathOf(Id.parse(id));
     if (!filePath) throw new Error('unknown download');
     showItemInFolder(filePath);
+  });
+
+  ipc.handle(CHANNELS.ordersList, (_e, raw) => orders.list(OrderFilterSchema.parse(raw)));
+  ipc.handle(CHANNELS.ordersForConversation, (_e, id) => orders.forConversation(Id.parse(id)));
+  ipc.handle(CHANNELS.productsSearch, (_e, raw) => products.search(ProductQuery.parse(raw)));
+  ipc.handle(CHANNELS.devSimulateOrderUpdate, async (_e, shopId, orderId, status) => {
+    const connector = host.connectorOf(Id.parse(shopId));
+    if (!(connector instanceof FakeConnector)) throw new Error('simulateOrderUpdate only works for fake shops');
+    await connector.simulateOrderUpdate(Id.parse(orderId), OrderStatusSchema.parse(status));
   });
 
   ipc.on(CHANNELS.layoutBounds, (_e, raw) => {

@@ -130,7 +130,7 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p) });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
   // Menu actions target the focused pop-up window, else the visible shop's page; never the app UI.
   const target = () => {
     const focused = BrowserWindow.getFocusedWindow();
