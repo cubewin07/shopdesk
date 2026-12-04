@@ -5,6 +5,8 @@ export interface MenuHandlers {
   back(): void;
   forward(): void;
   reloadShop(): void;
+  /** Close the focused pop-up; does nothing for the main window (closing it quits ShopDesk). */
+  closePopup(): void;
 }
 
 /**
@@ -26,6 +28,7 @@ export function appMenuTemplate(h: MenuHandlers, opts: { devTools?: boolean } = 
         { label: 'Quay lại', accelerator: 'CmdOrCtrl+[', click: () => h.back() },
         { label: 'Tiến tới', accelerator: 'CmdOrCtrl+]', click: () => h.forward() },
         { label: 'Tải lại trang shop', accelerator: 'CmdOrCtrl+R', click: () => h.reloadShop() },
+        { label: 'Đóng cửa sổ phụ', accelerator: 'CmdOrCtrl+W', click: () => h.closePopup() },
         ...(opts.devTools ? [{ type: 'separator' as const }, { role: 'toggleDevTools' as const }] : []),
       ],
     },

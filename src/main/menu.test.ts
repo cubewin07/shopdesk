@@ -6,7 +6,7 @@ const flatten = (items: MenuItemConstructorOptions[]): MenuItemConstructorOption
   items.flatMap((i) => [i, ...(Array.isArray(i.submenu) ? flatten(i.submenu) : [])]);
 
 function setup() {
-  const h = { print: vi.fn(), back: vi.fn(), forward: vi.fn(), reloadShop: vi.fn() };
+  const h = { print: vi.fn(), back: vi.fn(), forward: vi.fn(), reloadShop: vi.fn(), closePopup: vi.fn() };
   const items = flatten(appMenuTemplate(h));
   const click = (accelerator: string) => {
     const item = items.find((i) => i.accelerator === accelerator);
@@ -37,4 +37,11 @@ test("⌘R never reloads the app's own UI", () => {
   const roles = setup().items.map((i) => i.role);
   expect(roles).not.toContain('reload');
   expect(roles).not.toContain('forceReload');
+});
+
+test('⌘W closes a pop-up window, never the main window (no close role)', () => {
+  const { h, items, click } = setup();
+  click('CmdOrCtrl+W');
+  expect(h.closePopup).toHaveBeenCalledOnce();
+  expect(items.map((i) => i.role)).not.toContain('close');
 });

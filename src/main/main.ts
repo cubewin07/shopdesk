@@ -146,6 +146,10 @@ app.whenReady().then(async () => {
             if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
           },
           reloadShop: () => target()?.reload(),
+          closePopup: () => {
+            const focused = BrowserWindow.getFocusedWindow();
+            if (focused && focused !== window) focused.close();
+          },
         },
         { devTools: !app.isPackaged },
       ),
