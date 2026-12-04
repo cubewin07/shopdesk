@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
 import { InboxStore, type InboxItem } from '../core/inbox/inbox-store';
@@ -103,8 +103,14 @@ describe('registerIpc', () => {
 describe('inbox and outbox ipc', () => {
   async function fakeShopConversation(): Promise<{ shopId: string; item: InboxItem }> {
     const res = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'Shop thử' })) as { shop: { id: string } };
-    const items = (await ipc.invoke(CHANNELS.inboxList, { view: 'needs_reply' })) as InboxItem[];
-    return { shopId: res.shop.id, item: items.find((i) => i.buyerName === 'Khách Hà')! };
+    // the connector backfills in the background after add
+    const item = await vi.waitFor(async () => {
+      const items = (await ipc.invoke(CHANNELS.inboxList, { view: 'needs_reply' })) as InboxItem[];
+      const found = items.find((i) => i.buyerName === 'Khách Hà');
+      if (!found) throw new Error('not backfilled yet');
+      return found;
+    });
+    return { shopId: res.shop.id, item };
   }
   const latest = async (conversationId: string) =>
     ((await ipc.invoke(CHANNELS.inboxMessages, conversationId)) as { platformMessageId: string }[]).at(-1)!.platformMessageId;
@@ -149,6 +155,7 @@ describe('inbox and outbox ipc', () => {
     expect(items.some((i) => i.lastText === 'Còn màu đen không?')).toBe(true);
 
     const real = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'shopee', displayName: 'Thật' })) as { shop: { id: string } };
+    await new Promise((r) => setTimeout(r, 0)); // let the stub connector attach
     await expect(ipc.invoke(CHANNELS.devSimulateBuyer, real.shop.id, 'x')).rejects.toThrow();
   });
 });

@@ -50,7 +50,8 @@ export class ShopManager {
       throw e;
     }
     this.deps.bus.emit({ type: 'shop.added', shop });
-    await this.ready(shop);
+    // In the background: opening the login page must not wait for a (possibly slow) backfill.
+    void this.ready(shop);
     this.deps.audit.record({ actor: 'operator', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName } });
     return shop;
   }

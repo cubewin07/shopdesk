@@ -187,6 +187,21 @@ describe('ShopManager connector hooks', () => {
     expect(v.calls).toContain(`destroy:${shop.id}`);
   });
 
+  test('adding a shop does not wait for the connector backfill', async () => {
+    const db = openDb(':memory:');
+    const m = new ShopManager({
+      repo: new ShopsRepo(db),
+      bus: new EventBus(),
+      audit: new AuditLog(db),
+      secrets: new MemorySecretStore(),
+      views: new FakeViewHost(),
+      userAgent: 'UA',
+      onShopReady: () => new Promise(() => {}),
+    });
+    const added = await Promise.race([m.add({ platform: 'fake', displayName: 'A' }).then(() => 'added'), new Promise((r) => setTimeout(() => r('blocked'), 100))]);
+    expect(added).toBe('added');
+  });
+
   test('a failing ready hook does not undo or break adding the shop', async () => {
     const db = openDb(':memory:');
     const m = new ShopManager({
