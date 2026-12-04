@@ -1,0 +1,128 @@
+import type { Platform, Shop } from '../../core/domain';
+import type { EventBus } from '../../core/events';
+import type { InboxStore } from '../../core/inbox/inbox-store';
+import type { EnqueueInput, EnqueueResult, Outbox } from '../../core/outbox/outbox';
+import { OutboxProcessor } from '../../core/outbox/processor';
+import { loadPolicy } from '../../core/policy/config';
+import type { ShopsRepo } from '../../core/store/shops-repo';
+import { connectorFor as defaultConnectorFor, NotImplementedError } from '../../connectors/registry';
+import type { ConnectorEvent, PlatformConnector } from '../../connectors/types';
+import type { ViewHost } from '../shops/view-host';
+
+export interface ConnectorHostDeps {
+  repo: ShopsRepo;
+  inbox: InboxStore;
+  outbox: Outbox;
+  bus: EventBus;
+  views: Pick<ViewHost, 'workerPage'>;
+  connectorFor?: (p: Platform) => PlatformConnector;
+  sleep?: (ms: number) => Promise<void>;
+  random?: () => number;
+  log?: (msg: string, details?: unknown) => void;
+}
+
+const BACKFILL_CONVERSATIONS = 50;
+const BACKFILL_MESSAGES = 30;
+
+/** Runs one connector per shop and routes its events into the inbox; sends only via the outbox. */
+export class ConnectorHost {
+  private readonly connectors = new Map<string, PlatformConnector>();
+  private readonly processor: OutboxProcessor;
+  private readonly log: (msg: string, details?: unknown) => void;
+
+  constructor(private readonly deps: ConnectorHostDeps) {
+    this.log = deps.log ?? (() => {});
+    this.processor = new OutboxProcessor({
+      outbox: deps.outbox,
+      inbox: deps.inbox,
+      // The only caller of connector.sendText in the app (AGENTS.md hard rule).
+      send: async (shopId, platformConversationId, text) => {
+        const c = this.connectors.get(shopId);
+        return c ? c.sendText(platformConversationId, text) : { ok: false, error: 'not_attached' };
+      },
+      policyFor: (shopId) => loadPolicy().platforms[deps.repo.get(shopId)?.platform ?? 'fake'],
+      sleep: deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
+      random: deps.random ?? Math.random,
+    });
+  }
+
+  async attach(shop: Shop): Promise<void> {
+    if (this.connectors.has(shop.id)) return;
+    const connector = (this.deps.connectorFor ?? defaultConnectorFor)(shop.platform);
+    this.connectors.set(shop.id, connector);
+    await connector.attach({ shopId: shop.id, worker: this.deps.views.workerPage(shop.id), emit: (e) => this.onEvent(shop.id, e) });
+    try {
+      await this.backfill(shop.id, connector);
+    } catch (e) {
+      if (e instanceof NotImplementedError) this.log('backfill not available for this platform yet', { shopId: shop.id, platform: shop.platform });
+      else this.fail(shop.id, `backfill failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    void this.kick(shop.id); // replies queued before a restart
+  }
+
+  async detach(shopId: string): Promise<void> {
+    // Synchronously first: nothing queued for this shop may reach the platform any more.
+    this.deps.outbox.dropShop(shopId, 'shop_removed');
+    const connector = this.connectors.get(shopId);
+    this.connectors.delete(shopId);
+    await connector?.detach();
+  }
+
+  send(req: EnqueueInput): EnqueueResult {
+    const res = this.deps.outbox.enqueue(req);
+    const owner = this.deps.inbox.shopOf(req.conversationId);
+    if (res.status === 'queued' && owner) void this.kick(owner.shopId);
+    return res;
+  }
+
+  connectorOf(shopId: string): PlatformConnector | null {
+    return this.connectors.get(shopId) ?? null;
+  }
+
+  private kick(shopId: string): Promise<void> {
+    return this.processor.kick(shopId).catch((e) => this.log('outbox drain failed', { shopId, error: String(e) }));
+  }
+
+  private async backfill(shopId: string, connector: PlatformConnector): Promise<void> {
+    const conversations = await connector.listConversations({ limit: BACKFILL_CONVERSATIONS });
+    for (const c of conversations) {
+      const conversationId = this.deps.inbox.ingestConversation(shopId, c);
+      for (const m of await connector.getMessages(c.platformConversationId, { limit: BACKFILL_MESSAGES })) this.deps.inbox.ingestMessage(shopId, m);
+      this.deps.bus.emit({ type: 'inbox.updated', shopId, conversationId, live: false });
+    }
+  }
+
+  private onEvent(shopId: string, e: ConnectorEvent): void {
+    if (!this.connectors.has(shopId)) return; // late event from a detached connector
+    switch (e.type) {
+      case 'message.received':
+      case 'message.sent': {
+        const { conversationId, inserted } = this.deps.inbox.ingestMessage(shopId, e.message);
+        if (inserted) this.deps.bus.emit({ type: 'inbox.updated', shopId, conversationId, live: true });
+        return;
+      }
+      case 'conversation.updated': {
+        const conversationId = this.deps.inbox.ingestConversation(shopId, e.conversation);
+        this.deps.bus.emit({ type: 'inbox.updated', shopId, conversationId, live: true });
+        return;
+      }
+      case 'session.changed': {
+        const shop = this.deps.repo.update(shopId, { status: e.state === 'ok' ? 'active' : 'needs_login' });
+        this.deps.bus.emit({ type: 'shop.updated', shop });
+        this.deps.bus.emit({ type: 'session.changed', shopId, state: e.state });
+        return;
+      }
+      case 'connector.error':
+        this.fail(shopId, e.error);
+        return;
+      case 'order.updated':
+        return; // Phase 3
+    }
+  }
+
+  private fail(shopId: string, error: string): void {
+    const shop = this.deps.repo.update(shopId, { status: 'degraded' });
+    this.deps.bus.emit({ type: 'shop.updated', shop });
+    this.deps.bus.emit({ type: 'connector.error', shopId, error });
+  }
+}
