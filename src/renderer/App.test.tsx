@@ -49,6 +49,13 @@ beforeEach(() => {
       show: vi.fn(async () => {}),
       setMode: vi.fn(async () => shop),
     },
+    inbox: {
+      list: vi.fn(async () => []),
+      messages: vi.fn(async () => []),
+      markRead: vi.fn(async () => {}),
+      send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1' })),
+    },
+    dev: { simulateBuyerMessage: vi.fn(async () => {}) },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {
       listeners.push(fn);

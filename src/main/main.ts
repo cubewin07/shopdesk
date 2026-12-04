@@ -95,7 +95,7 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  });
+  }, { inbox, host: connectors });
   await manager.start();
 });
 

@@ -1,5 +1,7 @@
 import type { NewShopInput, Shop, ShopMode } from '../core/domain';
 import type { AppEvent } from '../core/events';
+import type { InboxFilter, InboxItem, StoredMessage } from '../core/inbox/inbox-store';
+import type { EnqueueResult } from '../core/outbox/outbox';
 
 export const CHANNELS = {
   shopsList: 'shops:list',
@@ -8,6 +10,11 @@ export const CHANNELS = {
   shopsShow: 'shops:show',
   shopsSetMode: 'shops:setMode',
   layoutBounds: 'layout:content-bounds',
+  inboxList: 'inbox:list',
+  inboxMessages: 'inbox:messages',
+  inboxMarkRead: 'inbox:markRead',
+  inboxSend: 'inbox:send',
+  devSimulateBuyer: 'dev:simulateBuyer',
   events: 'events',
 } as const;
 
@@ -16,6 +23,12 @@ export interface ContentBounds {
   y: number;
   width: number;
   height: number;
+}
+
+export interface SendReplyRequest {
+  conversationId: string;
+  text: string;
+  basedOnMessageId: string | null;
 }
 
 export type AddShopResult = { ok: true; shop: Shop } | { ok: false; error: string };
@@ -29,6 +42,15 @@ export interface ShopDeskApi {
     show(id: string | null): Promise<void>;
     setMode(id: string, mode: ShopMode): Promise<Shop>;
   };
+  inbox: {
+    list(filter: InboxFilter): Promise<InboxItem[]>;
+    messages(conversationId: string): Promise<StoredMessage[]>;
+    markRead(conversationId: string): Promise<void>;
+    /** Always sent as a human reply (origin `human_app`), through the outbox. */
+    send(req: SendReplyRequest): Promise<EnqueueResult>;
+  };
+  /** Fake shops only: lets a tester play the buyer. */
+  dev: { simulateBuyerMessage(shopId: string, text: string, conversationId?: string): Promise<void> };
   layout: { setContentBounds(bounds: ContentBounds): void };
   onEvent(fn: (e: AppEvent) => void): () => void;
 }
