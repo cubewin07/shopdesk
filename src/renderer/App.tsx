@@ -36,10 +36,15 @@ export function App() {
     };
   }, [api]);
 
-  // A removed shop that was open falls back to the empty state.
-  useEffect(() => {
-    if (activeShopId && !shops.some((s) => s.id === activeShopId)) setActiveShopId(null);
-  }, [shops, activeShopId]);
+  // A removed shop that was open falls back to the empty state. Driven by the event, not by the
+  // list, because a freshly added shop can be opened before the list has refreshed.
+  useEffect(
+    () =>
+      api.onEvent((e) => {
+        if (e.type === 'shop.removed') setActiveShopId((cur) => (cur === e.shopId ? null : cur));
+      }),
+    [api],
+  );
 
   const openShop = (id: string) => {
     setActiveShopId(id);

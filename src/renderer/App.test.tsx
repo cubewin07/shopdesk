@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Shop } from '../core/domain';
+import type { AppEvent } from '../core/events';
+import type { ShopDeskApi } from '../shared/ipc';
+import { App } from './App';
+
+const shop: Shop = {
+  id: 's1',
+  platform: 'fake',
+  displayName: 'Shop thử',
+  partition: 'persist:shop-s1',
+  proxy: null,
+  mode: 'draft_only',
+  status: 'active',
+  platformShopId: null,
+  color: '#f97316',
+  createdAt: '2026-12-05T00:00:00.000Z',
+};
+
+let listeners: ((e: AppEvent) => void)[];
+let shops: Shop[];
+let api: ShopDeskApi;
+
+beforeEach(() => {
+  listeners = [];
+  shops = [];
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+    unobserve() {}
+  } as unknown as typeof ResizeObserver;
+  api = {
+    shops: {
+      list: vi.fn(async () => [...shops]),
+      add: vi.fn(async () => {
+        // main adds the shop; the list refresh arrives later via the event
+        setTimeout(() => {
+          shops = [shop];
+          listeners.forEach((l) => l({ type: 'shop.added', shop }));
+        }, 20);
+        return { ok: true as const, shop };
+      }),
+      remove: vi.fn(async () => {
+        shops = [];
+        listeners.forEach((l) => l({ type: 'shop.removed', shopId: shop.id }));
+      }),
+      show: vi.fn(async () => {}),
+      setMode: vi.fn(async () => shop),
+    },
+    layout: { setContentBounds: vi.fn() },
+    onEvent: (fn) => {
+      listeners.push(fn);
+      return () => {};
+    },
+  };
+  (window as unknown as { shopdesk: ShopDeskApi }).shopdesk = api;
+});
+
+afterEach(cleanup);
+
+test('a newly added shop stays open even though the list refreshes later', async () => {
+  render(<App />);
+  fireEvent.click(screen.getByTestId('add-shop'));
+  fireEvent.change(screen.getByLabelText('Tên shop'), { target: { value: 'Shop thử' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm shop' }));
+  await screen.findByTestId('shop-item-Shop thử');
+  await act(async () => new Promise((r) => setTimeout(r, 30)));
+  expect(screen.queryByText('Chọn một shop bên trái để mở Kênh Người Bán.')).toBeNull();
+  expect(api.shops.show).toHaveBeenLastCalledWith('s1');
+});
+
+test('removing the open shop falls back to the empty state', async () => {
+  shops = [shop];
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
+  await act(async () => {
+    await api.shops.remove('s1', false);
+  });
+  await waitFor(() => expect(screen.getByText('Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.')).toBeTruthy());
+});
