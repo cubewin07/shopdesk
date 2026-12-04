@@ -114,6 +114,7 @@ export const vi = {
     to: 'Đến ngày',
     empty: 'Không có đơn hàng nào',
     moreItems: (n: number) => `+${n} sản phẩm`,
+    truncated: (n: number) => `Đang hiện ${n} đơn mới nhất. Dùng bộ lọc để xem đơn cũ hơn.`,
     filterShop: 'Lọc theo shop',
     filterStatus: 'Lọc theo trạng thái',
   },

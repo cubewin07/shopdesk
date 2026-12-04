@@ -7,6 +7,9 @@ import { useOrders } from '../../state/useOrders';
 import { orderStatusLabel } from './format';
 import { OrdersTable, type ConversationLinks } from './OrdersTable';
 
+/** The most the table loads at once (the IPC maximum). */
+export const ORDERS_PAGE_LIMIT = 500;
+
 const STATUSES = Object.keys(orderStatusLabel) as OrderStatus[];
 
 /** `<input type="date">` value (the user's local day) → ISO bounds of that local day. */
@@ -27,6 +30,7 @@ export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpe
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const filter: OrderFilter = {
+    limit: ORDERS_PAGE_LIMIT,
     ...(shopId && { shopId }),
     ...(status && { status }),
     ...(from && { from: localDayStart(from) }),
@@ -69,6 +73,11 @@ export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpe
           <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={select} />
         </label>
       </div>
+      {orders.length >= ORDERS_PAGE_LIMIT && (
+        <p role="status" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {vi.orders.truncated(ORDERS_PAGE_LIMIT)}
+        </p>
+      )}
       <div className="min-h-0 flex-1 overflow-auto">
         <OrdersTable orders={orders} shops={shops} links={links} onOpenConversation={onOpenConversation} />
       </div>
