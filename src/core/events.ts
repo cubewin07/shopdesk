@@ -5,7 +5,10 @@ export type AppEvent =
   | { type: 'shop.removed'; shopId: string }
   | { type: 'shop.updated'; shop: Shop }
   | { type: 'session.changed'; shopId: string; state: SessionState }
-  | { type: 'connector.error'; shopId: string; error: string };
+  | { type: 'connector.error'; shopId: string; error: string }
+  | { type: 'inbox.updated'; shopId: string; conversationId: string; live: boolean }
+  | { type: 'outbox.sent'; shopId: string; conversationId: string; outboxId: string }
+  | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string };
 
 type Listener = (e: AppEvent) => void;
 
