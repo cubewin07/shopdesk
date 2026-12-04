@@ -80,6 +80,7 @@ app.whenReady().then(async () => {
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
+  outbox.failInterrupted();
   const connectors = new ConnectorHost({
     repo,
     inbox,

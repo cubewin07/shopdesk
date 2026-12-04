@@ -145,6 +145,15 @@ export class Outbox {
     this.deps.bus.emit({ type: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, outboxId: id, reason });
   }
 
+  /**
+   * Startup: items caught mid-send by a quit or crash may or may not have reached the buyer, so
+   * they are never resent automatically; the user sees them as failed instead.
+   */
+  failInterrupted(): void {
+    const ids = this.deps.db.prepare("SELECT id FROM outbox WHERE status = 'sending'").all() as { id: string }[];
+    for (const { id } of ids) this.markFailed(id, 'interrupted');
+  }
+
   /** Fail everything still waiting for a shop (removed, logged out, paused). */
   dropShop(shopId: string, reason: string): void {
     const ids = this.deps.db

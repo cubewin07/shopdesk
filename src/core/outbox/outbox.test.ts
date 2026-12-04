@@ -67,6 +67,16 @@ describe('Outbox.enqueue', () => {
     expect(f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ shop gửi ảnh ạ', origin: 'human_app', basedOnMessageId: f.first.platformMessageId }).status).toBe('queued');
   });
 
+  test('items left mid-send by a crash are failed as interrupted at startup, never resent', () => {
+    const f = outboxFixture();
+    const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ ạ', origin: 'human_app', basedOnMessageId: f.first.platformMessageId });
+    if (res.status !== 'queued') throw new Error('expected queued');
+    f.outbox.markSending(res.outboxId);
+    f.outbox.failInterrupted();
+    expect(f.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'interrupted' });
+    expect(f.outbox.next(f.shop.id)).toBeNull();
+  });
+
   test('dropShop fails every queued item for that shop', () => {
     const f = outboxFixture();
     f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ ạ', origin: 'human_app', basedOnMessageId: f.first.platformMessageId });
