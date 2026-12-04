@@ -1,0 +1,25 @@
+# Per-platform chat limits (spec §4, §6.4). Values from third-party docs; verify in Phase 7.
+shopee:
+  maxLength: 600
+  maxConsecutiveSellerMessages: 5
+  replyWindowDays: 7
+  minGapMs: 3000
+  maxGapMs: 8000
+tiktok:
+  maxLength: 1000
+  maxConsecutiveSellerMessages: 5
+  replyWindowDays: 7
+  minGapMs: 3000
+  maxGapMs: 8000
+lazada:
+  maxLength: 1000
+  maxConsecutiveSellerMessages: 5
+  replyWindowDays: 7
+  minGapMs: 3000
+  maxGapMs: 8000
+fake:
+  maxLength: 600
+  maxConsecutiveSellerMessages: 5
+  replyWindowDays: 7
+  minGapMs: 3000
+  maxGapMs: 8000
