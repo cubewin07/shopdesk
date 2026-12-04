@@ -1,0 +1,102 @@
+import type { Platform, SessionState } from '../core/domain';
+
+export type { Platform, SessionState };
+
+export type Sender = 'buyer' | 'seller_human' | 'seller_ai' | 'platform_bot' | 'system';
+export type MessageKind = 'text' | 'image' | 'video' | 'sticker' | 'product_card' | 'order_card' | 'other';
+export type OrderStatus = 'unpaid' | 'to_ship' | 'shipping' | 'delivered' | 'completed' | 'cancelled' | 'cancel_requested' | 'return_refund' | 'other';
+
+export interface Conversation {
+  platformConversationId: string;
+  buyerId: string;
+  buyerName: string;
+  lastMessageAt: string;
+  lastMessageFrom: Sender;
+  unreadCount: number;
+}
+
+export interface Message {
+  platformMessageId: string;
+  platformConversationId: string;
+  sender: Sender;
+  kind: MessageKind;
+  text: string | null;
+  payload?: unknown;
+  sentAt: string;
+}
+
+export interface OrderItem {
+  name: string;
+  variant?: string;
+  quantity: number;
+  price: number;
+}
+
+export interface Order {
+  platformOrderId: string;
+  buyerId: string;
+  status: OrderStatus;
+  platformStatus: string;
+  total: number;
+  currency: string;
+  items: OrderItem[];
+  trackingNo?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductVariant {
+  name: string;
+  sku?: string;
+  price: number;
+  stock: number;
+}
+
+export interface Product {
+  platformProductId: string;
+  name: string;
+  variants: ProductVariant[];
+}
+
+export type SendResult = { ok: true; platformMessageId: string } | { ok: false; error: string };
+
+export type ConnectorEvent =
+  | { type: 'message.received'; message: Message }
+  | { type: 'message.sent'; message: Message }
+  | { type: 'conversation.updated'; conversation: Conversation }
+  | { type: 'order.updated'; order: Order }
+  | { type: 'session.changed'; state: SessionState }
+  | { type: 'connector.error'; error: string };
+
+/** The connector's handle on a shop's hidden worker page. */
+export interface PageHandle {
+  executeJavaScript<T>(code: string): Promise<T>;
+  url(): string;
+  loadURL(url: string): Promise<void>;
+}
+
+export interface ShopContext {
+  shopId: string;
+  worker: PageHandle;
+  emit: (e: ConnectorEvent) => void;
+}
+
+/** Spec §6.2. */
+export interface PlatformConnector {
+  readonly platform: Platform;
+  readonly urls: { login: string; home: string; chat: string };
+
+  attach(ctx: ShopContext): Promise<void>;
+  detach(): Promise<void>;
+
+  getSessionState(): Promise<SessionState>;
+  getShopIdentity(): Promise<{ platformShopId: string; name: string }>;
+
+  listConversations(opts: { since?: Date; limit?: number }): Promise<Conversation[]>;
+  getMessages(conversationId: string, opts?: { before?: string; limit?: number }): Promise<Message[]>;
+  sendText(conversationId: string, text: string): Promise<SendResult>;
+
+  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number }): Promise<Order[]>;
+  getOrder(platformOrderId: string): Promise<Order>;
+  listProducts(opts: { query?: string; limit?: number }): Promise<Product[]>;
+}
