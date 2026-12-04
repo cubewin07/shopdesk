@@ -8,3 +8,11 @@ dist/
 *.sqlite
 *.db
 spikes/**/captures/
+.vite/
+.oxlintcache
+*.tsbuildinfo
+coverage/
+.env.*
+!.env.example
+test-results/
+playwright-report/

@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["spikes/**", ".vite/**", "out/**"],
+  "overrides": [
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [{ "name": "electron", "message": "src/core must stay Electron-free (see AGENTS.md)." }],
+            "patterns": [
+              { "group": ["**/main/**", "**/renderer/**", "**/preload/**", "**/connectors/*/**"], "message": "src/core must not depend on main/renderer/connector implementations." }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
