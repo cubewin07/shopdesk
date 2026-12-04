@@ -12,7 +12,10 @@ import { registerIpc, type IpcMainLike } from './ipc';
 import { ShopManager } from './shops/shop-manager';
 import type { ViewHost } from './shops/view-host';
 
+const navCalls: { shopId: string; cmd: unknown; homeUrl: string }[] = [];
 const noopViews: ViewHost = {
+  navigate: (shopId, cmd, homeUrl) => void navCalls.push({ shopId, cmd, homeUrl }),
+  navState: (shopId) => ({ shopId, url: 'fake-seller://center/', title: 'T', canGoBack: false, canGoForward: true, loading: false }),
   createShopViews: async () => {},
   show: () => {},
   destroyShopViews: async () => {},
@@ -157,5 +160,37 @@ describe('inbox and outbox ipc', () => {
     const real = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'shopee', displayName: 'Thật' })) as { shop: { id: string } };
     await new Promise((r) => setTimeout(r, 0)); // let the stub connector attach
     await expect(ipc.invoke(CHANNELS.devSimulateBuyer, real.shop.id, 'x')).rejects.toThrow();
+  });
+});
+
+describe('browser ipc', () => {
+  async function addShop() {
+    navCalls.length = 0;
+    return ((await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'Nav' })) as { shop: { id: string } }).shop.id;
+  }
+
+  test('navigate reaches the view host with the platform home url', async () => {
+    const id = await addShop();
+    await ipc.invoke(CHANNELS.browserNavigate, id, { kind: 'back' });
+    expect(navCalls).toEqual([{ shopId: id, cmd: { kind: 'back' }, homeUrl: 'fake-seller://center/' }]);
+  });
+
+  test('go is normalized in main', async () => {
+    const id = await addShop();
+    await ipc.invoke(CHANNELS.browserNavigate, id, { kind: 'go', url: 'shopee.vn' });
+    expect(navCalls[0]!.cmd).toEqual({ kind: 'go', url: 'https://shopee.vn/' });
+  });
+
+  test('bad commands, bad urls and unknown shops are rejected', async () => {
+    const id = await addShop();
+    await expect(ipc.invoke(CHANNELS.browserNavigate, id, { kind: 'go', url: 'javascript:x' })).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.browserNavigate, id, { kind: 'explode' })).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.browserNavigate, 'nope', { kind: 'back' })).rejects.toThrow();
+    expect(navCalls).toEqual([]);
+  });
+
+  test('state comes from the view host', async () => {
+    const id = await addShop();
+    expect(await ipc.invoke(CHANNELS.browserState, id)).toMatchObject({ shopId: id, canGoForward: true });
   });
 });

@@ -79,7 +79,7 @@ app.whenReady().then(async () => {
   const db = openDb(path.join(app.getPath('userData'), 'shopdesk.sqlite'));
   const bus = new EventBus();
   const window = createWindow();
-  viewHost = new ElectronViewHost(window);
+  viewHost = new ElectronViewHost(window, (state) => bus.emit({ type: 'browser.state', state }));
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);

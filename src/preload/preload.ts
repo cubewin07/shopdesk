@@ -19,6 +19,10 @@ const api: ShopDeskApi = {
   dev: {
     simulateBuyerMessage: (shopId, text, conversationId) => ipcRenderer.invoke(CHANNELS.devSimulateBuyer, shopId, text, conversationId),
   },
+  browser: {
+    navigate: (shopId, cmd) => ipcRenderer.invoke(CHANNELS.browserNavigate, shopId, cmd),
+    state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),
+  },
   layout: {
     setContentBounds: (bounds) => ipcRenderer.send(CHANNELS.layoutBounds, bounds),
   },

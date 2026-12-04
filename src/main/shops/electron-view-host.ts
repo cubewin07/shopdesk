@@ -1,6 +1,7 @@
 import { app, session, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
+import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
 import type { PageHandle } from '../../connectors/types';
 import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
@@ -28,7 +29,10 @@ export class ElectronViewHost implements ViewHost {
   private visible: string | null = null;
   private bounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
 
-  constructor(private readonly window: BaseWindow) {}
+  constructor(
+    private readonly window: BaseWindow,
+    private readonly onNavState: (s: NavState) => void = () => {},
+  ) {}
 
   /** Area of the main window reserved for the shop workspace (sent by the renderer). */
   setContentBounds(bounds: Rectangle): void {
@@ -69,7 +73,53 @@ export class ElectronViewHost implements ViewHost {
     workspace.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
       if (isMainFrame && code !== -3 /* aborted */) void workspace.webContents.loadURL(errorPage(url, desc));
     });
+    const report = () => {
+      const state = this.navState(shop.id);
+      if (state) this.onNavState(state);
+    };
+    for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading', 'page-title-updated'] as const) {
+      workspace.webContents.on(ev as 'did-navigate', report);
+    }
     this.views.set(shop.id, { partition: shop.partition, workspace, worker });
+  }
+
+  navigate(shopId: string, cmd: NavCommand, homeUrl: string): void {
+    const wc = this.views.get(shopId)?.workspace.webContents;
+    if (!wc) throw new Error(`no views for shop ${shopId}`);
+    const history = wc.navigationHistory;
+    switch (cmd.kind) {
+      case 'back':
+        if (history.canGoBack()) history.goBack();
+        return;
+      case 'forward':
+        if (history.canGoForward()) history.goForward();
+        return;
+      case 'reload':
+        wc.reload();
+        return;
+      case 'stop':
+        wc.stop();
+        return;
+      case 'home':
+        wc.loadURL(homeUrl).catch(() => undefined);
+        return;
+      case 'go':
+        wc.loadURL(cmd.url).catch(() => undefined);
+        return;
+    }
+  }
+
+  navState(shopId: string): NavState | null {
+    const wc = this.views.get(shopId)?.workspace.webContents;
+    if (!wc || wc.isDestroyed()) return null;
+    return {
+      shopId,
+      url: wc.getURL(),
+      title: wc.getTitle(),
+      canGoBack: wc.navigationHistory.canGoBack(),
+      canGoForward: wc.navigationHistory.canGoForward(),
+      loading: wc.isLoading(),
+    };
   }
 
   show(shopId: string | null): void {

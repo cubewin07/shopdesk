@@ -1,3 +1,4 @@
+import type { NavState } from './browser';
 import type { SessionState, Shop } from './domain';
 
 export type AppEvent =
@@ -8,6 +9,7 @@ export type AppEvent =
   | { type: 'connector.error'; shopId: string; error: string }
   | { type: 'inbox.updated'; shopId: string; conversationId: string; live: boolean }
   | { type: 'outbox.sent'; shopId: string; conversationId: string; outboxId: string }
+  | { type: 'browser.state'; state: NavState }
   | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string };
 
 type Listener = (e: AppEvent) => void;

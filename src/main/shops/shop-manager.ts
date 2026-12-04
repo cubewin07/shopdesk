@@ -1,4 +1,5 @@
 import type { AuditLog } from '../../core/audit';
+import type { NavCommand, NavState } from '../../core/browser';
 import { NewShopInputSchema, type NewShopInput, type Shop } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import { secretKeys, type SecretStore } from '../../core/secrets';
@@ -80,6 +81,16 @@ export class ShopManager {
   show(shopId: string | null): void {
     this.visible = shopId;
     this.deps.views.show(shopId);
+  }
+
+  navigate(shopId: string, cmd: NavCommand): void {
+    const shop = this.deps.repo.get(shopId);
+    if (!shop) throw new Error(`unknown shop ${shopId}`);
+    this.deps.views.navigate(shopId, cmd, connectorFor(shop.platform).urls.home);
+  }
+
+  navState(shopId: string): NavState | null {
+    return this.deps.views.navState(shopId);
   }
 
   visibleShopId(): string | null {

@@ -1,3 +1,4 @@
+import type { NavCommand, NavState } from '../core/browser';
 import type { NewShopInput, Shop, ShopMode } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, StoredMessage } from '../core/inbox/inbox-store';
@@ -15,6 +16,8 @@ export const CHANNELS = {
   inboxMarkRead: 'inbox:markRead',
   inboxSend: 'inbox:send',
   devSimulateBuyer: 'dev:simulateBuyer',
+  browserNavigate: 'browser:navigate',
+  browserState: 'browser:state',
   events: 'events',
 } as const;
 
@@ -51,6 +54,11 @@ export interface ShopDeskApi {
   };
   /** Fake shops only: lets a tester play the buyer. */
   dev: { simulateBuyerMessage(shopId: string, text: string, conversationId?: string): Promise<void> };
+  /** The visible shop's workspace, driven like a browser tab. */
+  browser: {
+    navigate(shopId: string, cmd: NavCommand): Promise<void>;
+    state(shopId: string): Promise<NavState | null>;
+  };
   layout: { setContentBounds(bounds: ContentBounds): void };
   onEvent(fn: (e: AppEvent) => void): () => void;
 }
