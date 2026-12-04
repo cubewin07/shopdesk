@@ -31,11 +31,11 @@ Read the spec section a task references before changing behaviour. If code and s
 
 ```bash
 pnpm install          # .npmrc uses node-linker=hoisted (needed by Electron Forge)
-pnpm rebuild          # rebuild better-sqlite3 for Electron (after install / Electron upgrade)
+pnpm rebuild:native   # rebuild better-sqlite3 for Electron (after install / Electron upgrade)
 pnpm start            # run the app in dev
 pnpm test             # vitest, run under Electron's Node (ELECTRON_RUN_AS_NODE=1)
 pnpm test <path>      # single file
-pnpm lint && pnpm typecheck
+pnpm lint && pnpm typecheck   # oxlint + tsc
 pnpm e2e              # Playwright Electron smoke tests (uses the fake platform)
 ```
 
