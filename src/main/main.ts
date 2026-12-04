@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, protocol, safeStorage } from 'electron';
 import path from 'node:path';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
@@ -8,6 +8,7 @@ import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerIpc } from './ipc';
+import { FAKE_SELLER_SCHEME } from './browser/fake-site';
 import { createLogger } from './logger';
 import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
@@ -17,6 +18,9 @@ import { chromeUserAgent } from './shops/user-agent';
 
 // Tests and multiple profiles can point ShopDesk at a separate data folder.
 if (process.env.SHOPDESK_USER_DATA) app.setPath('userData', process.env.SHOPDESK_USER_DATA);
+
+// The fake platform's site behaves like a real https origin (links, pop-ups, downloads).
+protocol.registerSchemesAsPrivileged([{ scheme: FAKE_SELLER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 // One ShopDesk per data folder: a second launch focuses the first window and does nothing else
 // (it must not open the database or load shop sessions a second time).

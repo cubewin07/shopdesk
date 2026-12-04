@@ -17,6 +17,22 @@
         <p>Đây là trang giả lập dùng để phát triển và kiểm thử ShopDesk.</p>
         <p>Không có tài khoản thật, không có khách thật.</p>
       </div>
+      <div class="card">
+        <p><a data-testid="link-orders" href="/orders.html">Đơn hàng</a></p>
+        <p><a data-testid="link-order-newtab" href="/orders.html#o1" target="_blank">Xem đơn #2781 (tab mới)</a></p>
+        <p><a data-testid="link-export" href="/export.csv">Xuất danh sách đơn (Excel)</a></p>
+        <p>
+          <button data-testid="btn-popup-label" id="btn-popup-label">In phiếu giao hàng</button>
+          <button data-testid="btn-print" onclick="window.print()">🖨 In trang</button>
+        </p>
+      </div>
     </main>
+    <script>
+      document.getElementById('btn-popup-label').addEventListener('click', () => {
+        const w = window.open('', 'label');
+        w.document.title = 'Phiếu giao hàng';
+        w.document.body.textContent = 'Nhãn #2781';
+      });
+    </script>
   </body>
 </html>

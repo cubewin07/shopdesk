@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { Shop } from '../../core/domain';
 import type { PageHandle } from '../../connectors/types';
+import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
 import type { ViewHost } from './view-host';
 
 const errorPage = (url: string, reason: string) =>
@@ -45,6 +46,12 @@ export class ElectronViewHost implements ViewHost {
     const ses = session.fromPartition(shop.partition);
     ses.setUserAgent(opts.userAgent, 'vi-VN,vi');
     await ses.setProxy(opts.proxyRules ? { proxyRules: opts.proxyRules } : { mode: 'direct' });
+    if (shop.platform === 'fake' && !ses.protocol.isProtocolHandled(FAKE_SELLER_SCHEME)) {
+      ses.protocol.handle(FAKE_SELLER_SCHEME, (req) => {
+        const r = fakeSiteResponse(req.url);
+        return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.contentType, ...r.headers } });
+      });
+    }
 
     const make = () =>
       new WebContentsView({
