@@ -14,7 +14,8 @@
     "rebuild:native": "electron-rebuild -f -w better-sqlite3",
     "lint": "oxlint",
     "format": "oxfmt --write",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "electron-forge package && playwright test"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

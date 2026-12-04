@@ -1,14 +1,30 @@
-import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, powerSaveBlocker, safeStorage } from 'electron';
 import path from 'node:path';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { registerIpc } from './ipc';
+import { createLogger } from './logger';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
 import { ShopManager } from './shops/shop-manager';
 import { chromeUserAgent } from './shops/user-agent';
+
+// Tests and multiple profiles can point ShopDesk at a separate data folder.
+if (process.env.SHOPDESK_USER_DATA) app.setPath('userData', process.env.SHOPDESK_USER_DATA);
+
+// One ShopDesk per data folder: a second launch focuses the first window.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (win) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  }
+});
 
 let manager: ShopManager | null = null;
 let viewHost: ElectronViewHost | null = null;
@@ -45,6 +61,12 @@ app.on('login', (event, webContents, _details, authInfo, callback) => {
 });
 
 app.whenReady().then(async () => {
+  const log = createLogger(app.getPath('userData'));
+  log.info({ version: app.getVersion() }, 'ShopDesk starting');
+  // The host must keep receiving messages: never let macOS suspend the app (spec §6.9).
+  powerSaveBlocker.start('prevent-app-suspension');
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true });
+
   const db = openDb(path.join(app.getPath('userData'), 'shopdesk.sqlite'));
   const bus = new EventBus();
   const window = createWindow();
