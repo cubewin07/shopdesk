@@ -1,7 +1,7 @@
 # ShopDesk: Design
 
 - **Date:** 2026-12-05
-- **Status:** Draft, waiting for approval
+- **Status:** Approved by the user on 2026-12-05
 - **Working name:** ShopDesk (rename freely)
 
 ShopDesk is a desktop app that keeps all of a shop owner's e-commerce shops (Shopee, TikTok Shop, Lazada) logged in inside one window. It collects every customer conversation into one inbox and lets Claude answer customers: routine questions are answered immediately, and anything risky goes to the owner's phone for approval.
@@ -84,7 +84,7 @@ The owner (the builder's dad) runs about 6 shops: **3 on Shopee, 1–2 on TikTok
   - MCP results are kept compact and the on-duty loop is cheap.
   - The app alerts the owner when the duty session goes quiet.
   - The built-in autopilot (§6.11) is scheduled right after Telegram (Phase 6) as the backup and long-term answer.
-- **A test shop will be created** for Phase 0 recon and first real tests. Until it exists, development continues against the `fake` connector, and nothing is tried on the real shops.
+- **A test shop will be created on the operator's personal Shopee account** for Phase 0 recon and first real tests. Until it exists, development continues against the `fake` connector, and nothing is tried on the real shops.
 - **One developer** who is still learning: TypeScript everywhere, a single package, and as few moving parts as possible.
 - **Language:** the app UI and all customer replies are in **Vietnamese**. Code and docs are in English.
 - **Platforms change their web apps without notice.** Connectors must be isolated, detect breakage, and fail loudly with an alert. They must never fail silently or guess.
