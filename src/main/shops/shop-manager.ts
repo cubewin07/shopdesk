@@ -82,7 +82,14 @@ export class ShopManager {
   proxyCredentialsFor(partition: string): { username: string; password: string } | null {
     const shop = this.deps.repo.list().find((s) => s.partition === partition);
     if (!shop?.proxy?.username) return null;
-    const password = this.deps.secrets.get(secretKeys.proxyPassword(shop.id));
+    let password: string | null;
+    try {
+      password = this.deps.secrets.get(secretKeys.proxyPassword(shop.id));
+    } catch (e) {
+      // e.g. Keychain unavailable: decline the challenge rather than crash the login handler
+      this.deps.audit.record({ actor: 'system', action: 'proxy.credentials_unavailable', shopId: shop.id, details: { error: String(e) } });
+      return null;
+    }
     return password === null ? null : { username: shop.proxy.username, password };
   }
 

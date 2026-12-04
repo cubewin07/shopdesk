@@ -128,6 +128,16 @@ describe('ShopManager.proxyCredentialsFor', () => {
   });
 });
 
+describe('ShopManager.proxyCredentialsFor when the keychain fails', () => {
+  test('returns null instead of throwing inside the proxy login handler', async () => {
+    const shop = await manager.add({ platform: 'shopee', displayName: 'P', proxy: { scheme: 'http', host: 'h', port: 1, username: 'u', password: 'pw' } });
+    secrets.get = () => {
+      throw new Error('keychain locked');
+    };
+    expect(manager.proxyCredentialsFor(shop.partition)).toBeNull();
+  });
+});
+
 describe('ShopManager.start', () => {
   test('recreates views for every stored shop and loads their home page', async () => {
     repo.create({ platform: 'fake', displayName: 'A' });
