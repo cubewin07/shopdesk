@@ -124,8 +124,9 @@ export class Outbox {
     this.deps.db.prepare("UPDATE outbox SET status = 'sending', attempts = attempts + 1 WHERE id = ?").run(id);
   }
 
-  markRetry(id: string, error: string): void {
-    this.deps.db.prepare("UPDATE outbox SET status = 'queued', error = ? WHERE id = ?").run(error, id);
+  /** Record a failed attempt that will be retried; the item stays 'sending'. */
+  noteError(id: string, error: string): void {
+    this.deps.db.prepare('UPDATE outbox SET error = ? WHERE id = ?').run(error, id);
   }
 
   markSent(id: string, platformMessageId: string | null): void {
