@@ -1,6 +1,8 @@
 import type { Platform, Shop } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import type { InboxStore } from '../../core/inbox/inbox-store';
+import type { OrdersStore } from '../../core/orders/orders-store';
+import type { ProductsStore } from '../../core/orders/products-store';
 import type { EnqueueInput, EnqueueResult, Outbox } from '../../core/outbox/outbox';
 import { OutboxProcessor } from '../../core/outbox/processor';
 import { loadPolicy } from '../../core/policy/config';
@@ -13,6 +15,8 @@ export interface ConnectorHostDeps {
   repo: ShopsRepo;
   inbox: InboxStore;
   outbox: Outbox;
+  orders: OrdersStore;
+  products: ProductsStore;
   bus: EventBus;
   views: Pick<ViewHost, 'workerPage'>;
   connectorFor?: (p: Platform) => PlatformConnector;
@@ -25,6 +29,9 @@ export interface ConnectorHostDeps {
 
 const BACKFILL_CONVERSATIONS = 50;
 const BACKFILL_MESSAGES = 30;
+const ORDER_BACKFILL_DAYS = 30;
+const ORDER_BACKFILL_LIMIT = 200;
+const PRODUCT_BACKFILL_LIMIT = 500;
 
 /** Runs one connector per shop and routes its events into the inbox; sends only via the outbox. */
 export class ConnectorHost {
@@ -57,12 +64,10 @@ export class ConnectorHost {
     const connector = (this.deps.connectorFor ?? defaultConnectorFor)(shop.platform);
     this.connectors.set(shop.id, connector);
     await connector.attach({ shopId: shop.id, worker: this.deps.views.workerPage(shop.id), emit: (e) => this.onEvent(shop.id, e) });
-    try {
-      await this.backfill(shop.id, connector);
-    } catch (e) {
-      if (e instanceof NotImplementedError) this.log('backfill not available for this platform yet', { shopId: shop.id, platform: shop.platform });
-      else this.fail(shop.id, `backfill failed: ${e instanceof Error ? e.message : String(e)}`);
-    }
+    await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
+    await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector));
+    await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector));
+    this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
     void this.kick(shop.id); // replies queued before a restart
   }
 
@@ -87,6 +92,25 @@ export class ConnectorHost {
 
   private kick(shopId: string): Promise<void> {
     return this.processor.kick(shopId).catch((e) => this.log('outbox drain failed', { shopId, error: String(e) }));
+  }
+
+  /** Each sync part fails on its own: a platform without orders support still gets its chat. */
+  private async safely(shop: Shop, part: string, run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch (e) {
+      if (e instanceof NotImplementedError) this.log(`${part} sync not available for this platform yet`, { shopId: shop.id, platform: shop.platform });
+      else this.fail(shop.id, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  private async syncOrders(shopId: string, connector: PlatformConnector): Promise<void> {
+    const since = new Date(Date.now() - ORDER_BACKFILL_DAYS * 86_400_000);
+    for (const o of await connector.listOrders({ since, limit: ORDER_BACKFILL_LIMIT })) this.deps.orders.upsert(shopId, o);
+  }
+
+  private async syncProducts(shopId: string, connector: PlatformConnector): Promise<void> {
+    for (const p of await connector.listProducts({ limit: PRODUCT_BACKFILL_LIMIT })) this.deps.products.upsert(shopId, p);
   }
 
   private async backfill(shopId: string, connector: PlatformConnector): Promise<void> {
@@ -121,8 +145,11 @@ export class ConnectorHost {
       case 'connector.error':
         this.fail(shopId, e.error);
         return;
-      case 'order.updated':
-        return; // Phase 3
+      case 'order.updated': {
+        if (this.deps.orders.upsert(shopId, e.order) === 'ignored') return;
+        this.deps.bus.emit({ type: 'order.updated', shopId, platformOrderId: e.order.platformOrderId, status: e.order.status });
+        return;
+      }
     }
   }
 

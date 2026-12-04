@@ -3,6 +3,8 @@ import { AuditLog } from '../../core/audit';
 import type { Platform } from '../../core/domain';
 import { EventBus, type AppEvent } from '../../core/events';
 import { InboxStore } from '../../core/inbox/inbox-store';
+import { OrdersStore } from '../../core/orders/orders-store';
+import { ProductsStore } from '../../core/orders/products-store';
 import { Outbox } from '../../core/outbox/outbox';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
@@ -24,17 +26,22 @@ function setup(platform: Platform = 'fake') {
   const outbox = new Outbox({ db, inbox, bus, audit: new AuditLog(db), platformOf: (id) => repo.get(id)?.platform ?? null });
   const fake = new FakeConnector();
   const sendSpy = vi.spyOn(fake, 'sendText');
+  const attachSpy = vi.spyOn(fake, 'attach');
+  const orders = new OrdersStore(db);
+  const products = new ProductsStore(db);
   const host = new ConnectorHost({
     repo,
     inbox,
     outbox,
+    orders,
+    products,
     bus,
     views: { workerPage: () => page },
     connectorFor: (p) => (p === 'fake' ? fake : connectorFor(p)),
     sleep: async () => {},
     random: () => 0,
   });
-  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, host };
+  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, host };
 }
 
 const flush = async () => {
@@ -98,9 +105,32 @@ describe('ConnectorHost', () => {
     expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'shop_removed' });
   });
 
+  test('attaching syncs orders and products, then announces it', async () => {
+    const s = setup();
+    await s.host.attach(s.shop);
+    expect(s.orders.list({}).map((o) => o.platformOrderId).sort()).toEqual(['2779', '2781', '2790', '2795']);
+    expect(s.products.search({ query: '' })).toHaveLength(3);
+    expect(s.events.some((e) => e.type === 'orders.synced' && e.shopId === s.shop.id)).toBe(true);
+  });
+
+  test('a live order update is stored and announced; a stale one is not', async () => {
+    const s = setup();
+    await s.host.attach(s.shop);
+    await s.fake.simulateOrderUpdate('2790', 'completed');
+    expect(s.orders.get(s.shop.id, '2790')!.status).toBe('completed');
+    expect(s.events.filter((e) => e.type === 'order.updated')).toEqual([{ type: 'order.updated', shopId: s.shop.id, platformOrderId: '2790', status: 'completed' }]);
+
+    const emit = s.attachSpy.mock.calls[0]![0].emit;
+    const stale = { ...(await s.fake.getOrder('2790')), status: 'to_ship' as const, updatedAt: '2000-01-01T00:00:00.000Z' };
+    emit({ type: 'order.updated', order: stale });
+    expect(s.orders.get(s.shop.id, '2790')!.status).toBe('completed');
+    expect(s.events.filter((e) => e.type === 'order.updated')).toHaveLength(1);
+  });
+
   test('attaching a stub platform shop does not throw', async () => {
     const s = setup('shopee');
     await expect(s.host.attach(s.shop)).resolves.toBeUndefined();
+    expect(s.orders.list({})).toEqual([]);
     expect(s.host.connectorOf(s.shop.id)?.platform).toBe('shopee');
   });
 });

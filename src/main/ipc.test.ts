@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
 import { InboxStore, type InboxItem } from '../core/inbox/inbox-store';
+import { OrdersStore } from '../core/orders/orders-store';
+import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { MemorySecretStore } from '../core/secrets';
 import { openDb } from '../core/store/db';
@@ -55,7 +57,7 @@ beforeEach(() => {
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
-  const host = new ConnectorHost({ repo, inbox, outbox, bus, views: noopViews, sleep: () => new Promise(() => {}) });
+  const host = new ConnectorHost({ repo, inbox, outbox, orders: new OrdersStore(db), products: new ProductsStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
   const manager = new ShopManager({
     repo,
     bus,
