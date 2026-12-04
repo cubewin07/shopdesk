@@ -1,3 +1,4 @@
+import type { OrderStatus } from '../../connectors/types';
 import type { Platform, ShopMode, ShopStatus } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { GuardReason } from '../../core/policy/guard';
@@ -82,6 +83,28 @@ export const vi = {
     downloadFailed: (name: string) => `Tải xuống thất bại: ${name}`,
     showInFolder: 'Mở thư mục',
     close: 'Đóng',
+  },
+  orderStatus: {
+    unpaid: 'Chờ thanh toán',
+    to_ship: 'Chờ lấy hàng',
+    shipping: 'Đang giao',
+    delivered: 'Đã giao',
+    completed: 'Hoàn thành',
+    cancelled: 'Đã hủy',
+    cancel_requested: 'Yêu cầu hủy',
+    return_refund: 'Trả hàng/Hoàn tiền',
+    other: 'Khác',
+  } satisfies Record<OrderStatus, string>,
+  orders: {
+    columns: { shop: 'Shop', id: 'Mã đơn', buyer: 'Khách', items: 'Sản phẩm', total: 'Tổng', status: 'Trạng thái', date: 'Ngày đặt' },
+    allShops: 'Tất cả shop',
+    allStatuses: 'Tất cả trạng thái',
+    from: 'Từ ngày',
+    to: 'Đến ngày',
+    empty: 'Không có đơn hàng nào',
+    moreItems: (n: number) => `+${n} sản phẩm`,
+    filterShop: 'Lọc theo shop',
+    filterStatus: 'Lọc theo trạng thái',
   },
   settings: {
     shopsTitle: 'Các shop',

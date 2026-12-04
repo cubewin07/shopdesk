@@ -66,6 +66,7 @@ describe('InboxStore.ingestMessage', () => {
     });
     inbox.ingestMessage(shopId, msg());
     expect(inbox.get(id)!.buyerName).toBe('Khách Hà');
+    expect(inbox.get(id)!.buyerId).toBe('b1');
   });
 });
 

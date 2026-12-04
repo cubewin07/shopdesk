@@ -5,6 +5,7 @@ import { BrowserToolbar } from './components/BrowserToolbar';
 import { DownloadToast } from './components/DownloadToast';
 import { EmptyState } from './components/EmptyState';
 import { InboxView } from './components/inbox/InboxView';
+import { OrdersView } from './components/orders/OrdersView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { ShopRail } from './components/ShopRail';
@@ -20,6 +21,7 @@ export function App() {
   const [activeShopId, setActiveShopId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Shop | null>(null);
+  const [openConversation, setOpenConversation] = useState<{ id: string; seq: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
 
@@ -75,8 +77,17 @@ export function App() {
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
-          {tab === 'inbox' && <InboxView shops={shops} />}
-          {tab !== null && tab !== 'settings' && tab !== 'inbox' && <EmptyState text={vi.comingSoon} />}
+          {tab === 'inbox' && <InboxView key={openConversation?.seq ?? 0} shops={shops} openConversationId={openConversation?.id ?? null} />}
+          {tab === 'orders' && (
+            <OrdersView
+              shops={shops}
+              onOpenConversation={(id) => {
+                setOpenConversation((cur) => ({ id, seq: (cur?.seq ?? 0) + 1 }));
+                openTab('inbox');
+              }}
+            />
+          )}
+          {tab !== null && tab !== 'settings' && tab !== 'inbox' && tab !== 'orders' && <EmptyState text={vi.comingSoon} />}
           {tab === null && !activeShopId && <EmptyState text={shops.length ? vi.pickShop : vi.noShops} />}
         </div>
       </div>

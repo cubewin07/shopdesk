@@ -14,6 +14,7 @@ const item: InboxItem = {
   id: 'c1',
   shopId: 's1',
   platformConversationId: 'conv-1',
+  buyerId: 'buyer_1',
   buyerName: 'Khách Hà',
   lastMessageAt: new Date().toISOString(),
   lastMessageFrom: 'buyer',
