@@ -1,0 +1,12 @@
+{
+  "name": "shopee-recon-spike",
+  "private": true,
+  "description": "Throwaway Phase 0 spike: records Shopee Seller Center network traffic. Never imported by the app.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}
