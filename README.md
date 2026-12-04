@@ -2,7 +2,7 @@
 
 All your Shopee, TikTok Shop and Lazada shops in one desktop app, with a unified customer inbox and Claude answering buyers. Routine questions get instant replies; refunds, complaints and anything risky go to the owner's phone for approval.
 
-**Status:** Phase 1 (app skeleton) is done. Real platforms come later (see the roadmap); for now everything runs against a built-in **fake shop** (🧪 Thử nghiệm).
+**Status:** Phases 1–2b are done: shops, the unified inbox with safe replies, and browser essentials. Real platforms come later (see the roadmap); for now everything runs against a built-in **fake shop** (🧪 Thử nghiệm).
 
 ## Run it (macOS)
 
@@ -21,6 +21,17 @@ pnpm start
 4. Manage shops (Claude mode, remove) under **Cài đặt**.
 
 Pick **🧪 Thử nghiệm** to try the app without any real account.
+
+## Use a shop like a browser
+
+Clicking a shop opens its real Seller Center. Everything you can do there in Chrome works here too.
+
+- **Toolbar:** ← → back and forward, ⟳ reload (✕ stops loading), ⌂ the shop's Seller Center home, and an address bar (type an address and press Enter).
+- **Keyboard:** ⌘[ and ⌘] go back and forward, ⌘R reloads the shop page, ⌘P prints the page (for example a shipping label), and ⌘C/⌘V copy and paste.
+- **Pop-ups and "open in new tab" links** open in their own window, logged in as the same shop. The window title starts with the shop name. Removing a shop closes its windows.
+- **Downloads** (order exports, labels) go straight to your **Downloads** folder. A second file with the same name is saved as `name (1).ext`, so nothing is overwritten. A notice above **+ Thêm shop** has a **Mở thư mục** button.
+- PDF labels open in the built-in viewer, where ⌘P prints them.
+- Links to other apps (email, Zalo app links) are blocked on purpose: a website should not be able to launch programs on this Mac.
 
 ## Test
 
