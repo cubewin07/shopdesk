@@ -4,7 +4,11 @@ import { vi } from '../../i18n/vi';
 
 export function Thread({ messages, buyerName }: { messages: StoredMessage[]; buyerName: string }) {
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView?.({ block: 'end' }), [messages.length]);
+  // Block body on purpose: newer Chromium returns a promise from scrollIntoView, which React
+  // would then call as the effect's cleanup.
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'end' });
+  }, [messages.length]);
   return (
     <div data-testid="thread" className="flex-1 space-y-2 overflow-y-auto bg-gray-50 p-4">
       {messages.map((m) => {
