@@ -46,7 +46,7 @@
 - Create: `.npmrc`, `vitest.config.ts`, `eslint.config.js`, `test/smoke.test.ts`
 
 - [ ] **Step 1:** Scaffold into a temporary folder and copy the files in, because the repo isn't empty: `pnpm dlx create-electron-app@latest /tmp/sd-scaffold --template=vite-typescript`. Copy everything except `.git` into the repo root. Merge `.gitignore`.
-- [ ] **Step 2:** Add `.npmrc` containing `node-linker=hoisted`. Run `pnpm install`. Add React, Tailwind, `zod`, `better-sqlite3`, `pino`, `vitest`, `@electron/rebuild`, `@playwright/test`, ESLint and `typescript-eslint`.
+- [ ] **Step 2:** Add `.npmrc` containing `node-linker=hoisted`. pnpm 10 skips dependency install scripts by default, so add `"pnpm": { "onlyBuiltDependencies": ["electron", "better-sqlite3", "esbuild"] }` to `package.json`. Otherwise the Electron binary and the native SQLite module are never built. Run `pnpm install`. Add React, Tailwind, `zod`, `better-sqlite3`, `pino`, `vitest`, `@electron/rebuild`, `@playwright/test`, ESLint and `typescript-eslint`.
 - [ ] **Step 3:** Move the entry files into the `src/main`, `src/preload` and `src/renderer` layout and switch the renderer to React (`main.tsx` renders `<App/>`). Turn on `strict` in `tsconfig.json`.
 - [ ] **Step 4:** Add the scripts:
   - `"test": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run"`
