@@ -14,10 +14,10 @@ import { chromeUserAgent } from './shops/user-agent';
 // Tests and multiple profiles can point ShopDesk at a separate data folder.
 if (process.env.SHOPDESK_USER_DATA) app.setPath('userData', process.env.SHOPDESK_USER_DATA);
 
-// One ShopDesk per data folder: a second launch focuses the first window.
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-}
+// One ShopDesk per data folder: a second launch focuses the first window and does nothing else
+// (it must not open the database or load shop sessions a second time).
+const isPrimaryInstance = app.requestSingleInstanceLock();
+if (!isPrimaryInstance) app.quit();
 app.on('second-instance', () => {
   const win = BrowserWindow.getAllWindows()[0];
   if (win) {
@@ -61,6 +61,7 @@ app.on('login', (event, webContents, _details, authInfo, callback) => {
 });
 
 app.whenReady().then(async () => {
+  if (!isPrimaryInstance) return;
   const log = createLogger(app.getPath('userData'));
   log.info({ version: app.getVersion() }, 'ShopDesk starting');
   // The host must keep receiving messages: never let macOS suspend the app (spec §6.9).
