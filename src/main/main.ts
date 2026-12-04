@@ -2,8 +2,11 @@ import { app, BrowserWindow, ipcMain, powerSaveBlocker, safeStorage } from 'elec
 import path from 'node:path';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
+import { InboxStore } from '../core/inbox/inbox-store';
+import { Outbox } from '../core/outbox/outbox';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
+import { ConnectorHost } from './connectors/connector-host';
 import { registerIpc } from './ipc';
 import { createLogger } from './logger';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
@@ -72,13 +75,20 @@ app.whenReady().then(async () => {
   const bus = new EventBus();
   const window = createWindow();
   viewHost = new ElectronViewHost(window);
+  const repo = new ShopsRepo(db);
+  const audit = new AuditLog(db);
+  const inbox = new InboxStore(db);
+  const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
+  const connectors = new ConnectorHost({ repo, inbox, outbox, bus, views: viewHost, log: (msg, details) => log.info(details ?? {}, msg) });
   manager = new ShopManager({
-    repo: new ShopsRepo(db),
+    repo,
     bus,
-    audit: new AuditLog(db),
+    audit,
     secrets: new SafeStorageSecretStore(db, safeStorage),
     views: viewHost,
     userAgent: chromeUserAgent(app.userAgentFallback, app.getName()),
+    onShopReady: (shop) => connectors.attach(shop),
+    onShopRemoved: (shopId) => connectors.detach(shopId),
   });
   registerIpc(ipcMain, manager, bus, {
     send: (channel, payload) => {
