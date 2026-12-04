@@ -51,7 +51,7 @@ function attach(wc, label) {
           const url = p.request.url;
           if (!isShopee(url) || SENSITIVE_URL.test(url)) return;
           reqs.set(p.requestId, {
-            url, method: p.request.method, type: p.type,
+            url, method: p.request.method, resourceType: p.type,
             reqHeaders: safeHeaders(p.request.headers),
             postData: p.request.postData ? p.request.postData.slice(0, BODY_CAP) : undefined,
           });
@@ -62,13 +62,13 @@ function attach(wc, label) {
           if (!r) return;
           r.status = p.response.status;
           r.mime = p.response.mimeType;
-          r.type = p.type || r.type;
+          r.resourceType = p.type || r.resourceType;
           break;
         }
         case 'Network.loadingFinished': {
           const r = reqs.get(p.requestId);
           reqs.delete(p.requestId);
-          if (!r || !INTERESTING_TYPES.has(r.type)) return;
+          if (!r || !INTERESTING_TYPES.has(r.resourceType)) return;
           if (r.mime && !/json|text\/plain|protobuf|octet/i.test(r.mime)) return;
           let body;
           try {

@@ -8,7 +8,7 @@ const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) 
 const endpoints = new Map();
 const ws = new Map();
 for (const e of lines) {
-  if (e.type === 'http') {
+  if (e.type === 'http' || e.type === 'XHR' || e.type === 'Fetch') {
     const u = new URL(e.url);
     const key = `${e.method} ${u.host}${u.pathname}`;
     const cur = endpoints.get(key) || { n: 0, status: new Set(), signedHeaders: new Set() };
