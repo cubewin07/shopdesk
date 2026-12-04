@@ -71,3 +71,16 @@ test('downloads go to the downloads folder without overwriting, with a notice', 
   await page.screenshot({ path: path.join(root, 'test-results', 'screens', '5-download.png') });
   await app.close();
 });
+
+test('the Trang menu goes back on the shop page (⌘[)', async () => {
+  const { app, page, shopPage } = await launchWithFakeShop();
+  await shopPage.getByTestId('link-orders').click();
+  await expect(shopPage.getByTestId('fake-orders')).toBeVisible();
+  await page.bringToFront();
+  await app.evaluate(({ Menu }) => {
+    const item = Menu.getApplicationMenu()!.items.flatMap((m) => m.submenu?.items ?? []).find((i) => i.accelerator === 'CmdOrCtrl+[');
+    item!.click();
+  });
+  await expect(shopPage.getByTestId('fake-seller-center')).toBeVisible();
+  await app.close();
+});

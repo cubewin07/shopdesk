@@ -164,6 +164,12 @@ export class ElectronViewHost implements ViewHost {
     }
   }
 
+  /** The shop's workspace page (menu actions such as print target it). */
+  workspaceContents(shopId: string): WebContents | null {
+    const wc = this.views.get(shopId)?.workspace.webContents;
+    return wc && !wc.isDestroyed() ? wc : null;
+  }
+
   navState(shopId: string): NavState | null {
     const wc = this.views.get(shopId)?.workspace.webContents;
     if (!wc || wc.isDestroyed()) return null;

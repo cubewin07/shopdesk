@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, Notification, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
@@ -11,6 +11,7 @@ import { registerIpc } from './ipc';
 import { DownloadRegistry } from './browser/downloads';
 import { FAKE_SELLER_SCHEME } from './browser/fake-site';
 import { createLogger } from './logger';
+import { appMenuTemplate } from './menu';
 import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
@@ -124,6 +125,33 @@ app.whenReady().then(async () => {
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
   }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p) });
+  // Menu actions target the focused pop-up window, else the visible shop's page; never the app UI.
+  const target = () => {
+    const focused = BrowserWindow.getFocusedWindow();
+    if (focused && focused !== window) return focused.webContents;
+    const shopId = manager?.visibleShopId();
+    return shopId ? (viewHost?.workspaceContents(shopId) ?? null) : null;
+  };
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      appMenuTemplate(
+        {
+          print: () => target()?.print({}),
+          back: () => {
+            const wc = target();
+            if (wc?.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+          },
+          forward: () => {
+            const wc = target();
+            if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+          },
+          reloadShop: () => target()?.reload(),
+        },
+        { devTools: !app.isPackaged },
+      ),
+    ),
+  );
+
   await manager.start();
 });
 
