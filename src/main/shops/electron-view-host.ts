@@ -1,10 +1,11 @@
-import { app, session, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
+import { app, session, WebContentsView, type BaseWindow, type BrowserWindow, type Rectangle, type Session, type WebContents } from 'electron';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
 import type { PageHandle } from '../../connectors/types';
 import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
+import { popupAction, type PopupSource } from '../browser/popup-policy';
 import type { ViewHost } from './view-host';
 
 const errorPage = (url: string, reason: string) =>
@@ -16,7 +17,10 @@ interface ShopViews {
   partition: string;
   workspace: WebContentsView;
   worker: WebContentsView;
+  popups: Set<BrowserWindow>;
 }
+
+const SAFE_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
 
 /**
  * Two WebContentsViews per shop on the shop's own persistent partition (spec §6.1):
@@ -57,19 +61,15 @@ export class ElectronViewHost implements ViewHost {
       });
     }
 
-    const make = () =>
-      new WebContentsView({
-        webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
-      });
+    // plugins: Chromium's PDF viewer, so shipping labels open instead of downloading.
+    const make = () => new WebContentsView({ webPreferences: { session: ses, ...SAFE_PREFS, plugins: true, backgroundThrottling: false } });
     const workspace = make();
     const worker = make();
-    for (const v of [workspace, worker]) {
-      this.partitionByWebContents.set(v.webContents.id, shop.partition);
-      v.webContents.setWindowOpenHandler(({ url }) => {
-        void v.webContents.loadURL(url);
-        return { action: 'deny' };
-      });
-    }
+    const popups = new Set<BrowserWindow>();
+    this.partitionByWebContents.set(workspace.webContents.id, shop.partition);
+    this.partitionByWebContents.set(worker.webContents.id, shop.partition);
+    this.handlePopups(shop, ses, workspace.webContents, 'workspace', popups);
+    this.handlePopups(shop, ses, worker.webContents, 'worker', popups);
     workspace.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
       if (isMainFrame && code !== -3 /* aborted */) void workspace.webContents.loadURL(errorPage(url, desc));
     });
@@ -80,7 +80,34 @@ export class ElectronViewHost implements ViewHost {
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading', 'page-title-updated'] as const) {
       workspace.webContents.on(ev as 'did-navigate', report);
     }
-    this.views.set(shop.id, { partition: shop.partition, workspace, worker });
+    this.views.set(shop.id, { partition: shop.partition, workspace, worker, popups });
+  }
+
+  /**
+   * Pop-ups and target=_blank open as real windows on the shop's session (same login, same proxy),
+   * with window.opener intact. Recursive: pop-ups of pop-ups get the same treatment.
+   */
+  private handlePopups(shop: Shop, ses: Session, wc: WebContents, from: PopupSource, popups: Set<BrowserWindow>): void {
+    wc.setWindowOpenHandler(({ url }) =>
+      popupAction(url, from) === 'window'
+        ? { action: 'allow', overrideBrowserWindowOptions: { width: 1100, height: 800, autoHideMenuBar: true, webPreferences: { session: ses, ...SAFE_PREFS, plugins: true } } }
+        : { action: 'deny' },
+    );
+    wc.on('did-create-window', (win) => {
+      const id = win.webContents.id;
+      popups.add(win);
+      this.partitionByWebContents.set(id, shop.partition);
+      win.setTitle(shop.displayName);
+      win.webContents.on('page-title-updated', (e, title) => {
+        e.preventDefault();
+        win.setTitle(`${shop.displayName} — ${title}`);
+      });
+      win.on('closed', () => {
+        popups.delete(win);
+        this.partitionByWebContents.delete(id);
+      });
+      this.handlePopups(shop, ses, win.webContents, 'popup', popups);
+    });
   }
 
   navigate(shopId: string, cmd: NavCommand, homeUrl: string): void {
@@ -139,6 +166,7 @@ export class ElectronViewHost implements ViewHost {
     const v = this.views.get(shopId);
     if (!v) return;
     if (this.visible === shopId) this.show(null);
+    for (const win of v.popups) win.destroy();
     for (const view of [v.workspace, v.worker]) {
       this.partitionByWebContents.delete(view.webContents.id);
       view.webContents.close();
