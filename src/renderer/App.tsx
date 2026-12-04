@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Shop } from '../core/domain';
 import { AddShopDialog } from './components/AddShopDialog';
 import { EmptyState } from './components/EmptyState';
+import { InboxView } from './components/inbox/InboxView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { ShopRail } from './components/ShopRail';
@@ -69,7 +70,8 @@ export function App() {
         <TopTabs active={tab} onSelect={openTab} />
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
-          {tab !== null && tab !== 'settings' && <EmptyState text={vi.comingSoon} />}
+          {tab === 'inbox' && <InboxView shops={shops} />}
+          {tab !== null && tab !== 'settings' && tab !== 'inbox' && <EmptyState text={vi.comingSoon} />}
           {tab === null && !activeShopId && <EmptyState text={shops.length ? vi.pickShop : vi.noShops} />}
         </div>
       </div>
