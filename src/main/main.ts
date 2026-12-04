@@ -1,9 +1,10 @@
-import { app, BrowserWindow, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
 import path from 'node:path';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
+import { registerIpc } from './ipc';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
 import { ShopManager } from './shops/shop-manager';
@@ -55,6 +56,12 @@ app.whenReady().then(async () => {
     secrets: new SafeStorageSecretStore(db, safeStorage),
     views: viewHost,
     userAgent: chromeUserAgent(app.userAgentFallback, app.getName()),
+  });
+  registerIpc(ipcMain, manager, bus, {
+    send: (channel, payload) => {
+      if (!window.isDestroyed()) window.webContents.send(channel, payload);
+    },
+    setContentBounds: (b) => viewHost?.setContentBounds(b),
   });
   await manager.start();
 });
