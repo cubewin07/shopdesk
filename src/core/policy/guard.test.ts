@@ -5,7 +5,7 @@ import { normalizeVi } from './normalize';
 
 const now = new Date('2026-12-05T10:00:00Z');
 const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
-const base = { platform: 'shopee' as const, sellerMessagesSinceBuyer: 0, lastBuyerMessageAt: daysAgo(0), now };
+const base: { platform: 'shopee'; sellerMessagesSinceBuyer: number; lastBuyerMessageAt: string | null; now: Date } = { platform: 'shopee', sellerMessagesSinceBuyer: 0, lastBuyerMessageAt: daysAgo(0), now };
 const check = (text: string, extra: Partial<typeof base> = {}) => checkContent({ ...base, ...extra, text });
 const reasonsOf = (text: string, extra: Partial<typeof base> = {}): GuardReason[] => {
   const r = check(text, extra);
