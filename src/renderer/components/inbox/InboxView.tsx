@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
@@ -11,15 +12,18 @@ import { Thread } from './Thread';
 export function InboxView({ shops }: { shops: Shop[] }) {
   const api = window.shopdesk;
   const [view, setView] = useState<View>('all');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<InboxItem | null>(null);
+  const selectedId = picked?.id ?? null;
   const { items } = useInbox(view);
   const { messages } = useConversation(selectedId);
-  const selected = items.find((i) => i.id === selectedId) ?? null;
+  // Fresh data while it is listed; the last known copy once it drops out of the filter
+  // (e.g. replied to under "Chưa trả lời"), so the open thread never vanishes.
+  const selected = items.find((i) => i.id === selectedId) ?? picked;
   const shop = selected ? shops.find((s) => s.id === selected.shopId) : undefined;
 
   return (
     <div data-testid="inbox" className="flex h-full min-h-0">
-      <ConversationList items={items} shops={shops} view={view} onFilter={setView} selectedId={selectedId} onSelect={setSelectedId} />
+      <ConversationList items={items} shops={shops} view={view} onFilter={setView} selectedId={selectedId} onSelect={(id) => setPicked(items.find((i) => i.id === id) ?? null)} />
       {selected ? (
         <>
           <div className="flex min-w-0 flex-1 flex-col">
