@@ -1,5 +1,6 @@
 import globalHandbook from '../../../config/handbooks/global.vi.md?raw';
 import type { Message, Order } from '../../connectors/types';
+import { AnswersStore } from '../answers/answers-store';
 import { AuditLog } from '../audit';
 import { EscalationsStore } from '../escalations/escalations-store';
 import { EventBus, type AppEvent } from '../events';
@@ -31,12 +32,14 @@ export function replyFixture(opts: { now?: () => Date } = {}) {
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
   const sent: EnqueueInput[] = [];
+  const answers = new AnswersStore(db, opts.now);
   const replies = new ReplyService({
     inbox,
     escalations,
     handbooks,
     settings,
     orders,
+    answers,
     audit,
     bus,
     shopOf: (id) => repo.get(id),
@@ -89,5 +92,5 @@ export function replyFixture(opts: { now?: () => Date } = {}) {
       outbox.markSent(item.id, m.platformMessageId);
     }
   };
-  return { deliverAll, db, repo, shop, bus, events, audit, inbox, outbox, escalations, handbooks, settings, orders, products, replies, sent, message, buyer, order };
+  return { answers, deliverAll, db, repo, shop, bus, events, audit, inbox, outbox, escalations, handbooks, settings, orders, products, replies, sent, message, buyer, order };
 }

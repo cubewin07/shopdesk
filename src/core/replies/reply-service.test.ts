@@ -318,3 +318,62 @@ describe('delayed holding message', () => {
     expect(f.audit.recent(5).some((e) => e.action === 'escalation.holding')).toBe(true);
   });
 });
+
+describe('answers', () => {
+  test("a direct reply records an 'auto' answer with the buyer's question", () => {
+    const f = replyFixture();
+    const b = f.buyer('size M còn không ạ');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ còn ạ', basedOnMessageId: b.messageId });
+    expect(f.answers.list({ limit: 10 })).toEqual([expect.objectContaining({ kind: 'auto', question: ['size M còn không ạ'], text: 'Dạ còn ạ', escalationId: null, outboxIds: [expect.any(String)] })]);
+  });
+
+  test("a reply after an instruction records 'instructed'", () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const r = f.replies.sendReply({ conversationId: b.conversationId, text: 'nháp', basedOnMessageId: b.messageId });
+    const id = r.status === 'escalated' ? r.escalationId : '';
+    f.replies.act(id, 'instruct', 'đồng ý hoàn tiền');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ shop hoàn tiền cho mình ạ', basedOnMessageId: b.messageId });
+    expect(f.answers.list({ limit: 10 })).toEqual([expect.objectContaining({ kind: 'instructed', escalationId: id, question: ['em muốn hoàn tiền'] })]);
+  });
+
+  test("act send records 'approved' with the escalation's buyer texts, and edit records 'edited'", () => {
+    const f = replyFixture();
+    f.repo.update(f.shop.id, { mode: 'draft_only' });
+    const a = f.buyer('áo còn không', 'c1');
+    const ra = f.replies.sendReply({ conversationId: a.conversationId, text: 'Dạ còn ạ', basedOnMessageId: a.messageId });
+    const b = f.buyer('ship mấy ngày', 'c2');
+    const rb = f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ 3 ngày ạ', basedOnMessageId: b.messageId });
+    f.replies.act(ra.status === 'escalated' ? ra.escalationId : '', 'send');
+    f.replies.act(rb.status === 'escalated' ? rb.escalationId : '', 'edit', 'Dạ 2–4 ngày ạ');
+    expect(f.answers.list({ limit: 10 })).toEqual([
+      expect.objectContaining({ kind: 'edited', question: ['ship mấy ngày'], text: 'Dạ 2–4 ngày ạ' }),
+      expect.objectContaining({ kind: 'approved', question: ['áo còn không'], text: 'Dạ còn ạ' }),
+    ]);
+  });
+
+  test('holding messages and ignored escalations record nothing', () => {
+    let t = Date.now();
+    const f = replyFixture({ now: () => new Date(t) });
+    f.repo.update(f.shop.id, { mode: 'draft_only' });
+    const a = f.buyer('a', 'c1');
+    f.replies.sendReply({ conversationId: a.conversationId, text: 'x', basedOnMessageId: a.messageId });
+    t += 11 * 60_000;
+    expect(f.replies.sendDueHolding()).toBe(1);
+    const b = f.buyer('b', 'c2');
+    const rb = f.replies.sendReply({ conversationId: b.conversationId, text: 'y', basedOnMessageId: b.messageId });
+    f.replies.act(rb.status === 'escalated' ? rb.escalationId : '', 'ignore');
+    expect(f.answers.list({ limit: 10 })).toEqual([]);
+  });
+
+  test('a blocked or stale reply records nothing', () => {
+    const f = replyFixture();
+    const b = f.buyer('size M còn không ạ');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ gọi 0912345678 ạ', basedOnMessageId: b.messageId });
+    const c = f.buyer('áo L còn không', 'c2');
+    f.buyer('à thôi', 'c2');
+    f.replies.sendReply({ conversationId: c.conversationId, text: 'Dạ còn ạ', basedOnMessageId: c.messageId });
+    expect(f.answers.list({ limit: 10 })).toEqual([]);
+  });
+});
+

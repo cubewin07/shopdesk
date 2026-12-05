@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
+import { AnswersStore } from '../core/answers/answers-store';
 import { AuditLog } from '../core/audit';
 import { EscalationsStore } from '../core/escalations/escalations-store';
 import { HandbookStore } from '../core/handbooks/handbook-store';
@@ -130,7 +131,8 @@ app.whenReady().then(async () => {
   const handbooks = new HandbookStore(db);
   handbooks.ensureDefaults(globalHandbook);
   const settings = new Settings(db, bus);
-  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
+  const answers = new AnswersStore(db);
+  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
   const feed = new EventFeed(bus, { inbox, escalations });
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({

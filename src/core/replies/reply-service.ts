@@ -1,3 +1,4 @@
+import type { AnswersStore } from '../answers/answers-store';
 import type { AuditLog } from '../audit';
 import type { Shop } from '../domain';
 import type { EscalationsStore } from '../escalations/escalations-store';
@@ -19,6 +20,8 @@ export interface ReplyServiceDeps {
   handbooks: HandbookStore;
   settings: Settings;
   orders: OrdersStore;
+  /** The answer history: every Claude answer queued for a buyer. */
+  answers: AnswersStore;
   audit: AuditLog;
   bus: EventBus;
   shopOf: (shopId: string) => Shop | null;
@@ -92,6 +95,7 @@ export class ReplyService {
       if (gate.escalate) return this.escalateFromReply(req, gate.reasons, gate.categories[0] ?? gate.reasons[0]!);
     }
 
+    const question = instruction ? escalations.buyerTexts(instruction.id) : inbox.buyerMessagesSinceShopReply(req.conversationId).map((m) => m.text ?? '');
     const res = this.deps.send({
       conversationId: req.conversationId,
       text: req.text,
@@ -102,6 +106,7 @@ export class ReplyService {
     switch (res.status) {
       case 'queued':
         if (instruction) escalations.markInstructionUsed(instruction.id);
+        this.deps.answers.record({ conversationId: req.conversationId, kind: instruction ? 'instructed' : 'auto', question, text: req.text, escalationId: instruction?.id ?? null, outboxIds: res.outboxIds });
         return { status: 'sent', outboxIds: res.outboxIds };
       case 'blocked': {
         const opened = this.open({ conversationId: req.conversationId, category: 'guard_blocked', reason: res.reasons.join(','), draftReply: req.text }, true);
@@ -142,6 +147,7 @@ export class ReplyService {
       if (!body?.trim()) return { status: 'invalid', error: 'no_draft' };
       const res = this.deps.send({ conversationId: esc.conversationId, text: body, origin: by === 'owner' ? 'owner_telegram' : 'human_app', basedOnMessageId: inbox.stats(esc.conversationId).latestMessageId });
       if (res.status !== 'queued') return res;
+      this.deps.answers.record({ conversationId: esc.conversationId, kind: action === 'send' ? 'approved' : 'edited', question: escalations.buyerTexts(esc.id), text: body, escalationId: esc.id, outboxIds: res.outboxIds });
       this.resolve(esc.id, action === 'send' ? 'sent_draft' : 'sent_edited', by, action === 'edit' ? ownerText : undefined);
       return { status: 'done' };
     }
