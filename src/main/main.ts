@@ -5,6 +5,8 @@ import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
 import { InboxStore } from '../core/inbox/inbox-store';
+import { OrdersStore } from '../core/orders/orders-store';
+import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
@@ -97,10 +99,14 @@ app.whenReady().then(async () => {
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   outbox.failInterrupted();
+  const orders = new OrdersStore(db);
+  const products = new ProductsStore(db);
   const connectors = new ConnectorHost({
     repo,
     inbox,
     outbox,
+    orders,
+    products,
     bus,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
@@ -129,7 +135,7 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p) });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
   // Menu actions target the focused pop-up window, else the visible shop's page; never the app UI.
   const target = () => {
     const focused = BrowserWindow.getFocusedWindow();

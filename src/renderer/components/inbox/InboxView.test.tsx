@@ -14,6 +14,7 @@ const item: InboxItem = {
   id: 'c1',
   shopId: 's1',
   platformConversationId: 'conv-1',
+  buyerId: 'buyer_1',
   buyerName: 'Khách Hà',
   lastMessageAt: new Date().toISOString(),
   lastMessageFrom: 'buyer',
@@ -37,7 +38,9 @@ beforeEach(() => {
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1' })),
     },
-    dev: { simulateBuyerMessage: vi.fn(async () => {}) },
+    dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
+    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
+    products: { search: vi.fn(async () => []) },
     onEvent: (fn: (e: AppEvent) => void) => {
       listeners.push(fn);
       return () => {};

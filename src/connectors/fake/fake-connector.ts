@@ -1,4 +1,4 @@
-import type { Conversation, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, Message, Order, OrderStatus, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
 import { FAKE_SELLER_ORIGIN } from './fake-origin';
 
 /**
@@ -18,7 +18,12 @@ export class FakeConnector implements PlatformConnector {
     { platformProductId: 'p2', name: 'QUẦN JEAN ỐNG SUÔNG', variants: [{ name: '29', price: 289000, stock: 5 }] },
     { platformProductId: 'p3', name: 'NÓN LƯỠI TRAI', variants: [{ name: 'Đen', price: 79000, stock: 30 }] },
   ];
-  private readonly orders: Order[] = [];
+  private readonly orders: Order[] = [
+    fakeOrder('2781', 'buyer_1', 'shipping', 2, [{ name: 'ÁO THUN BASIC', variant: 'M', quantity: 1, price: 129000 }], 'SPX0001'),
+    fakeOrder('2779', 'buyer_1', 'completed', 9, [{ name: 'NÓN LƯỠI TRAI', variant: 'Đen', quantity: 2, price: 79000 }]),
+    fakeOrder('2790', 'buyer_2', 'return_refund', 4, [{ name: 'QUẦN JEAN ỐNG SUÔNG', variant: '29', quantity: 1, price: 289000 }]),
+    fakeOrder('2795', 'buyer_9', 'unpaid', 0.1, [{ name: 'ÁO THUN BASIC', variant: 'M', quantity: 1, price: 129000 }]),
+  ];
 
   constructor() {
     this.seedConversation('buyer_1', 'Khách Hà', 'Shop ơi áo thun còn size M không ạ?');
@@ -62,21 +67,34 @@ export class FakeConnector implements PlatformConnector {
     return { ok: true, platformMessageId: msg.platformMessageId };
   }
 
-  async listOrders(opts: { status?: Order['status']; limit?: number }): Promise<Order[]> {
-    const list = this.orders.filter((o) => !opts.status || o.status === opts.status);
+  async listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number }): Promise<Order[]> {
+    const list = this.orders
+      .filter((o) => (!opts.status || o.status === opts.status) && (!opts.since || new Date(o.updatedAt) >= opts.since))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((o) => ({ ...o, items: o.items.map((i) => ({ ...i })) }));
     return opts.limit ? list.slice(0, opts.limit) : list;
   }
 
   async getOrder(platformOrderId: string): Promise<Order> {
     const o = this.orders.find((x) => x.platformOrderId === platformOrderId);
     if (!o) throw new Error(`order ${platformOrderId} not found`);
-    return o;
+    return { ...o, items: o.items.map((i) => ({ ...i })) };
   }
 
   async listProducts(opts: { query?: string; limit?: number }): Promise<Product[]> {
     const q = opts.query?.toLowerCase();
     const list = this.products.filter((p) => !q || p.name.toLowerCase().includes(q));
     return opts.limit ? list.slice(0, opts.limit) : list;
+  }
+
+  /** Test/demo helper: an order changes status on the platform. */
+  async simulateOrderUpdate(platformOrderId: string, status: OrderStatus): Promise<void> {
+    const o = this.orders.find((x) => x.platformOrderId === platformOrderId);
+    if (!o) throw new Error(`order ${platformOrderId} not found`);
+    o.status = status;
+    o.platformStatus = status;
+    o.updatedAt = new Date().toISOString();
+    this.ctx?.emit({ type: 'order.updated', order: await this.getOrder(platformOrderId) });
   }
 
   /** Test/demo helper: a buyer writes to the shop (new conversation unless one is given). */
@@ -117,4 +135,20 @@ export class FakeConnector implements PlatformConnector {
     if (sender === 'buyer') conv.unreadCount += 1;
     return msg;
   }
+}
+
+function fakeOrder(id: string, buyerId: string, status: OrderStatus, daysAgo: number, items: Order['items'], trackingNo?: string): Order {
+  const at = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+  return {
+    platformOrderId: id,
+    buyerId,
+    status,
+    platformStatus: status,
+    total: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
+    currency: 'VND',
+    items,
+    trackingNo,
+    createdAt: at,
+    updatedAt: at,
+  };
 }

@@ -55,7 +55,9 @@ beforeEach(() => {
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1' })),
     },
-    dev: { simulateBuyerMessage: vi.fn(async () => {}) },
+    dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
+    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
+    products: { search: vi.fn(async () => []) },
     browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {

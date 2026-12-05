@@ -1,3 +1,4 @@
+import type { OrderStatus } from '../../connectors/types';
 import type { Platform, ShopMode, ShopStatus } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { GuardReason } from '../../core/policy/guard';
@@ -62,7 +63,18 @@ export const vi = {
       reply_window: 'Đã quá thời hạn trả lời tin này',
     } satisfies Record<GuardReason, string>,
     sender: { buyer: 'Khách', seller_human: '👤 Shop', seller_ai: '🤖 Claude', platform_bot: '🤖 Sàn', system: 'Hệ thống' },
-    buyerPanel: { shop: 'Shop', ordersLater: 'Đơn hàng của khách sẽ hiện ở đây (sắp có)' },
+    buyerPanel: {
+      shop: 'Shop',
+      orders: 'Đơn hàng của khách',
+      noOrders: 'Khách chưa có đơn hàng',
+      tracking: 'Mã vận đơn',
+      products: 'Tra cứu sản phẩm',
+      searchPlaceholder: 'Tìm sản phẩm (giá, tồn kho)…',
+      noProducts: 'Không tìm thấy sản phẩm',
+      inStock: (n: number) => `còn ${n}`,
+      outOfStock: 'hết hàng',
+      simulateOrder: '🧪 Giả lập đơn đổi trạng thái',
+    },
     simulate: '🧪 Giả lập khách nhắn',
     simulateText: 'Shop ơi cho mình hỏi còn hàng không ạ?',
     justNow: 'vừa xong',
@@ -82,6 +94,29 @@ export const vi = {
     downloadFailed: (name: string) => `Tải xuống thất bại: ${name}`,
     showInFolder: 'Mở thư mục',
     close: 'Đóng',
+  },
+  orderStatus: {
+    unpaid: 'Chờ thanh toán',
+    to_ship: 'Chờ lấy hàng',
+    shipping: 'Đang giao',
+    delivered: 'Đã giao',
+    completed: 'Hoàn thành',
+    cancelled: 'Đã hủy',
+    cancel_requested: 'Yêu cầu hủy',
+    return_refund: 'Trả hàng/Hoàn tiền',
+    other: 'Khác',
+  } satisfies Record<OrderStatus, string>,
+  orders: {
+    columns: { shop: 'Shop', id: 'Mã đơn', buyer: 'Khách', items: 'Sản phẩm', total: 'Tổng', status: 'Trạng thái', date: 'Ngày đặt' },
+    allShops: 'Tất cả shop',
+    allStatuses: 'Tất cả trạng thái',
+    from: 'Từ ngày',
+    to: 'Đến ngày',
+    empty: 'Không có đơn hàng nào',
+    moreItems: (n: number) => `+${n} sản phẩm`,
+    truncated: (n: number) => `Đang hiện ${n} đơn mới nhất. Dùng bộ lọc để xem đơn cũ hơn.`,
+    filterShop: 'Lọc theo shop',
+    filterStatus: 'Lọc theo trạng thái',
   },
   settings: {
     shopsTitle: 'Các shop',

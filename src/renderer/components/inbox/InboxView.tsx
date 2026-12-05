@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
@@ -9,12 +9,18 @@ import { Composer } from './Composer';
 import { ConversationList } from './ConversationList';
 import { Thread } from './Thread';
 
-export function InboxView({ shops }: { shops: Shop[] }) {
+export function InboxView({ shops, openConversationId }: { shops: Shop[]; openConversationId?: string | null }) {
   const api = window.shopdesk;
   const [view, setView] = useState<View>('all');
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
   const { items } = useInbox(view);
+  // Opened from elsewhere (e.g. an order's buyer): select it once it is listed.
+  useEffect(() => {
+    if (!openConversationId) return;
+    const item = items.find((i) => i.id === openConversationId);
+    if (item) setPicked((cur) => (cur?.id === openConversationId ? cur : item));
+  }, [openConversationId, items]);
   const { messages } = useConversation(selectedId);
   // Fresh data while it is listed; the last known copy once it drops out of the filter
   // (e.g. replied to under "Chưa trả lời"), so the open thread never vanishes.

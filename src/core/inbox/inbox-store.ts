@@ -13,6 +13,7 @@ export interface InboxItem {
   id: string;
   shopId: string;
   platformConversationId: string;
+  buyerId: string | null;
   buyerName: string;
   lastMessageAt: string | null;
   lastMessageFrom: Sender | null;
@@ -63,6 +64,7 @@ const toItem = (r: ItemRow): InboxItem => ({
   id: r.id,
   shopId: r.shop_id,
   platformConversationId: r.platform_conversation_id,
+  buyerId: r.buyer_id,
   buyerName: r.buyer_name ?? r.buyer_id ?? r.platform_conversation_id,
   lastMessageAt: r.last_message_at,
   lastMessageFrom: r.last_message_from,

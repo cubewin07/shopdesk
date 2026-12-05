@@ -1,3 +1,4 @@
+import type { OrderStatus } from '../connectors/types';
 import type { NavState } from './browser';
 import type { SessionState, Shop } from './domain';
 
@@ -10,6 +11,8 @@ export type AppEvent =
   | { type: 'inbox.updated'; shopId: string; conversationId: string; live: boolean }
   | { type: 'outbox.sent'; shopId: string; conversationId: string; outboxId: string }
   | { type: 'browser.state'; state: NavState }
+  | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }
+  | { type: 'orders.synced'; shopId: string }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string };
 
