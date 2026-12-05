@@ -42,6 +42,17 @@ export class ProductsStore {
       .run(shopId, p.platformProductId, p.name, normalizeVi(p.name), JSON.stringify(p.variants), this.now().toISOString());
   }
 
+  /** A shop's complete product listing: upsert each one and drop those the shop no longer sells. */
+  replaceAll(shopId: string, list: readonly Product[]): void {
+    this.db.transaction(() => {
+      for (const p of list) this.upsert(shopId, p);
+      const keep = new Set(list.map((p) => p.platformProductId));
+      const ids = this.db.prepare('SELECT platform_product_id AS id FROM products WHERE shop_id = ?').all(shopId) as { id: string }[];
+      const del = this.db.prepare('DELETE FROM products WHERE shop_id = ? AND platform_product_id = ?');
+      for (const { id } of ids) if (!keep.has(id)) del.run(shopId, id);
+    })();
+  }
+
   /** Accent- and case-insensitive substring search over product names. */
   search(q: { shopId?: string; query: string; limit?: number }): StoredProduct[] {
     const args: unknown[] = [`%${escapeLike(normalizeVi(q.query))}%`];

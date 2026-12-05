@@ -1,6 +1,8 @@
 import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
+import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
 import { EscalationsStore } from '../core/escalations/escalations-store';
 import { HandbookStore } from '../core/handbooks/handbook-store';
@@ -70,9 +72,12 @@ const createWindow = () => {
   });
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+    lockToAppUrl(mainWindow.webContents, MAIN_WINDOW_VITE_DEV_SERVER_URL);
     mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   } else {
-    mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+    const file = path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`);
+    lockToAppUrl(mainWindow.webContents, pathToFileURL(file).href);
+    mainWindow.loadFile(file);
   }
   return mainWindow;
 };

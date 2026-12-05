@@ -42,3 +42,10 @@ test('upserting replaces variants', () => {
   store.upsert(a, { platformProductId: 'p1', name: 'ÁO THUN BASIC', variants: [{ name: 'M', price: 119000, stock: 3 }] });
   expect(store.get(a, 'p1')).toMatchObject({ shopId: a, variants: [{ name: 'M', price: 119000, stock: 3 }], updatedAt: '2026-12-05T10:00:00.000Z' });
 });
+
+test('replaceAll stores the full listing and drops products the shop no longer has', () => {
+  store.replaceAll(a, [{ platformProductId: 'p1', name: 'ÁO THUN BASIC', variants: [{ name: 'M', price: 129000, stock: 0 }] }]);
+  expect(store.search({ shopId: a, query: '' }).map((p) => [p.platformProductId, p.variants[0]!.stock])).toEqual([['p1', 0]]);
+  expect(store.get(a, 'p2')).toBeNull();
+  expect(names({ shopId: b, query: '' })).toEqual(['Đầm hoa nhí']);
+});
