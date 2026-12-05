@@ -9,6 +9,7 @@ import type { OrderStatus } from '../connectors/types';
 import type { AuditEntry } from '../core/audit';
 import type { Escalation } from '../core/escalations/escalations-store';
 import type { Handbook, HandbookProposal, HandbookScope } from '../core/handbooks/handbook-store';
+import type { HoldingDelay } from '../core/replies/holding-delay';
 import type { ActResult, OperatorAction } from '../core/replies/reply-service';
 import type { AutopilotModel } from '../autopilot/model';
 import type { DutyHolder } from '../core/duty';
@@ -41,6 +42,8 @@ export const CHANNELS = {
   handbooksDecide: 'handbooks:decide',
   auditRecent: 'audit:recent',
   claudePaused: 'claude:paused',
+  repliesHoldingDelay: 'replies:holdingDelay',
+  repliesSetHoldingDelay: 'replies:setHoldingDelay',
   claudeSetPaused: 'claude:setPaused',
   mcpInfo: 'mcp:info',
   mcpRotateToken: 'mcp:rotateToken',
@@ -159,6 +162,11 @@ export interface ShopDeskApi {
   claude: {
     paused(): Promise<boolean>;
     setPaused(paused: boolean): Promise<void>;
+  };
+  /** How long an escalation waits for the owner before the buyer gets the holding message. */
+  replies: {
+    holdingDelay(): Promise<HoldingDelay>;
+    setHoldingDelay(value: HoldingDelay): Promise<void>;
   };
   mcp: {
     info(): Promise<McpInfo>;

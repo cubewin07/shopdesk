@@ -3,7 +3,7 @@ import type { AuditLog } from '../core/audit';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import { HandbookScopeSchema, type HandbookScope, type HandbookStore } from '../core/handbooks/handbook-store';
 import type { InboxStore } from '../core/inbox/inbox-store';
-import type { ReplyService } from '../core/replies/reply-service';
+import { HOLDING_DELAY_KEY, HOLDING_DELAYS, holdingDelay, type ReplyService } from '../core/replies/reply-service';
 import type { Settings } from '../core/settings';
 import type { ShopsRepo } from '../core/store/shops-repo';
 import { CHANNELS, type EscalationView, type McpInfo } from '../shared/ipc';
@@ -54,6 +54,13 @@ export function registerClaudeIpc(ipc: IpcMainLike, d: ClaudeIpcDeps): void {
     const value = z.boolean().parse(paused);
     d.settings.setPaused(value);
     d.audit.record({ actor: 'operator', action: value ? 'claude.paused' : 'claude.resumed' });
+  });
+
+  ipc.handle(CHANNELS.repliesHoldingDelay, () => holdingDelay(d.settings));
+  ipc.handle(CHANNELS.repliesSetHoldingDelay, (_e, value) => {
+    const v = z.enum(HOLDING_DELAYS).parse(value);
+    d.settings.set(HOLDING_DELAY_KEY, v);
+    d.audit.record({ actor: 'operator', action: 'settings.holding_delay', details: { value: v } });
   });
 
   ipc.handle(CHANNELS.mcpInfo, () => d.mcp.info());

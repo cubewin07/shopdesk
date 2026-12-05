@@ -110,3 +110,19 @@ describe('claude ipc', () => {
     expect(rotations).toBe(1);
   });
 });
+
+describe('holding delay', () => {
+  test('defaults to 10 and saves a valid value', async () => {
+    expect(await ipc.invoke(CHANNELS.repliesHoldingDelay)).toBe('10');
+    await ipc.invoke(CHANNELS.repliesSetHoldingDelay, 'off');
+    expect(await ipc.invoke(CHANNELS.repliesHoldingDelay)).toBe('off');
+    expect(f.settings.get('holding.delayMinutes')).toBe('off');
+    expect(f.audit.recent(5).some((e) => e.action === 'settings.holding_delay')).toBe(true);
+  });
+
+  test("rejects '7'", async () => {
+    await expect(ipc.invoke(CHANNELS.repliesSetHoldingDelay, '7')).rejects.toThrow();
+    expect(await ipc.invoke(CHANNELS.repliesHoldingDelay)).toBe('10');
+  });
+});
+

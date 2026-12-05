@@ -142,6 +142,8 @@ app.whenReady().then(async () => {
   // Escalations nobody answered expire after 12 h; nothing is sent (spec §6.4).
   replies.expireStale(ESCALATION_MAX_AGE_MS);
   setInterval(() => replies.expireStale(ESCALATION_MAX_AGE_MS), 60_000);
+  replies.sendDueHolding();
+  setInterval(() => replies.sendDueHolding(), 30_000);
   startNotifications(bus, {
     inbox,
     repo,

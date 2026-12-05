@@ -52,6 +52,7 @@ export function renderCard(d: CardData): { text: string; keyboard: InlineKeyboar
     `🏷 ${escapeHtml(categoryLabel(e.category))} — ${escapeHtml(reasonLabels(e.reason))}`,
   ];
   if (e.holdingSent) head.push(tg.card.holdingSent);
+  else if (e.status === 'pending' && e.holdingDueAt) head.push(tg.card.holdingDue(new Date(e.holdingDueAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })));
   const orders = d.orders.map((o) => `📦 #${escapeHtml(o.platformOrderId)} · ${orderStatus[o.status]} · ${money(o.total)} · ${escapeHtml(cut(o.items, 120))}`);
   let buyer = d.buyerTexts.slice(-MAX_BUYER_LINES).map((t) => `• ${escapeHtml(cut(t.replace(/\s+/g, ' '), MAX_LINE))}`);
   if (buyer.length === 0) buyer = [`• ${tg.card.noBuyerText}`];

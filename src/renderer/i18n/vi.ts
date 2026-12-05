@@ -107,6 +107,12 @@ export const vi = {
     filterShop: 'Lọc theo shop',
     filterStatus: 'Lọc theo trạng thái',
   },
+  approvalSettings: {
+    title: 'Duyệt tin',
+    holdingDelay: 'Gửi tin giữ khách nếu chưa duyệt sau',
+    options: { '5': '5 phút', '10': '10 phút', '15': '15 phút', '30': '30 phút', off: 'Không gửi' },
+    help: 'Duyệt kịp thì khách chỉ nhận 1 tin trả lời. Quá thời gian này, khách nhận tin giữ khách trong Sổ tay trước.',
+  },
   approvals: {
     empty: 'Không có gì cần duyệt',
     buyerSaid: 'Khách nhắn',
