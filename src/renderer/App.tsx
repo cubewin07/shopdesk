@@ -7,6 +7,7 @@ import { BrowserToolbar } from './components/BrowserToolbar';
 import { DownloadToast } from './components/DownloadToast';
 import { EmptyState } from './components/EmptyState';
 import { HandbooksView } from './components/handbooks/HandbooksView';
+import { HistoryView } from './components/history/HistoryView';
 import { InboxView } from './components/inbox/InboxView';
 import { OrdersView } from './components/orders/OrdersView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
@@ -68,6 +69,10 @@ export function App() {
     setActiveShopId(null);
     void api.shops.show(null);
   };
+  const openConversationInInbox = (id: string) => {
+    setOpenConversation((cur) => ({ id, seq: (cur?.seq ?? 0) + 1 }));
+    openTab('inbox');
+  };
   // Native views draw above HTML: hide the shop while a dialog is open.
   const dialogOpen = adding || removing !== null;
   useEffect(() => {
@@ -83,16 +88,9 @@ export function App() {
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
           {tab === 'inbox' && <InboxView key={openConversation?.seq ?? 0} shops={shops} openConversationId={openConversation?.id ?? null} />}
-          {tab === 'orders' && (
-            <OrdersView
-              shops={shops}
-              onOpenConversation={(id) => {
-                setOpenConversation((cur) => ({ id, seq: (cur?.seq ?? 0) + 1 }));
-                openTab('inbox');
-              }}
-            />
-          )}
+          {tab === 'orders' && <OrdersView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} />}
+          {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}
           {tab === 'activity' && <ActivityView shops={shops} />}
           {tab === null && !activeShopId && <EmptyState text={shops.length ? vi.pickShop : vi.noShops} />}

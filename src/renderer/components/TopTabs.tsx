@@ -2,7 +2,7 @@ import { vi } from '../i18n/vi';
 import { PauseToggle } from './PauseToggle';
 
 export type TabId = keyof typeof vi.tabs;
-export const TAB_IDS: TabId[] = ['inbox', 'orders', 'approvals', 'handbooks', 'activity', 'settings'];
+export const TAB_IDS: TabId[] = ['inbox', 'orders', 'approvals', 'history', 'handbooks', 'activity', 'settings'];
 
 export function TopTabs({ active, onSelect, badges = {} }: { active: TabId | null; onSelect: (t: TabId) => void; badges?: Partial<Record<TabId, number>> }) {
   return (

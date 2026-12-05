@@ -34,6 +34,7 @@ beforeEach(() => {
     audit: f.audit,
     inbox: f.inbox,
     shops: f.repo,
+    answers: f.answers,
     mcp: {
       info: () => info,
       rotateToken: async () => {
@@ -123,6 +124,37 @@ describe('holding delay', () => {
   test("rejects '7'", async () => {
     await expect(ipc.invoke(CHANNELS.repliesSetHoldingDelay, '7')).rejects.toThrow();
     expect(await ipc.invoke(CHANNELS.repliesHoldingDelay)).toBe('10');
+  });
+});
+
+describe('answers', () => {
+  const answered = () => {
+    const b = f.buyer('size M còn không ạ');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ còn ạ', basedOnMessageId: b.messageId });
+    return f.answers.list({ limit: 1 })[0]!;
+  };
+
+  test('list maps the period to sinceIso and adds names', async () => {
+    const a = answered();
+    expect(await ipc.invoke(CHANNELS.answersList, { period: 'today' })).toEqual([expect.objectContaining({ id: a.id, shopName: 'Shop Hà', buyerName: 'Khách Hà', kind: 'auto' })]);
+    f.db.prepare('UPDATE answers SET created_at = ? WHERE id = ?').run(new Date(Date.now() - 10 * 86_400_000).toISOString(), a.id);
+    expect(await ipc.invoke(CHANNELS.answersList, { period: '7d' })).toEqual([]);
+    expect(await ipc.invoke(CHANNELS.answersList, { period: 'all', kind: 'auto', shopId: f.shop.id })).toHaveLength(1);
+    expect(await ipc.invoke(CHANNELS.answersList, { period: 'all', kind: 'edited' })).toEqual([]);
+    await expect(ipc.invoke(CHANNELS.answersList, { period: 'year' })).rejects.toThrow();
+  });
+
+  test('correct makes a handbook proposal and sends nothing', async () => {
+    const a = answered();
+    const before = f.sent.length;
+    await ipc.invoke(CHANNELS.answersCorrect, a.id, 'Dạ size M hết rồi ạ');
+    expect(f.sent.length).toBe(before);
+    expect(f.handbooks.proposals()).toEqual([
+      expect.objectContaining({ scope: `shop:${f.shop.id}`, text: 'Khách hỏi: size M còn không ạ\nTrả lời đúng: Dạ size M hết rồi ạ', reason: 'Bố sửa câu trả lời trong Lịch sử trả lời' }),
+    ]);
+    expect(f.audit.recent(5).some((e) => e.action === 'answer.corrected')).toBe(true);
+    await expect(ipc.invoke(CHANNELS.answersCorrect, a.id, '  ')).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.answersCorrect, 'nope', 'x')).rejects.toThrow();
   });
 });
 
