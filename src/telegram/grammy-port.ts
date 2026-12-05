@@ -1,4 +1,4 @@
-import { Bot, GrammyError } from 'grammy';
+import { Bot, GrammyError, HttpError } from 'grammy';
 import type { InlineKeyboard } from './cards';
 import type { ChatType, Incoming, TelegramPort } from './port';
 
@@ -23,6 +23,7 @@ export async function startGrammyBot(opts: { token: string; apiRoot?: string; on
   try {
     bot.botInfo = await bot.api.getMe();
   } catch (err) {
+    opts.log(`telegram getMe failed: ${redact(err)}${err instanceof HttpError ? ` (${redact(err.error)})` : ''}`);
     throw new Error(err instanceof GrammyError && (err.error_code === 401 || err.error_code === 404) ? 'invalid_token' : 'telegram_unreachable');
   }
 
