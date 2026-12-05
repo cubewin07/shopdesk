@@ -56,6 +56,14 @@ const api: ShopDeskApi = {
     removeChat: (chatId) => ipcRenderer.invoke(CHANNELS.telegramRemoveChat, chatId),
     sendTest: () => ipcRenderer.invoke(CHANNELS.telegramSendTest),
   },
+  autopilot: {
+    status: () => ipcRenderer.invoke(CHANNELS.autopilotStatus),
+    setKey: (key) => ipcRenderer.invoke(CHANNELS.autopilotSetKey, key),
+    clearKey: () => ipcRenderer.invoke(CHANNELS.autopilotClearKey),
+    setEnabled: (on) => ipcRenderer.invoke(CHANNELS.autopilotSetEnabled, on),
+    setModel: (model) => ipcRenderer.invoke(CHANNELS.autopilotSetModel, model),
+    setDuty: (shopId, holder) => ipcRenderer.invoke(CHANNELS.autopilotSetDuty, shopId, holder),
+  },
   browser: {
     navigate: (shopId, cmd) => ipcRenderer.invoke(CHANNELS.browserNavigate, shopId, cmd),
     state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),
