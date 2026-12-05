@@ -4,14 +4,14 @@
   "ignorePatterns": ["spikes/**", ".vite/**", "out/**"],
   "overrides": [
     {
-      "files": ["src/core/**", "src/mcp/**"],
+      "files": ["src/core/**", "src/mcp/**", "src/telegram/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
-            "paths": [{ "name": "electron", "message": "src/core and src/mcp must stay Electron-free (see AGENTS.md)." }],
+            "paths": [{ "name": "electron", "message": "src/core, src/mcp and src/telegram must stay Electron-free (see AGENTS.md)." }],
             "patterns": [
-              { "group": ["**/main/**", "**/renderer/**", "**/preload/**", "**/connectors/*/**"], "message": "src/core and src/mcp must not depend on main/renderer/connector implementations." }
+              { "group": ["**/main/**", "**/renderer/**", "**/preload/**", "**/connectors/*/**"], "message": "src/core, src/mcp and src/telegram must not depend on main/renderer/connector implementations." }
             ]
           }
         ]

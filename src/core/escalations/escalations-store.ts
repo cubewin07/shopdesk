@@ -150,6 +150,18 @@ export class EscalationsStore {
     this.db.prepare('UPDATE escalations SET instruction_used_at = ? WHERE id = ?').run(this.now().toISOString(), id);
   }
 
+  /** Pending escalations of live shops older than `ms` that have not been reminded about yet (spec §6.4 reminders). */
+  dueForReminder(ms: number): Escalation[] {
+    const cutoff = new Date(this.now().getTime() - ms).toISOString();
+    return (
+      this.db.prepare(`${SELECT} ${LIVE_SHOP} WHERE e.status = 'pending' AND e.reminded_at IS NULL AND e.created_at <= ? ORDER BY e.created_at, e.rowid`).all(cutoff) as Row[]
+    ).map(toEscalation);
+  }
+
+  markReminded(id: string): void {
+    this.db.prepare('UPDATE escalations SET reminded_at = ? WHERE id = ?').run(this.now().toISOString(), id);
+  }
+
   /** Expire pending escalations older than `ms`. Nothing is sent (spec §6.4: never auto-send on timeout). */
   expireOlderThan(ms: number): Escalation[] {
     const cutoff = new Date(this.now().getTime() - ms).toISOString();
