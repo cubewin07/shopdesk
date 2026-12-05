@@ -1,5 +1,7 @@
 import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, safeStorage } from 'electron';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
 import { InboxStore } from '../core/inbox/inbox-store';
@@ -47,9 +49,12 @@ const createWindow = () => {
   });
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+    lockToAppUrl(mainWindow.webContents, MAIN_WINDOW_VITE_DEV_SERVER_URL);
     mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   } else {
-    mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+    const file = path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`);
+    lockToAppUrl(mainWindow.webContents, pathToFileURL(file).href);
+    mainWindow.loadFile(file);
   }
   return mainWindow;
 };
