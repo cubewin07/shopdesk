@@ -50,6 +50,7 @@ export const tg = {
     rememberReason: 'Chủ shop trả lời qua Telegram',
     errors: { no_draft: 'Không có tin soạn sẵn để gửi', text_required: 'Vui lòng gõ nội dung' } as Record<string, string>,
   },
+  reminder: (buyer: string, shop: string, minutes: number) => `⏰ Nhắc: ${buyer} (${shop}) chờ duyệt ${minutes} phút`,
   outcome: {
     sent_draft: '✅ Đã gửi tin Claude soạn',
     sent_edited: '✏️ Đã gửi tin chủ shop sửa',

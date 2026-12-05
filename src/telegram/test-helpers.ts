@@ -6,17 +6,17 @@ import type { Incoming, TelegramPort } from './port';
 import { TelegramStore } from './telegram-store';
 
 export class RecordingPort implements TelegramPort {
-  sent: { chatId: string; text: string; keyboard: InlineKeyboard | null; forceReply: boolean; messageId: number }[] = [];
+  sent: { chatId: string; text: string; keyboard: InlineKeyboard | null; forceReply: boolean; replyTo: number | null; messageId: number }[] = [];
   edits: { chatId: string; messageId: number; text: string; keyboard: InlineKeyboard | null }[] = [];
   answers: { id: string; text: string | undefined }[] = [];
   /** When true, send and edit reject like an unreachable Telegram. */
   failing = false;
   private nextId = 100;
 
-  async send(chatId: string, text: string, keyboard?: InlineKeyboard | null, opts?: { forceReply?: boolean }): Promise<number> {
+  async send(chatId: string, text: string, keyboard?: InlineKeyboard | null, opts?: { forceReply?: boolean; replyTo?: number }): Promise<number> {
     if (this.failing) throw new Error('network down');
     const messageId = ++this.nextId;
-    this.sent.push({ chatId, text, keyboard: keyboard ?? null, forceReply: opts?.forceReply ?? false, messageId });
+    this.sent.push({ chatId, text, keyboard: keyboard ?? null, forceReply: opts?.forceReply ?? false, replyTo: opts?.replyTo ?? null, messageId });
     return messageId;
   }
 
@@ -36,9 +36,9 @@ export class RecordingPort implements TelegramPort {
 
 /** replyFixture() plus a Telegram owner bot talking to a RecordingPort. */
 export function telegramFixture() {
-  const f = replyFixture();
-  const clock = { now: new Date('2026-12-05T10:00:00Z') };
+  const clock = { now: new Date() };
   const now = () => clock.now;
+  const f = replyFixture({ now });
   const port = new RecordingPort();
   const store = new TelegramStore(f.db, now);
   const pairing = new PairingCodes(now);
