@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { DutyHolder } from '../../core/duty';
 import type { AutopilotStatus } from '../../shared/ipc';
 import { vi } from '../i18n/vi';
+import { PlatformBadge } from './PlatformBadge';
 
 const t = vi.autopilot;
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
@@ -117,7 +118,10 @@ export function AutopilotSettings() {
           {status.shops.map((s) => (
             <tr key={s.id} className="border-b border-line-soft">
               <td className="py-1">
-                {vi.platformBadge[s.platform]} {s.name}
+                <span className="flex items-center gap-2">
+                  <PlatformBadge platform={s.platform} size="sm" />
+                  {s.name}
+                </span>
               </td>
               <td className="py-1 text-right">
                 <label className="sr-only" htmlFor={`ap-duty-${s.id}`}>

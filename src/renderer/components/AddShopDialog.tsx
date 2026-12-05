@@ -71,9 +71,9 @@ export function AddShopDialog({ add, onAdded, onClose }: Props) {
             {PLATFORMS.map((p) => (
               <label
                 key={p}
-                className={`flex min-h-[74px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl bg-white text-[13.5px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-jade ${platform === p ? 'border-2 border-ink' : 'border border-control hover:border-muted'}`}
+                className={`relative flex min-h-[74px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl bg-white text-[13.5px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-jade ${platform === p ? 'border-2 border-ink' : 'border border-control hover:border-muted'}`}
               >
-                <input type="radio" name="platform" value={p} checked={platform === p} onChange={() => setPlatform(p)} className="sr-only" />
+                <input type="radio" name="platform" value={p} checked={platform === p} onChange={() => setPlatform(p)} className="absolute inset-0 z-10 m-0 cursor-pointer appearance-none rounded-xl opacity-0" />
                 <PlatformBadge platform={p} />
                 {vi.platform[p]}
               </label>
