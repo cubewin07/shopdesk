@@ -1,6 +1,7 @@
 import type { Shop, ShopMode } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { McpSettings } from './McpSettings';
+import { TelegramSettings } from './TelegramSettings';
 
 interface Props {
   shops: Shop[];
@@ -45,6 +46,7 @@ export function SettingsView({ shops, onSetMode, onRemove }: Props) {
           </tbody>
         </table>
       )}
+      <TelegramSettings />
       <McpSettings />
     </div>
   );
