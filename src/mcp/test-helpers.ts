@@ -1,5 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { DutyRoster } from '../core/duty';
 import { EventFeed } from '../core/replies/event-feed';
 import { replyFixture } from '../core/replies/test-helpers';
 import type { McpDeps } from './deps';
@@ -19,6 +20,7 @@ export function mcpFixture() {
     settings: f.settings,
     replies: f.replies,
     feed,
+    duty: new DutyRoster(f.settings, f.bus),
   };
   const connectClient = async (): Promise<Client> => {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();

@@ -1,3 +1,4 @@
+import type { DutyRoster } from '../core/duty';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import type { HandbookStore } from '../core/handbooks/handbook-store';
 import type { InboxStore } from '../core/inbox/inbox-store';
@@ -18,6 +19,7 @@ export interface McpDeps {
   settings: Settings;
   replies: ReplyService;
   feed: EventFeed;
+  duty: DutyRoster;
 }
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };

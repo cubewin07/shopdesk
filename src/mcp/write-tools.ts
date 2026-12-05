@@ -5,7 +5,14 @@ import { ok, type McpDeps } from './deps';
 
 const Id = z.string().min(1).max(200);
 
+const AUTOPILOT = { status: 'invalid', error: 'autopilot_on_duty' } as const;
+
 export function registerWriteTools(server: McpServer, d: McpDeps): void {
+  /** The duty lock (spec §6.11): a shop held by the autopilot is never answered from the MCP session. */
+  const onAutopilot = (conversationId: string) => {
+    const owner = d.inbox.shopOf(conversationId);
+    return owner !== null && d.duty.holder(owner.shopId) === 'autopilot';
+  };
   server.registerTool(
     'send_reply',
     {
@@ -23,7 +30,7 @@ export function registerWriteTools(server: McpServer, d: McpDeps): void {
       },
     },
     ({ conversation_id, text, based_on_message_id, split_lines, confidence }) =>
-      ok(d.replies.sendReply({ conversationId: conversation_id, text, basedOnMessageId: based_on_message_id, splitLines: split_lines, confidence })),
+      onAutopilot(conversation_id) ? ok(AUTOPILOT) : ok(d.replies.sendReply({ conversationId: conversation_id, text, basedOnMessageId: based_on_message_id, splitLines: split_lines, confidence })),
   );
 
   server.registerTool(
@@ -40,13 +47,13 @@ export function registerWriteTools(server: McpServer, d: McpDeps): void {
       },
     },
     ({ conversation_id, category, reason, draft_reply, send_holding_message }) =>
-      ok(d.replies.escalate({ conversationId: conversation_id, category, reason, draftReply: draft_reply, sendHoldingMessage: send_holding_message })),
+      onAutopilot(conversation_id) ? ok(AUTOPILOT) : ok(d.replies.escalate({ conversationId: conversation_id, category, reason, draftReply: draft_reply, sendHoldingMessage: send_holding_message })),
   );
 
   server.registerTool(
     'mark_handled',
     { description: 'No reply needed (for example the buyer only said "ok cảm ơn"). The conversation comes back if the buyer writes again.', inputSchema: { conversation_id: Id, note: z.string().max(500).optional() } },
-    ({ conversation_id, note }) => ok(d.replies.markHandled(conversation_id, note)),
+    ({ conversation_id, note }) => ok(onAutopilot(conversation_id) ? AUTOPILOT : d.replies.markHandled(conversation_id, note)),
   );
 
   server.registerTool(

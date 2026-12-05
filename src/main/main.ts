@@ -4,6 +4,7 @@ import globalHandbook from '../../config/handbooks/global.vi.md?raw';
 import { AuditLog } from '../core/audit';
 import { EscalationsStore } from '../core/escalations/escalations-store';
 import { HandbookStore } from '../core/handbooks/handbook-store';
+import { DutyRoster } from '../core/duty';
 import { EventFeed } from '../core/replies/event-feed';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
@@ -129,9 +130,10 @@ app.whenReady().then(async () => {
   const settings = new Settings(db, bus);
   const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req) });
   const feed = new EventFeed(bus, { inbox, escalations });
+  const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,
-    deps: { shops: repo, inbox, orders, products, handbooks, escalations, settings, replies, feed },
+    deps: { shops: repo, inbox, orders, products, handbooks, escalations, settings, replies, feed, duty: roster },
     port: resolveMcpPort(process.env.SHOPDESK_MCP_PORT, settings.get('mcp.port')),
     log: (msg) => log.info(msg),
   });

@@ -131,4 +131,58 @@ describe('MCP tools', () => {
     expect((await call('wait_for_events', { timeout_s: 3600 })).isError).toBe(true);
     expect((await call('send_reply', { conversation_id: 'x', text: 'a'.repeat(5001), based_on_message_id: null })).isError).toBe(true);
   });
+  describe('autopilot shops (duty lock)', () => {
+    const second = () => {
+      const s2 = f.repo.update(f.repo.create({ platform: 'fake', displayName: 'Shop Tự Động' }).id, { mode: 'auto' });
+      f.inbox.ingestConversation(s2.id, { platformConversationId: 'c9', buyerId: 'b9', buyerName: 'Khách 9', lastMessageAt: new Date().toISOString(), lastMessageFrom: 'buyer', unreadCount: 0 });
+      const conversationId = f.inbox.ingestMessage(s2.id, f.message({ platformConversationId: 'c9', text: 'còn hàng không' })).conversationId;
+      f.deps.duty.set(s2.id, 'autopilot');
+      return { s2, conversationId };
+    };
+
+    test('list_conversations hides autopilot shops', async () => {
+      f = mcpFixture();
+      f.buyer('size M còn không ạ');
+      second();
+      const items = (await call('list_conversations', { filter: 'needs_reply' })).data as { shopId: string }[];
+      expect(items.map((i) => i.shopId)).toEqual([f.shop.id]);
+    });
+
+    test('get_overview marks duty per shop', async () => {
+      f = mcpFixture();
+      const { s2 } = second();
+      const { data } = (await call('get_overview')) as { data: { shops: { id: string; duty: string }[] } };
+      expect(data.shops.map((s) => [s.id, s.duty])).toEqual(expect.arrayContaining([[f.shop.id, 'mcp'], [s2.id, 'autopilot']]));
+    });
+
+    test('wait_for_events drops events of autopilot shops', async () => {
+      f = mcpFixture();
+      const { s2, conversationId } = second();
+      const mine = f.buyer('size M còn không ạ').conversationId;
+      const start = (await call('wait_for_events', { timeout_s: 1 })).data as { cursor: string };
+      const client = await f.connectClient();
+      const pending = client.callTool({ name: 'wait_for_events', arguments: { cursor: start.cursor, timeout_s: 5 } });
+      setTimeout(() => {
+        f.bus.emit({ type: 'inbox.updated', shopId: s2.id, conversationId, live: true });
+        f.bus.emit({ type: 'session.changed', shopId: s2.id, state: 'logged_out' });
+        f.bus.emit({ type: 'inbox.updated', shopId: f.shop.id, conversationId: mine, live: true });
+      }, 20);
+      const events = (resultOf(await pending).data as { events: { kind: string; shopId?: string }[] }).events;
+      expect(events.map((e) => [e.kind, e.shopId])).toEqual([
+        ['session_alert', s2.id],
+        ['buyer_message', f.shop.id],
+      ]);
+    });
+
+    test('write tools refuse autopilot shops', async () => {
+      f = mcpFixture();
+      const { conversationId } = second();
+      const refused = { status: 'invalid', error: 'autopilot_on_duty' };
+      expect((await call('send_reply', { conversation_id: conversationId, text: 'Dạ còn ạ', based_on_message_id: null })).data).toEqual(refused);
+      expect((await call('escalate', { conversation_id: conversationId, category: 'returns', reason: 'r', draft_reply: null })).data).toEqual(refused);
+      expect((await call('mark_handled', { conversation_id: conversationId })).data).toEqual(refused);
+      expect(f.sent).toHaveLength(0);
+      expect(f.escalations.pending()).toHaveLength(0);
+    });
+  });
 });
