@@ -309,6 +309,15 @@ describe('delayed holding message', () => {
     expect(f.escalations.get(escalationId)?.holdingDueAt).toBe(due);
   });
 
+  test('a dropped holding still announces the change, so the countdown and the phone card update', () => {
+    const { f, escalationId, advance } = setup();
+    f.inbox.ingestMessage(f.shop.id, f.message({ sender: 'seller_human', text: 'Dạ shop xem ạ' }));
+    advance(10 * MIN);
+    f.events.length = 0;
+    f.replies.sendDueHolding();
+    expect(f.events).toContainEqual(expect.objectContaining({ type: 'escalation.changed', escalationId, status: 'pending' }));
+  });
+
   test('a blocked or stale holding clears the due time and is not retried', () => {
     const { f, escalationId, advance } = setup();
     f.handbooks.save(`shop:${f.shop.id}`, '## Tin nhắn giữ khách\n\nDạ gọi 0912345678 nhé ạ');

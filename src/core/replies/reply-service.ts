@@ -177,7 +177,8 @@ export class ReplyService {
         queued++;
       } else escalations.clearHoldingDue(esc.id);
       audit.record({ actor: 'system', action: 'escalation.holding', shopId: esc.shopId, conversationId: esc.conversationId, details: { escalationId: esc.id, result } });
-      if (result === 'queued') bus.emit({ type: 'escalation.changed', escalationId: esc.id, conversationId: esc.conversationId, status: 'pending' });
+      // Sent or dropped, the countdown is over: the app and the phone cards must stop showing it.
+      bus.emit({ type: 'escalation.changed', escalationId: esc.id, conversationId: esc.conversationId, status: 'pending' });
     }
     return queued;
   }
