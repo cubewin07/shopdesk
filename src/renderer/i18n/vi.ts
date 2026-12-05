@@ -320,7 +320,11 @@ export const vi = {
   },
   settings: {
     shopsTitle: 'Các shop',
+    shopsIntro: 'Mỗi shop có phiên đăng nhập và proxy riêng. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.',
     mode: 'Chế độ Claude',
+    modesHelp: 'Tự động: Claude trả lời câu hỏi thường ngày. Chỉ soạn nháp: Claude chỉ soạn, bạn duyệt rồi mới gửi. Tắt: Claude không trả lời khách của shop này.',
+    navLabel: 'Mục cài đặt',
+    nav: { shops: 'Shop', approvals: 'Duyệt tin', autopilot: 'Claude tự động', telegram: 'Telegram', mcp: 'Kết nối Claude' },
   },
   platform: platformName,
   platformBadge,

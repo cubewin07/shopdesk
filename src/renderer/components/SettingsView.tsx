@@ -3,6 +3,7 @@ import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
+import { PlatformBadge } from './PlatformBadge';
 import { TelegramSettings } from './TelegramSettings';
 
 interface Props {
@@ -11,47 +12,91 @@ interface Props {
   onRemove: (shop: Shop) => void;
 }
 
-export function SettingsView({ shops, onSetMode, onRemove }: Props) {
+const SECTIONS = [
+  { id: 'settings-shops', label: vi.settings.nav.shops },
+  { id: 'settings-approvals', label: vi.settings.nav.approvals },
+  { id: 'settings-autopilot', label: vi.settings.nav.autopilot },
+  { id: 'settings-telegram', label: vi.settings.nav.telegram },
+  { id: 'settings-mcp', label: vi.settings.nav.mcp },
+];
+
+function ShopsSection({ shops, onSetMode, onRemove }: Props) {
+  const t = vi.settings;
   return (
-    <div className="p-6">
-      <ApprovalSettings />
-      <h2 className="mb-3 text-base font-semibold">{vi.settings.shopsTitle}</h2>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-3xl font-bold tracking-tight">{t.shopsTitle}</h2>
+        <p className="text-muted">{t.shopsIntro}</p>
+      </div>
       {shops.length === 0 ? (
-        <p className="text-sm text-gray-500">{vi.noShops}</p>
+        <p className="card p-6 text-muted">{vi.noShops}</p>
       ) : (
-        <table className="w-full max-w-3xl text-sm">
-          <tbody>
-            {shops.map((s) => (
-              <tr key={s.id} className="border-b border-gray-100">
-                <td className="py-2">
-                  {vi.platformBadge[s.platform]} {s.displayName}
-                </td>
-                <td className="py-2 text-gray-500">{vi.platform[s.platform]}</td>
-                <td className="py-2">
-                  <label className="sr-only" htmlFor={`mode-${s.id}`}>
-                    {vi.settings.mode}
-                  </label>
-                  <select id={`mode-${s.id}`} className="rounded border border-gray-300 px-2 py-1" value={s.mode} onChange={(e) => onSetMode(s.id, e.target.value as ShopMode)}>
-                    {(['auto', 'draft_only', 'off'] as const).map((m) => (
-                      <option key={m} value={m}>
-                        {vi.mode[m]}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="py-2 text-right">
-                  <button data-testid={`remove-${s.displayName}`} className="text-red-600 hover:underline" onClick={() => onRemove(s)}>
-                    {vi.removeShop.button}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="card overflow-hidden">
+          {shops.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line-soft px-[18px] py-3.5 last:border-b-0">
+              <div className="flex min-w-[220px] flex-1 items-center gap-3">
+                <PlatformBadge platform={s.platform} size="lg" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-[15.5px] font-bold">{s.displayName}</span>
+                  <span className="text-[13px] text-muted">{vi.platform[s.platform]}</span>
+                </span>
+              </div>
+              <span className={`w-36 text-[13.5px] font-semibold ${s.status === 'active' ? 'text-jade-deep' : s.status === 'paused' ? 'text-muted' : 'text-turmeric'}`}>{vi.status[s.status]}</span>
+              <span className="flex items-center gap-2">
+                <label className="text-[13px] text-muted" htmlFor={`mode-${s.id}`}>
+                  {t.mode}
+                </label>
+                <select id={`mode-${s.id}`} className="field font-semibold" value={s.mode} onChange={(e) => onSetMode(s.id, e.target.value as ShopMode)}>
+                  {(['auto', 'draft_only', 'off'] as const).map((m) => (
+                    <option key={m} value={m}>
+                      {vi.mode[m]}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <button data-testid={`remove-${s.displayName}`} className="btn-quiet-danger" onClick={() => onRemove(s)}>
+                {vi.removeShop.button}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
-      <AutopilotSettings />
-      <TelegramSettings />
-      <McpSettings />
+      <p className="text-[13.5px] text-muted">{t.modesHelp}</p>
+    </section>
+  );
+}
+
+export function SettingsView(props: Props) {
+  return (
+    <div className="flex min-h-full flex-wrap">
+      <nav aria-label={vi.settings.navLabel} className="sticky top-0 flex w-[220px] shrink-0 flex-col gap-0.5 self-start py-6 pr-3 pl-5">
+        {SECTIONS.map((s) => (
+          <button
+            key={s.id}
+            onClick={() => document.getElementById(s.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
+            className="flex min-h-[42px] items-center rounded-[9px] px-3 text-left text-[14.5px] font-semibold text-quiet hover:bg-sheet hover:text-ink"
+          >
+            {s.label}
+          </button>
+        ))}
+      </nav>
+      <div className="flex max-w-[1040px] min-w-0 flex-[999_1_560px] flex-col gap-6 border-l border-line px-8 pt-7 pb-10">
+        <div id="settings-shops" className="scroll-mt-6">
+          <ShopsSection {...props} />
+        </div>
+        <div id="settings-approvals" className="scroll-mt-6">
+          <ApprovalSettings />
+        </div>
+        <div id="settings-autopilot" className="scroll-mt-6">
+          <AutopilotSettings />
+        </div>
+        <div id="settings-telegram" className="scroll-mt-6">
+          <TelegramSettings />
+        </div>
+        <div id="settings-mcp" className="scroll-mt-6">
+          <McpSettings />
+        </div>
+      </div>
     </div>
   );
 }
