@@ -17,6 +17,11 @@ export const vi = {
   },
   noShops: 'Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.',
   pickShop: 'Chọn một shop bên trái để mở Kênh Người Bán.',
+  rail: {
+    label: 'Danh sách shop',
+    summary: (shops: number, platforms: number) => `${shops} shop · ${platforms} sàn`,
+    unread: (n: number) => `${n} tin chưa đọc`,
+  },
   addShop: {
     open: '+ Thêm shop',
     title: 'Thêm shop',

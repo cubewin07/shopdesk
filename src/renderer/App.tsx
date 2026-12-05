@@ -16,6 +16,7 @@ import { ShopRail } from './components/ShopRail';
 import { TopTabs, type TabId } from './components/TopTabs';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
+import { useInbox } from './state/useInbox';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
 
@@ -30,6 +31,9 @@ export function App() {
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
   const escalations = useEscalations();
+  const unreadItems = useInbox('unread').items;
+  const unread: Record<string, number> = {};
+  for (const it of unreadItems) unread[it.shopId] = (unread[it.shopId] ?? 0) + it.unreadCount;
 
   // The shop's Seller Center is a native view laid over this area; keep main informed of its bounds.
   useEffect(() => {
@@ -81,7 +85,7 @@ export function App() {
 
   return (
     <div className="flex h-screen text-gray-900">
-      <ShopRail shops={shops} activeShopId={activeShopId} onSelect={openShop} onAdd={() => setAdding(true)} />
+      <ShopRail shops={shops} unread={unread} activeShopId={activeShopId} onSelect={openShop} onAdd={() => setAdding(true)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} />
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} />}
