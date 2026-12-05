@@ -59,18 +59,18 @@ export function TelegramSettings() {
 
   const running = status.state === 'running';
   return (
-    <section className="mt-8 max-w-3xl">
-      <h2 className="mb-2 text-base font-semibold">{t.title}</h2>
-      <p className="mb-2 text-sm text-gray-600">{t.intro}</p>
-      <p data-testid="tg-status" className={`mb-3 text-sm ${running ? 'text-green-700' : status.state === 'error' ? 'text-red-700' : 'text-gray-600'}`}>
+    <section className="card p-6">
+      <h2 className="section-title mb-2">{t.title}</h2>
+      <p className="mb-2 text-sm text-muted">{t.intro}</p>
+      <p data-testid="tg-status" className={`mb-3 text-sm ${running ? 'text-jade-deep' : status.state === 'error' ? 'text-lacquer' : 'text-muted'}`}>
         {statusText(status)}
       </p>
-      <ol className="mb-3 text-sm text-gray-600">
+      <ol className="mb-3 text-sm text-muted">
         {t.steps.map((s) => (
           <li key={s}>{s}</li>
         ))}
       </ol>
-      <div className="mb-3 flex gap-2 text-sm">
+      <div className="mb-3 flex flex-wrap gap-2">
         <label className="sr-only" htmlFor="tg-token">
           {t.tokenLabel}
         </label>
@@ -82,20 +82,20 @@ export function TelegramSettings() {
           value={token}
           onChange={(e) => setToken(e.target.value)}
           placeholder={t.tokenPlaceholder}
-          className="w-96 rounded border border-gray-300 px-2 py-1"
+          className="field w-96 max-w-full"
         />
-        <button data-testid="tg-save" disabled={!token.trim() || saving} onClick={() => void save()} className="rounded bg-orange-600 px-3 py-1 font-semibold text-white disabled:opacity-50">
+        <button data-testid="tg-save" disabled={!token.trim() || saving} onClick={() => void save()} className="btn-primary">
           {saving ? t.saving : t.save}
         </button>
       </div>
-      {notice && <p className="mb-2 text-sm text-gray-700">{notice}</p>}
+      {notice && <p className="mb-2 text-sm text-ink">{notice}</p>}
       {running && (
         <div className="mb-3 text-sm">
-          <button data-testid="tg-pair" onClick={() => void pair()} className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-50">
+          <button data-testid="tg-pair" onClick={() => void pair()} className="btn-secondary">
             {t.pair}
           </button>
           {code && (
-            <p data-testid="tg-code" className="mt-2 rounded bg-gray-100 px-3 py-2">
+            <p data-testid="tg-code" className="mt-2 rounded-xl bg-line-soft px-4 py-3">
               <span className="mr-2 font-mono text-lg font-bold tracking-widest">{code}</span>
               {t.pairHelp(status.botUsername ?? '', code)}
             </p>
@@ -104,25 +104,25 @@ export function TelegramSettings() {
       )}
       <h3 className="mb-1 text-sm font-semibold">{t.chats}</h3>
       {status.chats.length === 0 ? (
-        <p className="mb-3 text-sm text-gray-500">{t.noChats}</p>
+        <p className="mb-3 text-sm text-muted">{t.noChats}</p>
       ) : (
         <ul className="mb-3 text-sm">
           {status.chats.map((c) => (
             <li key={c.chatId} data-testid={`tg-chat-${c.chatId}`} className="flex items-center gap-3 py-1">
-              <span>📱 {c.name}</span>
-              <button data-testid={`tg-remove-${c.chatId}`} onClick={() => void remove(c.chatId, c.name)} className="text-red-600 hover:underline">
+              <span className="font-semibold">{c.name}</span>
+              <button data-testid={`tg-remove-${c.chatId}`} onClick={() => void remove(c.chatId, c.name)} className="text-lacquer hover:underline">
                 {t.remove}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <div className="flex gap-2 text-sm">
-        <button data-testid="tg-test" disabled={!running || status.chats.length === 0} onClick={() => void test()} className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-50 disabled:opacity-50">
+      <div className="flex flex-wrap gap-2">
+        <button data-testid="tg-test" disabled={!running || status.chats.length === 0} onClick={() => void test()} className="btn-secondary">
           {t.sendTest}
         </button>
         {status.configured && (
-          <button data-testid="tg-clear" onClick={() => void clear()} className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50">
+          <button data-testid="tg-clear" onClick={() => void clear()} className="btn-secondary text-lacquer">
             {t.clear}
           </button>
         )}

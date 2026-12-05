@@ -52,19 +52,19 @@ export function AutopilotSettings() {
   const usable = status.keyState === 'ok' || status.keyState === 'unverified';
   const { today } = status;
   return (
-    <section className="mt-8 max-w-3xl">
-      <h2 className="mb-2 text-base font-semibold">{t.title}</h2>
-      <p className="mb-2 text-sm text-gray-600">{t.intro}</p>
-      <p data-testid="ap-status" className={`mb-1 text-sm ${status.keyState === 'ok' ? 'text-green-700' : status.keyState === 'invalid' ? 'text-red-700' : 'text-gray-600'}`}>
+    <section className="card p-6">
+      <h2 className="section-title mb-2">{t.title}</h2>
+      <p className="mb-2 text-sm text-muted">{t.intro}</p>
+      <p data-testid="ap-status" className={`mb-1 text-sm ${status.keyState === 'ok' ? 'text-jade-deep' : status.keyState === 'invalid' ? 'text-lacquer' : 'text-muted'}`}>
         {t.keyState[status.keyState]}
       </p>
       {status.lastError && (
-        <p data-testid="ap-error" className="mb-1 text-sm text-red-700">
+        <p data-testid="ap-error" className="mb-1 text-sm text-lacquer">
           {t.errors[status.lastError] ?? status.lastError}
         </p>
       )}
-      <p className="mb-2 text-xs text-gray-500">{t.keyHelp}</p>
-      <div className="mb-3 flex gap-2 text-sm">
+      <p className="mb-2 text-xs text-muted">{t.keyHelp}</p>
+      <div className="mb-3 flex flex-wrap gap-2">
         <label className="sr-only" htmlFor="ap-key">
           {t.keyLabel}
         </label>
@@ -76,19 +76,19 @@ export function AutopilotSettings() {
           value={key}
           onChange={(e) => setKey(e.target.value)}
           placeholder={t.keyPlaceholder}
-          className="w-96 rounded border border-gray-300 px-2 py-1"
+          className="field w-96 max-w-full"
         />
-        <button data-testid="ap-save" disabled={!key.trim() || saving} onClick={() => void save()} className="rounded bg-orange-600 px-3 py-1 font-semibold text-white disabled:opacity-50">
+        <button data-testid="ap-save" disabled={!key.trim() || saving} onClick={() => void save()} className="btn-primary">
           {saving ? t.saving : t.save}
         </button>
         {status.keyState !== 'none' && (
-          <button data-testid="ap-clear" onClick={() => void clear()} className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50">
+          <button data-testid="ap-clear" onClick={() => void clear()} className="btn-secondary text-lacquer">
             {t.clear}
           </button>
         )}
       </div>
       {notice && (
-        <p data-testid="ap-notice" className="mb-2 text-sm text-red-700">
+        <p data-testid="ap-notice" className="mb-2 text-sm text-lacquer">
           {notice}
         </p>
       )}
@@ -98,7 +98,7 @@ export function AutopilotSettings() {
       </label>
       <div className="mb-1 flex items-center gap-2 text-sm">
         <label htmlFor="ap-model">{t.model}</label>
-        <select id="ap-model" data-testid="ap-model" className="rounded border border-gray-300 px-2 py-1" value={status.model} onChange={(e) => void setModel(e.target.value)}>
+        <select id="ap-model" data-testid="ap-model" className="field" value={status.model} onChange={(e) => void setModel(e.target.value)}>
           {MODELS.map((m) => (
             <option key={m} value={m}>
               {t.models[m]}
@@ -107,7 +107,7 @@ export function AutopilotSettings() {
         </select>
       </div>
       {status.model !== 'claude-opus-5-5' && (
-        <p data-testid="ap-model-note" className="mb-3 text-xs text-amber-700">
+        <p data-testid="ap-model-note" className="mb-3 text-xs text-turmeric">
           {t.modelNote}
         </p>
       )}
@@ -115,7 +115,7 @@ export function AutopilotSettings() {
       <table className="mb-3 w-full text-sm">
         <tbody>
           {status.shops.map((s) => (
-            <tr key={s.id} className="border-b border-gray-100">
+            <tr key={s.id} className="border-b border-line-soft">
               <td className="py-1">
                 {vi.platformBadge[s.platform]} {s.name}
               </td>
@@ -123,7 +123,7 @@ export function AutopilotSettings() {
                 <label className="sr-only" htmlFor={`ap-duty-${s.id}`}>
                   {t.duty}
                 </label>
-                <select id={`ap-duty-${s.id}`} data-testid={`ap-duty-${s.id}`} className="rounded border border-gray-300 px-2 py-1" value={s.holder} onChange={(e) => void setDuty(s.id, e.target.value as DutyHolder)}>
+                <select id={`ap-duty-${s.id}`} data-testid={`ap-duty-${s.id}`} className="field" value={s.holder} onChange={(e) => void setDuty(s.id, e.target.value as DutyHolder)}>
                   {(['mcp', 'autopilot'] as const).map((h) => (
                     <option key={h} value={h}>
                       {t.holders[h]}
@@ -135,7 +135,7 @@ export function AutopilotSettings() {
           ))}
         </tbody>
       </table>
-      <p data-testid="ap-today" className="text-sm text-gray-600">
+      <p data-testid="ap-today" className="text-sm text-muted">
         {t.today(today.runs, today.sent, today.escalated, today.estimatedUsd.toFixed(2))}
       </p>
     </section>
