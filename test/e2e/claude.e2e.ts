@@ -66,6 +66,8 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   await expect(page.getByTestId('approvals-badge')).toHaveText('1');
   await expect(page.getByTestId('thread').getByText(/chờ em chút/)).toBeVisible();
   await page.getByTestId('tab-approvals').click();
+  await expect(page.getByText('Khách nhắn')).toBeVisible();
+  await expect(page.locator('li', { hasText: 'Khách nhắn' }).getByText('em muốn hoàn tiền')).toBeVisible();
   await expect(page.getByTestId('escalation-text')).toHaveValue('Dạ shop xin lỗi, shop kiểm tra và báo mình ngay ạ');
   await page.screenshot({ path: path.join(shotsDir, '5-approvals.png') });
 
