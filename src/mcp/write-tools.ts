@@ -37,7 +37,7 @@ export function registerWriteTools(server: McpServer, d: McpDeps): void {
     'escalate',
     {
       description:
-        'Hand the conversation to the owner with your suggested reply (draft_reply) when you are unsure, a fact is missing, or the buyer wants something only the owner decides (discounts, returns, refunds, complaints). A short holding message is sent to the buyer unless send_holding_message is false.',
+        'Hand the conversation to the owner with your suggested reply (draft_reply) when you are unsure, a fact is missing, or the buyer wants something only the owner decides (discounts, returns, refunds, complaints). If the owner does not answer within the holding delay set for the shop, the buyer gets a short holding message (none when send_holding_message is false).',
       inputSchema: {
         conversation_id: Id,
         category: z.string().min(1).max(40),

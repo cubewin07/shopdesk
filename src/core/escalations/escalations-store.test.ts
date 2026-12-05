@@ -3,6 +3,7 @@ import type { Message } from '../../connectors/types';
 import { InboxStore } from '../inbox/inbox-store';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
+import { replyFixture } from '../replies/test-helpers';
 import { EscalationsStore } from './escalations-store';
 
 let db: Database;
@@ -124,4 +125,22 @@ describe('EscalationsStore', () => {
     new ShopsRepo(db).remove(otherShop);
     expect(store.pending().map((e) => e.id)).toEqual([a.id]);
   });
+});
+
+test('holdingDue lists only pending, unsent, due escalations of live shops', () => {
+  const f = replyFixture();
+  const at = (iso: string) => new Date(iso);
+  const mk = (conv: string, due: string | null) => f.escalations.open({ conversationId: f.buyer('x', conv).conversationId, category: 'x', reason: 'r', draftText: null, holdingDueAt: due }).escalation;
+  const due = mk('c1', '2026-12-05T09:10:00.000Z');
+  const later = mk('c2', '2026-12-05T09:30:00.000Z');
+  mk('c3', null);
+  const sent = mk('c4', '2026-12-05T09:00:00.000Z');
+  f.escalations.markHoldingSent(sent.id);
+  const resolved = mk('c5', '2026-12-05T09:00:00.000Z');
+  f.escalations.resolve(resolved.id, 'ignored');
+  expect(f.escalations.holdingDue(at('2026-12-05T09:15:00.000Z')).map((e) => e.id)).toEqual([due.id]);
+  f.escalations.clearHoldingDue(due.id);
+  expect(f.escalations.holdingDue(at('2026-12-05T09:45:00.000Z')).map((e) => e.id)).toEqual([later.id]);
+  f.repo.remove(f.shop.id);
+  expect(f.escalations.holdingDue(at('2026-12-05T09:45:00.000Z'))).toEqual([]);
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { escalationReasons } from '../../../shared/labels.vi';
 import type { ActResult, EscalationView, ShopDeskApi } from '../../../shared/ipc';
 import { ApprovalsView } from './ApprovalsView';
 
@@ -14,6 +15,7 @@ const esc: EscalationView = {
   reason: 'sensitive_topic',
   draftText: 'Dạ shop kiểm tra ạ',
   holdingSent: true,
+  holdingDueAt: null,
   basedOnMessageId: null,
   status: 'pending',
   ownerText: null,
@@ -22,6 +24,7 @@ const esc: EscalationView = {
   shopName: 'Shop Hà',
   buyerName: 'Khách Hà',
   lastBuyerTexts: ['em muốn hoàn tiền'],
+  orders: [],
 };
 
 function mount(items: EscalationView[], result: ActResult = { status: 'done' }) {
@@ -101,3 +104,48 @@ test('a draft Claude replaced is shown before it can be sent', () => {
   rerender(<ApprovalsView items={[{ ...esc, draftText: 'Dạ nháp mới ạ' }]} onChanged={() => {}} />);
   expect((screen.getByTestId('escalation-text') as HTMLTextAreaElement).value).toBe('Dạ nháp mới ạ');
 });
+
+test("shows 'Gửi tin giữ khách sau 7 phút' and updates each minute", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-05T09:03:00.000Z'));
+    mount([{ ...esc, holdingSent: false, holdingDueAt: '2026-12-05T09:10:00.000Z' }]);
+    expect(screen.getByTestId('holding-chip').textContent).toBe('Gửi tin giữ khách sau 7 phút');
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByTestId('holding-chip').textContent).toBe('Gửi tin giữ khách sau 6 phút');
+    act(() => {
+      vi.advanceTimersByTime(7 * 60_000);
+    });
+    expect(screen.getByTestId('holding-chip').textContent).toBe('Sắp gửi tin giữ khách');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("shows 'Đã gửi tin giữ khách' after it was sent, and 'Không gửi tin giữ khách' without a due time", () => {
+  mount([esc, { ...esc, id: 'e2', holdingSent: false, holdingDueAt: null }]);
+  expect(screen.getAllByTestId('holding-chip').map((c) => c.textContent)).toEqual(['Đã gửi tin giữ khách', 'Không gửi tin giữ khách']);
+});
+
+test("lists the buyer's orders", () => {
+  mount([{ ...esc, orders: [{ platformOrderId: '2790', status: 'return_refund', total: 289000, items: 'QUẦN JEAN ×1' }] }]);
+  const card = screen.getByTestId('escalation-e1');
+  for (const part of ['#2790', 'Trả hàng/Hoàn tiền', '289.000', 'QUẦN JEAN ×1']) expect(card.textContent).toContain(part);
+});
+
+test("reasons are in plain words: every code has a label, and Claude's own words show as-is", () => {
+  for (const code of ['refused', 'invalid_output', 'api_rejected']) expect(escalationReasons[code]).toBeTruthy();
+  mount([{ ...esc, reason: 'api_rejected,khách hỏi giá sỉ' }]);
+  const card = screen.getByTestId('escalation-e1');
+  expect(card.textContent).toContain(escalationReasons.api_rejected);
+  expect(card.textContent).toContain('khách hỏi giá sỉ');
+  expect(card.textContent).not.toContain('api_rejected');
+});
+
+test('oldest first (order kept from list())', () => {
+  mount([esc, { ...esc, id: 'e2' }]);
+  expect(screen.getAllByTestId(/^escalation-e/).map((c) => c.dataset.testid)).toEqual(['escalation-e1', 'escalation-e2']);
+});
+

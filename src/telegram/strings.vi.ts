@@ -7,6 +7,7 @@ export const tg = {
     draft: '🤖 <b>Claude soạn:</b>',
     noDraft: '(Claude không soạn sẵn — bấm ✏️ Sửa hoặc 🤖 Bảo Claude)',
     holdingSent: '⏳ Đã gửi tin giữ khách',
+    holdingDue: (hhmm: string) => `⏳ Tin giữ khách lúc ${hhmm} nếu chưa duyệt`,
     ownerText: '<b>Nội dung:</b>',
   },
   pairing: {

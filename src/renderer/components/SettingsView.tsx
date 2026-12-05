@@ -1,5 +1,6 @@
 import type { Shop, ShopMode } from '../../core/domain';
 import { vi } from '../i18n/vi';
+import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
 import { TelegramSettings } from './TelegramSettings';
@@ -13,6 +14,7 @@ interface Props {
 export function SettingsView({ shops, onSetMode, onRemove }: Props) {
   return (
     <div className="p-6">
+      <ApprovalSettings />
       <h2 className="mb-3 text-base font-semibold">{vi.settings.shopsTitle}</h2>
       {shops.length === 0 ? (
         <p className="text-sm text-gray-500">{vi.noShops}</p>

@@ -43,15 +43,16 @@ ShopDesk runs a local MCP server (only reachable from this Mac) that Claude Code
    - **Tự động:** routine questions are answered automatically.
    - **Chỉ soạn nháp** (the default for new shops): every reply waits in **Cần duyệt**.
    - **Tắt:** Claude leaves the shop alone.
-4. Returns, refunds, complaints, discounts, cancellations, risky orders and anything Claude is unsure about go to **Cần duyệt**. The buyer first gets a short "please wait" message. For each item you can choose:
+4. Returns, refunds, complaints, discounts, cancellations, risky orders and anything Claude is unsure about go to **Cần duyệt**. Nothing goes to the buyer straight away. If nobody answers within the wait time (**Cài đặt → Duyệt tin**: 5, 10, 15 or 30 minutes, or **Không gửi**; default 10), the buyer gets the short "please wait" message from the Sổ tay. Answer in time and the buyer gets only the answer. Each card shows the countdown, the buyer's orders and why it is waiting. For each item you can choose:
    - **Gửi:** send Claude's draft.
    - **Sửa và gửi:** send your own text.
    - **Bảo Claude:** tell Claude how to answer.
    - **Bỏ qua:** no reply.
 
-   Nothing is ever sent on its own after a timeout; unanswered items expire after 12 hours.
-5. **Sổ tay** holds the handbooks Claude follows. There is one shared handbook, one per platform and one per shop: tone, products, size charts, shipping and return policies, and the "please wait" message. Claude's suggested additions appear under the editor for you to accept or skip.
-6. **⏸ Tạm dừng Claude** (top right) stops all of Claude's sends at once. **Nhật ký** shows everything Claude, the operator and the app did.
+   Apart from that one "please wait" message, nothing is ever sent on its own after a timeout; unanswered items expire after 12 hours.
+5. **Lịch sử trả lời** lists every answer Claude got to a buyer, and how: **Tự động**, **Bố duyệt**, **Bố sửa** or **Theo lời bố**. Click a row to open the chat. If an answer was wrong, **Chưa đúng** lets you type the right one; it becomes a Sổ tay suggestion so Claude answers correctly next time. Nothing is sent to the buyer from this page.
+6. **Sổ tay** holds the handbooks Claude follows. There is one shared handbook, one per platform and one per shop: tone, products, size charts, shipping and return policies, and the "please wait" message. Claude's suggested additions appear under the editor for you to accept or skip.
+7. **⏸ Tạm dừng Claude** (top right) stops all of Claude's sends at once. **Nhật ký** shows everything Claude, the operator and the app did.
 
 A long duty session grows Claude's context; restart it once a day.
 

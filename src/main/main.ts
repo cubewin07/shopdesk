@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, pow
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
+import { AnswersStore } from '../core/answers/answers-store';
 import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
 import { EscalationsStore } from '../core/escalations/escalations-store';
@@ -135,7 +136,8 @@ app.whenReady().then(async () => {
   const handbooks = new HandbookStore(db);
   handbooks.ensureDefaults(globalHandbook);
   const settings = new Settings(db, bus);
-  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req) });
+  const answers = new AnswersStore(db);
+  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
   const feed = new EventFeed(bus, { inbox, escalations });
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
@@ -147,6 +149,8 @@ app.whenReady().then(async () => {
   // Escalations nobody answered expire after 12 h; nothing is sent (spec §6.4).
   replies.expireStale(ESCALATION_MAX_AGE_MS);
   setInterval(() => replies.expireStale(ESCALATION_MAX_AGE_MS), 60_000);
+  replies.sendDueHolding();
+  setInterval(() => replies.sendDueHolding(), 30_000);
   startNotifications(bus, {
     inbox,
     repo,
@@ -171,7 +175,7 @@ app.whenReady().then(async () => {
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
   }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
-  registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, shops: repo, mcp });
+  registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
   autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });

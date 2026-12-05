@@ -12,15 +12,15 @@ describe('ReplyService.sendReply', () => {
     expect(f.sent).toEqual([expect.objectContaining({ origin: 'ai_auto', splitLines: true })]);
   });
 
-  test('draft_only mode escalates, sends the holding message once and waits for the owner', () => {
+  test('draft_only mode escalates, schedules the holding message and waits for the owner', () => {
     const f = replyFixture();
     f.repo.update(f.shop.id, { mode: 'draft_only' });
     const b = f.buyer('size M còn không ạ');
     const r = f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ còn ạ', basedOnMessageId: b.messageId });
     expect(r).toMatchObject({ status: 'escalated', reasons: ['draft_only'] });
-    expect(f.sent.map((s) => s.text)).toEqual([HOLDING]);
+    expect(f.sent).toEqual([]);
     expect(f.inbox.get(b.conversationId)?.state).toBe('waiting_owner');
-    expect(f.escalations.pending()).toEqual([expect.objectContaining({ draftText: 'Dạ còn ạ', holdingSent: true, category: 'draft_only' })]);
+    expect(f.escalations.pending()).toEqual([expect.objectContaining({ draftText: 'Dạ còn ạ', holdingSent: false, holdingDueAt: expect.any(String), category: 'draft_only' })]);
     expect(f.events).toContainEqual(expect.objectContaining({ type: 'escalation.changed', status: 'pending' }));
   });
 
@@ -38,7 +38,7 @@ describe('ReplyService.sendReply', () => {
     const second = f.replies.sendReply({ conversationId: b.conversationId, text: 'nháp 2', basedOnMessageId: b.messageId });
     expect(first.status === 'escalated' && second.status === 'escalated' && first.escalationId === second.escalationId).toBe(true);
     expect(f.escalations.pending()).toEqual([expect.objectContaining({ draftText: 'nháp 2' })]);
-    expect(f.sent.map((s) => s.text)).toEqual([HOLDING]);
+    expect(f.sent).toEqual([]);
   });
 
   test('a reply the guard blocks becomes a guard_blocked escalation', () => {
@@ -124,10 +124,10 @@ describe('ReplyService.escalate and markHandled', () => {
     expect(f.sent).toEqual([]);
   });
 
-  test('escalate sends the holding message', () => {
+  test('escalate schedules the holding message', () => {
     const f = replyFixture();
     const b = f.buyer('alo');
-    expect(f.replies.escalate({ conversationId: b.conversationId, category: 'khác', reason: 'không biết giá', draftReply: 'Dạ 129k ạ' })).toMatchObject({ holding: 'sent' });
+    expect(f.replies.escalate({ conversationId: b.conversationId, category: 'khác', reason: 'không biết giá', draftReply: 'Dạ 129k ạ' })).toMatchObject({ holding: 'scheduled' });
     expect(f.audit.recent(10).some((e) => e.actor === 'claude' && e.action === 'escalation.opened')).toBe(true);
   });
 
@@ -242,3 +242,166 @@ describe('ReplyService.expireStale', () => {
     expect(f.audit.recent(5).some((e) => e.action === 'escalation.expired' && e.actor === 'system')).toBe(true);
   });
 });
+
+describe('delayed holding message', () => {
+  const MIN = 60_000;
+  const setup = () => {
+    let t = new Date('2026-12-05T09:00:00.000Z').getTime();
+    const f = replyFixture({ now: () => new Date(t) });
+    f.repo.update(f.shop.id, { mode: 'draft_only' });
+    const b = f.buyer('áo còn size M không');
+    const r = f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ còn ạ', basedOnMessageId: b.messageId });
+    const escalationId = r.status === 'escalated' ? r.escalationId : '';
+    return { f, b, escalationId, advance: (ms: number) => (t += ms), at: () => t };
+  };
+
+  test('escalation sends nothing at once and schedules the holding 10 minutes out', () => {
+    const { f, escalationId, at } = setup();
+    expect(f.sent).toEqual([]);
+    expect(f.escalations.get(escalationId)?.holdingDueAt).toBe(new Date(at() + 10 * MIN).toISOString());
+  });
+
+  test('the holding goes out when due', () => {
+    const { f, escalationId, advance } = setup();
+    advance(9 * MIN);
+    expect(f.replies.sendDueHolding()).toBe(0);
+    advance(MIN);
+    f.events.length = 0;
+    expect(f.replies.sendDueHolding()).toBe(1);
+    expect(f.sent).toEqual([expect.objectContaining({ text: HOLDING, origin: 'ai_auto' })]);
+    expect(f.escalations.get(escalationId)).toMatchObject({ holdingSent: true, holdingDueAt: null, status: 'pending' });
+    expect(f.events).toContainEqual(expect.objectContaining({ type: 'escalation.changed', escalationId, status: 'pending' }));
+    advance(10 * MIN);
+    expect(f.replies.sendDueHolding()).toBe(0);
+  });
+
+  test('answered in time: only the answer reaches the buyer', () => {
+    const { f, escalationId, advance } = setup();
+    advance(9 * MIN);
+    expect(f.replies.act(escalationId, 'send')).toEqual({ status: 'done' });
+    advance(2 * MIN);
+    expect(f.replies.sendDueHolding()).toBe(0);
+    expect(f.sent.map((s) => s.text)).toEqual(['Dạ còn ạ']);
+  });
+
+  test('no holding when the shop already replied after the buyer', () => {
+    const { f, escalationId, advance } = setup();
+    f.inbox.ingestMessage(f.shop.id, f.message({ sender: 'seller_human', text: 'Dạ shop xem ạ' }));
+    advance(10 * MIN);
+    expect(f.replies.sendDueHolding()).toBe(0);
+    expect(f.sent).toEqual([]);
+    expect(f.escalations.get(escalationId)?.holdingDueAt).toBeNull();
+  });
+
+  test('paused: the holding waits until resume', () => {
+    const { f, escalationId, advance } = setup();
+    f.settings.setPaused(true);
+    advance(10 * MIN);
+    expect(f.replies.sendDueHolding()).toBe(0);
+    expect(f.escalations.get(escalationId)?.holdingDueAt).not.toBeNull();
+    f.settings.setPaused(false);
+    expect(f.replies.sendDueHolding()).toBe(1);
+  });
+
+  test("delay setting 'off' or sendHoldingMessage false schedules nothing; '5' schedules 5 minutes", () => {
+    let t = new Date('2026-12-05T09:00:00.000Z').getTime();
+    const f = replyFixture({ now: () => new Date(t) });
+    f.settings.set('holding.delayMinutes', 'off');
+    const a = f.buyer('a', 'c1');
+    expect(f.replies.escalate({ conversationId: a.conversationId, category: 'x', reason: 'r', draftReply: null })).toMatchObject({ holding: 'skipped' });
+    f.settings.set('holding.delayMinutes', '5');
+    const b = f.buyer('b', 'c2');
+    expect(f.replies.escalate({ conversationId: b.conversationId, category: 'x', reason: 'r', draftReply: null, sendHoldingMessage: false })).toMatchObject({ holding: 'skipped' });
+    const c = f.buyer('c', 'c3');
+    const r = f.replies.escalate({ conversationId: c.conversationId, category: 'x', reason: 'r', draftReply: null });
+    expect(r).toMatchObject({ holding: 'scheduled' });
+    expect(f.escalations.pendingFor(c.conversationId)?.holdingDueAt).toBe(new Date(t + 5 * MIN).toISOString());
+    t += 5 * MIN;
+    expect(f.replies.sendDueHolding()).toBe(1);
+  });
+
+  test('re-escalating a pending conversation keeps the first due time', () => {
+    const { f, b, escalationId, advance } = setup();
+    const due = f.escalations.get(escalationId)?.holdingDueAt;
+    advance(5 * MIN);
+    f.replies.escalate({ conversationId: b.conversationId, category: 'returns', reason: 'again', draftReply: 'nháp 2' });
+    expect(f.escalations.get(escalationId)?.holdingDueAt).toBe(due);
+  });
+
+  test('a dropped holding still announces the change, so the countdown and the phone card update', () => {
+    const { f, escalationId, advance } = setup();
+    f.inbox.ingestMessage(f.shop.id, f.message({ sender: 'seller_human', text: 'Dạ shop xem ạ' }));
+    advance(10 * MIN);
+    f.events.length = 0;
+    f.replies.sendDueHolding();
+    expect(f.events).toContainEqual(expect.objectContaining({ type: 'escalation.changed', escalationId, status: 'pending' }));
+  });
+
+  test('a blocked or stale holding clears the due time and is not retried', () => {
+    const { f, escalationId, advance } = setup();
+    f.handbooks.save(`shop:${f.shop.id}`, '## Tin nhắn giữ khách\n\nDạ gọi 0912345678 nhé ạ');
+    advance(10 * MIN);
+    expect(f.replies.sendDueHolding()).toBe(0);
+    expect(f.escalations.get(escalationId)?.holdingDueAt).toBeNull();
+    expect(f.audit.recent(5).some((e) => e.action === 'escalation.holding')).toBe(true);
+  });
+});
+
+describe('answers', () => {
+  test("a direct reply records an 'auto' answer with the buyer's question", () => {
+    const f = replyFixture();
+    const b = f.buyer('size M còn không ạ');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ còn ạ', basedOnMessageId: b.messageId });
+    expect(f.answers.list({ limit: 10 })).toEqual([expect.objectContaining({ kind: 'auto', question: ['size M còn không ạ'], text: 'Dạ còn ạ', escalationId: null, outboxIds: [expect.any(String)] })]);
+  });
+
+  test("a reply after an instruction records 'instructed'", () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const r = f.replies.sendReply({ conversationId: b.conversationId, text: 'nháp', basedOnMessageId: b.messageId });
+    const id = r.status === 'escalated' ? r.escalationId : '';
+    f.replies.act(id, 'instruct', 'đồng ý hoàn tiền');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ shop hoàn tiền cho mình ạ', basedOnMessageId: b.messageId });
+    expect(f.answers.list({ limit: 10 })).toEqual([expect.objectContaining({ kind: 'instructed', escalationId: id, question: ['em muốn hoàn tiền'] })]);
+  });
+
+  test("act send records 'approved' with the escalation's buyer texts, and edit records 'edited'", () => {
+    const f = replyFixture();
+    f.repo.update(f.shop.id, { mode: 'draft_only' });
+    const a = f.buyer('áo còn không', 'c1');
+    const ra = f.replies.sendReply({ conversationId: a.conversationId, text: 'Dạ còn ạ', basedOnMessageId: a.messageId });
+    const b = f.buyer('ship mấy ngày', 'c2');
+    const rb = f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ 3 ngày ạ', basedOnMessageId: b.messageId });
+    f.replies.act(ra.status === 'escalated' ? ra.escalationId : '', 'send');
+    f.replies.act(rb.status === 'escalated' ? rb.escalationId : '', 'edit', 'Dạ 2–4 ngày ạ');
+    expect(f.answers.list({ limit: 10 })).toEqual([
+      expect.objectContaining({ kind: 'edited', question: ['ship mấy ngày'], text: 'Dạ 2–4 ngày ạ' }),
+      expect.objectContaining({ kind: 'approved', question: ['áo còn không'], text: 'Dạ còn ạ' }),
+    ]);
+  });
+
+  test('holding messages and ignored escalations record nothing', () => {
+    let t = Date.now();
+    const f = replyFixture({ now: () => new Date(t) });
+    f.repo.update(f.shop.id, { mode: 'draft_only' });
+    const a = f.buyer('a', 'c1');
+    f.replies.sendReply({ conversationId: a.conversationId, text: 'x', basedOnMessageId: a.messageId });
+    t += 11 * 60_000;
+    expect(f.replies.sendDueHolding()).toBe(1);
+    const b = f.buyer('b', 'c2');
+    const rb = f.replies.sendReply({ conversationId: b.conversationId, text: 'y', basedOnMessageId: b.messageId });
+    f.replies.act(rb.status === 'escalated' ? rb.escalationId : '', 'ignore');
+    expect(f.answers.list({ limit: 10 })).toEqual([]);
+  });
+
+  test('a blocked or stale reply records nothing', () => {
+    const f = replyFixture();
+    const b = f.buyer('size M còn không ạ');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ gọi 0912345678 ạ', basedOnMessageId: b.messageId });
+    const c = f.buyer('áo L còn không', 'c2');
+    f.buyer('à thôi', 'c2');
+    f.replies.sendReply({ conversationId: c.conversationId, text: 'Dạ còn ạ', basedOnMessageId: c.messageId });
+    expect(f.answers.list({ limit: 10 })).toEqual([]);
+  });
+});
+

@@ -251,7 +251,7 @@ Connectors also emit normalized events on the core event bus:
 | `orders` | `shop_id`, `platform_order_id`, `buyer_id`, `status` (normalized) + `platform_status`, `total`, `currency`, `items_json`, `tracking_no`, `created_at`, `updated_at`, `raw_json` |
 | `products` | `shop_id`, `platform_product_id`, `name`, `variants_json` (name, sku, price, stock), `updated_at` |
 | `handbooks` | `scope` (`global` \| `platform:<p>` \| `shop:<id>`), `content_md`, `version`, `updated_at` |
-| `escalations` | `id`, `conversation_id`, `category`, `reason`, `draft_text`, `holding_sent`, `status` (`pending` \| `sent_draft` \| `sent_edited` \| `instructed` \| `ignored` \| `expired`), `owner_text`, `telegram_message_id`, `created_at`, `resolved_at` |
+| `escalations` | `id`, `conversation_id`, `category`, `reason`, `draft_text`, `holding_sent`, `holding_due_at`, `status` (`pending` \| `sent_draft` \| `sent_edited` \| `instructed` \| `ignored` \| `expired`), `owner_text`, `telegram_message_id`, `created_at`, `resolved_at` |
 | `outbox` | `id`, `conversation_id`, `text`, `origin` (`ai_auto` \| `ai_after_instruction` \| `human_app` \| `owner_telegram`), `status` (`queued` \| `sending` \| `sent` \| `failed` \| `blocked`), `guard_result_json`, `attempts`, `created_at`, `sent_at` |
 | `audit_log` | `ts`, `actor` (`claude` \| `owner` \| `operator` \| `system`), `action`, `shop_id`, `conversation_id`, `details_json` |
 | `settings` | key/value (non-secret only) |
@@ -309,7 +309,7 @@ The guard runs on the owner's Telegram text too. If it blocks the owner's text, 
 **5. Send and confirm.** The send isn't marked `sent` until the connector sees the message echoed back from the platform. On failure, retry with backoff up to N times, then mark it `failed` and alert.
 
 **Escalation behaviour**
-- **Holding message (optional, default on).** On escalation, the app can send one holding message, configured per shop in its handbook, for example: "Dạ vâng ạ, anh/chị chờ em chút, em kiểm tra lại rồi báo mình ngay ạ". It goes through steps 2–5.
+- **Holding message (optional, default on, delayed).** On escalation nothing goes to the buyer at once. If the owner hasn't answered after the **holding delay** (a setting: 5, 10, 15 or 30 minutes, or never; default 10), the app sends one holding message, configured per shop in its handbook, for example: "Dạ vâng ạ, anh/chị chờ em chút, em kiểm tra lại rồi báo mình ngay ạ". If the owner answers in time, the buyer gets only the answer. The holding message goes through steps 2–5, and is skipped when someone from the shop already replied after the buyer's last message, when the shop is `off`, or when a reply is waiting in the outbox. While Claude is paused it waits. The delay is saved with the escalation, so a restart doesn't lose it.
 - **Notification.** The conversation's state becomes `waiting_owner`, and a Telegram message plus an Approvals-tab entry are created.
 - **Owner actions**, from Telegram or the app:
   - **Gửi** sends Claude's draft.
@@ -416,7 +416,8 @@ The UI is in Vietnamese, with the layout inspired by AutoShopee:
 - **Shop rail:** platform colour or icon, name, unread badge, status (⚠ needs login), and mode. Clicking a shop opens its **workspace view** (the real Seller Center) in the main area.
 - **Hộp thư (Inbox):** a three-pane unified inbox. Messages show who sent them: 🤖 Claude, 👤 human, platform bot.
 - **Đơn hàng (Orders):** a cross-shop table with filters by shop, status and date.
-- **Cần duyệt (Approvals):** pending escalations, with the same four actions as Telegram.
+- **Cần duyệt (Approvals):** pending escalations, oldest first, with the same four actions as Telegram. Each card shows the reason in plain words, the buyer's messages, linked orders, the editable draft, and a countdown to the holding message.
+- **Lịch sử trả lời (Answer history):** every answer Claude got to a buyer, newest first, with how it went out: sent directly (**Tự động**), owner approved the draft (**Bố duyệt**), owner edited it (**Bố sửa**), or Claude followed the owner's instruction (**Theo lời bố**). Holding messages and replies the operator types in the inbox are not answers. Filters by shop, kind and period; a row opens its conversation. **Chưa đúng** lets the owner type the right answer, which becomes a handbook proposal for that shop. Nothing is sent to the buyer from this page.
 - **Sổ tay (Handbooks):** a Markdown editor per scope, plus pending proposals from Claude.
 - **Nhật ký (Activity):** the audit log.
 - **Cài đặt (Settings):** shops (add, remove, mode, proxy), Telegram pairing, MCP connection info, policy limits, notifications, global pause.
@@ -557,3 +558,4 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-05 | Host is a Mac that stays at home or the shop; owner uses Telegram; host has a Claude **Pro** plan; a test shop will be created | User |
 | 2026-12-05 | Because of Pro limits, the built-in autopilot moves to Phase 6 (right after version 1); real-shop work starts only on the test shop | Builder |
 | 2026-12-05 | Read-only products in version 1; new shops start `draft_only`; guard blocks, never rewrites; two views per shop; holding message on escalation | Builder (open to change) |
+| 2026-12-05 | Holding message only after a delay (default 10 min, adjustable or never), so an answer approved in time reaches the buyer as one message; new Lịch sử trả lời page; Cần duyệt shows the countdown | User |

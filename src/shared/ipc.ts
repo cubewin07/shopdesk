@@ -9,6 +9,8 @@ import type { OrderStatus } from '../connectors/types';
 import type { AuditEntry } from '../core/audit';
 import type { Escalation } from '../core/escalations/escalations-store';
 import type { Handbook, HandbookProposal, HandbookScope } from '../core/handbooks/handbook-store';
+import type { Answer, AnswerKind } from '../core/answers/answers-store';
+import type { HoldingDelay } from '../core/replies/holding-delay';
 import type { ActResult, OperatorAction } from '../core/replies/reply-service';
 import type { AutopilotModel } from '../autopilot/model';
 import type { DutyHolder } from '../core/duty';
@@ -41,6 +43,10 @@ export const CHANNELS = {
   handbooksDecide: 'handbooks:decide',
   auditRecent: 'audit:recent',
   claudePaused: 'claude:paused',
+  answersList: 'answers:list',
+  answersCorrect: 'answers:correct',
+  repliesHoldingDelay: 'replies:holdingDelay',
+  repliesSetHoldingDelay: 'replies:setHoldingDelay',
   claudeSetPaused: 'claude:setPaused',
   mcpInfo: 'mcp:info',
   mcpRotateToken: 'mcp:rotateToken',
@@ -97,11 +103,24 @@ export interface SendReplyRequest {
 }
 
 /** A pending escalation as the Approvals tab shows it. */
+export type AnswerPeriod = 'today' | '7d' | 'all';
+export interface AnswerFilter {
+  period: AnswerPeriod;
+  shopId?: string;
+  kind?: AnswerKind;
+}
+export interface AnswerView extends Answer {
+  shopName: string;
+  buyerName: string;
+}
+
 export interface EscalationView extends Escalation {
   shopName: string;
   buyerName: string;
   /** Buyer messages since the shop's last reply (untrusted text, shown as-is). */
   lastBuyerTexts: string[];
+  /** The buyer's orders in this shop, newest first. */
+  orders: { platformOrderId: string; status: OrderStatus; total: number; items: string }[];
 }
 
 export interface McpInfo {
@@ -159,6 +178,16 @@ export interface ShopDeskApi {
   claude: {
     paused(): Promise<boolean>;
     setPaused(paused: boolean): Promise<void>;
+  };
+  /** Lịch sử trả lời. `correct` only proposes a handbook change; it never sends anything to the buyer. */
+  answers: {
+    list(filter: AnswerFilter): Promise<AnswerView[]>;
+    correct(id: string, text: string): Promise<void>;
+  };
+  /** How long an escalation waits for the owner before the buyer gets the holding message. */
+  replies: {
+    holdingDelay(): Promise<HoldingDelay>;
+    setHoldingDelay(value: HoldingDelay): Promise<void>;
   };
   mcp: {
     info(): Promise<McpInfo>;

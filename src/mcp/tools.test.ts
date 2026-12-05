@@ -107,7 +107,7 @@ describe('MCP tools', () => {
   test('escalate, mark_handled and propose_handbook_update', async () => {
     f = mcpFixture();
     const b = f.buyer('giá sỉ bao nhiêu');
-    expect((await call('escalate', { conversation_id: b.conversationId, category: 'discounts', reason: 'hỏi giá sỉ', draft_reply: null })).data).toMatchObject({ status: 'escalated', holding: 'sent' });
+    expect((await call('escalate', { conversation_id: b.conversationId, category: 'discounts', reason: 'hỏi giá sỉ', draft_reply: null })).data).toMatchObject({ status: 'escalated', holding: 'scheduled' });
     const c = f.buyer('ok cảm ơn shop', 'c2');
     expect((await call('mark_handled', { conversation_id: c.conversationId, note: 'cảm ơn' })).data).toEqual({ status: 'handled' });
     const p = (await call('propose_handbook_update', { scope: `shop:${f.shop.id}`, text: 'Giá sỉ từ 10 cái', reason: 'khách hay hỏi' })).data as { proposalId: string };

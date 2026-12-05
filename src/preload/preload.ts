@@ -44,6 +44,14 @@ const api: ShopDeskApi = {
     paused: () => ipcRenderer.invoke(CHANNELS.claudePaused),
     setPaused: (paused) => ipcRenderer.invoke(CHANNELS.claudeSetPaused, paused),
   },
+  answers: {
+    list: (filter) => ipcRenderer.invoke(CHANNELS.answersList, filter),
+    correct: (id, text) => ipcRenderer.invoke(CHANNELS.answersCorrect, id, text),
+  },
+  replies: {
+    holdingDelay: () => ipcRenderer.invoke(CHANNELS.repliesHoldingDelay),
+    setHoldingDelay: (value) => ipcRenderer.invoke(CHANNELS.repliesSetHoldingDelay, value),
+  },
   mcp: {
     info: () => ipcRenderer.invoke(CHANNELS.mcpInfo),
     rotateToken: () => ipcRenderer.invoke(CHANNELS.mcpRotateToken),

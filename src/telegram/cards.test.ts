@@ -10,6 +10,7 @@ const esc = (over: Partial<Escalation> = {}): Escalation => ({
   reason: 'sensitive_topic',
   draftText: 'Dạ shop kiểm tra ạ',
   holdingSent: true,
+  holdingDueAt: null,
   basedOnMessageId: null,
   status: 'pending',
   ownerText: null,
@@ -77,3 +78,18 @@ test('resolved cards show the outcome; edited and instructed offer Ghi nhớ', (
   expect(renderCard(data({ escalation: esc({ status: 'sent_draft' }) })).text).toContain('✅ Đã gửi tin Claude soạn');
   expect(renderCard(data({ escalation: esc({ status: 'ignored' }) })).text).toContain('❌ Đã bỏ qua');
 });
+
+test('a pending card shows when the holding goes out', () => {
+  const due = '2026-12-05T10:10:00.000Z';
+  const hhmm = new Date(due).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const { text } = renderCard(data({ escalation: esc({ holdingSent: false, holdingDueAt: due }) }));
+  expect(text).toContain(`Tin giữ khách lúc ${hhmm} nếu chưa duyệt`);
+  expect(text).not.toContain('Đã gửi tin giữ khách');
+});
+
+test("shows 'Đã gửi tin giữ khách' once sent, and nothing without a due time", () => {
+  expect(renderCard(data()).text).toContain('Đã gửi tin giữ khách');
+  const none = renderCard(data({ escalation: esc({ holdingSent: false, holdingDueAt: null }) })).text;
+  expect(none).not.toContain('giữ khách');
+});
+

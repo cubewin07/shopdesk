@@ -68,6 +68,8 @@ beforeEach(() => {
     },
     audit: { recent: vi.fn(async () => []) },
     claude: { paused: vi.fn(async () => false), setPaused: vi.fn(async () => {}) },
+    answers: { list: vi.fn(async () => []), correct: vi.fn(async () => {}) },
+    replies: { holdingDelay: vi.fn(async () => '10' as const), setHoldingDelay: vi.fn(async () => {}) },
     mcp: {
       info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
       rotateToken: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't2' })),
@@ -130,6 +132,7 @@ test('the approvals tab shows a badge with the pending count', async () => {
       reason: 'x',
       draftText: 'nháp',
       holdingSent: false,
+      holdingDueAt: null,
       basedOnMessageId: null,
       status: 'pending' as const,
       ownerText: null,
@@ -138,6 +141,7 @@ test('the approvals tab shows a badge with the pending count', async () => {
       shopName: 'S',
       buyerName: 'B',
       lastBuyerTexts: [],
+      orders: [],
     },
   ]);
   render(<App />);
