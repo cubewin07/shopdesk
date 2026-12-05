@@ -1,13 +1,17 @@
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, safeStorage } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
+import { InboxStore } from '../core/inbox/inbox-store';
+import { Outbox } from '../core/outbox/outbox';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
+import { ConnectorHost } from './connectors/connector-host';
 import { registerIpc } from './ipc';
 import { createLogger } from './logger';
+import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
 import { ShopManager } from './shops/shop-manager';
@@ -77,20 +81,44 @@ app.whenReady().then(async () => {
   const bus = new EventBus();
   const window = createWindow();
   viewHost = new ElectronViewHost(window);
-  manager = new ShopManager({
-    repo: new ShopsRepo(db),
+  const repo = new ShopsRepo(db);
+  const audit = new AuditLog(db);
+  const inbox = new InboxStore(db);
+  const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
+  outbox.failInterrupted();
+  const connectors = new ConnectorHost({
+    repo,
+    inbox,
+    outbox,
     bus,
-    audit: new AuditLog(db),
+    views: viewHost,
+    log: (msg, details) => log.info(details ?? {}, msg),
+    fastPacing: process.env.SHOPDESK_FAST_PACING === '1',
+  });
+  startNotifications(bus, {
+    inbox,
+    repo,
+    notify: (title, body) => {
+      if (Notification.isSupported()) new Notification({ title, body }).show();
+    },
+    isFocused: () => !window.isDestroyed() && window.isFocused(),
+  });
+  manager = new ShopManager({
+    repo,
+    bus,
+    audit,
     secrets: new SafeStorageSecretStore(db, safeStorage),
     views: viewHost,
     userAgent: chromeUserAgent(app.userAgentFallback, app.getName()),
+    onShopReady: (shop) => connectors.attach(shop),
+    onShopRemoved: (shopId) => connectors.detach(shopId),
   });
   registerIpc(ipcMain, manager, bus, {
     send: (channel, payload) => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  });
+  }, { inbox, host: connectors });
   await manager.start();
 });
 

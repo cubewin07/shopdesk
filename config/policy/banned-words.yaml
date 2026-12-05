@@ -1,0 +1,17 @@
+# Words platforms penalise in seller chat (off-platform contact). Matched case- and
+# diacritics-insensitively, as whole words. Write entries without diacritics.
+common:
+  - zalo
+  - facebook
+  - fb
+  - messenger
+  - telegram
+  - viber
+  - instagram
+  - inbox rieng
+  - ib rieng
+  - nhan rieng
+  - lien he ngoai
+  - sdt
+  - so dien thoai
+byPlatform: {}

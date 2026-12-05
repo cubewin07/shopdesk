@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import type { Message } from '../../connectors/types';
+import { openDb, type Database } from '../store/db';
+import { ShopsRepo } from '../store/shops-repo';
+import { InboxStore } from './inbox-store';
+
+let db: Database;
+let inbox: InboxStore;
+let shopId: string;
+let n = 0;
+
+const msg = (over: Partial<Message> = {}): Message => ({
+  platformMessageId: `m${++n}`,
+  platformConversationId: 'c1',
+  sender: 'buyer',
+  kind: 'text',
+  text: 'alo shop',
+  sentAt: new Date(Date.UTC(2026, 11, 5, 10, 0, n)).toISOString(),
+  ...over,
+});
+
+beforeEach(() => {
+  db = openDb(':memory:');
+  shopId = new ShopsRepo(db).create({ platform: 'fake', displayName: 'S' }).id;
+  inbox = new InboxStore(db);
+  n = 0;
+});
+
+describe('InboxStore.ingestMessage', () => {
+  test('ingesting the same message twice stores one row', () => {
+    const m = msg();
+    expect(inbox.ingestMessage(shopId, m).inserted).toBe(true);
+    expect(inbox.ingestMessage(shopId, m).inserted).toBe(false);
+    const [item] = inbox.list({ view: 'all' });
+    expect(inbox.messages(item!.id)).toHaveLength(1);
+  });
+
+  test('a buyer message needs a reply and is unread; a later human reply clears needsReply', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    expect(inbox.get(conversationId)).toMatchObject({ needsReply: true, unreadCount: 1, lastText: 'alo shop' });
+    inbox.ingestMessage(shopId, msg({ sender: 'seller_human', text: 'Dạ ạ' }));
+    expect(inbox.get(conversationId)).toMatchObject({ needsReply: false, lastMessageFrom: 'seller_human' });
+  });
+
+  test('a platform bot message after the buyer does not count as a reply', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    inbox.ingestMessage(shopId, msg({ sender: 'platform_bot', text: 'Tin tự động' }));
+    expect(inbox.get(conversationId)!.needsReply).toBe(true);
+  });
+
+  test('an older message arriving late does not overwrite the latest', () => {
+    const late = msg({ sentAt: '2026-12-01T00:00:00.000Z', text: 'cũ' });
+    const { conversationId } = inbox.ingestMessage(shopId, msg({ text: 'mới' }));
+    inbox.ingestMessage(shopId, late);
+    expect(inbox.get(conversationId)).toMatchObject({ lastText: 'mới' });
+  });
+
+  test('ingestConversation keeps the buyer name', () => {
+    const id = inbox.ingestConversation(shopId, {
+      platformConversationId: 'c1',
+      buyerId: 'b1',
+      buyerName: 'Khách Hà',
+      lastMessageAt: '2026-12-05T10:00:00.000Z',
+      lastMessageFrom: 'buyer',
+      unreadCount: 0,
+    });
+    inbox.ingestMessage(shopId, msg());
+    expect(inbox.get(id)!.buyerName).toBe('Khách Hà');
+  });
+});
+
+describe('InboxStore queries', () => {
+  test('markRead zeroes unread', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    inbox.markRead(conversationId);
+    expect(inbox.get(conversationId)!.unreadCount).toBe(0);
+  });
+
+  test('list filters by view and shop, newest first, and hides soft-deleted shops', () => {
+    const repo = new ShopsRepo(db);
+    const other = repo.create({ platform: 'fake', displayName: 'T' }).id;
+    const a = inbox.ingestMessage(shopId, msg({ platformConversationId: 'a' })).conversationId;
+    const b = inbox.ingestMessage(other, msg({ platformConversationId: 'b' })).conversationId;
+    const c = inbox.ingestMessage(shopId, msg({ platformConversationId: 'c' })).conversationId;
+    inbox.ingestMessage(shopId, msg({ platformConversationId: 'c', sender: 'seller_human' }));
+    inbox.markRead(a);
+    expect(inbox.list({ view: 'all' }).map((i) => i.id)).toEqual([c, b, a]);
+    expect(inbox.list({ view: 'needs_reply' }).map((i) => i.id)).toEqual([b, a]);
+    expect(inbox.list({ view: 'unread' }).map((i) => i.id)).toEqual([c, b]);
+    expect(inbox.list({ view: 'all', shopId: other }).map((i) => i.id)).toEqual([b]);
+    repo.remove(other);
+    expect(inbox.list({ view: 'all' }).map((i) => i.id)).toEqual([c, a]);
+  });
+
+  test('stats counts seller messages since the last buyer message', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    const b2 = msg();
+    inbox.ingestMessage(shopId, b2);
+    const s1 = msg({ sender: 'seller_human' });
+    inbox.ingestMessage(shopId, s1);
+    inbox.ingestMessage(shopId, msg({ sender: 'seller_ai' }));
+    inbox.ingestMessage(shopId, msg({ sender: 'platform_bot' }));
+    const last = msg({ sender: 'seller_human' });
+    inbox.ingestMessage(shopId, last);
+    expect(inbox.stats(conversationId)).toEqual({
+      lastBuyerMessageAt: b2.sentAt,
+      sellerMessagesSinceBuyer: 3,
+      latestBuyerMessageId: b2.platformMessageId,
+      latestMessageId: last.platformMessageId,
+    });
+  });
+
+  test('setSender relabels a message sent by the app', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg({ sender: 'seller_human', platformMessageId: 'x1' }));
+    inbox.setSender(shopId, 'x1', 'seller_ai');
+    expect(inbox.messages(conversationId)[0]).toMatchObject({ sender: 'seller_ai', origin: 'sent_by_app' });
+  });
+});

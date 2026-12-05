@@ -1,0 +1,197 @@
+import { randomUUID } from 'node:crypto';
+import type { Conversation, Message, MessageKind, Sender } from '../../connectors/types';
+import type { Database } from '../store/db';
+
+export type InboxView = 'all' | 'unread' | 'needs_reply';
+export interface InboxFilter {
+  view: InboxView;
+  shopId?: string;
+  limit?: number;
+}
+
+export interface InboxItem {
+  id: string;
+  shopId: string;
+  platformConversationId: string;
+  buyerName: string;
+  lastMessageAt: string | null;
+  lastMessageFrom: Sender | null;
+  lastText: string | null;
+  unreadCount: number;
+  needsReply: boolean;
+  state: 'open' | 'waiting_owner' | 'handled';
+}
+
+export interface StoredMessage {
+  id: string;
+  platformMessageId: string;
+  sender: Sender;
+  kind: MessageKind;
+  text: string | null;
+  sentAt: string;
+  origin: 'observed' | 'sent_by_app';
+}
+
+export interface ConversationStats {
+  lastBuyerMessageAt: string | null;
+  sellerMessagesSinceBuyer: number;
+  latestBuyerMessageId: string | null;
+  latestMessageId: string | null;
+}
+
+const SELLER: Sender[] = ['seller_human', 'seller_ai'];
+
+interface ItemRow {
+  id: string;
+  shop_id: string;
+  platform_conversation_id: string;
+  buyer_id: string | null;
+  buyer_name: string | null;
+  last_message_at: string | null;
+  last_message_from: Sender | null;
+  last_text: string | null;
+  unread_count: number;
+  needs_reply: number;
+  state: InboxItem['state'];
+}
+
+const ITEM_SELECT = `
+  SELECT c.*, (SELECT m.text FROM messages m WHERE m.conversation_id = c.id ORDER BY m.sent_at DESC, m.rowid DESC LIMIT 1) AS last_text
+  FROM conversations c JOIN shops s ON s.id = c.shop_id AND s.deleted_at IS NULL`;
+
+const toItem = (r: ItemRow): InboxItem => ({
+  id: r.id,
+  shopId: r.shop_id,
+  platformConversationId: r.platform_conversation_id,
+  buyerName: r.buyer_name ?? r.buyer_id ?? r.platform_conversation_id,
+  lastMessageAt: r.last_message_at,
+  lastMessageFrom: r.last_message_from,
+  lastText: r.last_text,
+  unreadCount: r.unread_count,
+  needsReply: r.needs_reply === 1,
+  state: r.state,
+});
+
+/** Unified inbox storage (spec §6.3). Pure: no Electron, no connector calls. */
+export class InboxStore {
+  constructor(private readonly db: Database) {}
+
+  ingestConversation(shopId: string, c: Conversation): string {
+    const id = this.ensureConversation(shopId, c.platformConversationId);
+    this.db.prepare('UPDATE conversations SET buyer_id = ?, buyer_name = ? WHERE id = ?').run(c.buyerId, c.buyerName, id);
+    return id;
+  }
+
+  ingestMessage(shopId: string, m: Message, opts: { origin?: StoredMessage['origin'] } = {}): { conversationId: string; inserted: boolean } {
+    return this.db.transaction(() => {
+      const conversationId = this.ensureConversation(shopId, m.platformConversationId);
+      const res = this.db
+        .prepare(
+          `INSERT OR IGNORE INTO messages (id, shop_id, conversation_id, platform_message_id, sender, kind, text, payload_json, sent_at, origin)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(randomUUID(), shopId, conversationId, m.platformMessageId, m.sender, m.kind, m.text, m.payload === undefined ? null : JSON.stringify(m.payload), m.sentAt, opts.origin ?? 'observed');
+      const inserted = res.changes > 0;
+      if (inserted) {
+        if (m.sender === 'buyer') this.db.prepare('UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?').run(conversationId);
+        this.recompute(conversationId);
+      }
+      return { conversationId, inserted };
+    })();
+  }
+
+  /** Relabel a message the app sent (it arrives first as an observed echo). */
+  setSender(shopId: string, platformMessageId: string, sender: Sender): void {
+    const row = this.db.prepare('SELECT conversation_id FROM messages WHERE shop_id = ? AND platform_message_id = ?').get(shopId, platformMessageId) as
+      | { conversation_id: string }
+      | undefined;
+    if (!row) return;
+    this.db.prepare("UPDATE messages SET sender = ?, origin = 'sent_by_app' WHERE shop_id = ? AND platform_message_id = ?").run(sender, shopId, platformMessageId);
+    this.recompute(row.conversation_id);
+  }
+
+  markRead(conversationId: string): void {
+    this.db.prepare('UPDATE conversations SET unread_count = 0 WHERE id = ?').run(conversationId);
+  }
+
+  get(conversationId: string): InboxItem | null {
+    const row = this.db.prepare(`${ITEM_SELECT} WHERE c.id = ?`).get(conversationId) as ItemRow | undefined;
+    return row ? toItem(row) : null;
+  }
+
+  list(filter: InboxFilter): InboxItem[] {
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (filter.view === 'unread') where.push('c.unread_count > 0');
+    if (filter.view === 'needs_reply') where.push('c.needs_reply = 1');
+    if (filter.shopId) {
+      where.push('c.shop_id = ?');
+      args.push(filter.shopId);
+    }
+    const sql = `${ITEM_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY c.last_message_at DESC, c.rowid DESC LIMIT ?`;
+    return (this.db.prepare(sql).all(...args, filter.limit ?? 200) as ItemRow[]).map(toItem);
+  }
+
+  messages(conversationId: string, limit = 200): StoredMessage[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM (SELECT id, platform_message_id, sender, kind, text, sent_at, origin, rowid AS r FROM messages
+         WHERE conversation_id = ? ORDER BY sent_at DESC, rowid DESC LIMIT ?) ORDER BY sent_at, r`,
+      )
+      .all(conversationId, limit) as {
+      id: string;
+      platform_message_id: string;
+      sender: Sender;
+      kind: MessageKind;
+      text: string | null;
+      sent_at: string;
+      origin: StoredMessage['origin'];
+    }[];
+    return rows.map((r) => ({ id: r.id, platformMessageId: r.platform_message_id, sender: r.sender, kind: r.kind, text: r.text, sentAt: r.sent_at, origin: r.origin }));
+  }
+
+  stats(conversationId: string): ConversationStats {
+    const msgs = this.messages(conversationId, 1000);
+    let lastBuyerIdx = -1;
+    msgs.forEach((m, i) => {
+      if (m.sender === 'buyer') lastBuyerIdx = i;
+    });
+    const lastBuyer = lastBuyerIdx >= 0 ? msgs[lastBuyerIdx]! : null;
+    return {
+      lastBuyerMessageAt: lastBuyer?.sentAt ?? null,
+      sellerMessagesSinceBuyer: msgs.slice(lastBuyerIdx + 1).filter((m) => SELLER.includes(m.sender)).length,
+      latestBuyerMessageId: lastBuyer?.platformMessageId ?? null,
+      latestMessageId: msgs.at(-1)?.platformMessageId ?? null,
+    };
+  }
+
+  shopOf(conversationId: string): { shopId: string; platformConversationId: string } | null {
+    const row = this.db.prepare('SELECT shop_id, platform_conversation_id FROM conversations WHERE id = ?').get(conversationId) as
+      | { shop_id: string; platform_conversation_id: string }
+      | undefined;
+    return row ? { shopId: row.shop_id, platformConversationId: row.platform_conversation_id } : null;
+  }
+
+  private ensureConversation(shopId: string, platformConversationId: string): string {
+    this.db
+      .prepare('INSERT OR IGNORE INTO conversations (id, shop_id, platform_conversation_id) VALUES (?, ?, ?)')
+      .run(randomUUID(), shopId, platformConversationId);
+    return (this.db.prepare('SELECT id FROM conversations WHERE shop_id = ? AND platform_conversation_id = ?').get(shopId, platformConversationId) as { id: string }).id;
+  }
+
+  private recompute(conversationId: string): void {
+    const last = this.db
+      .prepare('SELECT sender, sent_at FROM messages WHERE conversation_id = ? ORDER BY sent_at DESC, rowid DESC LIMIT 1')
+      .get(conversationId) as { sender: Sender; sent_at: string } | undefined;
+    const lastReal = this.db
+      .prepare("SELECT sender FROM messages WHERE conversation_id = ? AND sender NOT IN ('platform_bot','system') ORDER BY sent_at DESC, rowid DESC LIMIT 1")
+      .get(conversationId) as { sender: Sender } | undefined;
+    this.db
+      .prepare(
+        `UPDATE conversations SET last_message_at = ?, last_message_from = ?,
+           needs_reply = CASE WHEN state = 'open' AND ? = 'buyer' THEN 1 ELSE 0 END
+         WHERE id = ?`,
+      )
+      .run(last?.sent_at ?? null, last?.sender ?? null, lastReal?.sender ?? null, conversationId);
+  }
+}

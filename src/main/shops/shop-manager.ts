@@ -13,6 +13,10 @@ export interface ShopManagerDeps {
   secrets: SecretStore;
   views: ViewHost;
   userAgent: string;
+  /** Called once a shop's views exist (connectors attach here). Failures are audited, never fatal. */
+  onShopReady?: (shop: Shop) => Promise<void>;
+  /** Called first when a shop is removed, before its views and data go. */
+  onShopRemoved?: (shopId: string) => Promise<void>;
 }
 
 const proxyRulesFor = (shop: Shop): string | null => (shop.proxy ? `${shop.proxy.scheme}://${shop.proxy.host}:${shop.proxy.port}` : null);
@@ -26,6 +30,7 @@ export class ShopManager {
   async start(): Promise<void> {
     for (const shop of this.deps.repo.list()) {
       await this.openViews(shop, connectorFor(shop.platform).urls.home);
+      await this.ready(shop);
     }
   }
 
@@ -45,6 +50,8 @@ export class ShopManager {
       throw e;
     }
     this.deps.bus.emit({ type: 'shop.added', shop });
+    // In the background: opening the login page must not wait for a (possibly slow) backfill.
+    void this.ready(shop);
     this.deps.audit.record({ actor: 'operator', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName } });
     return shop;
   }
@@ -52,6 +59,7 @@ export class ShopManager {
   async remove(shopId: string, opts: { deleteData: boolean }): Promise<void> {
     const shop = this.deps.repo.get(shopId);
     if (!shop) return;
+    await this.deps.onShopRemoved?.(shopId);
     if (this.visible === shopId) this.show(null);
     await this.deps.views.destroyShopViews(shopId);
     await this.deps.views.clearPartition(shop.partition);
@@ -91,6 +99,14 @@ export class ShopManager {
       return null;
     }
     return password === null ? null : { username: shop.proxy.username, password };
+  }
+
+  private async ready(shop: Shop): Promise<void> {
+    try {
+      await this.deps.onShopReady?.(shop);
+    } catch (e) {
+      this.deps.audit.record({ actor: 'system', action: 'shop.ready_failed', shopId: shop.id, details: { error: String(e) } });
+    }
   }
 
   private async openViews(shop: Shop, url: string): Promise<void> {

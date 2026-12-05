@@ -10,6 +10,15 @@ const api: ShopDeskApi = {
     show: (id) => ipcRenderer.invoke(CHANNELS.shopsShow, id),
     setMode: (id, mode) => ipcRenderer.invoke(CHANNELS.shopsSetMode, id, mode),
   },
+  inbox: {
+    list: (filter) => ipcRenderer.invoke(CHANNELS.inboxList, filter),
+    messages: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxMessages, conversationId),
+    markRead: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxMarkRead, conversationId),
+    send: (req) => ipcRenderer.invoke(CHANNELS.inboxSend, req),
+  },
+  dev: {
+    simulateBuyerMessage: (shopId, text, conversationId) => ipcRenderer.invoke(CHANNELS.devSimulateBuyer, shopId, text, conversationId),
+  },
   layout: {
     setContentBounds: (bounds) => ipcRenderer.send(CHANNELS.layoutBounds, bounds),
   },

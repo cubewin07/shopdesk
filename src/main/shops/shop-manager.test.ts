@@ -160,3 +160,62 @@ describe('chromeUserAgent', () => {
     expect(ua).not.toMatch(/\s{2,}/);
   });
 });
+
+describe('ShopManager connector hooks', () => {
+  test('a shop is announced ready after its views exist, on add and on start, and removed before its views go', async () => {
+    const db = openDb(':memory:');
+    const hookRepo = new ShopsRepo(db);
+    const v = new FakeViewHost();
+    const m = new ShopManager({
+      repo: hookRepo,
+      bus: new EventBus(),
+      audit: new AuditLog(db),
+      secrets: new MemorySecretStore(),
+      views: v,
+      userAgent: 'UA',
+      onShopReady: async (s) => void v.calls.push(`ready:${s.id}`),
+      onShopRemoved: async (id) => void v.calls.push(`removed:${id}`),
+    });
+    const shop = await m.add({ platform: 'fake', displayName: 'A' });
+    expect(v.calls).toEqual([`create:${shop.id}`, `ready:${shop.id}`]);
+    v.calls = [];
+    await m.start();
+    expect(v.calls).toEqual([`create:${shop.id}`, `ready:${shop.id}`]);
+    v.calls = [];
+    await m.remove(shop.id, { deleteData: true });
+    expect(v.calls[0]).toBe(`removed:${shop.id}`);
+    expect(v.calls).toContain(`destroy:${shop.id}`);
+  });
+
+  test('adding a shop does not wait for the connector backfill', async () => {
+    const db = openDb(':memory:');
+    const m = new ShopManager({
+      repo: new ShopsRepo(db),
+      bus: new EventBus(),
+      audit: new AuditLog(db),
+      secrets: new MemorySecretStore(),
+      views: new FakeViewHost(),
+      userAgent: 'UA',
+      onShopReady: () => new Promise(() => {}),
+    });
+    const added = await Promise.race([m.add({ platform: 'fake', displayName: 'A' }).then(() => 'added'), new Promise((r) => setTimeout(() => r('blocked'), 100))]);
+    expect(added).toBe('added');
+  });
+
+  test('a failing ready hook does not undo or break adding the shop', async () => {
+    const db = openDb(':memory:');
+    const m = new ShopManager({
+      repo: new ShopsRepo(db),
+      bus: new EventBus(),
+      audit: new AuditLog(db),
+      secrets: new MemorySecretStore(),
+      views: new FakeViewHost(),
+      userAgent: 'UA',
+      onShopReady: async () => {
+        throw new Error('backfill exploded');
+      },
+    });
+    const shop = await m.add({ platform: 'fake', displayName: 'A' });
+    expect(m.list().map((s) => s.id)).toEqual([shop.id]);
+  });
+});

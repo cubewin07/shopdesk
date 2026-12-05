@@ -1,0 +1,89 @@
+import type { SendResult } from '../../connectors/types';
+import type { InboxStore } from '../inbox/inbox-store';
+import type { PlatformPolicy } from '../policy/config';
+import { isFresh } from './freshness';
+import type { Outbox, OutboxItem } from './outbox';
+
+export interface OutboxProcessorDeps {
+  outbox: Outbox;
+  inbox: InboxStore;
+  /** The one place a connector's sendText is reached (wired in main). */
+  send: (shopId: string, platformConversationId: string, text: string) => Promise<SendResult>;
+  policyFor: (shopId: string) => PlatformPolicy;
+  sleep: (ms: number) => Promise<void>;
+  random: () => number;
+  maxAttempts?: number;
+  /** Simulated typing time per character (default 40 ms); 0 disables it. */
+  typingMsPerChar?: number;
+}
+
+const TYPING_MS_PER_CHAR = 40;
+const MAX_TYPING_MS = 6000;
+const BACKOFF_MS = 2000;
+
+/** Delivers queued replies one at a time per shop, paced like a human (spec §6.4 steps 3–5). */
+export class OutboxProcessor {
+  private readonly draining = new Map<string, Promise<void>>();
+
+  constructor(private readonly deps: OutboxProcessorDeps) {}
+
+  /** Drain a shop's queue. Concurrent kicks share the running drain, which picks up new items. */
+  kick(shopId: string): Promise<void> {
+    const running = this.draining.get(shopId);
+    if (running) return running;
+    const run = this.drain(shopId);
+    this.draining.set(shopId, run);
+    return run;
+  }
+
+  private async drain(shopId: string): Promise<void> {
+    await Promise.resolve(); // let kick() register this drain first
+    try {
+      for (;;) {
+        const item = this.deps.outbox.next(shopId);
+        // Unregister in the same tick as the empty check, so a later kick starts a fresh drain.
+        if (!item) return void this.draining.delete(shopId);
+        await this.deliver(item);
+      }
+    } catch (err) {
+      this.draining.delete(shopId);
+      throw err;
+    }
+  }
+
+  private async deliver(item: OutboxItem): Promise<void> {
+    const { outbox, inbox, send, sleep } = this.deps;
+    const policy = this.deps.policyFor(item.shopId);
+    const gap = policy.minGapMs + this.deps.random() * (policy.maxGapMs - policy.minGapMs);
+    await sleep(Math.round(gap + Math.min((this.deps.typingMsPerChar ?? TYPING_MS_PER_CHAR) * item.text.length, MAX_TYPING_MS)));
+
+    if (outbox.get(item.id)?.status !== 'queued') return; // dropped while we waited
+    if (!isFresh(inbox.messages(item.conversationId, 1000), item.basedOnMessageId)) {
+      outbox.markFailed(item.id, 'stale');
+      return;
+    }
+
+    const maxAttempts = this.deps.maxAttempts ?? 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (attempt > 1) {
+        await sleep(BACKOFF_MS * (attempt - 1));
+        if (outbox.get(item.id)?.status !== 'sending') return; // dropped during backoff
+      }
+      outbox.markSending(item.id);
+      let result: SendResult;
+      try {
+        result = await send(item.shopId, item.platformConversationId, item.text);
+      } catch (err) {
+        result = { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+      if (result.ok) {
+        outbox.markSent(item.id, result.platformMessageId);
+        const sender = item.origin === 'human_app' || item.origin === 'owner_telegram' ? 'seller_human' : 'seller_ai';
+        inbox.setSender(item.shopId, result.platformMessageId, sender);
+        return;
+      }
+      outbox.noteError(item.id, result.error);
+    }
+    outbox.markFailed(item.id, 'send_failed');
+  }
+}

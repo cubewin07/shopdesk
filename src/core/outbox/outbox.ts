@@ -1,0 +1,172 @@
+import { randomUUID } from 'node:crypto';
+import type { AuditLog } from '../audit';
+import type { Platform } from '../domain';
+import type { EventBus } from '../events';
+import type { InboxStore } from '../inbox/inbox-store';
+import { checkContent, type GuardReason } from '../policy/guard';
+import type { Database } from '../store/db';
+import { isFresh } from './freshness';
+
+export type OutboxOrigin = 'ai_auto' | 'ai_after_instruction' | 'human_app' | 'owner_telegram';
+
+export interface EnqueueInput {
+  conversationId: string;
+  text: string;
+  origin: OutboxOrigin;
+  /** Platform id of the newest message the sender had seen when writing this reply. */
+  basedOnMessageId: string | null;
+}
+
+export type EnqueueResult =
+  | { status: 'queued'; outboxId: string }
+  | { status: 'blocked'; reasons: GuardReason[] }
+  | { status: 'stale' }
+  | { status: 'invalid'; error: string };
+
+export interface OutboxItem {
+  id: string;
+  shopId: string;
+  conversationId: string;
+  platformConversationId: string;
+  text: string;
+  origin: OutboxOrigin;
+  status: 'queued' | 'sending' | 'sent' | 'failed' | 'blocked';
+  basedOnMessageId: string | null;
+  attempts: number;
+}
+
+interface OutboxDeps {
+  db: Database;
+  inbox: InboxStore;
+  bus: EventBus;
+  audit: AuditLog;
+  platformOf: (shopId: string) => Platform | null;
+  now?: () => Date;
+}
+
+interface Row {
+  id: string;
+  shop_id: string;
+  conversation_id: string;
+  platform_conversation_id: string;
+  text: string;
+  origin: OutboxOrigin;
+  status: OutboxItem['status'];
+  based_on_message_id: string | null;
+  attempts: number;
+}
+
+const SELECT = `SELECT o.*, c.shop_id, c.platform_conversation_id FROM outbox o JOIN conversations c ON c.id = o.conversation_id`;
+const toItem = (r: Row): OutboxItem => ({
+  id: r.id,
+  shopId: r.shop_id,
+  conversationId: r.conversation_id,
+  platformConversationId: r.platform_conversation_id,
+  text: r.text,
+  origin: r.origin,
+  status: r.status,
+  basedOnMessageId: r.based_on_message_id,
+  attempts: r.attempts,
+});
+
+/** The only door to buyers (spec §6.4): guard → freshness → queue. Delivery is OutboxProcessor's job. */
+export class Outbox {
+  private readonly now: () => Date;
+
+  constructor(private readonly deps: OutboxDeps) {
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  enqueue(input: EnqueueInput): EnqueueResult {
+    const { db, inbox, audit } = this.deps;
+    const text = input.text.trim();
+    const owner = inbox.shopOf(input.conversationId);
+    const platform = owner ? this.deps.platformOf(owner.shopId) : null;
+    if (!owner || !platform) return { status: 'invalid', error: 'unknown_conversation' };
+    if (!text) return { status: 'invalid', error: 'empty' };
+
+    const stats = inbox.stats(input.conversationId);
+    const pending = (db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending')").get(input.conversationId) as { n: number }).n;
+    const guard = checkContent({
+      platform,
+      text,
+      sellerMessagesSinceBuyer: stats.sellerMessagesSinceBuyer + pending,
+      lastBuyerMessageAt: stats.lastBuyerMessageAt,
+      now: this.now(),
+    });
+    const base = { shopId: owner.shopId, conversationId: input.conversationId };
+    if (!guard.ok) {
+      this.insert(input, text, 'blocked', JSON.stringify(guard));
+      audit.record({ actor: 'system', action: 'outbox.blocked', ...base, details: { origin: input.origin, reasons: guard.reasons } });
+      return { status: 'blocked', reasons: guard.reasons };
+    }
+    if (!isFresh(inbox.messages(input.conversationId, 1000), input.basedOnMessageId)) {
+      audit.record({ actor: 'system', action: 'outbox.stale', ...base, details: { origin: input.origin } });
+      return { status: 'stale' };
+    }
+    const outboxId = this.insert(input, text, 'queued', null);
+    audit.record({ actor: 'system', action: 'outbox.enqueue', ...base, details: { origin: input.origin, outboxId } });
+    return { status: 'queued', outboxId };
+  }
+
+  /** Oldest queued item of a shop, or null. */
+  next(shopId: string): OutboxItem | null {
+    const row = this.deps.db.prepare(`${SELECT} WHERE c.shop_id = ? AND o.status = 'queued' ORDER BY o.created_at, o.rowid LIMIT 1`).get(shopId) as Row | undefined;
+    return row ? toItem(row) : null;
+  }
+
+  get(id: string): OutboxItem | null {
+    const row = this.deps.db.prepare(`${SELECT} WHERE o.id = ?`).get(id) as Row | undefined;
+    return row ? toItem(row) : null;
+  }
+
+  markSending(id: string): void {
+    this.deps.db.prepare("UPDATE outbox SET status = 'sending', attempts = attempts + 1 WHERE id = ?").run(id);
+  }
+
+  /** Record a failed attempt that will be retried; the item stays 'sending'. */
+  noteError(id: string, error: string): void {
+    this.deps.db.prepare('UPDATE outbox SET error = ? WHERE id = ?').run(error, id);
+  }
+
+  markSent(id: string, platformMessageId: string | null): void {
+    const item = this.get(id);
+    if (!item) return;
+    this.deps.db.prepare("UPDATE outbox SET status = 'sent', sent_at = ?, platform_message_id = ?, error = NULL WHERE id = ?").run(this.now().toISOString(), platformMessageId, id);
+    this.deps.audit.record({ actor: 'system', action: 'outbox.sent', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id } });
+    this.deps.bus.emit({ type: 'outbox.sent', shopId: item.shopId, conversationId: item.conversationId, outboxId: id });
+  }
+
+  markFailed(id: string, reason: string): void {
+    const item = this.get(id);
+    if (!item) return;
+    this.deps.db.prepare("UPDATE outbox SET status = 'failed', error = ? WHERE id = ?").run(reason, id);
+    this.deps.audit.record({ actor: 'system', action: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id, reason } });
+    this.deps.bus.emit({ type: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, outboxId: id, reason });
+  }
+
+  /**
+   * Startup: items caught mid-send by a quit or crash may or may not have reached the buyer, so
+   * they are never resent automatically; the user sees them as failed instead.
+   */
+  failInterrupted(): void {
+    const ids = this.deps.db.prepare("SELECT id FROM outbox WHERE status = 'sending'").all() as { id: string }[];
+    for (const { id } of ids) this.markFailed(id, 'interrupted');
+  }
+
+  /** Fail everything still waiting for a shop (removed, logged out, paused). */
+  dropShop(shopId: string, reason: string): void {
+    const ids = this.deps.db
+      .prepare("SELECT o.id FROM outbox o JOIN conversations c ON c.id = o.conversation_id WHERE c.shop_id = ? AND o.status IN ('queued','sending')")
+      .all(shopId) as { id: string }[];
+    for (const { id } of ids) this.markFailed(id, reason);
+  }
+
+  private insert(input: EnqueueInput, text: string, status: 'queued' | 'blocked', guardJson: string | null): string {
+    const id = randomUUID();
+    this.deps.db
+      .prepare('INSERT INTO outbox (id, conversation_id, text, origin, status, guard_result_json, created_at, based_on_message_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, input.conversationId, text, input.origin, status, guardJson, this.now().toISOString(), input.basedOnMessageId);
+    return id;
+  }
+}

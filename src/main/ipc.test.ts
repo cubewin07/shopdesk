@@ -1,10 +1,13 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AuditLog } from '../core/audit';
 import { EventBus } from '../core/events';
+import { InboxStore, type InboxItem } from '../core/inbox/inbox-store';
+import { Outbox } from '../core/outbox/outbox';
 import { MemorySecretStore } from '../core/secrets';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { CHANNELS } from '../shared/ipc';
+import { ConnectorHost } from './connectors/connector-host';
 import { registerIpc, type IpcMainLike } from './ipc';
 import { ShopManager } from './shops/shop-manager';
 import type { ViewHost } from './shops/view-host';
@@ -35,18 +38,33 @@ let ipc: FakeIpcMain;
 let bus: EventBus;
 let sent: { channel: string; payload: unknown }[];
 let bounds: unknown[];
+let db: ReturnType<typeof openDb>;
 
 beforeEach(() => {
-  const db = openDb(':memory:');
+  db = openDb(':memory:');
   bus = new EventBus();
-  const manager = new ShopManager({ repo: new ShopsRepo(db), bus, audit: new AuditLog(db), secrets: new MemorySecretStore(), views: noopViews, userAgent: 'UA' });
+  const repo = new ShopsRepo(db);
+  const audit = new AuditLog(db);
+  const inbox = new InboxStore(db);
+  const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
+  const host = new ConnectorHost({ repo, inbox, outbox, bus, views: noopViews, sleep: () => new Promise(() => {}) });
+  const manager = new ShopManager({
+    repo,
+    bus,
+    audit,
+    secrets: new MemorySecretStore(),
+    views: noopViews,
+    userAgent: 'UA',
+    onShopReady: (shop) => host.attach(shop),
+    onShopRemoved: (id) => host.detach(id),
+  });
   ipc = new FakeIpcMain();
   sent = [];
   bounds = [];
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  });
+  }, { inbox, host });
 });
 
 describe('registerIpc', () => {
@@ -79,5 +97,65 @@ describe('registerIpc', () => {
     await ipc.invoke(CHANNELS.layoutBounds, { x: 220, y: 48, width: 800, height: 600 });
     await ipc.invoke(CHANNELS.layoutBounds, { x: "nope" });
     expect(bounds).toEqual([{ x: 220, y: 48, width: 800, height: 600 }]);
+  });
+});
+
+describe('inbox and outbox ipc', () => {
+  async function fakeShopConversation(): Promise<{ shopId: string; item: InboxItem }> {
+    const res = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'Shop thử' })) as { shop: { id: string } };
+    // the connector backfills in the background after add
+    const item = await vi.waitFor(async () => {
+      const items = (await ipc.invoke(CHANNELS.inboxList, { view: 'needs_reply' })) as InboxItem[];
+      const found = items.find((i) => i.buyerName === 'Khách Hà');
+      if (!found) throw new Error('not backfilled yet');
+      return found;
+    });
+    return { shopId: res.shop.id, item };
+  }
+  const latest = async (conversationId: string) =>
+    ((await ipc.invoke(CHANNELS.inboxMessages, conversationId)) as { platformMessageId: string }[]).at(-1)!.platformMessageId;
+
+  test('lists backfilled conversations and their messages', async () => {
+    const { item } = await fakeShopConversation();
+    expect(item.needsReply).toBe(true);
+    expect(await ipc.invoke(CHANNELS.inboxMessages, item.id)).toMatchObject([{ sender: 'buyer', text: 'Shop ơi áo thun còn size M không ạ?' }]);
+  });
+
+  test('markRead clears the unread count', async () => {
+    const { item } = await fakeShopConversation();
+    await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
+    const after = (await ipc.invoke(CHANNELS.inboxList, { view: 'unread' })) as InboxItem[];
+    expect(after.find((i) => i.id === item.id)).toBeUndefined();
+  });
+
+  test('a reply with a phone number is blocked', async () => {
+    const { item } = await fakeShopConversation();
+    expect(await ipc.invoke(CHANNELS.inboxSend, { conversationId: item.id, text: 'gọi 0901234567 nhé', basedOnMessageId: await latest(item.id) })).toEqual({
+      status: 'blocked',
+      reasons: ['phone'],
+    });
+  });
+
+  test('an invalid payload is invalid', async () => {
+    expect(await ipc.invoke(CHANNELS.inboxSend, { conversationId: 5 })).toMatchObject({ status: 'invalid' });
+    expect(await ipc.invoke(CHANNELS.inboxSend, 'garbage')).toMatchObject({ status: 'invalid' });
+  });
+
+  test('the renderer cannot choose the origin', async () => {
+    const { item } = await fakeShopConversation();
+    const res = await ipc.invoke(CHANNELS.inboxSend, { conversationId: item.id, text: 'Dạ còn ạ', basedOnMessageId: await latest(item.id), origin: 'ai_auto' });
+    expect(res).toMatchObject({ status: 'queued' });
+    expect(db.prepare('SELECT origin FROM outbox').get()).toEqual({ origin: 'human_app' });
+  });
+
+  test('dev:simulateBuyer works for fake shops only', async () => {
+    const { shopId } = await fakeShopConversation();
+    await ipc.invoke(CHANNELS.devSimulateBuyer, shopId, 'Còn màu đen không?');
+    const items = (await ipc.invoke(CHANNELS.inboxList, { view: 'all' })) as InboxItem[];
+    expect(items.some((i) => i.lastText === 'Còn màu đen không?')).toBe(true);
+
+    const real = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'shopee', displayName: 'Thật' })) as { shop: { id: string } };
+    await new Promise((r) => setTimeout(r, 0)); // let the stub connector attach
+    await expect(ipc.invoke(CHANNELS.devSimulateBuyer, real.shop.id, 'x')).rejects.toThrow();
   });
 });

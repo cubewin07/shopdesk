@@ -1,0 +1,106 @@
+import { describe, expect, test, vi } from 'vitest';
+import { AuditLog } from '../../core/audit';
+import type { Platform } from '../../core/domain';
+import { EventBus, type AppEvent } from '../../core/events';
+import { InboxStore } from '../../core/inbox/inbox-store';
+import { Outbox } from '../../core/outbox/outbox';
+import { openDb } from '../../core/store/db';
+import { ShopsRepo } from '../../core/store/shops-repo';
+import { FakeConnector } from '../../connectors/fake/fake-connector';
+import { connectorFor } from '../../connectors/registry';
+import type { PageHandle } from '../../connectors/types';
+import { ConnectorHost } from './connector-host';
+
+const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {} };
+
+function setup(platform: Platform = 'fake') {
+  const db = openDb(':memory:');
+  const repo = new ShopsRepo(db);
+  const shop = repo.create({ platform, displayName: 'S' });
+  const inbox = new InboxStore(db);
+  const bus = new EventBus();
+  const events: AppEvent[] = [];
+  bus.onAny((e) => events.push(e));
+  const outbox = new Outbox({ db, inbox, bus, audit: new AuditLog(db), platformOf: (id) => repo.get(id)?.platform ?? null });
+  const fake = new FakeConnector();
+  const sendSpy = vi.spyOn(fake, 'sendText');
+  const host = new ConnectorHost({
+    repo,
+    inbox,
+    outbox,
+    bus,
+    views: { workerPage: () => page },
+    connectorFor: (p) => (p === 'fake' ? fake : connectorFor(p)),
+    sleep: async () => {},
+    random: () => 0,
+  });
+  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, host };
+}
+
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+describe('ConnectorHost', () => {
+  test('attaching backfills the seeded conversations', async () => {
+    const s = setup();
+    await s.host.attach(s.shop);
+    const items = s.inbox.list({ view: 'all' });
+    expect(items.map((i) => i.buyerName).sort()).toEqual(['Khách Hà', 'Khách Minh']);
+    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(2);
+  });
+
+  test('a live buyer message is ingested and announced', async () => {
+    const s = setup();
+    await s.host.attach(s.shop);
+    await s.fake.simulateBuyerMessage('Còn hàng không shop?');
+    const e = s.events.find((x) => x.type === 'inbox.updated' && x.live);
+    expect(e).toBeDefined();
+    const item = s.inbox.get((e as { conversationId: string }).conversationId)!;
+    expect(item.needsReply).toBe(true);
+    expect(item.lastText).toBe('Còn hàng không shop?');
+  });
+
+  test('send goes through the outbox to the connector and is relabelled as ours', async () => {
+    const s = setup();
+    await s.host.attach(s.shop);
+    const conv = s.inbox.list({ view: 'all' }).find((i) => i.buyerName === 'Khách Hà')!;
+    const res = s.host.send({ conversationId: conv.id, text: 'Dạ còn ạ', origin: 'human_app', basedOnMessageId: s.inbox.stats(conv.id).latestMessageId });
+    expect(res.status).toBe('queued');
+    await flush();
+    expect(s.sendSpy).toHaveBeenCalledWith('conv-buyer_1', 'Dạ còn ạ');
+    const last = s.inbox.messages(conv.id).at(-1)!;
+    expect(last).toMatchObject({ text: 'Dạ còn ạ', sender: 'seller_human', origin: 'sent_by_app' });
+    expect(s.inbox.get(conv.id)!.needsReply).toBe(false);
+  });
+
+  test('a logged-out session marks the shop needs_login', async () => {
+    const s = setup();
+    let emit: ((e: { type: 'session.changed'; state: 'logged_out' }) => void) | null = null;
+    vi.spyOn(s.fake, 'attach').mockImplementation(async (ctx) => {
+      emit = ctx.emit;
+    });
+    await s.host.attach(s.shop);
+    emit!({ type: 'session.changed', state: 'logged_out' });
+    expect(s.repo.get(s.shop.id)!.status).toBe('needs_login');
+    expect(s.events.some((e) => e.type === 'shop.updated')).toBe(true);
+    expect(s.events.some((e) => e.type === 'session.changed' && e.state === 'logged_out')).toBe(true);
+  });
+
+  test('detaching fails queued items and never sends them', async () => {
+    const s = setup();
+    await s.host.attach(s.shop);
+    const conv = s.inbox.list({ view: 'all' })[0]!;
+    s.host.send({ conversationId: conv.id, text: 'Dạ ạ', origin: 'human_app', basedOnMessageId: s.inbox.stats(conv.id).latestMessageId });
+    await s.host.detach(s.shop.id);
+    await flush();
+    expect(s.sendSpy).not.toHaveBeenCalled();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'shop_removed' });
+  });
+
+  test('attaching a stub platform shop does not throw', async () => {
+    const s = setup('shopee');
+    await expect(s.host.attach(s.shop)).resolves.toBeUndefined();
+    expect(s.host.connectorOf(s.shop.id)?.platform).toBe('shopee');
+  });
+});

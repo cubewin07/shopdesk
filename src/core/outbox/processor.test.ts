@@ -1,0 +1,96 @@
+import { describe, expect, test, vi } from 'vitest';
+import type { SendResult } from '../../connectors/types';
+import { loadPolicy } from '../policy/config';
+import { OutboxProcessor } from './processor';
+import { outboxFixture } from './test-helpers';
+
+function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number) {
+  const f = outboxFixture();
+  const sleeps: number[] = [];
+  let onSleep: () => void = () => {};
+  const processor = new OutboxProcessor({
+    outbox: f.outbox,
+    inbox: f.inbox,
+    send,
+    policyFor: () => loadPolicy().platforms.fake,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      onSleep();
+    },
+    random: () => 0.5,
+    typingMsPerChar,
+  });
+  const enqueue = (text: string) => f.outbox.enqueue({ conversationId: f.conversationId, text, origin: 'human_app', basedOnMessageId: f.inbox.stats(f.conversationId).latestMessageId });
+  return { ...f, processor, sleeps, enqueue, setOnSleep: (fn: () => void) => (onSleep = fn) };
+}
+
+describe('OutboxProcessor', () => {
+  test('sends once with pacing inside the gap + typing window, then marks sent', async () => {
+    const send = vi.fn(async () => ({ ok: true as const, platformMessageId: 'sent-1' }));
+    const s = setup(send);
+    s.enqueue('Dạ còn ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(s.shop.id, 'c1', 'Dạ còn ạ');
+    const typing = 40 * 'Dạ còn ạ'.length;
+    expect(s.sleeps[0]).toBeGreaterThanOrEqual(3000 + typing);
+    expect(s.sleeps[0]).toBeLessThanOrEqual(8000 + typing);
+    expect(s.db.prepare('SELECT status, platform_message_id FROM outbox').get()).toEqual({ status: 'sent', platform_message_id: 'sent-1' });
+    expect(s.events.some((e) => e.type === 'outbox.sent')).toBe(true);
+  });
+
+  test('typing delay can be turned off (fast pacing for e2e)', async () => {
+    const s = setup(async () => ({ ok: true, platformMessageId: 'p' }), 0);
+    s.enqueue('Dạ còn ạ');
+    await s.processor.kick(s.shop.id);
+    expect(s.sleeps[0]).toBe(5500);
+  });
+
+  test('retries a failing send and succeeds on the 3rd attempt', async () => {
+    const send = vi
+      .fn<(a: string, b: string, c: string) => Promise<SendResult>>()
+      .mockResolvedValueOnce({ ok: false, error: 'x' })
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({ ok: true, platformMessageId: 'p' });
+    const s = setup(send);
+    s.enqueue('Dạ ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(s.db.prepare('SELECT status, attempts FROM outbox').get()).toEqual({ status: 'sent', attempts: 3 });
+  });
+
+  test('gives up after 3 attempts, marks failed and never sent', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'down' }));
+    const s = setup(send);
+    s.enqueue('Dạ ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(s.db.prepare('SELECT status FROM outbox').get()).toEqual({ status: 'failed' });
+    expect(s.events.some((e) => e.type === 'outbox.failed')).toBe(true);
+    expect(s.events.some((e) => e.type === 'outbox.sent')).toBe(false);
+  });
+
+  test('a buyer message arriving during pacing makes the item stale and nothing is sent', async () => {
+    const send = vi.fn(async () => ({ ok: true as const, platformMessageId: 'p' }));
+    const s = setup(send);
+    s.enqueue('Dạ còn ạ');
+    s.setOnSleep(() => {
+      s.inbox.ingestMessage(s.shop.id, s.message({ text: 'à thôi shop ơi' }));
+    });
+    await s.processor.kick(s.shop.id);
+    expect(send).not.toHaveBeenCalled();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'stale' });
+  });
+
+  test('concurrent kicks send every item exactly once, in order', async () => {
+    const sent: string[] = [];
+    const s = setup(async (_a, _b, text) => {
+      sent.push(text);
+      return { ok: true, platformMessageId: `p-${text}` };
+    });
+    s.enqueue('một');
+    s.enqueue('hai');
+    await Promise.all([s.processor.kick(s.shop.id), s.processor.kick(s.shop.id)]);
+    expect(sent).toEqual(['một', 'hai']);
+  });
+});

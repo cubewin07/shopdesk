@@ -1,4 +1,6 @@
 import type { Platform, ShopMode, ShopStatus } from '../../core/domain';
+import type { InboxView } from '../../core/inbox/inbox-store';
+import type { GuardReason } from '../../core/policy/guard';
 
 /** All UI strings (Vietnamese). */
 export const vi = {
@@ -38,6 +40,35 @@ export const vi = {
     deleteData: 'Xóa luôn lịch sử tin nhắn và đơn hàng',
     confirm: 'Xóa shop',
     cancel: 'Hủy',
+  },
+  inbox: {
+    filters: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa trả lời' } satisfies Record<InboxView, string>,
+    empty: 'Chưa có tin nhắn nào',
+    pick: 'Chọn một cuộc trò chuyện',
+    placeholder: 'Nhập tin trả lời…',
+    send: 'Gửi',
+    sending: 'Đang gửi…',
+    stale: 'Khách vừa nhắn thêm, vui lòng đọc lại trước khi gửi',
+    invalid: 'Không gửi được tin này',
+    failed: 'Gửi thất bại, vui lòng thử lại',
+    blockedTitle: 'Không thể gửi vì:',
+    reasons: {
+      phone: 'Có số điện thoại',
+      url: 'Có đường link',
+      email: 'Có email',
+      banned_word: 'Có từ bị sàn cấm (zalo, facebook…)',
+      too_long: 'Tin quá dài',
+      consecutive_limit: 'Đã nhắn quá nhiều tin liên tiếp, chờ khách trả lời',
+      reply_window: 'Đã quá thời hạn trả lời tin này',
+    } satisfies Record<GuardReason, string>,
+    sender: { buyer: 'Khách', seller_human: '👤 Shop', seller_ai: '🤖 Claude', platform_bot: '🤖 Sàn', system: 'Hệ thống' },
+    buyerPanel: { shop: 'Shop', ordersLater: 'Đơn hàng của khách sẽ hiện ở đây (sắp có)' },
+    simulate: '🧪 Giả lập khách nhắn',
+    simulateText: 'Shop ơi cho mình hỏi còn hàng không ạ?',
+    justNow: 'vừa xong',
+    minutesAgo: (n: number) => `${n} phút`,
+    hoursAgo: (n: number) => `${n} giờ`,
+    daysAgo: (n: number) => `${n} ngày`,
   },
   settings: {
     shopsTitle: 'Các shop',
