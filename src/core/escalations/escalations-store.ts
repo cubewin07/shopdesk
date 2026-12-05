@@ -86,6 +86,28 @@ export class EscalationsStore {
     })();
   }
 
+  /**
+   * What the buyer said for this escalation: buyer messages after the last shop reply that came
+   * before it. Replies the app sent once the escalation opened (the holding message) don't count.
+   */
+  buyerTexts(id: string): string[] {
+    const esc = this.get(id);
+    if (!esc) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT m.sender, m.text FROM messages m
+         WHERE m.conversation_id = ? AND m.platform_message_id NOT IN (
+           SELECT platform_message_id FROM outbox WHERE conversation_id = ? AND created_at >= ? AND platform_message_id IS NOT NULL)
+         ORDER BY m.sent_at, m.rowid`,
+      )
+      .all(esc.conversationId, esc.conversationId, esc.createdAt) as { sender: string; text: string | null }[];
+    let lastShop = -1;
+    rows.forEach((r, i) => {
+      if (r.sender === 'seller_human' || r.sender === 'seller_ai') lastShop = i;
+    });
+    return rows.slice(lastShop + 1).filter((r) => r.sender === 'buyer').map((r) => r.text ?? '');
+  }
+
   markHoldingSent(id: string): void {
     this.db.prepare('UPDATE escalations SET holding_sent = 1 WHERE id = ?').run(id);
   }

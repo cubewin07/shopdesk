@@ -34,7 +34,7 @@ export function registerClaudeIpc(ipc: IpcMainLike, d: ClaudeIpcDeps): void {
       ...e,
       shopName: d.shops.get(e.shopId)?.displayName ?? '',
       buyerName: d.inbox.get(e.conversationId)?.buyerName ?? '',
-      lastBuyerTexts: d.inbox.buyerMessagesSinceShopReply(e.conversationId).map((m) => m.text ?? ''),
+      lastBuyerTexts: d.escalations.buyerTexts(e.id),
     })),
   );
   ipc.handle(CHANNELS.escalationsAct, (_e, id, action, text) => {

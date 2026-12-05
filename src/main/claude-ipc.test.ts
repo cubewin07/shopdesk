@@ -60,6 +60,15 @@ describe('claude ipc', () => {
     ]);
   });
 
+  test('the buyer texts survive the holding message being sent', async () => {
+    const b = f.buyer('em muốn hoàn tiền');
+    f.replies.escalate({ conversationId: b.conversationId, category: 'returns', reason: 'x', draftReply: 'nháp' });
+    f.deliverAll();
+    f.buyer('shop ơi trả lời em đi');
+    const [view] = (await ipc.invoke(CHANNELS.escalationsList)) as { lastBuyerTexts: string[] }[];
+    expect(view?.lastBuyerTexts).toEqual(['em muốn hoàn tiền', 'shop ơi trả lời em đi']);
+  });
+
   test('escalations:act validates and acts', async () => {
     const id = escalated();
     await expect(ipc.invoke(CHANNELS.escalationsAct, id, 'nuke')).rejects.toThrow();
