@@ -1,6 +1,7 @@
 import type { Platform } from '../domain';
 import { loadPolicy } from './config';
 import { normalizeVi } from './normalize';
+import { containsWord } from './word-match';
 
 export type GuardReason = 'phone' | 'url' | 'email' | 'banned_word' | 'too_long' | 'consecutive_limit' | 'reply_window';
 
@@ -18,8 +19,6 @@ export interface GuardInput {
 const PHONE = /(?<!\d)(?:\+?84|0)[35789]\d{8}(?!\d)/;
 const URL_LIKE = /\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|vn|net|org|me|io|ly|link|shop|store|xyz|info|biz|co)(?![a-z0-9])/i;
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Deterministic content guard (spec §6.4 step 2). It only blocks; it never rewrites text.
@@ -51,7 +50,7 @@ export function checkContent(input: GuardInput): GuardResult {
 
   const normalized = normalizeVi(input.text);
   const words = [...policy.bannedWords.common, ...(policy.bannedWords.byPlatform[input.platform] ?? [])];
-  const banned = words.filter((w) => new RegExp(`(?<![a-z0-9])${escapeRe(normalizeVi(w))}(?![a-z0-9])`).test(normalized));
+  const banned = words.filter((w) => containsWord(normalized, w));
   if (banned.length) {
     reasons.push('banned_word');
     matches.push(...banned);

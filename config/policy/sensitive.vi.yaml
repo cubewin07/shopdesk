@@ -1,0 +1,31 @@
+# Sensitivity gate lexicon (spec §6.4 step 1). If a buyer's messages since the shop's last
+# reply contain any of these, Claude's reply is escalated to the owner instead of sent.
+# Matched case- and diacritics-insensitively, as whole words. Entries may keep diacritics.
+returns:
+  - trả hàng
+  - hoàn tiền
+  - hoàn hàng
+  - đổi hàng
+  - refund
+  - return
+complaints:
+  - khiếu nại
+  - hàng giả
+  - hàng lỗi
+  - hư
+  - vỡ
+  - giao sai
+  - thiếu hàng
+reputation:
+  - lừa đảo
+  - tố cáo
+  - báo cáo
+  - đánh giá
+  - 1 sao
+discounts:
+  - giảm giá
+  - bớt
+  - giá sỉ
+  - freeship
+cancellations:
+  - hủy đơn
