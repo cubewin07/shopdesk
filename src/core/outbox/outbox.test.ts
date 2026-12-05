@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isFresh } from './freshness';
+import { isFresh, isFreshForAi } from './freshness';
 import { outboxFixture } from './test-helpers';
 
 describe('isFresh', () => {
@@ -17,6 +17,21 @@ describe('isFresh', () => {
     expect(isFresh(msgs, 'gone')).toBe(false);
     expect(isFresh([{ platformMessageId: 's', sender: 'seller_human' }], null)).toBe(true);
     expect(isFresh([], null)).toBe(true);
+  });
+});
+
+describe('isFreshForAi', () => {
+  const msgs = [
+    { platformMessageId: 'm1', sender: 'buyer' as const },
+    { platformMessageId: 'm2', sender: 'platform_bot' as const },
+    { platformMessageId: 'm3', sender: 'seller_human' as const },
+  ];
+  test('stale when any shop reply came after, or something is still queued', () => {
+    expect(isFreshForAi(msgs.slice(0, 2), 'm1', 0)).toBe(true);
+    expect(isFreshForAi(msgs, 'm1', 0)).toBe(false);
+    expect(isFreshForAi(msgs, 'm3', 0)).toBe(true);
+    expect(isFreshForAi(msgs, 'm3', 1)).toBe(false);
+    expect(isFreshForAi(msgs, 'gone', 0)).toBe(false);
   });
 });
 
@@ -83,5 +98,65 @@ describe('Outbox.enqueue', () => {
     f.outbox.dropShop(f.shop.id, 'shop_removed');
     expect(f.outbox.next(f.shop.id)).toBeNull();
     expect(f.events.some((e) => e.type === 'outbox.failed' && e.reason === 'shop_removed')).toBe(true);
+  });
+});
+
+describe('Outbox.enqueue split lines', () => {
+  test('a 3-line reply queues 3 items in order', () => {
+    const f = outboxFixture();
+    const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ\n\n  Size M còn 12 cái ạ \nMình lấy màu nào ạ', origin: 'ai_auto', basedOnMessageId: f.first.platformMessageId, splitLines: true });
+    expect(res.status).toBe('queued');
+    if (res.status !== 'queued') return;
+    expect(res.outboxIds).toHaveLength(3);
+    expect(res.outboxId).toBe(res.outboxIds[0]);
+    expect(res.outboxIds.map((id) => f.outbox.get(id)?.text)).toEqual(['Dạ còn ạ', 'Size M còn 12 cái ạ', 'Mình lấy màu nào ạ']);
+    expect(f.outbox.next(f.shop.id)?.id).toBe(res.outboxIds[0]);
+  });
+
+  test('without splitLines the text is one message', () => {
+    const f = outboxFixture();
+    const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'a\nb', origin: 'human_app', basedOnMessageId: f.first.platformMessageId });
+    expect(res).toMatchObject({ status: 'queued', outboxIds: [expect.any(String)] });
+  });
+
+  test('one bad line blocks the whole reply and queues nothing', () => {
+    const f = outboxFixture();
+    const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ\nGọi em 0912 345 678 nha', origin: 'ai_auto', basedOnMessageId: f.first.platformMessageId, splitLines: true });
+    expect(res).toEqual({ status: 'blocked', reasons: ['phone'] });
+    expect(f.outbox.next(f.shop.id)).toBeNull();
+  });
+
+  test('more lines than the consecutive limit (5 on fake) is blocked', () => {
+    const f = outboxFixture();
+    const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'a\nb\nc\nd\ne\nf', origin: 'ai_auto', basedOnMessageId: f.first.platformMessageId, splitLines: true });
+    expect(res).toEqual({ status: 'blocked', reasons: ['consecutive_limit'] });
+  });
+
+  test('an empty split reply is invalid', () => {
+    const f = outboxFixture();
+    expect(f.outbox.enqueue({ conversationId: f.conversationId, text: ' \n \n', origin: 'ai_auto', basedOnMessageId: null, splitLines: true })).toMatchObject({ status: 'invalid' });
+  });
+});
+
+describe('Outbox.enqueue strict freshness for AI', () => {
+  test('a second AI reply while the first is still queued is stale', () => {
+    const f = outboxFixture();
+    const req = { conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'ai_auto' as const, basedOnMessageId: f.first.platformMessageId };
+    expect(f.outbox.enqueue(req).status).toBe('queued');
+    expect(f.outbox.enqueue(req)).toEqual({ status: 'stale' });
+  });
+
+  test('an AI reply after a human already answered is stale', () => {
+    const f = outboxFixture();
+    f.inbox.ingestMessage(f.shop.id, f.message({ sender: 'seller_human', text: 'Dạ còn ạ' }));
+    expect(f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'ai_auto', basedOnMessageId: f.first.platformMessageId })).toEqual({ status: 'stale' });
+    expect(f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'ai_after_instruction', basedOnMessageId: f.first.platformMessageId })).toEqual({ status: 'stale' });
+  });
+
+  test('a human may send two messages in a row', () => {
+    const f = outboxFixture();
+    const req = { conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'human_app' as const, basedOnMessageId: f.first.platformMessageId };
+    expect(f.outbox.enqueue(req).status).toBe('queued');
+    expect(f.outbox.enqueue({ ...req, text: 'Mình lấy màu nào ạ' }).status).toBe('queued');
   });
 });

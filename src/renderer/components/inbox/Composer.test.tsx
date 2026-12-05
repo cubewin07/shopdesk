@@ -26,7 +26,7 @@ test('shows the stale message', async () => {
 });
 
 test('clears on queued and sends based on the latest rendered message', async () => {
-  const send = setup({ status: 'queued', outboxId: 'o1' });
+  const send = setup({ status: 'queued', outboxId: 'o1', outboxIds: ['o1'] });
   await waitFor(() => expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value).toBe(''));
   expect(send).toHaveBeenCalledWith('Dạ còn ạ', 'm-7');
 });

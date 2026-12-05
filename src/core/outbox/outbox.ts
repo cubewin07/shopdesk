@@ -5,7 +5,7 @@ import type { EventBus } from '../events';
 import type { InboxStore } from '../inbox/inbox-store';
 import { checkContent, type GuardReason } from '../policy/guard';
 import type { Database } from '../store/db';
-import { isFresh } from './freshness';
+import { isFresh, isFreshForAi } from './freshness';
 
 export type OutboxOrigin = 'ai_auto' | 'ai_after_instruction' | 'human_app' | 'owner_telegram';
 
@@ -15,10 +15,12 @@ export interface EnqueueInput {
   origin: OutboxOrigin;
   /** Platform id of the newest message the sender had seen when writing this reply. */
   basedOnMessageId: string | null;
+  /** Send each non-empty line as its own message (spec §6.4 step 4). All lines pass or none is queued. */
+  splitLines?: boolean;
 }
 
 export type EnqueueResult =
-  | { status: 'queued'; outboxId: string }
+  | { status: 'queued'; outboxId: string; outboxIds: string[] }
   | { status: 'blocked'; reasons: GuardReason[] }
   | { status: 'stale' }
   | { status: 'invalid'; error: string };
@@ -56,6 +58,8 @@ interface Row {
   attempts: number;
 }
 
+const AI_ORIGINS: OutboxOrigin[] = ['ai_auto', 'ai_after_instruction'];
+
 const SELECT = `SELECT o.*, c.shop_id, c.platform_conversation_id FROM outbox o JOIN conversations c ON c.id = o.conversation_id`;
 const toItem = (r: Row): OutboxItem => ({
   id: r.id,
@@ -83,30 +87,42 @@ export class Outbox {
     const owner = inbox.shopOf(input.conversationId);
     const platform = owner ? this.deps.platformOf(owner.shopId) : null;
     if (!owner || !platform) return { status: 'invalid', error: 'unknown_conversation' };
-    if (!text) return { status: 'invalid', error: 'empty' };
+    const parts = input.splitLines ? text.split('\n').map((l) => l.trim()).filter(Boolean) : [text];
+    if (!text || !parts.length) return { status: 'invalid', error: 'empty' };
 
     const stats = inbox.stats(input.conversationId);
     const pending = (db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending')").get(input.conversationId) as { n: number }).n;
-    const guard = checkContent({
-      platform,
-      text,
-      sellerMessagesSinceBuyer: stats.sellerMessagesSinceBuyer + pending,
-      lastBuyerMessageAt: stats.lastBuyerMessageAt,
-      now: this.now(),
+    const reasons = new Set<GuardReason>();
+    const matches: string[] = [];
+    parts.forEach((part, i) => {
+      const guard = checkContent({
+        platform,
+        text: part,
+        sellerMessagesSinceBuyer: stats.sellerMessagesSinceBuyer + pending + i,
+        lastBuyerMessageAt: stats.lastBuyerMessageAt,
+        now: this.now(),
+      });
+      if (!guard.ok) {
+        guard.reasons.forEach((r) => reasons.add(r));
+        matches.push(...guard.matches);
+      }
     });
     const base = { shopId: owner.shopId, conversationId: input.conversationId };
-    if (!guard.ok) {
-      this.insert(input, text, 'blocked', JSON.stringify(guard));
-      audit.record({ actor: 'system', action: 'outbox.blocked', ...base, details: { origin: input.origin, reasons: guard.reasons } });
-      return { status: 'blocked', reasons: guard.reasons };
+    if (reasons.size) {
+      const blocked = { ok: false, reasons: [...reasons], matches };
+      this.insert(input, text, 'blocked', JSON.stringify(blocked));
+      audit.record({ actor: 'system', action: 'outbox.blocked', ...base, details: { origin: input.origin, reasons: blocked.reasons } });
+      return { status: 'blocked', reasons: blocked.reasons };
     }
-    if (!isFresh(inbox.messages(input.conversationId, 1000), input.basedOnMessageId)) {
+    const messages = inbox.messages(input.conversationId, 1000);
+    const fresh = AI_ORIGINS.includes(input.origin) ? isFreshForAi(messages, input.basedOnMessageId, pending) : isFresh(messages, input.basedOnMessageId);
+    if (!fresh) {
       audit.record({ actor: 'system', action: 'outbox.stale', ...base, details: { origin: input.origin } });
       return { status: 'stale' };
     }
-    const outboxId = this.insert(input, text, 'queued', null);
-    audit.record({ actor: 'system', action: 'outbox.enqueue', ...base, details: { origin: input.origin, outboxId } });
-    return { status: 'queued', outboxId };
+    const outboxIds = db.transaction(() => parts.map((part) => this.insert(input, part, 'queued', null)))();
+    audit.record({ actor: 'system', action: 'outbox.enqueue', ...base, details: { origin: input.origin, outboxIds } });
+    return { status: 'queued', outboxId: outboxIds[0]!, outboxIds };
   }
 
   /** Oldest queued item of a shop, or null. */
