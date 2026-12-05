@@ -1,5 +1,6 @@
 import type { Shop, ShopMode } from '../../core/domain';
 import { vi } from '../i18n/vi';
+import { McpSettings } from './McpSettings';
 
 interface Props {
   shops: Shop[];
@@ -44,6 +45,7 @@ export function SettingsView({ shops, onSetMode, onRemove }: Props) {
           </tbody>
         </table>
       )}
+      <McpSettings />
     </div>
   );
 }
