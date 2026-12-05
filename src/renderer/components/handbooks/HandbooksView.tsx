@@ -11,7 +11,7 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
   const scopes: { scope: HandbookScope; label: string }[] = [
     { scope: 'global', label: t.global },
     ...platforms.map((p) => ({ scope: `platform:${p}` as HandbookScope, label: t.platform(vi.platform[p]) })),
-    ...shops.map((s) => ({ scope: `shop:${s.id}` as HandbookScope, label: `${vi.platformBadge[s.platform]} ${s.displayName}` })),
+    ...shops.map((s) => ({ scope: `shop:${s.id}` as HandbookScope, label: `${s.displayName} · ${vi.platform[s.platform]}` })),
   ];
   const labelOf = (scope: string) => scopes.find((s) => s.scope === scope)?.label ?? scope;
 
@@ -64,27 +64,27 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
 
   return (
     <div className="flex h-full min-h-0">
-      <nav className="w-56 shrink-0 overflow-y-auto border-r border-gray-200 p-2">
-        <h2 className="px-2 py-1 text-xs font-semibold uppercase text-gray-500">{t.scopes}</h2>
+      <nav className="flex w-[240px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-line py-6 pr-3 pl-5">
+        <h2 className="label-sm px-3 pb-2">{t.scopes}</h2>
         {scopes.map((s) => (
           <button
             key={s.scope}
             data-testid={`handbook-scope-${s.scope}`}
             onClick={() => pick(s.scope)}
-            className={`block w-full truncate rounded px-2 py-1.5 text-left text-sm ${s.scope === scope ? 'bg-orange-50 font-semibold text-orange-800' : 'hover:bg-gray-100'}`}
+            className={`min-h-[42px] w-full truncate rounded-[9px] px-3 text-left text-[14.5px] ${s.scope === scope ? 'bg-sheet font-bold text-ink' : 'font-medium text-quiet hover:bg-sheet hover:text-ink'}`}
           >
             {s.label}
           </button>
         ))}
       </nav>
-      <section className="flex min-w-0 flex-1 flex-col p-4">
-        <div className="mb-2 flex items-center gap-3">
-          <h2 className="font-semibold">{labelOf(scope)}</h2>
-          <span data-testid="handbook-version" className="text-xs text-gray-500">
+      <section className="flex min-w-0 flex-1 flex-col px-8 pt-7 pb-6">
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-3xl font-bold tracking-tight">{labelOf(scope)}</h1>
+          <span data-testid="handbook-version" className="text-xs text-muted">
             {t.version(doc?.version ?? 0)}
           </span>
-          {status && <span className="text-xs text-gray-600">{status}</span>}
-          <button data-testid="handbook-save" disabled={!dirty || saving} onClick={() => void save()} className="ml-auto rounded bg-orange-600 px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+          {status && <span className="text-xs text-muted">{status}</span>}
+          <button data-testid="handbook-save" disabled={!dirty || saving} onClick={() => void save()} className="btn-primary ml-auto">
             {saving ? t.saving : t.save}
           </button>
         </div>
@@ -96,24 +96,24 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
             setStatus(null);
           }}
           placeholder={t.placeholder}
-          className="min-h-0 flex-1 resize-none rounded border border-gray-300 p-3 font-mono text-sm"
+          className="min-h-0 flex-1 resize-none rounded-2xl border border-line bg-white p-4 font-mono text-[13.5px] leading-relaxed"
         />
-        <h3 className="mt-4 mb-2 text-sm font-semibold">{t.proposals}</h3>
+        <h3 className="label-sm mt-5 mb-2">{t.proposals}</h3>
         {proposals.length === 0 ? (
-          <p className="text-sm text-gray-500">{t.noProposals}</p>
+          <p className="text-sm text-muted">{t.noProposals}</p>
         ) : (
           <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
             {proposals.map((p) => (
-              <li key={p.id} data-testid={`proposal-${p.id}`} className="rounded border border-indigo-200 bg-indigo-50 p-3 text-sm">
-                <div className="mb-1 text-xs text-gray-600">
+              <li key={p.id} data-testid={`proposal-${p.id}`} className="rounded-xl border border-jade/30 bg-jade-tint p-4">
+                <div className="mb-1.5 text-[13px] text-jade-deep">
                   {t.proposalFor(labelOf(p.scope))} · {t.because}: {p.reason}
                 </div>
                 <p className="mb-2 whitespace-pre-wrap">{p.text}</p>
-                <div className="flex gap-2">
-                  <button data-testid={`proposal-accept-${p.id}`} onClick={() => void decide(p, true)} className="rounded bg-indigo-600 px-3 py-1 text-white">
+                <div className="flex flex-wrap gap-2">
+                  <button data-testid={`proposal-accept-${p.id}`} onClick={() => void decide(p, true)} className="btn-claude">
                     {t.accept}
                   </button>
-                  <button data-testid={`proposal-reject-${p.id}`} onClick={() => void decide(p, false)} className="rounded px-3 py-1 text-gray-600 hover:bg-white">
+                  <button data-testid={`proposal-reject-${p.id}`} onClick={() => void decide(p, false)} className="btn-secondary">
                     {t.reject}
                   </button>
                 </div>
