@@ -29,10 +29,11 @@ export class EventFeed {
   private readonly buffer: { seq: number; event: FeedEvent }[] = [];
   private readonly waiters = new Set<Waiter>();
   private readonly off: () => void;
+  private lastActivity: string | null = null;
 
   constructor(
     bus: EventBus,
-    private readonly deps: { inbox: InboxStore; escalations: EscalationsStore },
+    private readonly deps: { inbox: InboxStore; escalations: EscalationsStore; now?: () => Date },
     private readonly capacity = 500,
   ) {
     this.off = bus.onAny((e) => {
@@ -45,7 +46,18 @@ export class EventFeed {
     return String(this.seq);
   }
 
+  /** When Claude's duty session last started or finished a wait (spec §6.16 duty watchdog), or null if never. */
+  lastActivityAt(): string | null {
+    return this.lastActivity;
+  }
+
+  /** Whether a duty session is waiting for events right now. */
+  onDuty(): boolean {
+    return this.waiters.size > 0;
+  }
+
   wait(cursor: string | undefined, timeoutMs: number, signal?: AbortSignal): Promise<FeedResult> {
+    this.touch();
     const after = cursor === undefined ? this.seq : /^\d+$/.test(cursor) ? Number(cursor) : NaN;
     const oldest = this.buffer[0]?.seq ?? this.seq + 1;
     if (Number.isNaN(after) || after > this.seq || after < oldest - 1) return Promise.resolve({ cursor: this.cursor(), events: [], reset: true });
@@ -57,6 +69,7 @@ export class EventFeed {
         clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
         this.waiters.delete(waiter);
+        this.touch();
         resolve(r);
       };
       const empty = () => finish({ cursor: String(after), events: [], reset: false });
@@ -76,6 +89,10 @@ export class EventFeed {
   dispose(): void {
     this.off();
     for (const w of this.waiters) w.resolve({ cursor: this.cursor(), events: [], reset: false });
+  }
+
+  private touch(): void {
+    this.lastActivity = (this.deps.now?.() ?? new Date()).toISOString();
   }
 
   private since(after: number): FeedEvent[] {

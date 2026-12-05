@@ -1,0 +1,84 @@
+import type { OrderStatus } from '../connectors/types';
+import type { Platform, ShopMode, ShopStatus } from '../core/domain';
+
+/** Vietnamese labels shared by the app UI and the Telegram bot. */
+
+export const platformName = {
+  shopee: 'Shopee',
+  tiktok: 'TikTok Shop',
+  lazada: 'Lazada',
+  fake: 'Thử nghiệm',
+} satisfies Record<Platform, string>;
+
+export const platformBadge = {
+  shopee: '🟠',
+  tiktok: '⚫',
+  lazada: '🔵',
+  fake: '🧪',
+} satisfies Record<Platform, string>;
+
+export const shopMode = {
+  auto: 'Tự động',
+  draft_only: 'Chỉ soạn nháp',
+  off: 'Tắt',
+} satisfies Record<ShopMode, string>;
+
+export const shopStatus = {
+  active: 'Đang hoạt động',
+  needs_login: 'Cần đăng nhập',
+  degraded: 'Có lỗi',
+  paused: 'Tạm dừng',
+} satisfies Record<ShopStatus, string>;
+
+export const orderStatus = {
+  unpaid: 'Chờ thanh toán',
+  to_ship: 'Chờ lấy hàng',
+  shipping: 'Đang giao',
+  delivered: 'Đã giao',
+  completed: 'Hoàn thành',
+  cancelled: 'Đã hủy',
+  cancel_requested: 'Yêu cầu hủy',
+  return_refund: 'Trả hàng/Hoàn tiền',
+  other: 'Khác',
+} satisfies Record<OrderStatus, string>;
+
+export const escalationCategories: Record<string, string> = {
+  returns: 'Đổi trả/Hoàn tiền',
+  complaints: 'Khiếu nại',
+  reputation: 'Uy tín',
+  discounts: 'Giảm giá',
+  cancellations: 'Hủy đơn',
+  guard_blocked: 'Bị chặn',
+  draft_only: 'Chế độ chỉ soạn',
+  order_status: 'Đơn có vấn đề',
+  low_confidence: 'Claude chưa chắc',
+  already_waiting_owner: 'Đang chờ chủ shop',
+};
+
+/** Gate and guard reason codes. */
+export const escalationReasons: Record<string, string> = {
+  draft_only: 'Shop đang ở chế độ chỉ soạn nháp',
+  sensitive_topic: 'Khách nhắc chủ đề nhạy cảm',
+  order_status: 'Đơn của khách đang đổi trả/hủy',
+  low_confidence: 'Claude chưa chắc câu trả lời',
+  already_waiting_owner: 'Đang chờ chủ shop',
+  phone: 'Có số điện thoại',
+  url: 'Có đường link',
+  email: 'Có email',
+  banned_word: 'Có từ bị sàn cấm',
+  too_long: 'Tin quá dài',
+  consecutive_limit: 'Nhắn quá nhiều tin liên tiếp',
+  reply_window: 'Quá thời hạn trả lời',
+};
+
+export const categoryLabel = (category: string): string =>
+  escalationCategories[category] ?? category;
+
+/** Comma-separated reason codes → Vietnamese, unknown codes kept as-is. */
+export const reasonLabels = (reason: string): string =>
+  reason
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .map((r) => escalationReasons[r] ?? r)
+    .join(', ');

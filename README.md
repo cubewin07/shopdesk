@@ -2,7 +2,7 @@
 
 All your Shopee, TikTok Shop and Lazada shops in one desktop app, with a unified customer inbox and Claude answering buyers. Routine questions get instant replies; refunds, complaints and anything risky go to the owner's phone for approval.
 
-**Status:** Phases 1–4 are done: shops, the unified inbox with safe replies, browser essentials, orders and products, and Claude on duty over MCP with approvals, handbooks and an activity log. Real platforms come later (see the roadmap); for now everything runs against a built-in **fake shop** (🧪 Thử nghiệm).
+**Status:** Phases 1–5 are done: shops, the unified inbox with safe replies, browser essentials, orders and products, Claude on duty over MCP with approvals, handbooks and an activity log, and the owner's phone through Telegram. Real platforms come later (see the roadmap); for now everything runs against a built-in **fake shop** (🧪 Thử nghiệm).
 
 ## Run it (macOS)
 
@@ -54,6 +54,31 @@ ShopDesk runs a local MCP server (only reachable from this Mac) that Claude Code
 6. **⏸ Tạm dừng Claude** (top right) stops all of Claude's sends at once. **Nhật ký** shows everything Claude, the operator and the app did.
 
 A long duty session grows Claude's context; restart it once a day.
+
+## Owner's phone (Telegram)
+
+Everything waiting in **Cần duyệt** also goes to the owner's Telegram, so he can answer from his phone.
+
+1. **Create a bot.** On Telegram, open **@BotFather**, send `/newbot` and pick a name. BotFather replies with a bot token (`123456789:AA…`).
+2. **Give ShopDesk the token.** Open **Cài đặt → Telegram**, paste the token and click **Lưu**. ShopDesk keeps it encrypted on this Mac and never shows it again. **Xóa mã bot** removes it.
+3. **Pair the owner's phone.** Click **Tạo mã ghép nối**. On the owner's phone, open the bot and send `/start <code>` (valid for 10 minutes). Only paired private chats can see shop data or act; group chats are ignored.
+4. **Use it.** **Gửi tin thử** checks that messages arrive.
+   - Each escalation arrives as a card: shop, buyer, the buyer's messages, linked orders, the reason and Claude's draft.
+   - The buttons are **✅ Gửi · ✏️ Sửa · 🤖 Bảo Claude · ❌ Bỏ qua**. **Sửa** and **Bảo Claude** ask him to type a reply. Text with a phone number, link or banned word is refused with the reason, and the bot waits for a new version.
+   - After he answers with his own text, **📌 Ghi nhớ** turns it into a handbook suggestion for you to accept in **Sổ tay**.
+   - Whoever acts first wins: the app and the phone stay in sync.
+5. **Reminders and alerts.**
+   - A reminder after 30 minutes without an answer.
+   - Alerts when a shop needs login or verification, has a connection error, or a message fails to send.
+   - An alert when Claude has stopped working for over 10 minutes.
+   - Alerts when the Mac is about to sleep or has its network back.
+6. **Commands:**
+   - `/status`: shops, counts, and whether Claude is paused and on duty
+   - `/pending`: send the cards again
+   - `/pause` and `/resume`
+   - `/cancel`
+
+`SHOPDESK_TELEGRAM_API_ROOT` exists only so the tests can use a fake Telegram server; leave it unset.
 
 ## Test
 

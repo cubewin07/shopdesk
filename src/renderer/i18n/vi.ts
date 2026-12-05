@@ -1,7 +1,7 @@
-import type { OrderStatus } from '../../connectors/types';
-import type { Platform, ShopMode, ShopStatus } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { GuardReason } from '../../core/policy/guard';
+
+import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStatus } from '../../shared/labels.vi';
 
 /** All UI strings (Vietnamese). */
 export const vi = {
@@ -94,17 +94,7 @@ export const vi = {
     showInFolder: 'Mở thư mục',
     close: 'Đóng',
   },
-  orderStatus: {
-    unpaid: 'Chờ thanh toán',
-    to_ship: 'Chờ lấy hàng',
-    shipping: 'Đang giao',
-    delivered: 'Đã giao',
-    completed: 'Hoàn thành',
-    cancelled: 'Đã hủy',
-    cancel_requested: 'Yêu cầu hủy',
-    return_refund: 'Trả hàng/Hoàn tiền',
-    other: 'Khác',
-  } satisfies Record<OrderStatus, string>,
+  orderStatus,
   orders: {
     columns: { shop: 'Shop', id: 'Mã đơn', buyer: 'Khách', items: 'Sản phẩm', total: 'Tổng', status: 'Trạng thái', date: 'Ngày đặt' },
     allShops: 'Tất cả shop',
@@ -133,32 +123,8 @@ export const vi = {
     cancel: 'Hủy',
     working: 'Đang xử lý…',
     reasonLabel: 'Lý do',
-    categories: {
-      returns: 'Đổi trả/Hoàn tiền',
-      complaints: 'Khiếu nại',
-      reputation: 'Uy tín',
-      discounts: 'Giảm giá',
-      cancellations: 'Hủy đơn',
-      guard_blocked: 'Bị chặn',
-      draft_only: 'Chế độ chỉ soạn',
-      order_status: 'Đơn có vấn đề',
-      low_confidence: 'Claude chưa chắc',
-      already_waiting_owner: 'Đang chờ chủ shop',
-    } as Record<string, string>,
-    reasons: {
-      draft_only: 'Shop đang ở chế độ chỉ soạn nháp',
-      sensitive_topic: 'Khách nhắc chủ đề nhạy cảm',
-      order_status: 'Đơn của khách đang đổi trả/hủy',
-      low_confidence: 'Claude chưa chắc câu trả lời',
-      already_waiting_owner: 'Đang chờ chủ shop',
-      phone: 'Có số điện thoại',
-      url: 'Có đường link',
-      email: 'Có email',
-      banned_word: 'Có từ bị sàn cấm',
-      too_long: 'Tin quá dài',
-      consecutive_limit: 'Nhắn quá nhiều tin liên tiếp',
-      reply_window: 'Quá thời hạn trả lời',
-    } as Record<string, string>,
+    categories: escalationCategories,
+    reasons: escalationReasons,
     errors: {
       not_pending: 'Mục này đã được xử lý',
       text_required: 'Vui lòng nhập nội dung',
@@ -227,6 +193,42 @@ export const vi = {
     rotateConfirm: 'Đổi mã kết nối? Claude Code đang kết nối sẽ phải chạy lại lệnh mới.',
     dutyHelp: 'Sau đó, trong Claude Code, gõ /mcp__shopdesk__on_duty để Claude bắt đầu trực.',
   },
+  telegram: {
+    title: 'Telegram (điện thoại chủ shop)',
+    intro: 'Các mục cần duyệt, lời nhắc và cảnh báo sẽ gửi về Telegram của chủ shop. Chủ shop bấm ✅ Gửi · ✏️ Sửa · 🤖 Bảo Claude · ❌ Bỏ qua ngay trên điện thoại.',
+    steps: [
+      '1. Trên Telegram, mở @BotFather, gửi /newbot và đặt tên cho bot.',
+      '2. BotFather gửi lại một mã bot (dạng 123456789:AA…). Dán mã đó vào ô dưới đây rồi bấm Lưu.',
+      '3. Bấm "Tạo mã ghép nối" và làm theo hướng dẫn trên điện thoại chủ shop.',
+    ],
+    state: {
+      off: 'Chưa cài',
+      starting: 'Đang kết nối…',
+      running: (bot: string) => `Đang chạy · @${bot}`,
+    },
+    errors: {
+      invalid_token: 'Lỗi: mã bot không đúng — kiểm tra lại mã từ BotFather',
+      telegram_unreachable: 'Lỗi: không kết nối được Telegram — đang thử lại mỗi phút',
+      telegram_error: 'Lỗi: Telegram báo lỗi, thử lại sau',
+      not_running: 'Bot chưa chạy',
+      send_failed: 'Gửi thử thất bại',
+    } as Record<string, string>,
+    tokenLabel: 'Mã bot',
+    tokenPlaceholder: 'Dán mã bot từ BotFather',
+    saving: 'Đang lưu…',
+    save: 'Lưu',
+    saveFailed: 'Mã bot không hợp lệ',
+    pair: 'Tạo mã ghép nối',
+    pairHelp: (bot: string, code: string) => `Trên điện thoại chủ shop, mở @${bot} và gửi: /start ${code} (mã dùng được 10 phút).`,
+    chats: 'Điện thoại đã ghép nối',
+    noChats: 'Chưa ghép nối điện thoại nào',
+    remove: 'Gỡ',
+    removeConfirm: (name: string) => `Gỡ ${name}? Điện thoại này sẽ không nhận mục cần duyệt và cảnh báo nữa.`,
+    sendTest: 'Gửi tin thử',
+    testSent: (n: number) => `Đã gửi tin thử tới ${n} điện thoại`,
+    clear: 'Xóa mã bot',
+    clearConfirm: 'Xóa mã bot? Telegram sẽ ngừng nhận mục cần duyệt cho đến khi dán mã mới.',
+  },
   pause: {
     pause: '⏸ Tạm dừng Claude',
     resume: '▶ Tiếp tục Claude',
@@ -235,27 +237,8 @@ export const vi = {
     shopsTitle: 'Các shop',
     mode: 'Chế độ Claude',
   },
-  platform: {
-    shopee: 'Shopee',
-    tiktok: 'TikTok Shop',
-    lazada: 'Lazada',
-    fake: 'Thử nghiệm',
-  } satisfies Record<Platform, string>,
-  platformBadge: {
-    shopee: '🟠',
-    tiktok: '⚫',
-    lazada: '🔵',
-    fake: '🧪',
-  } satisfies Record<Platform, string>,
-  mode: {
-    auto: 'Tự động',
-    draft_only: 'Chỉ soạn nháp',
-    off: 'Tắt',
-  } satisfies Record<ShopMode, string>,
-  status: {
-    active: 'Đang hoạt động',
-    needs_login: 'Cần đăng nhập',
-    degraded: 'Có lỗi',
-    paused: 'Tạm dừng',
-  } satisfies Record<ShopStatus, string>,
+  platform: platformName,
+  platformBadge,
+  mode: shopMode,
+  status: shopStatus,
 } as const;

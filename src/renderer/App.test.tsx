@@ -72,6 +72,14 @@ beforeEach(() => {
       info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
       rotateToken: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't2' })),
     },
+    telegram: {
+      status: vi.fn(async () => ({ configured: false, state: 'off' as const, botUsername: null, error: null, chats: [] })),
+      setToken: vi.fn(async () => {}),
+      clearToken: vi.fn(async () => {}),
+      pairingCode: vi.fn(async () => ({ code: 'ABCDEFGH', expiresAt: '2026-12-05T10:10:00.000Z' })),
+      removeChat: vi.fn(async () => {}),
+      sendTest: vi.fn(async () => ({ sent: 0, error: null })),
+    },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {
       listeners.push(fn);
@@ -114,6 +122,7 @@ test('the approvals tab shows a badge with the pending count', async () => {
       reason: 'x',
       draftText: 'nháp',
       holdingSent: false,
+      basedOnMessageId: null,
       status: 'pending' as const,
       ownerText: null,
       createdAt: new Date().toISOString(),

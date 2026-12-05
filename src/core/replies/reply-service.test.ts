@@ -156,10 +156,45 @@ describe('ReplyService.act (operator)', () => {
     expect(f.escalations.get(id)?.status).toBe('sent_draft');
   });
 
+  test('send or edit after the buyer wrote again is stale; the next try (with the new message seen) goes through', () => {
+    const { f, b, id } = escalated();
+    f.buyer('à mà thôi, em đổi size được không');
+    const changed = f.events.length;
+    expect(f.replies.act(id, 'send')).toEqual({ status: 'stale' });
+    expect(f.escalations.get(id)?.status).toBe('pending');
+    expect(f.outbox.next(f.shop.id)).toBeNull();
+    // The owner's views are told to refresh, so they show the new message before the next try.
+    expect(f.events.slice(changed)).toContainEqual({ type: 'escalation.changed', escalationId: id, conversationId: b.conversationId, status: 'pending' });
+    expect(f.replies.act(id, 'edit', 'Dạ được ạ, mình đổi size nào ạ')).toEqual({ status: 'done' });
+  });
+
+  test('a new draft from Claude for a waiting conversation counts as seeing the newest message', () => {
+    const { f, b, id } = escalated();
+    f.buyer('shop ơi?');
+    f.replies.escalate({ conversationId: b.conversationId, category: 'returns', reason: 'x', draftReply: 'Dạ shop xem ngay ạ', sendHoldingMessage: false });
+    expect(f.replies.act(id, 'send')).toEqual({ status: 'done' });
+  });
+
   test('edit sends the owner text verbatim after the guard', () => {
     const { f, id } = escalated();
     expect(f.replies.act(id, 'edit', 'Dạ shop gửi lại hàng mới ạ')).toEqual({ status: 'done' });
     expect(f.escalations.get(id)).toMatchObject({ status: 'sent_edited', ownerText: 'Dạ shop gửi lại hàng mới ạ' });
+  });
+
+  test('owner edit sends as owner_telegram and audits the owner', () => {
+    const { f, id } = escalated();
+    expect(f.replies.act(id, 'edit', 'Dạ shop đổi size cho mình ạ', { by: 'owner' })).toEqual({ status: 'done' });
+    expect(f.sent.at(-1)).toMatchObject({ origin: 'owner_telegram', text: 'Dạ shop đổi size cho mình ạ' });
+    expect(f.audit.recent(1)[0]).toMatchObject({ actor: 'owner', action: 'escalation.sent_edited' });
+  });
+
+  test('owner text with a phone number is blocked and the escalation stays pending', () => {
+    const { f, id } = escalated();
+    const queued = () => (f.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE status = 'queued'").get() as { n: number }).n;
+    const before = queued();
+    expect(f.replies.act(id, 'edit', 'gọi 0901234567', { by: 'owner' })).toEqual({ status: 'blocked', reasons: ['phone'] });
+    expect(f.escalations.get(id)?.status).toBe('pending');
+    expect(queued()).toBe(before);
   });
 
   test('a blocked draft keeps the escalation pending', () => {

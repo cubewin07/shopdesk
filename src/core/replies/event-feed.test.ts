@@ -111,4 +111,20 @@ describe('EventFeed', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(feed.waiterCount()).toBe(0);
   });
+
+  test('lastActivityAt tracks the start and end of each wait', async () => {
+    let clock = new Date('2026-12-05T10:00:00Z');
+    const timed = new EventFeed(f.bus, { inbox: f.inbox, escalations: f.escalations, now: () => clock });
+    expect(timed.lastActivityAt()).toBeNull();
+    expect(timed.onDuty()).toBe(false);
+    const p = timed.wait(timed.cursor(), 50_000);
+    expect(timed.lastActivityAt()).toBe('2026-12-05T10:00:00.000Z');
+    expect(timed.onDuty()).toBe(true);
+    clock = new Date('2026-12-05T10:00:40Z');
+    await vi.advanceTimersByTimeAsync(50_000);
+    await p;
+    expect(timed.lastActivityAt()).toBe('2026-12-05T10:00:40.000Z');
+    expect(timed.onDuty()).toBe(false);
+    timed.dispose();
+  });
 });

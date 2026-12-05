@@ -14,7 +14,7 @@ import { ShopsRepo } from '../store/shops-repo';
 import { ReplyService } from './reply-service';
 
 /** Test fixture: one fake shop in `auto` mode with real stores and the real outbox behind ReplyService. */
-export function replyFixture() {
+export function replyFixture(opts: { now?: () => Date } = {}) {
   const db = openDb(':memory:');
   const repo = new ShopsRepo(db);
   const shop = repo.update(repo.create({ platform: 'fake', displayName: 'Shop Hà' }).id, { mode: 'auto' });
@@ -24,7 +24,7 @@ export function replyFixture() {
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
-  const escalations = new EscalationsStore(db, inbox);
+  const escalations = new EscalationsStore(db, inbox, opts.now);
   const handbooks = new HandbookStore(db);
   handbooks.ensureDefaults(globalHandbook);
   const settings = new Settings(db, bus);

@@ -99,6 +99,21 @@ describe('EscalationsStore', () => {
     expect(inbox.get(conv)?.state).toBe('open');
   });
 
+  test('dueForReminder returns pending escalations past the cutoff until reminded', () => {
+    const due = open().escalation;
+    const c2 = inbox.ingestMessage(shopId, msg({ platformConversationId: 'c2' })).conversationId;
+    clock = new Date(clock.getTime() + 2 * 60_000);
+    const young = store.open({ conversationId: c2, category: 'returns', reason: 'x', draftText: null }).escalation;
+    const c3 = inbox.ingestMessage(shopId, msg({ platformConversationId: 'c3' })).conversationId;
+    const done = store.open({ conversationId: c3, category: 'returns', reason: 'x', draftText: null }).escalation;
+    store.resolve(done.id, 'ignored');
+    clock = new Date(clock.getTime() + 29 * 60_000);
+    expect(store.dueForReminder(30 * 60_000).map((e) => e.id)).toEqual([due.id]);
+    store.markReminded(due.id);
+    expect(store.dueForReminder(30 * 60_000)).toEqual([]);
+    expect(young.id).toBeTruthy();
+  });
+
   test('pending lists oldest first and skips removed shops', () => {
     const a = open().escalation;
     const otherShop = new ShopsRepo(db).create({ platform: 'fake', displayName: 'T' }).id;

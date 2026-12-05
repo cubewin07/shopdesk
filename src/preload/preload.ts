@@ -48,6 +48,14 @@ const api: ShopDeskApi = {
     info: () => ipcRenderer.invoke(CHANNELS.mcpInfo),
     rotateToken: () => ipcRenderer.invoke(CHANNELS.mcpRotateToken),
   },
+  telegram: {
+    status: () => ipcRenderer.invoke(CHANNELS.telegramStatus),
+    setToken: (token) => ipcRenderer.invoke(CHANNELS.telegramSetToken, token),
+    clearToken: () => ipcRenderer.invoke(CHANNELS.telegramClearToken),
+    pairingCode: () => ipcRenderer.invoke(CHANNELS.telegramPairingCode),
+    removeChat: (chatId) => ipcRenderer.invoke(CHANNELS.telegramRemoveChat, chatId),
+    sendTest: () => ipcRenderer.invoke(CHANNELS.telegramSendTest),
+  },
   browser: {
     navigate: (shopId, cmd) => ipcRenderer.invoke(CHANNELS.browserNavigate, shopId, cmd),
     state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),

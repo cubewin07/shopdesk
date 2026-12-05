@@ -12,6 +12,8 @@ export interface Escalation {
   reason: string;
   draftText: string | null;
   holdingSent: boolean;
+  /** Newest message of the conversation when the draft was written or the owner last saw it. */
+  basedOnMessageId: string | null;
   status: EscalationStatus;
   ownerText: string | null;
   createdAt: string;
@@ -26,6 +28,7 @@ interface Row {
   reason: string;
   draft_text: string | null;
   holding_sent: number;
+  based_on_message_id: string | null;
   status: EscalationStatus;
   owner_text: string | null;
   created_at: string;
@@ -43,6 +46,7 @@ const toEscalation = (r: Row): Escalation => ({
   reason: r.reason,
   draftText: r.draft_text,
   holdingSent: r.holding_sent === 1,
+  basedOnMessageId: r.based_on_message_id,
   status: r.status,
   ownerText: r.owner_text,
   createdAt: r.created_at,
@@ -73,14 +77,17 @@ export class EscalationsStore {
   open(input: { conversationId: string; category: string; reason: string; draftText: string | null }): { escalation: Escalation; created: boolean } {
     return this.db.transaction(() => {
       const existing = this.pendingFor(input.conversationId);
+      const basedOn = this.inbox.stats(input.conversationId).latestMessageId;
       if (existing) {
-        this.db.prepare('UPDATE escalations SET category = ?, reason = ?, draft_text = ? WHERE id = ?').run(input.category, input.reason, input.draftText, existing.id);
+        this.db
+          .prepare('UPDATE escalations SET category = ?, reason = ?, draft_text = ?, based_on_message_id = ? WHERE id = ?')
+          .run(input.category, input.reason, input.draftText, basedOn, existing.id);
         return { escalation: this.get(existing.id)!, created: false };
       }
       const id = randomUUID();
       this.db
-        .prepare('INSERT INTO escalations (id, conversation_id, category, reason, draft_text, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(id, input.conversationId, input.category, input.reason, input.draftText, this.now().toISOString());
+        .prepare('INSERT INTO escalations (id, conversation_id, category, reason, draft_text, based_on_message_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(id, input.conversationId, input.category, input.reason, input.draftText, basedOn, this.now().toISOString());
       this.inbox.setState(input.conversationId, 'waiting_owner');
       return { escalation: this.get(id)!, created: true };
     })();
@@ -106,6 +113,11 @@ export class EscalationsStore {
       if (r.sender === 'seller_human' || r.sender === 'seller_ai') lastShop = i;
     });
     return rows.slice(lastShop + 1).filter((r) => r.sender === 'buyer').map((r) => r.text ?? '');
+  }
+
+  /** The owner has now been shown the conversation up to `messageId`. */
+  markSeen(id: string, messageId: string | null): void {
+    this.db.prepare('UPDATE escalations SET based_on_message_id = ? WHERE id = ?').run(messageId, id);
   }
 
   markHoldingSent(id: string): void {
@@ -148,6 +160,18 @@ export class EscalationsStore {
 
   markInstructionUsed(id: string): void {
     this.db.prepare('UPDATE escalations SET instruction_used_at = ? WHERE id = ?').run(this.now().toISOString(), id);
+  }
+
+  /** Pending escalations of live shops older than `ms` that have not been reminded about yet (spec §6.4 reminders). */
+  dueForReminder(ms: number): Escalation[] {
+    const cutoff = new Date(this.now().getTime() - ms).toISOString();
+    return (
+      this.db.prepare(`${SELECT} ${LIVE_SHOP} WHERE e.status = 'pending' AND e.reminded_at IS NULL AND e.created_at <= ? ORDER BY e.created_at, e.rowid`).all(cutoff) as Row[]
+    ).map(toEscalation);
+  }
+
+  markReminded(id: string): void {
+    this.db.prepare('UPDATE escalations SET reminded_at = ? WHERE id = ?').run(this.now().toISOString(), id);
   }
 
   /** Expire pending escalations older than `ms`. Nothing is sent (spec §6.4: never auto-send on timeout). */

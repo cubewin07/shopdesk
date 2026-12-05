@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, Notification, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
@@ -21,8 +21,11 @@ import { registerClaudeIpc } from './claude-ipc';
 import { registerIpc } from './ipc';
 import { DownloadRegistry } from './browser/downloads';
 import { FAKE_SELLER_SCHEME } from './browser/fake-site';
+import { NetworkWatch } from './host-signals';
 import { createLogger } from './logger';
 import { McpHost, resolveMcpPort } from './mcp-host';
+import type { TelegramHost } from './telegram-host';
+import { wireTelegram } from './telegram-wiring';
 import { appMenuTemplate } from './menu';
 import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
@@ -52,6 +55,7 @@ const ESCALATION_MAX_AGE_MS = 12 * 3_600_000;
 
 let manager: ShopManager | null = null;
 let mcp: McpHost | null = null;
+let telegram: TelegramHost | null = null;
 let viewHost: ElectronViewHost | null = null;
 
 const createWindow = () => {
@@ -164,6 +168,12 @@ app.whenReady().then(async () => {
     setContentBounds: (b) => viewHost?.setContentBounds(b),
   }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, shops: repo, mcp });
+  const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, log: (msg) => log.info(msg) });
+  telegram = tg.host;
+  // Host alerts to the owner's phone: about to sleep, and network back after an outage.
+  powerMonitor.on('suspend', () => void tg.notifier.host('suspending'));
+  const network = new NetworkWatch({ isOnline: () => net.isOnline(), onBack: (since) => void tg.notifier.host('online_again', since) });
+  setInterval(() => network.check(), 30_000);
   // Menu actions target the focused pop-up window, else the visible shop's page; never the app UI.
   const target = () => {
     const focused = BrowserWindow.getFocusedWindow();
@@ -196,11 +206,13 @@ app.whenReady().then(async () => {
   );
 
   await mcp.start();
+  void telegram.start(); // never delays the shops: a slow or unreachable Telegram only shows in Settings
   await manager.start();
 });
 
 app.on('will-quit', () => {
   void mcp?.stop();
+  void telegram?.stop();
 });
 
 app.on('window-all-closed', () => {
