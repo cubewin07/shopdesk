@@ -1,1 +1,101 @@
 @import "tailwindcss";
+
+/* Bundled fonts: the app must look the same offline. Latin + Vietnamese subsets only. */
+@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-500.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-600.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-700.css";
+@import "@fontsource/be-vietnam-pro/latin-400.css";
+@import "@fontsource/be-vietnam-pro/latin-500.css";
+@import "@fontsource/be-vietnam-pro/latin-600.css";
+@import "@fontsource/be-vietnam-pro/latin-700.css";
+@import "@fontsource-variable/bricolage-grotesque/index.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+
+/*
+ * ShopDesk design tokens (the "ShopDesk app design" canvas).
+ * Ink rail and celadon-grey paper; jade = Claude / auto, lacquer = needs the owner,
+ * turmeric = needs login or unanswered. Platform colours appear only on badges.
+ */
+@theme {
+  --color-ink: #17252e;
+  --color-ink-soft: #2a3a44;
+  --color-rail-text: #e4eae6;
+  --color-rail-muted: #9fb0a9;
+  --color-rail-line: #4a5c66;
+  --color-paper: #eef1ec;
+  --color-sheet: #fbfcfa;
+  --color-line: #d6dcd5;
+  --color-line-soft: #e3e7e2;
+  --color-control: #c5cec6;
+  --color-muted: #5d6b66;
+  --color-quiet: #44524d;
+
+  --color-jade: #2f7a66;
+  --color-jade-deep: #1f5a4a;
+  --color-jade-tint: #e1eee8;
+  --color-lacquer: #a8321e;
+  --color-lacquer-deep: #6b4a40;
+  --color-lacquer-tint: #f8ebe6;
+  --color-lacquer-line: #e8cbc0;
+  --color-turmeric: #7a4f00;
+  --color-turmeric-bright: #e6b04a;
+  --color-turmeric-tint: #f7efdc;
+  --color-turmeric-line: #e8d3a3;
+
+  --color-shopee: #ee4d2d;
+  --color-tiktok: #111111;
+  --color-lazada: #1a2bb8;
+  --color-test: #7b5cc4;
+
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    /* 15px body text: the owner reads this for hours */
+    @apply bg-paper font-sans text-[15px] text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-jade);
+    outline-offset: 2px;
+  }
+}
+
+/* Shared control styles, so every view's inputs and buttons look the same. */
+@utility field {
+  @apply min-h-10 rounded-[9px] border border-control bg-white px-3 text-[0.95rem] text-ink placeholder:text-muted disabled:opacity-50;
+}
+@utility btn {
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-[0.95rem] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45;
+}
+@utility btn-primary {
+  @apply btn bg-ink text-white hover:bg-ink-soft;
+}
+@utility btn-claude {
+  @apply btn bg-jade text-white hover:bg-jade-deep;
+}
+@utility btn-secondary {
+  @apply btn border border-control bg-white text-ink hover:bg-sheet;
+}
+@utility btn-danger {
+  @apply btn bg-lacquer text-white hover:bg-[#8e2817];
+}
+@utility btn-quiet-danger {
+  @apply btn text-lacquer hover:bg-lacquer-tint;
+}
+@utility card {
+  @apply rounded-2xl border border-line bg-sheet;
+}
+@utility section-title {
+  @apply font-display text-xl font-bold tracking-tight;
+}
+@utility label-sm {
+  @apply text-[0.85rem] font-bold text-muted;
+}
+@utility pill {
+  @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
+}
