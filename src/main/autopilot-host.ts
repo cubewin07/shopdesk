@@ -94,6 +94,7 @@ export class AutopilotHost {
       return { ok: false, error: 'secrets_unavailable' };
     }
     this.cached = { key, model };
+    this.d.autopilot().clearError();
     this.d.audit.record({ actor: 'operator', action: 'autopilot.key_set', details: { verified: verified === 'ok' } });
     this.setKeyState(verified === 'ok' ? 'ok' : 'unverified');
     return { ok: true };
@@ -112,7 +113,10 @@ export class AutopilotHost {
     this.d.settings.set(SETTING.enabled, on ? '1' : '0');
     this.d.audit.record({ actor: 'operator', action: on ? 'autopilot.enabled' : 'autopilot.disabled' });
     this.changed();
-    if (on) this.d.autopilot().tick();
+    if (on) {
+      this.d.autopilot().clearError();
+      this.d.autopilot().tick();
+    }
     return { ok: true };
   }
 

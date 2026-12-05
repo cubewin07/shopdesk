@@ -12,6 +12,7 @@ let secrets: MemorySecretStore;
 let verify: 'ok' | 'auth' | 'network';
 let made: string[];
 let host: AutopilotHost;
+let ap: Autopilot;
 
 beforeEach(() => {
   f = autopilotFixture();
@@ -23,7 +24,7 @@ beforeEach(() => {
     made.push(key);
     return { verifyKey: vi.fn(async () => verify), decide: vi.fn() };
   };
-  const ap = new Autopilot({ ...f.deps, model: () => host.model() });
+  ap = new Autopilot({ ...f.deps, model: () => host.model() });
   host = new AutopilotHost({ secrets, settings: f.settings, roster: f.roster, runs: f.runs, shops: f.repo, bus: f.bus, audit: f.audit, autopilot: () => ap, makeModel });
 });
 
@@ -86,6 +87,22 @@ describe('AutopilotHost', () => {
     host.setDuty(f.shop.id, 'mcp');
     expect(host.status()).toMatchObject({ enabled: true, model: 'claude-sonnet-5-5', shops: [{ id: f.shop.id, name: 'Shop Hà', platform: 'fake', mode: 'auto', holder: 'mcp' }] });
     expect(f.events.filter((e) => e.type === 'autopilot.changed').length).toBeGreaterThanOrEqual(3);
+  });
+
+  test('enabling again clears the last alert', async () => {
+    await host.setKey(KEY);
+    host.setEnabled(true);
+    f.settings.set('autopilot.dailyLimit', '1');
+    f.runs.record({ shopId: f.shop.id, conversationId: 'c', trigger: 'buyer', model: 'claude-opus-5-5', servedBy: null, handbookVersion: null, input: {}, decision: null, outcome: 'sent', error: null, usage: null, latencyMs: 1 });
+    ap.start();
+    f.buyer('còn hàng không');
+    ap.tick();
+    expect(host.status().lastError).toBe('daily_limit');
+    expect(host.status().enabled).toBe(false);
+    f.settings.set('autopilot.dailyLimit', '10'); // the owner raises the limit (or it's a new day)
+    host.setEnabled(true);
+    expect(host.status().lastError).toBeNull();
+    ap.stop();
   });
 
   test('clearKey forgets the key and disables', async () => {
