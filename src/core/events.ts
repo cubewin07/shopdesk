@@ -17,7 +17,8 @@ export type AppEvent =
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string }
   | { type: 'claude.paused'; paused: boolean }
-  | { type: 'escalation.changed'; escalationId: string; conversationId: string; status: EscalationStatus };
+  | { type: 'escalation.changed'; escalationId: string; conversationId: string; status: EscalationStatus }
+  | { type: 'telegram.changed' };
 
 type Listener = (e: AppEvent) => void;
 
