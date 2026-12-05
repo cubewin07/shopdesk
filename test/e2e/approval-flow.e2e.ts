@@ -21,7 +21,7 @@ test('one message when the owner approves in time, and the answer shows in Lịc
 
   // 1. a fake shop, left in draft-only mode: every answer waits for approval
   await page.getByTestId('add-shop').click();
-  await page.getByLabel('Sàn').selectOption('fake');
+  await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
   await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();

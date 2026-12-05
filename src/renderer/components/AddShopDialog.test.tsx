@@ -41,7 +41,7 @@ describe('AddShopDialog', () => {
     const onAdded = vi.fn();
     const onClose = vi.fn();
     render(<AddShopDialog add={add} onAdded={onAdded} onClose={onClose} />);
-    fireEvent.change(screen.getByLabelText('Sàn'), { target: { value: 'fake' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Thử nghiệm' }));
     fireEvent.change(screen.getByLabelText('Tên shop'), { target: { value: '  Shop thử ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Thêm shop' }));
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith(shop));

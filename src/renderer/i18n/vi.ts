@@ -46,6 +46,8 @@ export const vi = {
     password: 'Mật khẩu',
     submit: 'Thêm shop',
     cancel: 'Hủy',
+    namePlaceholder: 'Ví dụ: Mộc Kids',
+    afterAdd: (platform: string) => `Sau khi thêm, trang đăng nhập ${platform} mở ngay trong ứng dụng để bạn tự đăng nhập. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.`,
     nameRequired: 'Vui lòng nhập tên shop',
     proxyIncomplete: 'Proxy cần có máy chủ và cổng (1–65535)',
     unexpected: 'Có lỗi xảy ra, vui lòng thử lại',

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { PLATFORMS, type NewShopInput, type Platform, type Shop } from '../../core/domain';
 import type { AddShopResult } from '../../shared/ipc';
 import { vi } from '../i18n/vi';
+import { PlatformBadge } from './PlatformBadge';
 
 interface Props {
   add: (input: NewShopInput) => Promise<AddShopResult>;
@@ -11,8 +12,8 @@ interface Props {
 
 type Scheme = 'http' | 'https' | 'socks5';
 
-const field = 'mt-1 w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
-const label = 'block text-sm font-medium text-gray-700';
+const field = 'field mt-1.5 w-full';
+const label = 'block text-[13.5px] font-bold text-quiet';
 
 export function AddShopDialog({ add, onAdded, onClose }: Props) {
   const t = vi.addShop;
@@ -60,70 +61,82 @@ export function AddShopDialog({ add, onAdded, onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/30" role="dialog" aria-modal="true" aria-label={t.title}>
-      <form onSubmit={submit} className="w-96 space-y-3 rounded-lg bg-white p-5 shadow-xl">
-        <h2 className="text-lg font-semibold">{t.title}</h2>
+    <div className="fixed inset-0 z-10 flex items-center justify-center bg-ink/50 p-6" role="dialog" aria-modal="true" aria-label={t.title}>
+      <form onSubmit={submit} className="flex max-h-full w-[540px] max-w-full flex-col gap-[18px] overflow-y-auto rounded-[18px] bg-sheet px-7 py-6 shadow-[0_24px_60px_rgba(23,37,46,0.3)]">
+        <h2 className="font-display text-2xl font-bold tracking-tight">{t.title}</h2>
 
-        <label className={label}>
-          {t.platform}
-          <select className={field} value={platform} onChange={(e) => setPlatform(e.target.value as Platform)}>
+        <fieldset>
+          <legend className={`${label} mb-2`}>{t.platform}</legend>
+          <div className="grid grid-cols-4 gap-2">
             {PLATFORMS.map((p) => (
-              <option key={p} value={p}>
-                {vi.platformBadge[p]} {vi.platform[p]}
-              </option>
+              <label
+                key={p}
+                className={`flex min-h-[74px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl bg-white text-[13.5px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-jade ${platform === p ? 'border-2 border-ink' : 'border border-control hover:border-muted'}`}
+              >
+                <input type="radio" name="platform" value={p} checked={platform === p} onChange={() => setPlatform(p)} className="sr-only" />
+                <PlatformBadge platform={p} />
+                {vi.platform[p]}
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
 
         <label className={label}>
           {t.name}
-          <input className={field} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoFocus />
+          <input className={`${field} min-h-[46px]`} value={name} maxLength={40} placeholder={t.namePlaceholder} onChange={(e) => setName(e.target.value)} autoFocus />
         </label>
 
-        <button type="button" className="text-sm text-blue-600 hover:underline" onClick={() => setShowProxy((v) => !v)}>
-          {t.proxyToggle}
-        </button>
+        <div className="rounded-xl border border-line">
+          <button type="button" aria-expanded={showProxy} className="flex min-h-[46px] w-full items-center justify-between px-3.5 text-[14.5px] font-semibold" onClick={() => setShowProxy((v) => !v)}>
+            {t.proxyToggle}
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={showProxy ? 'rotate-180' : ''}>
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
 
-        {showProxy && (
-          <div className="grid grid-cols-3 gap-2">
-            <label className={label}>
-              {t.scheme}
-              <select className={field} value={scheme} onChange={(e) => setScheme(e.target.value as Scheme)}>
-                <option value="http">http</option>
-                <option value="https">https</option>
-                <option value="socks5">socks5</option>
-              </select>
-            </label>
-            <label className={`${label} col-span-2`}>
-              {t.host}
-              <input className={field} value={host} onChange={(e) => setHost(e.target.value)} />
-            </label>
-            <label className={label}>
-              {t.port}
-              <input className={field} inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} />
-            </label>
-            <label className={label}>
-              {t.username}
-              <input className={field} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
-            </label>
-            <label className={label}>
-              {t.password}
-              <input className={field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-            </label>
-          </div>
-        )}
+          {showProxy && (
+            <div className="grid grid-cols-3 gap-3 px-3.5 pt-1 pb-4">
+              <label className={label}>
+                {t.scheme}
+                <select className={field} value={scheme} onChange={(e) => setScheme(e.target.value as Scheme)}>
+                  <option value="http">http</option>
+                  <option value="https">https</option>
+                  <option value="socks5">socks5</option>
+                </select>
+              </label>
+              <label className={`${label} col-span-2`}>
+                {t.host}
+                <input className={`${field} font-mono`} value={host} onChange={(e) => setHost(e.target.value)} />
+              </label>
+              <label className={label}>
+                {t.port}
+                <input className={`${field} font-mono`} inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} />
+              </label>
+              <label className={label}>
+                {t.username}
+                <input className={field} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
+              </label>
+              <label className={label}>
+                {t.password}
+                <input className={field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+              </label>
+            </div>
+          )}
+        </div>
 
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="-mt-2 text-[13.5px] font-semibold text-lacquer">
             {error}
           </p>
         )}
 
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" className="rounded px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100" onClick={onClose}>
+        <p className="text-[13.5px] leading-relaxed text-muted">{t.afterAdd(vi.platform[platform])}</p>
+
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn-secondary min-h-11" onClick={onClose}>
             {t.cancel}
           </button>
-          <button type="submit" disabled={busy} className="rounded bg-orange-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="btn-primary min-h-11 px-5">
             {t.submit}
           </button>
         </div>

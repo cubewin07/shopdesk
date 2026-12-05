@@ -26,7 +26,7 @@ test('add a fake shop, survive a restart, then remove it', async () => {
   // 1. add
   let { app, page } = await launch(userData);
   await page.getByTestId('add-shop').click();
-  await page.getByLabel('Sàn').selectOption('fake');
+  await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
   await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
@@ -55,7 +55,7 @@ test('add a fake shop, survive a restart, then remove it', async () => {
 
   // duplicate name is rejected with the Vietnamese message
   await page.getByTestId('add-shop').click();
-  await page.getByLabel('Sàn').selectOption('fake');
+  await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
   await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
   await expect(page.getByText('Tên shop đã tồn tại trên sàn này')).toBeVisible();

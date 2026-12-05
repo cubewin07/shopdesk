@@ -20,7 +20,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
 
   // 1. a fake shop in auto mode
   await page.getByTestId('add-shop').click();
-  await page.getByLabel('Sàn').selectOption('fake');
+  await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
   await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
