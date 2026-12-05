@@ -3,20 +3,25 @@ import type { Shop } from '../../../core/domain';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
+import { PlatformBadge } from '../PlatformBadge';
 import { BuyerOrders } from './BuyerOrders';
 import { ProductLookup } from './ProductLookup';
 
-const devButton = 'w-full rounded border border-dashed border-gray-400 py-2 text-xs hover:bg-gray-50';
+const devButton = 'min-h-10 w-full rounded-[10px] border border-dashed border-test px-3 text-[13px] font-semibold text-test hover:bg-white';
 
 export function BuyerPanel({ item, shop, onSimulate }: { item: InboxItem; shop: Shop | undefined; onSimulate: () => void }) {
   const [newestOrder, setNewestOrder] = useState<StoredOrder | null>(null);
   return (
-    <aside className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-gray-200 p-4 text-sm">
-      <div>
-        <div className="text-base font-semibold">{item.buyerName}</div>
-        <div className="text-gray-600">
-          {vi.inbox.buyerPanel.shop}: {shop ? `${vi.platformBadge[shop.platform]} ${shop.displayName}` : ''}
-        </div>
+    <aside className="flex w-[290px] shrink-0 flex-col gap-[22px] overflow-y-auto border-l border-line px-[18px] py-[18px]">
+      <div className="flex flex-col gap-1">
+        <h2 className="label-sm">{vi.inbox.buyerPanel.buyer}</h2>
+        <div className="text-[15px] font-semibold">{item.buyerName}</div>
+        {shop && (
+          <div className="flex items-center gap-1.5 text-[13.5px] text-muted">
+            <PlatformBadge platform={shop.platform} size="xs" />
+            {shop.displayName}
+          </div>
+        )}
       </div>
       <BuyerOrders conversationId={item.id} shopId={item.shopId} onLoaded={(list) => setNewestOrder(list[0] ?? null)} />
       <ProductLookup shopId={item.shopId} />
