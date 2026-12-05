@@ -75,6 +75,14 @@ describe('commands', () => {
     expect(t.audit.recent(1)[0]).toMatchObject({ actor: 'owner', action: 'claude.resumed' });
   });
 
+  test('/status marks autopilot shops', async () => {
+    const t = telegramFixture();
+    await t.pair();
+    t.roster.set(t.shop.id, 'autopilot');
+    await t.pm('/status');
+    expect(t.port.textsTo('42').at(-1)).toContain('🤖 Tự động');
+  });
+
   test('/status lists shops, counts, pause and duty', async () => {
     const t = telegramFixture();
     await t.pair();
