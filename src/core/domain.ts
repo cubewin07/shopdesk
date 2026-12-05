@@ -1,0 +1,48 @@
+import { z } from 'zod';
+
+export const PLATFORMS = ['shopee', 'tiktok', 'lazada', 'fake'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export type ShopMode = 'auto' | 'draft_only' | 'off';
+export type ShopStatus = 'active' | 'needs_login' | 'degraded' | 'paused';
+export type SessionState = 'ok' | 'logged_out' | 'verification_required' | 'unknown';
+
+export interface ProxyConfig {
+  scheme: 'http' | 'https' | 'socks5';
+  host: string;
+  port: number;
+  username?: string;
+  hasPassword: boolean;
+}
+
+export interface Shop {
+  id: string;
+  platform: Platform;
+  displayName: string;
+  partition: string;
+  proxy: ProxyConfig | null;
+  mode: ShopMode;
+  status: ShopStatus;
+  platformShopId: string | null;
+  color: string;
+  createdAt: string;
+}
+
+export const ProxyConfigSchema = z.object({
+  scheme: z.enum(['http', 'https', 'socks5']),
+  host: z.string().trim().min(1).max(253),
+  port: z.number().int().min(1).max(65535),
+  username: z.string().min(1).optional(),
+  password: z.string().min(1).optional(),
+});
+
+export const NewShopInputSchema = z.object({
+  platform: z.enum(PLATFORMS),
+  displayName: z.string().trim().min(1).max(40),
+  proxy: ProxyConfigSchema.optional(),
+});
+
+export type NewShopInput = z.infer<typeof NewShopInputSchema>;
+
+export function partitionFor(shopId: string): string {
+  return `persist:shop-${shopId}`;
+}

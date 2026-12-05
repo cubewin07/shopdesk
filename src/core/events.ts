@@ -1,0 +1,43 @@
+import type { SessionState, Shop } from './domain';
+
+export type AppEvent =
+  | { type: 'shop.added'; shop: Shop }
+  | { type: 'shop.removed'; shopId: string }
+  | { type: 'shop.updated'; shop: Shop }
+  | { type: 'session.changed'; shopId: string; state: SessionState }
+  | { type: 'connector.error'; shopId: string; error: string };
+
+type Listener = (e: AppEvent) => void;
+
+export class EventBus {
+  private readonly listeners = new Map<AppEvent['type'] | '*', Set<Listener>>();
+
+  constructor(private readonly onListenerError: (err: unknown, e: AppEvent) => void = (err) => console.error('[EventBus] listener failed', err)) {}
+
+  on<T extends AppEvent['type']>(type: T, fn: (e: Extract<AppEvent, { type: T }>) => void): () => void {
+    return this.add(type, fn as Listener);
+  }
+
+  onAny(fn: Listener): () => void {
+    return this.add('*', fn);
+  }
+
+  emit(e: AppEvent): void {
+    for (const key of [e.type, '*'] as const) {
+      for (const fn of this.listeners.get(key) ?? []) {
+        try {
+          fn(e);
+        } catch (err) {
+          this.onListenerError(err, e);
+        }
+      }
+    }
+  }
+
+  private add(key: AppEvent['type'] | '*', fn: Listener): () => void {
+    const set = this.listeners.get(key) ?? new Set<Listener>();
+    set.add(fn);
+    this.listeners.set(key, set);
+    return () => set.delete(fn);
+  }
+}

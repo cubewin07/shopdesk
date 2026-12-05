@@ -1,0 +1,100 @@
+import type { AuditLog } from '../../core/audit';
+import { NewShopInputSchema, type NewShopInput, type Shop } from '../../core/domain';
+import type { EventBus } from '../../core/events';
+import { secretKeys, type SecretStore } from '../../core/secrets';
+import type { ShopsRepo } from '../../core/store/shops-repo';
+import { connectorFor } from '../../connectors/registry';
+import type { ViewHost } from './view-host';
+
+export interface ShopManagerDeps {
+  repo: ShopsRepo;
+  bus: EventBus;
+  audit: AuditLog;
+  secrets: SecretStore;
+  views: ViewHost;
+  userAgent: string;
+}
+
+const proxyRulesFor = (shop: Shop): string | null => (shop.proxy ? `${shop.proxy.scheme}://${shop.proxy.host}:${shop.proxy.port}` : null);
+
+/** Spec §6.1: one isolated, persistent session (and optional proxy) per shop. */
+export class ShopManager {
+  private visible: string | null = null;
+
+  constructor(private readonly deps: ShopManagerDeps) {}
+
+  async start(): Promise<void> {
+    for (const shop of this.deps.repo.list()) {
+      await this.openViews(shop, connectorFor(shop.platform).urls.home);
+    }
+  }
+
+  list(): Shop[] {
+    return this.deps.repo.list();
+  }
+
+  async add(input: NewShopInput): Promise<Shop> {
+    const parsed = NewShopInputSchema.parse(input);
+    const shop = this.deps.repo.create(parsed);
+    try {
+      if (parsed.proxy?.password) this.deps.secrets.set(secretKeys.proxyPassword(shop.id), parsed.proxy.password);
+      await this.openViews(shop, connectorFor(shop.platform).urls.login);
+    } catch (e) {
+      this.deps.repo.purge(shop.id);
+      this.deps.secrets.delete(secretKeys.proxyPassword(shop.id));
+      throw e;
+    }
+    this.deps.bus.emit({ type: 'shop.added', shop });
+    this.deps.audit.record({ actor: 'operator', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName } });
+    return shop;
+  }
+
+  async remove(shopId: string, opts: { deleteData: boolean }): Promise<void> {
+    const shop = this.deps.repo.get(shopId);
+    if (!shop) return;
+    if (this.visible === shopId) this.show(null);
+    await this.deps.views.destroyShopViews(shopId);
+    await this.deps.views.clearPartition(shop.partition);
+    this.deps.secrets.delete(secretKeys.proxyPassword(shopId));
+    if (opts.deleteData) this.deps.repo.purge(shopId);
+    else this.deps.repo.remove(shopId);
+    this.deps.bus.emit({ type: 'shop.removed', shopId });
+    this.deps.audit.record({ actor: 'operator', action: 'shop.remove', shopId, details: { deleteData: opts.deleteData } });
+  }
+
+  setMode(shopId: string, mode: Shop['mode']): Shop {
+    const shop = this.deps.repo.update(shopId, { mode });
+    this.deps.bus.emit({ type: 'shop.updated', shop });
+    this.deps.audit.record({ actor: 'operator', action: 'shop.set_mode', shopId, details: { mode } });
+    return shop;
+  }
+
+  show(shopId: string | null): void {
+    this.visible = shopId;
+    this.deps.views.show(shopId);
+  }
+
+  visibleShopId(): string | null {
+    return this.visible;
+  }
+
+  /** Answers proxy auth challenges, only for a live shop's own partition. */
+  proxyCredentialsFor(partition: string): { username: string; password: string } | null {
+    const shop = this.deps.repo.list().find((s) => s.partition === partition);
+    if (!shop?.proxy?.username) return null;
+    let password: string | null;
+    try {
+      password = this.deps.secrets.get(secretKeys.proxyPassword(shop.id));
+    } catch (e) {
+      // e.g. Keychain unavailable: decline the challenge rather than crash the login handler
+      this.deps.audit.record({ actor: 'system', action: 'proxy.credentials_unavailable', shopId: shop.id, details: { error: String(e) } });
+      return null;
+    }
+    return password === null ? null : { username: shop.proxy.username, password };
+  }
+
+  private async openViews(shop: Shop, url: string): Promise<void> {
+    await this.deps.views.createShopViews(shop, { userAgent: this.deps.userAgent, proxyRules: proxyRulesFor(shop) });
+    await this.deps.views.loadWorkspace(shop.id, url);
+  }
+}

@@ -1,0 +1,108 @@
+import { randomUUID } from 'node:crypto';
+import { partitionFor, type NewShopInput, type ProxyConfig, type Shop } from '../domain';
+import type { Database } from './db';
+
+export const SHOP_COLORS = ['#f97316', '#0ea5e9', '#22c55e', '#a855f7', '#ef4444', '#eab308', '#14b8a6', '#ec4899'] as const;
+
+export class DuplicateShopNameError extends Error {
+  constructor(platform: string, name: string) {
+    super(`A ${platform} shop named "${name}" already exists`);
+    this.name = 'DuplicateShopNameError';
+  }
+}
+
+type ShopPatch = Partial<Pick<Shop, 'displayName' | 'mode' | 'status' | 'platformShopId' | 'proxy' | 'color'>>;
+
+interface ShopRow {
+  id: string;
+  platform: Shop['platform'];
+  display_name: string;
+  partition: string;
+  proxy_json: string | null;
+  mode: Shop['mode'];
+  status: Shop['status'];
+  platform_shop_id: string | null;
+  color: string;
+  created_at: string;
+}
+
+const toShop = (r: ShopRow): Shop => ({
+  id: r.id,
+  platform: r.platform,
+  displayName: r.display_name,
+  partition: r.partition,
+  proxy: r.proxy_json ? (JSON.parse(r.proxy_json) as ProxyConfig) : null,
+  mode: r.mode,
+  status: r.status,
+  platformShopId: r.platform_shop_id,
+  color: r.color,
+  createdAt: r.created_at,
+});
+
+export class ShopsRepo {
+  constructor(private readonly db: Database) {}
+
+  list(): Shop[] {
+    return (this.db.prepare('SELECT * FROM shops WHERE deleted_at IS NULL ORDER BY created_at, rowid').all() as ShopRow[]).map(toShop);
+  }
+
+  get(id: string): Shop | null {
+    const row = this.db.prepare('SELECT * FROM shops WHERE id = ? AND deleted_at IS NULL').get(id) as ShopRow | undefined;
+    return row ? toShop(row) : null;
+  }
+
+  create(input: NewShopInput): Shop {
+    const id = randomUUID();
+    const count = (this.db.prepare('SELECT COUNT(*) AS n FROM shops').get() as { n: number }).n;
+    const proxy: ProxyConfig | null = input.proxy
+      ? {
+          scheme: input.proxy.scheme,
+          host: input.proxy.host,
+          port: input.proxy.port,
+          ...(input.proxy.username ? { username: input.proxy.username } : {}),
+          hasPassword: Boolean(input.proxy.password),
+        }
+      : null;
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO shops (id, platform, display_name, partition, proxy_json, color, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(id, input.platform, input.displayName, partitionFor(id), proxy ? JSON.stringify(proxy) : null, SHOP_COLORS[count % SHOP_COLORS.length], new Date().toISOString());
+    } catch (e) {
+      if (e instanceof Error && /UNIQUE constraint failed: shops\.platform, shops\.display_name/.test(e.message)) {
+        throw new DuplicateShopNameError(input.platform, input.displayName);
+      }
+      throw e;
+    }
+    return this.get(id)!;
+  }
+
+  update(id: string, patch: ShopPatch): Shop {
+    const cols: Record<string, unknown> = {};
+    if (patch.displayName !== undefined) cols.display_name = patch.displayName;
+    if (patch.mode !== undefined) cols.mode = patch.mode;
+    if (patch.status !== undefined) cols.status = patch.status;
+    if (patch.platformShopId !== undefined) cols.platform_shop_id = patch.platformShopId;
+    if (patch.color !== undefined) cols.color = patch.color;
+    if (patch.proxy !== undefined) cols.proxy_json = patch.proxy ? JSON.stringify(patch.proxy) : null;
+    const keys = Object.keys(cols);
+    if (keys.length) {
+      this.db.prepare(`UPDATE shops SET ${keys.map((k) => `${k} = @${k}`).join(', ')} WHERE id = @id`).run({ ...cols, id });
+    }
+    const shop = this.get(id);
+    if (!shop) throw new Error(`Shop ${id} not found`);
+    return shop;
+  }
+
+  /** Soft delete: hides the shop, keeps its conversations/orders. */
+  remove(id: string): void {
+    this.db.prepare('UPDATE shops SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+  }
+
+  /** Hard delete: the shop and (via ON DELETE CASCADE) all of its data. */
+  purge(id: string): void {
+    this.db.prepare('DELETE FROM shops WHERE id = ?').run(id);
+  }
+}

@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { AuditLog } from '../../core/audit';
+import type { Shop } from '../../core/domain';
+import { EventBus } from '../../core/events';
+import { MemorySecretStore } from '../../core/secrets';
+import { openDb } from '../../core/store/db';
+import { ShopsRepo } from '../../core/store/shops-repo';
+import type { PageHandle } from '../../connectors/types';
+import { ShopManager } from './shop-manager';
+import { chromeUserAgent } from './user-agent';
+import type { ViewHost } from './view-host';
+
+class FakeViewHost implements ViewHost {
+  calls: string[] = [];
+  created: { shopId: string; proxyRules: string | null; userAgent: string }[] = [];
+  loaded: { shopId: string; url: string }[] = [];
+  visible: string | null = null;
+  async createShopViews(shop: Shop, opts: { userAgent: string; proxyRules: string | null }) {
+    this.calls.push(`create:${shop.id}`);
+    this.created.push({ shopId: shop.id, ...opts });
+  }
+  show(shopId: string | null) {
+    this.calls.push(`show:${shopId}`);
+    this.visible = shopId;
+  }
+  async destroyShopViews(shopId: string) {
+    this.calls.push(`destroy:${shopId}`);
+  }
+  async clearPartition(partition: string) {
+    this.calls.push(`clear:${partition}`);
+  }
+  workerPage(): PageHandle {
+    return { executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {} };
+  }
+  async loadWorkspace(shopId: string, url: string) {
+    this.loaded.push({ shopId, url });
+  }
+}
+
+let views: FakeViewHost;
+let secrets: MemorySecretStore;
+let repo: ShopsRepo;
+let bus: EventBus;
+let manager: ShopManager;
+
+beforeEach(() => {
+  const db = openDb(':memory:');
+  views = new FakeViewHost();
+  secrets = new MemorySecretStore();
+  repo = new ShopsRepo(db);
+  bus = new EventBus();
+  manager = new ShopManager({ repo, bus, audit: new AuditLog(db), secrets, views, userAgent: 'UA' });
+});
+
+describe('ShopManager.add', () => {
+  test('creates views with proxy rules for an http proxy and loads the login page', async () => {
+    const shop = await manager.add({ platform: 'shopee', displayName: 'S1', proxy: { scheme: 'http', host: '1.2.3.4', port: 8080 } });
+    expect(views.created).toEqual([{ shopId: shop.id, proxyRules: 'http://1.2.3.4:8080', userAgent: 'UA' }]);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'https://banhang.shopee.vn/' }]);
+  });
+
+  test('creates views with no proxy rules when no proxy is given', async () => {
+    await manager.add({ platform: 'fake', displayName: 'F' });
+    expect(views.created[0]!.proxyRules).toBeNull();
+  });
+
+  test('stores the proxy password only in the secret store', async () => {
+    const shop = await manager.add({
+      platform: 'shopee',
+      displayName: 'S1',
+      proxy: { scheme: 'socks5', host: 'p', port: 1080, username: 'u', password: 'pw' },
+    });
+    expect(secrets.get(`proxy-password:${shop.id}`)).toBe('pw');
+    expect(repo.get(shop.id)!.proxy).toEqual({ scheme: 'socks5', host: 'p', port: 1080, username: 'u', hasPassword: true });
+  });
+
+  test('emits shop.added', async () => {
+    const seen: string[] = [];
+    bus.on('shop.added', (e) => seen.push(e.shop.displayName));
+    await manager.add({ platform: 'fake', displayName: 'F' });
+    expect(seen).toEqual(['F']);
+  });
+
+  test('rejects invalid input without creating views', async () => {
+    await expect(manager.add({ platform: 'fake', displayName: '  ' })).rejects.toThrow();
+    expect(views.created).toHaveLength(0);
+  });
+});
+
+describe('ShopManager.remove', () => {
+  test('removing the visible shop hides it before destroying its views', async () => {
+    const shop = await manager.add({ platform: 'fake', displayName: 'F' });
+    manager.show(shop.id);
+    await manager.remove(shop.id, { deleteData: false });
+    expect(views.calls.indexOf('show:null')).toBeLessThan(views.calls.indexOf(`destroy:${shop.id}`));
+    expect(manager.visibleShopId()).toBeNull();
+    expect(views.calls).toContain(`clear:persist:shop-${shop.id}`);
+    expect(manager.list()).toEqual([]);
+  });
+
+  test('removing a hidden shop leaves the visible one alone', async () => {
+    const a = await manager.add({ platform: 'fake', displayName: 'A' });
+    const b = await manager.add({ platform: 'fake', displayName: 'B' });
+    manager.show(a.id);
+    await manager.remove(b.id, { deleteData: true });
+    expect(manager.visibleShopId()).toBe(a.id);
+  });
+
+  test('deletes the proxy secret and emits shop.removed', async () => {
+    const shop = await manager.add({ platform: 'shopee', displayName: 'S', proxy: { scheme: 'http', host: 'h', port: 1, username: 'u', password: 'pw' } });
+    const removed: string[] = [];
+    bus.on('shop.removed', (e) => removed.push(e.shopId));
+    await manager.remove(shop.id, { deleteData: false });
+    expect(secrets.get(`proxy-password:${shop.id}`)).toBeNull();
+    expect(removed).toEqual([shop.id]);
+  });
+});
+
+describe('ShopManager.proxyCredentialsFor', () => {
+  test('returns credentials only for the proxied shop partition, and nothing after removal', async () => {
+    const proxied = await manager.add({ platform: 'shopee', displayName: 'P', proxy: { scheme: 'http', host: 'h', port: 1, username: 'u', password: 'pw' } });
+    const plain = await manager.add({ platform: 'shopee', displayName: 'N' });
+    expect(manager.proxyCredentialsFor(proxied.partition)).toEqual({ username: 'u', password: 'pw' });
+    expect(manager.proxyCredentialsFor(plain.partition)).toBeNull();
+    expect(manager.proxyCredentialsFor('persist:shop-unknown')).toBeNull();
+    await manager.remove(proxied.id, { deleteData: false });
+    expect(manager.proxyCredentialsFor(proxied.partition)).toBeNull();
+  });
+});
+
+describe('ShopManager.proxyCredentialsFor when the keychain fails', () => {
+  test('returns null instead of throwing inside the proxy login handler', async () => {
+    const shop = await manager.add({ platform: 'shopee', displayName: 'P', proxy: { scheme: 'http', host: 'h', port: 1, username: 'u', password: 'pw' } });
+    secrets.get = () => {
+      throw new Error('keychain locked');
+    };
+    expect(manager.proxyCredentialsFor(shop.partition)).toBeNull();
+  });
+});
+
+describe('ShopManager.start', () => {
+  test('recreates views for every stored shop and loads their home page', async () => {
+    repo.create({ platform: 'fake', displayName: 'A' });
+    repo.create({ platform: 'shopee', displayName: 'B' });
+    await manager.start();
+    expect(views.created).toHaveLength(2);
+    expect(views.loaded.map((l) => l.url)).toContain('https://banhang.shopee.vn/');
+  });
+});
+
+describe('chromeUserAgent', () => {
+  test('strips the Electron and app tokens but keeps Chrome', () => {
+    const ua = chromeUserAgent(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) shopdesk/0.1.0 Chrome/130.0.0.0 Electron/33.0.0 Safari/537.36',
+      'shopdesk',
+    );
+    expect(ua).not.toContain('Electron/');
+    expect(ua).not.toContain('shopdesk/');
+    expect(ua).toContain('Chrome/130.0.0.0');
+    expect(ua).not.toMatch(/\s{2,}/);
+  });
+});
