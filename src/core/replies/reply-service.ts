@@ -122,7 +122,8 @@ export class ReplyService {
   }
 
   /** The operator's answer to an escalation (Gửi / Sửa / Bảo Claude / Bỏ qua). */
-  act(escalationId: string, action: OperatorAction, text?: string): ActResult {
+  act(escalationId: string, action: OperatorAction, text?: string, opts: { by?: 'operator' | 'owner' } = {}): ActResult {
+    const by = opts.by ?? 'operator';
     const { escalations, inbox } = this.deps;
     const esc = escalations.get(escalationId);
     if (!esc || esc.status !== 'pending') return { status: 'invalid', error: 'not_pending' };
@@ -132,12 +133,12 @@ export class ReplyService {
     if (action === 'send' || action === 'edit') {
       const body = action === 'send' ? esc.draftText : ownerText;
       if (!body?.trim()) return { status: 'invalid', error: 'no_draft' };
-      const res = this.deps.send({ conversationId: esc.conversationId, text: body, origin: 'human_app', basedOnMessageId: inbox.stats(esc.conversationId).latestMessageId });
+      const res = this.deps.send({ conversationId: esc.conversationId, text: body, origin: by === 'owner' ? 'owner_telegram' : 'human_app', basedOnMessageId: inbox.stats(esc.conversationId).latestMessageId });
       if (res.status !== 'queued') return res;
-      this.resolve(esc.id, action === 'send' ? 'sent_draft' : 'sent_edited', action === 'edit' ? ownerText : undefined);
+      this.resolve(esc.id, action === 'send' ? 'sent_draft' : 'sent_edited', by, action === 'edit' ? ownerText : undefined);
       return { status: 'done' };
     }
-    this.resolve(esc.id, action === 'instruct' ? 'instructed' : 'ignored', action === 'instruct' ? ownerText : undefined);
+    this.resolve(esc.id, action === 'instruct' ? 'instructed' : 'ignored', by, action === 'instruct' ? ownerText : undefined);
     return { status: 'done' };
   }
 
@@ -186,9 +187,9 @@ export class ReplyService {
     return { escalationId: escalation.id, holding };
   }
 
-  private resolve(id: string, status: 'sent_draft' | 'sent_edited' | 'instructed' | 'ignored', ownerText?: string): void {
+  private resolve(id: string, status: 'sent_draft' | 'sent_edited' | 'instructed' | 'ignored', by: 'operator' | 'owner', ownerText?: string): void {
     const esc = this.deps.escalations.resolve(id, status, ownerText);
-    this.deps.audit.record({ actor: 'operator', action: `escalation.${status}`, shopId: esc.shopId, conversationId: esc.conversationId, details: { escalationId: id } });
+    this.deps.audit.record({ actor: by, action: `escalation.${status}`, shopId: esc.shopId, conversationId: esc.conversationId, details: { escalationId: id } });
     this.deps.bus.emit({ type: 'escalation.changed', escalationId: id, conversationId: esc.conversationId, status });
   }
 }

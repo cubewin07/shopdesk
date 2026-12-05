@@ -162,6 +162,22 @@ describe('ReplyService.act (operator)', () => {
     expect(f.escalations.get(id)).toMatchObject({ status: 'sent_edited', ownerText: 'Dạ shop gửi lại hàng mới ạ' });
   });
 
+  test('owner edit sends as owner_telegram and audits the owner', () => {
+    const { f, id } = escalated();
+    expect(f.replies.act(id, 'edit', 'Dạ shop đổi size cho mình ạ', { by: 'owner' })).toEqual({ status: 'done' });
+    expect(f.sent.at(-1)).toMatchObject({ origin: 'owner_telegram', text: 'Dạ shop đổi size cho mình ạ' });
+    expect(f.audit.recent(1)[0]).toMatchObject({ actor: 'owner', action: 'escalation.sent_edited' });
+  });
+
+  test('owner text with a phone number is blocked and the escalation stays pending', () => {
+    const { f, id } = escalated();
+    const queued = () => (f.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE status = 'queued'").get() as { n: number }).n;
+    const before = queued();
+    expect(f.replies.act(id, 'edit', 'gọi 0901234567', { by: 'owner' })).toEqual({ status: 'blocked', reasons: ['phone'] });
+    expect(f.escalations.get(id)?.status).toBe('pending');
+    expect(queued()).toBe(before);
+  });
+
   test('a blocked draft keeps the escalation pending', () => {
     const { f, id } = escalated();
     expect(f.replies.act(id, 'edit', 'Dạ xem www.shop.vn ạ')).toEqual({ status: 'blocked', reasons: ['url'] });
