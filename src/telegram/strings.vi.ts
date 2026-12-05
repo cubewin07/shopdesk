@@ -12,7 +12,7 @@ export const tg = {
   pairing: {
     paired: '✅ Đã ghép nối với ShopDesk. Từ giờ các mục cần duyệt và cảnh báo sẽ gửi về đây.',
     invalid: 'Mã không đúng hoặc đã hết hạn',
-    howTo: 'Mở ShopDesk → Cài đặt → Telegram, bấm "Tạo mã ghép nối", rồi gửi /start <mã> cho bot này.',
+    howTo: 'Mở ShopDesk → Cài đặt → Telegram, bấm "Tạo mã ghép nối", rồi gửi /start kèm mã đó cho bot này.',
   },
   noPermission: 'Không có quyền',
   help: [
