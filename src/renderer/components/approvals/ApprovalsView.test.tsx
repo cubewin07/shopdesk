@@ -93,3 +93,10 @@ test('empty state', () => {
   mount([]);
   expect(screen.getByText('Không có gì cần duyệt')).toBeTruthy();
 });
+
+test('a draft Claude replaced is shown before it can be sent', () => {
+  window.shopdesk = { escalations: { list: vi.fn(), act: vi.fn() } } as unknown as ShopDeskApi;
+  const { rerender } = render(<ApprovalsView items={[esc]} onChanged={() => {}} />);
+  rerender(<ApprovalsView items={[{ ...esc, draftText: 'Dạ nháp mới ạ' }]} onChanged={() => {}} />);
+  expect((screen.getByTestId('escalation-text') as HTMLTextAreaElement).value).toBe('Dạ nháp mới ạ');
+});

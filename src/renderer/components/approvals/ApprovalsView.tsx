@@ -113,7 +113,7 @@ export function ApprovalsView({ items, onChanged }: { items: EscalationView[]; o
   return (
     <ul className="mx-auto flex max-w-3xl flex-col gap-3 overflow-y-auto p-4">
       {items.map((item) => (
-        <EscalationCard key={item.id} item={item} onChanged={onChanged} />
+        <EscalationCard key={`${item.id}:${item.draftText ?? ''}`} item={item} onChanged={onChanged} />
       ))}
     </ul>
   );
