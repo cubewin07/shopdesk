@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AuditLog } from '../audit';
 import type { Platform } from '../domain';
 import type { EventBus } from '../events';
-import type { InboxStore } from '../inbox/inbox-store';
+import type { InboxStore, StoredMessage } from '../inbox/inbox-store';
 import { checkContent, type GuardReason } from '../policy/guard';
 import type { Database } from '../store/db';
 import { isFresh, isFreshForAi } from './freshness';
@@ -59,6 +59,8 @@ interface Row {
 }
 
 const AI_ORIGINS: OutboxOrigin[] = ['ai_auto', 'ai_after_instruction'];
+/** Guard reasons about what the text says (as opposed to length and timing limits). */
+const CONTENT_REASONS: GuardReason[] = ['phone', 'url', 'email', 'banned_word'];
 
 const SELECT = `SELECT o.*, c.shop_id, c.platform_conversation_id FROM outbox o JOIN conversations c ON c.id = o.conversation_id`;
 const toItem = (r: Row): OutboxItem => ({
@@ -107,6 +109,17 @@ export class Outbox {
         matches.push(...guard.matches);
       }
     });
+    const messages = inbox.messages(input.conversationId, 1000);
+    // The buyer reads our messages in a row, so a phone number or link split over several lines or
+    // sends must not slip past: also check our recent replies, the queue and this reply glued together.
+    const earlier = [...this.sentSinceBuyer(messages), ...this.pendingTexts(input.conversationId)];
+    if (earlier.length + parts.length > 1) {
+      const glued = checkContent({ platform, text: [...earlier, ...parts].join(''), sellerMessagesSinceBuyer: 0, lastBuyerMessageAt: stats.lastBuyerMessageAt, now: this.now() });
+      if (!glued.ok) {
+        glued.reasons.filter((r) => CONTENT_REASONS.includes(r)).forEach((r) => reasons.add(r));
+        matches.push(...glued.matches);
+      }
+    }
     const base = { shopId: owner.shopId, conversationId: input.conversationId };
     if (reasons.size) {
       const blocked = { ok: false, reasons: [...reasons], matches };
@@ -114,7 +127,6 @@ export class Outbox {
       audit.record({ actor: 'system', action: 'outbox.blocked', ...base, details: { origin: input.origin, reasons: blocked.reasons } });
       return { status: 'blocked', reasons: blocked.reasons };
     }
-    const messages = inbox.messages(input.conversationId, 1000);
     const fresh = AI_ORIGINS.includes(input.origin) ? isFreshForAi(messages, input.basedOnMessageId, pending) : isFresh(messages, input.basedOnMessageId);
     if (!fresh) {
       audit.record({ actor: 'system', action: 'outbox.stale', ...base, details: { origin: input.origin } });
@@ -176,6 +188,20 @@ export class Outbox {
       .prepare("SELECT o.id FROM outbox o JOIN conversations c ON c.id = o.conversation_id WHERE c.shop_id = ? AND o.status IN ('queued','sending')")
       .all(shopId) as { id: string }[];
     for (const { id } of ids) this.markFailed(id, reason);
+  }
+
+  /**
+   * Texts this app sent since the buyer's last message. Messages typed straight into the seller
+   * site are left out: they never passed the guard and must not block our replies.
+   */
+  private sentSinceBuyer(messages: readonly StoredMessage[]): string[] {
+    const lastBuyer = messages.findLastIndex((m) => m.sender === 'buyer');
+    return messages.slice(lastBuyer + 1).flatMap((m) => (m.origin === 'sent_by_app' && m.text ? [m.text] : []));
+  }
+
+  private pendingTexts(conversationId: string): string[] {
+    const rows = this.deps.db.prepare("SELECT text FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending') ORDER BY created_at, rowid").all(conversationId) as { text: string }[];
+    return rows.map((r) => r.text);
   }
 
   private insert(input: EnqueueInput, text: string, status: 'queued' | 'blocked', guardJson: string | null): string {
