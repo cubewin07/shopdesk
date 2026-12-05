@@ -1,0 +1,24 @@
+import type { Shop } from '../../core/domain';
+import { vi } from '../i18n/vi';
+
+/**
+ * Warning above the open shop's Seller Center when it is logged out or failing. It sits outside
+ * the content area because the shop's native view draws over everything in it.
+ */
+export function ShopStatusBanner({ shop }: { shop: Shop | undefined }) {
+  if (!shop || (shop.status !== 'needs_login' && shop.status !== 'degraded')) return null;
+  const t = shop.status === 'needs_login' ? vi.shopBanner.needsLogin : vi.shopBanner.degraded;
+  return (
+    <div role="status" data-testid="shop-status-banner" className="mx-4 mt-3 flex shrink-0 items-start gap-3 rounded-xl border border-turmeric-line bg-turmeric-tint px-4 py-3 text-turmeric">
+      <svg aria-hidden="true" className="mt-0.5 shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3 2 21h20L12 3z" />
+        <path d="M12 10v5" />
+        <path d="M12 18h.01" />
+      </svg>
+      <div className="flex flex-col gap-0.5">
+        <strong className="text-[15px]">{t.title(shop.displayName)}</strong>
+        <span className="text-sm">{t.body}</span>
+      </div>
+    </div>
+  );
+}

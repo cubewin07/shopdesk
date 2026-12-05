@@ -13,6 +13,7 @@ import { OrdersView } from './components/orders/OrdersView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { ShopRail } from './components/ShopRail';
+import { ShopStatusBanner } from './components/ShopStatusBanner';
 import { TopTabs, type TabId } from './components/TopTabs';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
@@ -84,11 +85,12 @@ export function App() {
   }, [dialogOpen, activeShopId, api]);
 
   return (
-    <div className="flex h-screen text-gray-900">
+    <div className="flex h-screen bg-paper text-ink">
       <ShopRail shops={shops} unread={unread} activeShopId={activeShopId} onSelect={openShop} onAdd={() => setAdding(true)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} />
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} />}
+        {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
           {tab === 'inbox' && <InboxView key={openConversation?.seq ?? 0} shops={shops} openConversationId={openConversation?.id ?? null} />}
