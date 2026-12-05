@@ -103,3 +103,28 @@ test('removing the open shop falls back to the empty state', async () => {
   });
   await waitFor(() => expect(screen.getByText('Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.')).toBeTruthy());
 });
+
+test('the approvals tab shows a badge with the pending count', async () => {
+  api.escalations.list = vi.fn(async () => [
+    {
+      id: 'e1',
+      conversationId: 'c1',
+      shopId: 's1',
+      category: 'returns',
+      reason: 'x',
+      draftText: 'nháp',
+      holdingSent: false,
+      status: 'pending' as const,
+      ownerText: null,
+      createdAt: new Date().toISOString(),
+      resolvedAt: null,
+      shopName: 'S',
+      buyerName: 'B',
+      lastBuyerTexts: [],
+    },
+  ]);
+  render(<App />);
+  expect((await screen.findByTestId('approvals-badge')).textContent).toBe('1');
+  fireEvent.click(screen.getByTestId('tab-approvals'));
+  expect(await screen.findByTestId('escalation-e1')).toBeTruthy();
+});

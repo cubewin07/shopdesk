@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Shop } from '../core/domain';
 import { AddShopDialog } from './components/AddShopDialog';
+import { ApprovalsView } from './components/approvals/ApprovalsView';
 import { BrowserToolbar } from './components/BrowserToolbar';
 import { DownloadToast } from './components/DownloadToast';
 import { EmptyState } from './components/EmptyState';
@@ -11,6 +12,7 @@ import { SettingsView } from './components/SettingsView';
 import { ShopRail } from './components/ShopRail';
 import { TopTabs, type TabId } from './components/TopTabs';
 import { vi } from './i18n/vi';
+import { useEscalations } from './state/useEscalations';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
 
@@ -24,6 +26,7 @@ export function App() {
   const [openConversation, setOpenConversation] = useState<{ id: string; seq: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
+  const escalations = useEscalations();
 
   // The shop's Seller Center is a native view laid over this area; keep main informed of its bounds.
   useEffect(() => {
@@ -73,7 +76,7 @@ export function App() {
     <div className="flex h-screen text-gray-900">
       <ShopRail shops={shops} activeShopId={activeShopId} onSelect={openShop} onAdd={() => setAdding(true)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopTabs active={tab} onSelect={openTab} />
+        <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} />
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
@@ -87,7 +90,8 @@ export function App() {
               }}
             />
           )}
-          {tab !== null && tab !== 'settings' && tab !== 'inbox' && tab !== 'orders' && <EmptyState text={vi.comingSoon} />}
+          {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} />}
+          {tab !== null && tab !== 'settings' && tab !== 'inbox' && tab !== 'orders' && tab !== 'approvals' && <EmptyState text={vi.comingSoon} />}
           {tab === null && !activeShopId && <EmptyState text={shops.length ? vi.pickShop : vi.noShops} />}
         </div>
       </div>
