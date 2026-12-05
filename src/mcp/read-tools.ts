@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { OrderStatus } from '../connectors/types';
 import type { InboxItem } from '../core/inbox/inbox-store';
+import type { FeedEvent } from '../core/replies/event-feed';
 import { fail, ok, UNTRUSTED, type McpDeps } from './deps';
 
 const ORDER_STATUSES = ['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const satisfies readonly OrderStatus[];
@@ -9,6 +10,8 @@ const Id = z.string().min(1).max(200);
 
 export function registerReadTools(server: McpServer, d: McpDeps): void {
   const shopOf = (id: string) => d.shops.get(id);
+  const mcpShop = (shopId: string | undefined) => shopId === undefined || d.duty.holder(shopId) === 'mcp';
+  const eventShop = (e: FeedEvent): string | undefined => ('shopId' in e ? e.shopId : 'conversationId' in e ? d.inbox.shopOf(e.conversationId)?.shopId : undefined);
 
   const summarize = (item: InboxItem) => {
     const shop = shopOf(item.shopId);
@@ -41,6 +44,7 @@ export function registerReadTools(server: McpServer, d: McpDeps): void {
         platform: s.platform,
         status: s.status,
         mode: s.mode,
+        duty: d.duty.holder(s.id),
         needsReply: d.inbox.list({ view: 'needs_reply', shopId: s.id }).length,
         unread: d.inbox.list({ view: 'unread', shopId: s.id }).length,
       }));
@@ -57,8 +61,14 @@ export function registerReadTools(server: McpServer, d: McpDeps): void {
       inputSchema: { cursor: z.string().max(20).optional(), timeout_s: z.number().int().min(1).max(50).optional() },
     },
     async ({ cursor, timeout_s }, extra) => {
-      const r = await d.feed.wait(cursor, (timeout_s ?? 50) * 1000, extra.signal);
-      return ok({ ...r, paused: d.settings.isPaused() });
+      // Events of autopilot shops are not this session's business; keep waiting if they were all there was.
+      const deadline = Date.now() + (timeout_s ?? 50) * 1000;
+      for (;;) {
+        const r = await d.feed.wait(cursor, Math.max(0, deadline - Date.now()), extra.signal);
+        const events = r.events.filter((e) => e.kind === 'paused' || e.kind === 'session_alert' || mcpShop(eventShop(e)));
+        if (events.length > 0 || r.events.length === 0 || r.reset || Date.now() >= deadline || extra.signal.aborted) return ok({ ...r, events, paused: d.settings.isPaused() });
+        cursor = r.cursor;
+      }
     },
   );
 
@@ -71,7 +81,7 @@ export function registerReadTools(server: McpServer, d: McpDeps): void {
     ({ filter, shop_id, limit }) => {
       const items = d.inbox
         .list({ view: filter, shopId: shop_id, limit: 200 })
-        .filter((c) => shopOf(c.shopId)?.mode !== 'off')
+        .filter((c) => shopOf(c.shopId)?.mode !== 'off' && mcpShop(c.shopId))
         .slice(0, limit ?? 20);
       return ok(items.map(summarize));
     },

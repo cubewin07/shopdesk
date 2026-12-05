@@ -1,4 +1,5 @@
 import type { Shop } from '../core/domain';
+import type { DutyHolder } from '../core/duty';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import type { AppEvent, EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
@@ -16,10 +17,12 @@ export interface NotifierDeps {
   store: TelegramStore;
   settings: Settings;
   port: TelegramPort;
-  shops: { get(id: string): Shop | null };
+  shops: { get(id: string): Shop | null; list(): Shop[] };
   inbox: InboxStore;
   /** EventFeed's view of Claude's duty session. */
   duty: () => { onDuty: boolean; lastActivityAt: string | null };
+  /** Who answers each shop: the watchdog only cares about shops the MCP session serves. */
+  roster: { holder(shopId: string): DutyHolder };
   log: (msg: string) => void;
   now?: () => Date;
 }
@@ -99,6 +102,8 @@ export class TelegramNotifier {
         return this.throttled(`session:${e.shopId}`, tg.alerts[e.state](shop));
       case 'connector.error':
         return this.throttled(`connector:${e.shopId}`, tg.alerts.connector(shop));
+      case 'autopilot.alert':
+        return this.throttled(`autopilot:${e.kind}`, tg.alerts.autopilot[e.kind]);
       case 'outbox.failed':
         return this.throttled(`failed:${e.outboxId}`, tg.alerts.sendFailed(escapeHtml(this.d.inbox.get(e.conversationId)?.buyerName ?? ''), shop));
       default:
@@ -117,6 +122,8 @@ export class TelegramNotifier {
 
   /** Spec §6.7: alert when Claude's duty session has gone quiet; say so once it is back. */
   private watchDuty(): Promise<void> | void {
+    const mcpShops = this.d.shops.list().filter((s) => s.mode !== 'off' && this.d.roster.holder(s.id) === 'mcp');
+    if (mcpShops.length === 0) return; // every active shop is on autopilot: nobody expects an MCP session
     const duty = this.d.duty();
     if (this.dutyAlerted && duty.onDuty) {
       this.dutyAlerted = false;

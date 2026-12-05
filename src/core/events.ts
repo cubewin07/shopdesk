@@ -1,7 +1,11 @@
 import type { OrderStatus } from '../connectors/types';
 import type { NavState } from './browser';
+import type { DutyHolder } from './duty';
 import type { SessionState, Shop } from './domain';
 import type { EscalationStatus } from './escalations/escalations-store';
+
+/** Why the autopilot needs the owner's attention (spec §6.11). */
+export type AutopilotAlert = 'invalid_key' | 'unreachable' | 'daily_limit' | 'rejected';
 
 export type AppEvent =
   | { type: 'shop.added'; shop: Shop }
@@ -18,7 +22,10 @@ export type AppEvent =
   | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string }
   | { type: 'claude.paused'; paused: boolean }
   | { type: 'escalation.changed'; escalationId: string; conversationId: string; status: EscalationStatus }
-  | { type: 'telegram.changed' };
+  | { type: 'telegram.changed' }
+  | { type: 'duty.changed'; shopId: string; holder: DutyHolder }
+  | { type: 'autopilot.alert'; kind: AutopilotAlert }
+  | { type: 'autopilot.changed' };
 
 type Listener = (e: AppEvent) => void;
 

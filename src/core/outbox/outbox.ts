@@ -93,7 +93,7 @@ export class Outbox {
     if (!text || !parts.length) return { status: 'invalid', error: 'empty' };
 
     const stats = inbox.stats(input.conversationId);
-    const pending = (db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending')").get(input.conversationId) as { n: number }).n;
+    const pending = this.pendingCount(input.conversationId);
     const reasons = new Set<GuardReason>();
     const matches: string[] = [];
     parts.forEach((part, i) => {
@@ -135,6 +135,11 @@ export class Outbox {
     const outboxIds = db.transaction(() => parts.map((part) => this.insert(input, part, 'queued', null)))();
     audit.record({ actor: 'system', action: 'outbox.enqueue', ...base, details: { origin: input.origin, outboxIds } });
     return { status: 'queued', outboxId: outboxIds[0]!, outboxIds };
+  }
+
+  /** Replies to this conversation still waiting to be sent. */
+  pendingCount(conversationId: string): number {
+    return (this.deps.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending')").get(conversationId) as { n: number }).n;
   }
 
   /** Oldest queued item of a shop, or null. */

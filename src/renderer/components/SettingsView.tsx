@@ -1,5 +1,6 @@
 import type { Shop, ShopMode } from '../../core/domain';
 import { vi } from '../i18n/vi';
+import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
 import { TelegramSettings } from './TelegramSettings';
 
@@ -46,6 +47,7 @@ export function SettingsView({ shops, onSetMode, onRemove }: Props) {
           </tbody>
         </table>
       )}
+      <AutopilotSettings />
       <TelegramSettings />
       <McpSettings />
     </div>

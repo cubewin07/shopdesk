@@ -80,6 +80,14 @@ beforeEach(() => {
       removeChat: vi.fn(async () => {}),
       sendTest: vi.fn(async () => ({ sent: 0, error: null })),
     },
+    autopilot: {
+      status: vi.fn(async () => ({ keyState: 'none' as const, enabled: false, model: 'claude-opus-5-5' as const, shops: [], today: { runs: 0, sent: 0, escalated: 0, estimatedUsd: 0 }, lastError: null })),
+      setKey: vi.fn(async () => ({ ok: true as const })),
+      clearKey: vi.fn(async () => {}),
+      setEnabled: vi.fn(async () => ({ ok: true })),
+      setModel: vi.fn(async () => {}),
+      setDuty: vi.fn(async () => {}),
+    },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {
       listeners.push(fn);

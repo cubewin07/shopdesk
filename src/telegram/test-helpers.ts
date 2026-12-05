@@ -1,3 +1,4 @@
+import { DutyRoster } from '../core/duty';
 import { replyFixture } from '../core/replies/test-helpers';
 import type { InlineKeyboard } from './cards';
 import { OwnerBot } from './owner-bot';
@@ -43,6 +44,7 @@ export function telegramFixture() {
   const store = new TelegramStore(f.db, now);
   const pairing = new PairingCodes(now);
   const duty = { onDuty: false, lastActivityAt: null as string | null };
+  const roster = new DutyRoster(f.settings, f.bus);
   const bot = new OwnerBot({
     port,
     store,
@@ -57,6 +59,7 @@ export function telegramFixture() {
     audit: f.audit,
     bus: f.bus,
     duty: () => duty,
+    roster,
     now,
   });
   let cb = 0;
@@ -66,5 +69,5 @@ export function telegramFixture() {
   const advance = (minutes: number) => {
     clock.now = new Date(clock.now.getTime() + minutes * 60_000);
   };
-  return { ...f, clock, advance, port, store, pairing, duty, bot, pm, tap, pair };
+  return { ...f, clock, advance, port, store, pairing, duty, roster, bot, pm, tap, pair };
 }

@@ -35,6 +35,7 @@ export const tg = {
     offDuty: (last: string | null) => (last ? `Claude không trực (lần cuối ${last})` : 'Claude không trực'),
     counts: (pending: number, needsReply: number) => `Cần duyệt: ${pending} · Chưa trả lời: ${needsReply}`,
     noShops: 'Chưa có shop nào',
+    autopilotShop: '🤖 Tự động',
   },
   actions: {
     done: { send: 'Đã gửi', edit: 'Đã gửi', instruct: 'Đã dặn Claude', ignore: 'Đã bỏ qua' },
@@ -61,6 +62,12 @@ export const tg = {
     dutyBack: '✅ Claude đã trực lại',
     suspending: '💤 Máy chủ sắp ngủ — tin nhắn sẽ không được trả lời',
     onlineAgain: (since: string) => `📶 Máy chủ có mạng lại (mất mạng từ ${since})`,
+    autopilot: {
+      invalid_key: '🔑 Claude tự động đã dừng: khóa API bị từ chối — mở ShopDesk → Cài đặt và dán khóa mới',
+      unreachable: '⚠️ Claude tự động không kết nối được Claude API — đang thử lại, tin khách vẫn chờ',
+      daily_limit: '⛔ Claude tự động đã dừng: hết số lượt trong ngày — mở ShopDesk → Cài đặt để bật lại',
+      rejected: '⚠️ Claude API từ chối một yêu cầu — tin đó đã chuyển cho chủ shop',
+    },
   },
   outcome: {
     sent_draft: '✅ Đã gửi tin Claude soạn',

@@ -53,6 +53,7 @@ export const escalationCategories: Record<string, string> = {
   order_status: 'Đơn có vấn đề',
   low_confidence: 'Claude chưa chắc',
   already_waiting_owner: 'Đang chờ chủ shop',
+  autopilot_unsure: 'Claude tự động chưa chắc',
 };
 
 /** Gate and guard reason codes. */

@@ -16,6 +16,7 @@ async function setup() {
     shops: t.repo,
     inbox: t.inbox,
     duty: () => t.duty,
+    roster: t.roster,
     log: () => {},
     now: () => t.clock.now,
   });
@@ -100,4 +101,38 @@ test('alerts never reach an unpaired chat', async () => {
   t.bus.emit({ type: 'connector.error', shopId: t.shop.id, error: 'x' });
   await t.notifier.idle();
   expect(t.port.sent.some((m) => m.chatId === '99')).toBe(false);
+});
+
+test('autopilot.alert is sent once per kind per 15 min', async () => {
+  const t = await setup();
+  t.bus.emit({ type: 'autopilot.alert', kind: 'unreachable' });
+  t.bus.emit({ type: 'autopilot.alert', kind: 'unreachable' });
+  t.bus.emit({ type: 'autopilot.alert', kind: 'invalid_key' });
+  await t.notifier.idle();
+  expect(t.alerts().filter((a) => a.startsWith('42:'))).toEqual([expect.stringContaining('không kết nối được Claude API'), expect.stringContaining('khóa API bị từ chối')]);
+  t.advance(16);
+  t.bus.emit({ type: 'autopilot.alert', kind: 'unreachable' });
+  await t.notifier.idle();
+  expect(t.alerts().filter((a) => a.startsWith('42:'))).toHaveLength(3);
+});
+
+test('watchdog ignores autopilot-only setup', async () => {
+  const t = await setup();
+  t.repo.update(t.repo.create({ platform: 'fake', displayName: 'Shop tắt' }).id, { mode: 'off' }); // not served by anyone
+  t.roster.set(t.shop.id, 'autopilot');
+  t.duty.lastActivityAt = t.clock.now.toISOString();
+  t.advance(20);
+  await t.notifier.tick();
+  expect(t.alerts()).toEqual([]);
+});
+
+test('watchdog still alerts when one shop is on mcp', async () => {
+  const t = await setup();
+  const other = t.repo.update(t.repo.create({ platform: 'fake', displayName: 'Shop MCP' }).id, { mode: 'auto' });
+  t.roster.set(t.shop.id, 'autopilot');
+  expect(t.roster.holder(other.id)).toBe('mcp');
+  t.duty.lastActivityAt = t.clock.now.toISOString();
+  t.advance(20);
+  await t.notifier.tick();
+  expect(t.alerts().at(-1)).toContain('😴 Claude đã ngừng trực');
 });

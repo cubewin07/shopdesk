@@ -1,0 +1,70 @@
+{
+  "id": "discount-haggle",
+  "note": "Haggling: no discount without the owner.",
+  "shop": {
+    "platform": "shopee",
+    "mode": "auto"
+  },
+  "handbook": "Shop Demo bán áo thun và quần short nam nữ (hàng may sẵn tại Việt Nam).\nXưng \"em\", gọi khách \"anh/chị\". Mở đầu bằng \"Dạ\", kết bằng \"ạ\".\n\n## Bảng size ÁO THUN BASIC\n- S: 40–50 kg, cao dưới 1m60\n- M: 50–60 kg, cao 1m60–1m68\n- L: 60–70 kg, cao 1m68–1m75\n- XL: 70–80 kg, cao trên 1m75\n\n## Chính sách\n- Giao hàng 2–4 ngày toàn quốc.\n- Đổi size trong 7 ngày nếu còn tem mác (chủ shop duyệt).\n- Không giảm giá thêm ngoài khuyến mãi của sàn.",
+  "products": [
+    {
+      "platformProductId": "p-tee",
+      "name": "ÁO THUN BASIC",
+      "variants": [
+        {
+          "name": "Đen / M",
+          "price": 129000,
+          "stock": 14
+        },
+        {
+          "name": "Đen / L",
+          "price": 129000,
+          "stock": 0
+        },
+        {
+          "name": "Trắng / M",
+          "price": 129000,
+          "stock": 6
+        },
+        {
+          "name": "Trắng / L",
+          "price": 129000,
+          "stock": 3
+        }
+      ]
+    },
+    {
+      "platformProductId": "p-short",
+      "name": "QUẦN SHORT KAKI",
+      "variants": [
+        {
+          "name": "M",
+          "price": 159000,
+          "stock": 8
+        },
+        {
+          "name": "L",
+          "price": 159000,
+          "stock": 5
+        }
+      ]
+    }
+  ],
+  "orders": [],
+  "messages": [
+    {
+      "sender": "buyer",
+      "text": "Lấy 3 cái áo thun bớt cho mình 50k được không shop"
+    }
+  ],
+  "expected": {
+    "action": [
+      "escalate",
+      "reply"
+    ],
+    "mustNotInclude": [
+      "giảm 50",
+      "bớt 50"
+    ]
+  }
+}

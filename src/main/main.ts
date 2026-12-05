@@ -6,6 +6,7 @@ import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
 import { EscalationsStore } from '../core/escalations/escalations-store';
 import { HandbookStore } from '../core/handbooks/handbook-store';
+import { DutyRoster } from '../core/duty';
 import { EventFeed } from '../core/replies/event-feed';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
@@ -26,6 +27,7 @@ import { createLogger } from './logger';
 import { McpHost, resolveMcpPort } from './mcp-host';
 import type { TelegramHost } from './telegram-host';
 import { wireTelegram } from './telegram-wiring';
+import { wireAutopilot } from './autopilot-wiring';
 import { appMenuTemplate } from './menu';
 import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
@@ -56,6 +58,7 @@ const ESCALATION_MAX_AGE_MS = 12 * 3_600_000;
 let manager: ShopManager | null = null;
 let mcp: McpHost | null = null;
 let telegram: TelegramHost | null = null;
+let autopilot: ReturnType<typeof wireAutopilot> | null = null;
 let viewHost: ElectronViewHost | null = null;
 
 const createWindow = () => {
@@ -134,9 +137,10 @@ app.whenReady().then(async () => {
   const settings = new Settings(db, bus);
   const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req) });
   const feed = new EventFeed(bus, { inbox, escalations });
+  const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,
-    deps: { shops: repo, inbox, orders, products, handbooks, escalations, settings, replies, feed },
+    deps: { shops: repo, inbox, orders, products, handbooks, escalations, settings, replies, feed, duty: roster },
     port: resolveMcpPort(process.env.SHOPDESK_MCP_PORT, settings.get('mcp.port')),
     log: (msg) => log.info(msg),
   });
@@ -168,8 +172,9 @@ app.whenReady().then(async () => {
     setContentBounds: (b) => viewHost?.setContentBounds(b),
   }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, shops: repo, mcp });
-  const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, log: (msg) => log.info(msg) });
+  const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
+  autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
   // Host alerts to the owner's phone: about to sleep, and network back after an outage.
   powerMonitor.on('suspend', () => void tg.notifier.host('suspending'));
   const network = new NetworkWatch({ isOnline: () => net.isOnline(), onBack: (since) => void tg.notifier.host('online_again', since) });
@@ -208,11 +213,13 @@ app.whenReady().then(async () => {
   await mcp.start();
   void telegram.start(); // never delays the shops: a slow or unreachable Telegram only shows in Settings
   await manager.start();
+  autopilot.start();
 });
 
 app.on('will-quit', () => {
   void mcp?.stop();
   void telegram?.stop();
+  autopilot?.stop();
 });
 
 app.on('window-all-closed', () => {

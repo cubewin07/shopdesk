@@ -4,12 +4,29 @@
   "ignorePatterns": ["spikes/**", ".vite/**", "out/**"],
   "overrides": [
     {
+      "files": ["src/core/**", "src/mcp/**", "src/telegram/**", "src/autopilot/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [{ "name": "electron", "message": "src/core, src/mcp, src/telegram and src/autopilot must stay Electron-free (see AGENTS.md)." }],
+            "patterns": [
+              { "group": ["**/main/**", "**/renderer/**", "**/preload/**", "**/connectors/*/**"], "message": "src/core, src/mcp, src/telegram and src/autopilot must not depend on main/renderer/connector implementations." }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/core/**", "src/mcp/**", "src/telegram/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
-            "paths": [{ "name": "electron", "message": "src/core, src/mcp and src/telegram must stay Electron-free (see AGENTS.md)." }],
+            "paths": [
+              { "name": "electron", "message": "src/core, src/mcp and src/telegram must stay Electron-free (see AGENTS.md)." },
+              { "name": "@anthropic-ai/sdk", "message": "Only src/autopilot/claude-model.ts talks to the Claude API." }
+            ],
             "patterns": [
               { "group": ["**/main/**", "**/renderer/**", "**/preload/**", "**/connectors/*/**"], "message": "src/core, src/mcp and src/telegram must not depend on main/renderer/connector implementations." }
             ]

@@ -1,4 +1,5 @@
 import type { AuditLog } from '../core/audit';
+import type { DutyRoster } from '../core/duty';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import type { EventBus } from '../core/events';
 import type { HandbookStore } from '../core/handbooks/handbook-store';
@@ -34,6 +35,7 @@ export interface TelegramWiringDeps {
   handbooks: HandbookStore;
   settings: Settings;
   feed: EventFeed;
+  roster: DutyRoster;
   log: (msg: string) => void;
 }
 
@@ -45,8 +47,8 @@ export function wireTelegram(d: TelegramWiringDeps): { host: TelegramHost; notif
   const pairing = new PairingCodes();
   const port = new SwitchablePort();
   const duty = () => ({ onDuty: d.feed.onDuty(), lastActivityAt: d.feed.lastActivityAt() });
-  const bot = new OwnerBot({ port, store, pairing, replies: d.replies, escalations: d.escalations, inbox: d.inbox, orders: d.orders, shops: d.shops, handbooks: d.handbooks, settings: d.settings, audit: d.audit, bus: d.bus, duty });
-  const notifier = new TelegramNotifier({ bot, bus: d.bus, escalations: d.escalations, store, settings: d.settings, port, shops: d.shops, inbox: d.inbox, duty, log: d.log });
+  const bot = new OwnerBot({ port, store, pairing, replies: d.replies, escalations: d.escalations, inbox: d.inbox, orders: d.orders, shops: d.shops, handbooks: d.handbooks, settings: d.settings, audit: d.audit, bus: d.bus, duty, roster: d.roster });
+  const notifier = new TelegramNotifier({ bot, bus: d.bus, escalations: d.escalations, store, settings: d.settings, port, shops: d.shops, inbox: d.inbox, duty, roster: d.roster, log: d.log });
   const host = new TelegramHost({
     secrets: d.secrets,
     store,
