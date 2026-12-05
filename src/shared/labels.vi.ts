@@ -1,5 +1,5 @@
 import type { OrderStatus } from '../connectors/types';
-import type { Platform } from '../core/domain';
+import type { Platform, ShopMode, ShopStatus } from '../core/domain';
 
 /** Vietnamese labels shared by the app UI and the Telegram bot. */
 
@@ -16,6 +16,19 @@ export const platformBadge = {
   lazada: '🔵',
   fake: '🧪',
 } satisfies Record<Platform, string>;
+
+export const shopMode = {
+  auto: 'Tự động',
+  draft_only: 'Chỉ soạn nháp',
+  off: 'Tắt',
+} satisfies Record<ShopMode, string>;
+
+export const shopStatus = {
+  active: 'Đang hoạt động',
+  needs_login: 'Cần đăng nhập',
+  degraded: 'Có lỗi',
+  paused: 'Tạm dừng',
+} satisfies Record<ShopStatus, string>;
 
 export const orderStatus = {
   unpaid: 'Chờ thanh toán',

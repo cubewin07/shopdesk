@@ -1,8 +1,7 @@
-import type { ShopMode, ShopStatus } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { GuardReason } from '../../core/policy/guard';
 
-import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName } from '../../shared/labels.vi';
+import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStatus } from '../../shared/labels.vi';
 
 /** All UI strings (Vietnamese). */
 export const vi = {
@@ -204,15 +203,6 @@ export const vi = {
   },
   platform: platformName,
   platformBadge,
-  mode: {
-    auto: 'Tự động',
-    draft_only: 'Chỉ soạn nháp',
-    off: 'Tắt',
-  } satisfies Record<ShopMode, string>,
-  status: {
-    active: 'Đang hoạt động',
-    needs_login: 'Cần đăng nhập',
-    degraded: 'Có lỗi',
-    paused: 'Tạm dừng',
-  } satisfies Record<ShopStatus, string>,
+  mode: shopMode,
+  status: shopStatus,
 } as const;
