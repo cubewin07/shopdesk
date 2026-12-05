@@ -53,7 +53,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   await expect(page.getByTestId('thread').getByText('Dạ còn ạ')).toBeVisible();
   await expect(page.getByTestId('thread').getByText(/🤖 Claude/).first()).toBeVisible();
 
-  // 4. a refund request is escalated to Cần duyệt, with a holding message to the buyer
+  // 4. a refund request is escalated to Cần duyệt
   await page.evaluate(async () => {
     const [item] = (await window.shopdesk.inbox.list({ view: 'all' })).filter((c) => c.buyerName === 'Khách Hà');
     await window.shopdesk.dev.simulateBuyerMessage(item!.shopId, 'em muốn hoàn tiền', item!.platformConversationId);
@@ -64,7 +64,8 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
     status: 'escalated',
   });
   await expect(page.getByTestId('approvals-badge')).toHaveText('1');
-  await expect(page.getByTestId('thread').getByText(/chờ em chút/)).toBeVisible();
+  // the holding message waits for the delay (10 min by default): nothing reaches the buyer yet
+  await expect(page.getByTestId('thread').getByText(/chờ em chút/)).toHaveCount(0);
   await page.getByTestId('tab-approvals').click();
   await expect(page.getByText('Khách nhắn')).toBeVisible();
   await expect(page.locator('li', { hasText: 'Khách nhắn' }).getByText('em muốn hoàn tiền')).toBeVisible();
