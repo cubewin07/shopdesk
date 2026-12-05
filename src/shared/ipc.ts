@@ -1,5 +1,5 @@
 import type { NavCommand, NavState } from '../core/browser';
-import type { NewShopInput, Shop, ShopMode } from '../core/domain';
+import type { NewShopInput, Platform, Shop, ShopMode } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, StoredMessage } from '../core/inbox/inbox-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
@@ -10,6 +10,9 @@ import type { AuditEntry } from '../core/audit';
 import type { Escalation } from '../core/escalations/escalations-store';
 import type { Handbook, HandbookProposal, HandbookScope } from '../core/handbooks/handbook-store';
 import type { ActResult, OperatorAction } from '../core/replies/reply-service';
+import type { AutopilotModel } from '../autopilot/model';
+import type { DutyHolder } from '../core/duty';
+import type { AutopilotAlert } from '../core/events';
 
 export const CHANNELS = {
   shopsList: 'shops:list',
@@ -47,6 +50,12 @@ export const CHANNELS = {
   telegramPairingCode: 'telegram:pairingCode',
   telegramRemoveChat: 'telegram:removeChat',
   telegramSendTest: 'telegram:sendTest',
+  autopilotStatus: 'autopilot:status',
+  autopilotSetKey: 'autopilot:setKey',
+  autopilotClearKey: 'autopilot:clearKey',
+  autopilotSetEnabled: 'autopilot:setEnabled',
+  autopilotSetModel: 'autopilot:setModel',
+  autopilotSetDuty: 'autopilot:setDuty',
   events: 'events',
 } as const;
 
@@ -58,6 +67,21 @@ export interface TelegramStatus {
   error: string | null;
   chats: { chatId: string; name: string; pairedAt: string }[];
 }
+
+export type AutopilotKeyState = 'none' | 'ok' | 'invalid' | 'unverified';
+
+/** Settings → Tự động. The API key goes in and never comes back out. */
+export interface AutopilotStatus {
+  keyState: AutopilotKeyState;
+  enabled: boolean;
+  model: AutopilotModel;
+  shops: { id: string; name: string; platform: Platform; mode: ShopMode; holder: DutyHolder }[];
+  /** Since local midnight. `escalated` counts every run that ended with the owner. */
+  today: { runs: number; sent: number; escalated: number; estimatedUsd: number };
+  lastError: AutopilotAlert | null;
+}
+
+export type SetKeyResult = { ok: true } | { ok: false; error: 'invalid_format' | 'invalid_key' | 'secrets_unavailable' };
 
 export interface ContentBounds {
   x: number;
@@ -148,6 +172,15 @@ export interface ShopDeskApi {
     pairingCode(): Promise<{ code: string; expiresAt: string }>;
     removeChat(chatId: string): Promise<void>;
     sendTest(): Promise<{ sent: number; error: string | null }>;
+  };
+  /** The built-in autopilot (spec §6.11). */
+  autopilot: {
+    status(): Promise<AutopilotStatus>;
+    setKey(key: string): Promise<SetKeyResult>;
+    clearKey(): Promise<void>;
+    setEnabled(on: boolean): Promise<{ ok: boolean; error?: 'no_key' }>;
+    setModel(model: string): Promise<void>;
+    setDuty(shopId: string, holder: DutyHolder): Promise<void>;
   };
   /** The visible shop's workspace, driven like a browser tab. */
   browser: {
