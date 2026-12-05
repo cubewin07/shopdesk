@@ -93,9 +93,9 @@ export class OwnerBot {
     for (const chat of this.d.store.chats()) await this.sendCardTo(chat.chatId, escalationId);
   }
 
-  /** Edits the cards already sent for this escalation; sends them if none were. */
+  /** Edits the cards already sent to chats that are still paired; sends them if there are none. */
   async refreshCards(escalationId: string): Promise<void> {
-    const cards = this.d.store.cardsFor(escalationId);
+    const cards = this.d.store.cardsFor(escalationId).filter((c) => this.d.store.isAllowed(c.chatId));
     if (cards.length === 0) return this.sendCard(escalationId);
     const data = this.cardData(escalationId);
     if (!data) return;

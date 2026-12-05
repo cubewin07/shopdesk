@@ -128,3 +128,14 @@ test('garbage callback data is answered without throwing', async () => {
   expect(t.port.answers.slice(-3).every((a) => a.text === 'Mục này đã được xử lý')).toBe(true);
   expect(t.outbox()).toEqual([]);
 });
+
+test('a removed chat gets no more card updates', async () => {
+  const t = await setup();
+  t.store.removeChat('42');
+  const before = t.port.edits.length;
+  t.buyer('em gửi ảnh nhé');
+  t.replies.escalate({ conversationId: t.escalations.get(t.id)!.conversationId, category: 'returns', reason: 'x', draftReply: 'nháp mới' });
+  await t.bot.refreshCards(t.id);
+  expect(t.port.edits.length).toBe(before);
+  expect(t.port.sent.some((m) => m.chatId === '42' && m.text.includes('nháp mới'))).toBe(false);
+});

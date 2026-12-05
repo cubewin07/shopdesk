@@ -77,7 +77,7 @@ export class TelegramNotifier {
     return this.run(async () => {
       if (this.d.store.chats().length === 0) return;
       for (const e of this.d.escalations.pending()) {
-        if (this.d.store.cardsFor(e.id).length === 0) await this.d.bot.sendCard(e.id);
+        if (!this.d.store.cardsFor(e.id).some((c) => this.d.store.isAllowed(c.chatId))) await this.d.bot.sendCard(e.id);
       }
       const minutes = minutesSetting(this.d.settings, 'telegram.reminderMinutes', DEFAULT_REMINDER_MINUTES);
       for (const e of this.d.escalations.dueForReminder(minutes * 60_000)) await this.remind(e.id, e.createdAt);
