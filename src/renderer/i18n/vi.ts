@@ -6,6 +6,7 @@ import { escalationCategories, escalationReasons, orderStatus, platformBadge, pl
 /** All UI strings (Vietnamese). */
 export const vi = {
   appName: 'ShopDesk',
+  tabsLabel: 'Các mục',
   tabs: {
     inbox: 'Hộp thư',
     orders: 'Đơn hàng',
@@ -17,6 +18,16 @@ export const vi = {
   },
   noShops: 'Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.',
   pickShop: 'Chọn một shop bên trái để mở Kênh Người Bán.',
+  shopBanner: {
+    needsLogin: {
+      title: (name: string) => `${name} cần đăng nhập lại`,
+      body: 'Đăng nhập ở trang bên dưới, kể cả mã OTP. Claude không trả lời được khách của shop này cho tới khi bạn đăng nhập.',
+    },
+    degraded: {
+      title: (name: string) => `Kết nối với ${name} đang có lỗi`,
+      body: 'Thử tải lại trang. Nếu vẫn lỗi, hãy đăng nhập lại.',
+    },
+  },
   rail: {
     label: 'Danh sách shop',
     summary: (shops: number, platforms: number) => `${shops} shop · ${platforms} sàn`,
@@ -301,8 +312,9 @@ export const vi = {
     } as Record<string, string>,
   },
   pause: {
-    pause: '⏸ Tạm dừng Claude',
-    resume: '▶ Tiếp tục Claude',
+    pause: 'Tạm dừng Claude',
+    resume: 'Tiếp tục Claude',
+    paused: 'Claude đang tạm dừng',
   },
   settings: {
     shopsTitle: 'Các shop',
