@@ -2,12 +2,12 @@ import type { AuditLog } from '../core/audit';
 import type { Shop } from '../core/domain';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import type { EventBus } from '../core/events';
-import type { HandbookStore } from '../core/handbooks/handbook-store';
+import type { HandbookScope, HandbookStore } from '../core/handbooks/handbook-store';
 import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
-import type { ReplyService } from '../core/replies/reply-service';
+import type { ActResult, OperatorAction, ReplyService } from '../core/replies/reply-service';
 import type { Settings } from '../core/settings';
-import { platformBadge, shopMode, shopStatus } from '../shared/labels.vi';
+import { platformBadge, reasonLabels, shopMode, shopStatus } from '../shared/labels.vi';
 import { escapeHtml, renderCard, type CardData } from './cards';
 import type { PairingCodes } from './pairing';
 import type { Incoming, TelegramPort } from './port';
@@ -36,14 +36,19 @@ type MessageIn = Extract<Incoming, { kind: 'message' }>;
 type CallbackIn = Extract<Incoming, { kind: 'callback' }>;
 
 const COMMAND = /^\/([a-z_]+)(?:@\w+)?(?:\s+([\s\S]*))?$/i;
+const CALLBACK = /^a:(send|edit|instr|ign|mem):([A-Za-z0-9-]{1,40})$/;
+const AWAIT_MS = 15 * 60_000;
+const ACTION: Record<'send' | 'edit' | 'instr' | 'ign', OperatorAction> = { send: 'send', edit: 'edit', instr: 'instruct', ign: 'ignore' };
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 /** The owner's Telegram bot (spec §6.7): pairing, allow-list, commands and escalation cards. */
 export class OwnerBot {
-  protected readonly remembered = new Set<string>();
+  private readonly remembered = new Set<string>();
+  /** Per chat: the escalation the owner is typing an edit or instruction for. */
+  private readonly awaiting = new Map<string, { escalationId: string; action: 'edit' | 'instruct'; at: number }>();
 
-  constructor(protected readonly d: OwnerBotDeps) {}
+  constructor(private readonly d: OwnerBotDeps) {}
 
   async handle(u: Incoming): Promise<void> {
     // Buyer data never goes to groups or channels, even ones a paired owner is in.
@@ -98,25 +103,85 @@ export class OwnerBot {
     for (const c of cards) await this.d.port.edit(c.chatId, c.messageId, text, keyboard);
   }
 
-  protected async sendCardTo(chatId: string, escalationId: string): Promise<void> {
+  private async sendCardTo(chatId: string, escalationId: string): Promise<void> {
     const data = this.cardData(escalationId);
     if (!data) return;
     const { text, keyboard } = renderCard(data);
     this.d.store.saveCard(escalationId, chatId, await this.d.port.send(chatId, text, keyboard));
   }
 
-  protected reply(chatId: string, text: string): Promise<number> {
+  private reply(chatId: string, text: string): Promise<number> {
     return this.d.port.send(chatId, text);
   }
 
-  /** Card buttons; completed in the next task. */
-  protected async onCallback(u: CallbackIn): Promise<void> {
-    await this.d.port.answer(u.id);
+  private now(): number {
+    return (this.d.now?.() ?? new Date()).getTime();
   }
 
-  /** Plain text from a paired chat. */
-  protected async onText(u: MessageIn): Promise<void> {
-    await this.reply(u.chatId, tg.plainText);
+  /** Card buttons: Gửi and Bỏ qua act at once; Sửa and Bảo Claude wait for the owner's text. */
+  private async onCallback(u: CallbackIn): Promise<void> {
+    this.awaiting.delete(u.chatId);
+    const m = CALLBACK.exec(u.data);
+    if (!m) return this.d.port.answer(u.id, tg.actions.stale);
+    const [, kind, id] = m as unknown as [string, 'send' | 'edit' | 'instr' | 'ign' | 'mem', string];
+    if (kind === 'mem') return this.remember(u, id);
+    const esc = this.d.escalations.get(id);
+    if (!esc || esc.status !== 'pending') return this.settled(u.chatId, u.id, id, { status: 'invalid', error: 'not_pending' }, ACTION[kind]);
+    if (kind === 'edit' || kind === 'instr') {
+      const action = ACTION[kind] as 'edit' | 'instruct';
+      this.awaiting.set(u.chatId, { escalationId: id, action, at: this.now() });
+      await this.d.port.answer(u.id);
+      const buyer = escapeHtml(this.d.inbox.get(esc.conversationId)?.buyerName ?? '');
+      await this.d.port.send(u.chatId, action === 'edit' ? tg.actions.promptEdit(buyer) : tg.actions.promptInstruct(buyer), null, { forceReply: true });
+      return;
+    }
+    const action = ACTION[kind];
+    return this.settled(u.chatId, u.id, id, this.d.replies.act(id, action, undefined, { by: 'owner' }), action);
+  }
+
+  /** Plain text from a paired chat: the owner's edit or instruction, if one is awaited. */
+  private async onText(u: MessageIn): Promise<void> {
+    const waiting = this.awaiting.get(u.chatId);
+    if (!waiting || this.now() - waiting.at > AWAIT_MS) {
+      this.awaiting.delete(u.chatId);
+      await this.reply(u.chatId, tg.plainText);
+      return;
+    }
+    const res = this.d.replies.act(waiting.escalationId, waiting.action, u.text, { by: 'owner' });
+    if (res.status !== 'blocked') this.awaiting.delete(u.chatId);
+    await this.settled(u.chatId, null, waiting.escalationId, res, waiting.action);
+  }
+
+  /** Tells the owner how an action went and brings the card up to date. */
+  private async settled(chatId: string, callbackId: string | null, escalationId: string, res: ActResult, action: OperatorAction): Promise<void> {
+    const say = async (text: string) => (callbackId ? this.d.port.answer(callbackId, text) : void (await this.reply(chatId, text)));
+    switch (res.status) {
+      case 'done':
+        await say(tg.actions.done[action]);
+        break;
+      case 'blocked':
+        if (callbackId) await this.d.port.answer(callbackId);
+        await this.reply(chatId, tg.actions.blocked(escapeHtml(reasonLabels(res.reasons.join(',')))));
+        return;
+      case 'stale':
+        await say(tg.actions.buyerWroteAgain);
+        break;
+      case 'invalid':
+        await say(tg.actions.errors[res.error] ?? tg.actions.stale);
+        break;
+    }
+    await this.refreshCards(escalationId);
+  }
+
+  /** 📌 Ghi nhớ: the owner's answer becomes a handbook proposal for the shop (spec §6.5). Never applied automatically. */
+  private async remember(u: CallbackIn, id: string): Promise<void> {
+    const esc = this.d.escalations.get(id);
+    if (!esc || (esc.status !== 'sent_edited' && esc.status !== 'instructed') || !esc.ownerText) return this.d.port.answer(u.id, tg.actions.nothingToRemember);
+    if (this.remembered.has(id)) return this.d.port.answer(u.id, tg.actions.alreadyRemembered);
+    this.remembered.add(id);
+    this.d.handbooks.propose(`shop:${esc.shopId}` as HandbookScope, esc.ownerText, tg.actions.rememberReason);
+    await this.d.port.answer(u.id, tg.actions.remembered);
+    await this.refreshCards(id);
   }
 
   private async pair(u: MessageIn, code: string): Promise<void> {
@@ -134,7 +199,7 @@ export class OwnerBot {
     await this.reply(u.chatId, `${tg.pairing.paired}\n\n${tg.help}`);
   }
 
-  protected async onCommand(u: MessageIn, cmd: string): Promise<void> {
+  private async onCommand(u: MessageIn, cmd: string): Promise<void> {
     switch (cmd) {
       case 'status':
         return void (await this.reply(u.chatId, this.statusText()));
@@ -151,6 +216,9 @@ export class OwnerBot {
         for (const e of pending) await this.sendCardTo(u.chatId, e.id);
         return;
       }
+      case 'cancel':
+        this.awaiting.delete(u.chatId);
+        return void (await this.reply(u.chatId, tg.actions.cancelled));
       default:
         return void (await this.reply(u.chatId, tg.help));
     }
