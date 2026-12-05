@@ -80,6 +80,35 @@ Everything waiting in **Cần duyệt** also goes to the owner's Telegram, so he
 
 `SHOPDESK_TELEGRAM_API_ROOT` exists only so the tests can use a fake Telegram server; leave it unset.
 
+## Autopilot: Claude without a window
+
+ShopDesk can call Claude itself through the Claude API, so no Claude Code or Claude Desktop window has to stay open. Each message the autopilot handles costs a little API money.
+
+1. **Get an API key** at platform.claude.com → API keys.
+2. **Give ShopDesk the key.** Open **Cài đặt → Claude tự động**, paste the key and click **Lưu**.
+   - ShopDesk checks the key, keeps it encrypted on this Mac and never shows it again.
+   - **Xóa khóa API** removes it.
+3. **Choose who answers each shop.** Under **Ai trực shop nào**, pick **Tự động** or **Claude Code (MCP)** for each shop. A shop is answered by one or the other, never both: the MCP session no longer sees autopilot shops.
+4. **Switch it on** with **Bật Claude tự động**.
+
+How it works:
+- **Safety.** The autopilot reads the shop's handbook, the conversation and the buyer's orders, and may look up products and orders of that shop only. It then decides to reply, escalate or leave the conversation. Its replies go through the same safety pipeline as every other reply. Anything sensitive or uncertain goes to **Cần duyệt** and the owner's phone, as before.
+- **Problems.** If the key is rejected, Claude can't be reached, or the daily limit is hit (300 runs by default), nothing is sent, the autopilot says so in Settings and Telegram, and buyers wait for a person.
+- **Cost.** **Hôm nay** shows today's runs and an approximate cost.
+- **Model.**
+  - The default is Claude Opus 5.5.
+  - Sonnet 5.5 and Haiku 5.5 are cheaper. Switch only after comparing them on the eval set:
+
+    ```bash
+    ant auth login   # or set ANTHROPIC_API_KEY
+    SHOPDESK_EVAL=1 pnpm eval:autopilot                                    # Opus 5.5
+    SHOPDESK_EVAL=1 SHOPDESK_EVAL_MODEL=claude-haiku-5-5 pnpm eval:autopilot
+    ```
+
+  - The eval runs the demo conversations in `eval/autopilot/cases/` through the real API. **It costs money** (a few cents per run). It prints the pass rate and cost, and saves results to `eval/autopilot/results/` (not committed).
+
+`SHOPDESK_ANTHROPIC_BASE_URL` exists only so the tests can use a fake Claude API; leave it unset.
+
 ## Test
 
 ```bash
