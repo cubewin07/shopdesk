@@ -11,6 +11,7 @@ const esc = (over: Partial<Escalation> = {}): Escalation => ({
   draftText: 'Dạ shop kiểm tra ạ',
   holdingSent: true,
   holdingDueAt: null,
+  basedOnMessageId: null,
   status: 'pending',
   ownerText: null,
   createdAt: '2026-12-05T10:00:00.000Z',

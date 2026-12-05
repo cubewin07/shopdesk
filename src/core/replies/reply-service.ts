@@ -145,7 +145,14 @@ export class ReplyService {
     if (action === 'send' || action === 'edit') {
       const body = action === 'send' ? esc.draftText : ownerText;
       if (!body?.trim()) return { status: 'invalid', error: 'no_draft' };
-      const res = this.deps.send({ conversationId: esc.conversationId, text: body, origin: by === 'owner' ? 'owner_telegram' : 'human_app', basedOnMessageId: inbox.stats(esc.conversationId).latestMessageId });
+      // Based on what the draft (or the owner's view) last covered, so a buyer who wrote again makes it stale.
+      const latest = inbox.stats(esc.conversationId).latestMessageId;
+      const res = this.deps.send({ conversationId: esc.conversationId, text: body, origin: by === 'owner' ? 'owner_telegram' : 'human_app', basedOnMessageId: esc.basedOnMessageId ?? latest });
+      if (res.status === 'stale') {
+        // Show the owner the new messages; their next try is based on them.
+        escalations.markSeen(esc.id, latest);
+        this.deps.bus.emit({ type: 'escalation.changed', escalationId: esc.id, conversationId: esc.conversationId, status: 'pending' });
+      }
       if (res.status !== 'queued') return res;
       this.deps.answers.record({ conversationId: esc.conversationId, kind: action === 'send' ? 'approved' : 'edited', question: escalations.buyerTexts(esc.id), text: body, escalationId: esc.id, outboxIds: res.outboxIds });
       this.resolve(esc.id, action === 'send' ? 'sent_draft' : 'sent_edited', by, action === 'edit' ? ownerText : undefined);
