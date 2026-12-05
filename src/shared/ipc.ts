@@ -41,8 +41,23 @@ export const CHANNELS = {
   claudeSetPaused: 'claude:setPaused',
   mcpInfo: 'mcp:info',
   mcpRotateToken: 'mcp:rotateToken',
+  telegramStatus: 'telegram:status',
+  telegramSetToken: 'telegram:setToken',
+  telegramClearToken: 'telegram:clearToken',
+  telegramPairingCode: 'telegram:pairingCode',
+  telegramRemoveChat: 'telegram:removeChat',
+  telegramSendTest: 'telegram:sendTest',
   events: 'events',
 } as const;
+
+export interface TelegramStatus {
+  configured: boolean;
+  state: 'off' | 'starting' | 'running' | 'error';
+  botUsername: string | null;
+  /** `invalid_token`, `telegram_unreachable` or `telegram_error`. Never contains the token. */
+  error: string | null;
+  chats: { chatId: string; name: string; pairedAt: string }[];
+}
 
 export interface ContentBounds {
   x: number;
@@ -124,6 +139,15 @@ export interface ShopDeskApi {
   mcp: {
     info(): Promise<McpInfo>;
     rotateToken(): Promise<McpInfo>;
+  };
+  /** The owner's phone. The bot token goes in and never comes back out. */
+  telegram: {
+    status(): Promise<TelegramStatus>;
+    setToken(token: string): Promise<void>;
+    clearToken(): Promise<void>;
+    pairingCode(): Promise<{ code: string; expiresAt: string }>;
+    removeChat(chatId: string): Promise<void>;
+    sendTest(): Promise<{ sent: number; error: string | null }>;
   };
   /** The visible shop's workspace, driven like a browser tab. */
   browser: {
