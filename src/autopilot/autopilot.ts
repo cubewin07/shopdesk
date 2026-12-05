@@ -22,6 +22,8 @@ export interface AutopilotDeps {
   roster: DutyRoster;
   runs: RunsStore;
   replies: ReplyService;
+  /** A reply still waiting to be sent means the conversation is answered: running again would only come back stale. */
+  outbox: { pendingCount(conversationId: string): number };
   inbox: InboxStore;
   orders: OrdersStore;
   products: ProductsStore;
@@ -120,6 +122,11 @@ export class Autopilot {
     while (this.running.size > 0) await Promise.all(this.running);
   }
 
+  /** The owner switched the autopilot on again or saved a new key: the old alert no longer applies. */
+  clearError(): void {
+    this.lastError = null;
+  }
+
   state(): { running: boolean; lastError: AutopilotAlert | null; inFlight: number } {
     return { running: this.started && this.active(), lastError: this.lastError, inFlight: this.inFlight.size };
   }
@@ -190,6 +197,7 @@ export class Autopilot {
     const shop = item ? this.d.shops.get(item.shopId) : null;
     if (!item || !shop || shop.mode === 'off' || this.d.roster.holder(shop.id) !== 'autopilot') return false;
     if ((this.cooling.get(conversationId) ?? 0) > this.now()) return false;
+    if (this.d.outbox.pendingCount(conversationId) > 0) return false;
     if (this.d.escalations.unusedInstruction(conversationId)) return true;
     return item.needsReply && !this.d.escalations.pendingFor(conversationId);
   }

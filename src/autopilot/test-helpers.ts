@@ -19,6 +19,7 @@ export function autopilotFixture(opts: { now?: () => Date; model?: DecisionModel
     roster,
     runs,
     replies: f.replies,
+    outbox: f.outbox,
     inbox: f.inbox,
     orders: f.orders,
     products: f.products,

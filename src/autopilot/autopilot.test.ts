@@ -252,4 +252,35 @@ describe('Autopilot', () => {
     expect(f.runs.recent(1)[0]).toMatchObject({ outcome: 'error', error: 'unknown' });
     expect(dump).not.toContain(key);
   });
+  test('sweep skips conversations whose reply is still waiting in the outbox', async () => {
+    f = autopilotFixture();
+    f.model.fallback = decided(REPLY);
+    f.ap.start();
+    f.incoming('size M còn không');
+    await settle();
+    expect(f.sent).toHaveLength(1); // queued; the shop is offline, so it isn't delivered
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      f.ap.tick();
+      await f.ap.idle();
+    }
+    expect(f.model.requests).toHaveLength(1);
+    f.deliverAll();
+    f.incoming('à cho mình thêm màu trắng');
+    await settle();
+    expect(f.model.requests).toHaveLength(2);
+  });
+
+  test('clearError forgets the last alert', async () => {
+    f = autopilotFixture();
+    f.settings.set('autopilot.dailyLimit', '1');
+    f.model.fallback = decided(REPLY);
+    f.ap.start();
+    f.incoming('a', 'c1');
+    f.incoming('b', 'c2');
+    await settle();
+    expect(f.ap.state().lastError).toBe('daily_limit');
+    f.ap.clearError();
+    expect(f.ap.state().lastError).toBeNull();
+  });
 });

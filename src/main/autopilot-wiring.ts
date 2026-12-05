@@ -25,6 +25,7 @@ export interface AutopilotWiringDeps {
   audit: AuditLog;
   roster: DutyRoster;
   replies: ReplyService;
+  outbox: { pendingCount(conversationId: string): number };
   escalations: EscalationsStore;
   inbox: InboxStore;
   orders: OrdersStore;

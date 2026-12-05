@@ -169,7 +169,7 @@ app.whenReady().then(async () => {
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, shops: repo, mcp });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
-  autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
+  autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
   // Host alerts to the owner's phone: about to sleep, and network back after an outage.
   powerMonitor.on('suspend', () => void tg.notifier.host('suspending'));
   const network = new NetworkWatch({ isOnline: () => net.isOnline(), onBack: (since) => void tg.notifier.host('online_again', since) });
