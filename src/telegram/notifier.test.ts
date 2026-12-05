@@ -6,7 +6,7 @@ async function setup(chats = ['42']) {
   const t = telegramFixture();
   for (const c of chats) await t.pair(c);
   const logs: string[] = [];
-  const notifier = new TelegramNotifier({ bot: t.bot, bus: t.bus, escalations: t.escalations, store: t.store, settings: t.settings, port: t.port, log: (m) => logs.push(m), now: () => t.clock.now });
+  const notifier = new TelegramNotifier({ bot: t.bot, bus: t.bus, escalations: t.escalations, store: t.store, settings: t.settings, port: t.port, shops: t.repo, inbox: t.inbox, duty: () => t.duty, log: (m) => logs.push(m), now: () => t.clock.now });
   notifier.start();
   const before = t.port.sent.length;
   const escalate = (conv = 'c1') => {

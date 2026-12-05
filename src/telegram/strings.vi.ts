@@ -51,6 +51,17 @@ export const tg = {
     errors: { no_draft: 'Không có tin soạn sẵn để gửi', text_required: 'Vui lòng gõ nội dung' } as Record<string, string>,
   },
   reminder: (buyer: string, shop: string, minutes: number) => `⏰ Nhắc: ${buyer} (${shop}) chờ duyệt ${minutes} phút`,
+  alerts: {
+    logged_out: (shop: string) => `🔐 ${shop} cần đăng nhập lại — mở ShopDesk và đăng nhập`,
+    verification_required: (shop: string) => `🔐 ${shop} cần xác minh — mở ShopDesk để xác minh`,
+    unknown: (shop: string) => `⚠️ ${shop} không rõ trạng thái đăng nhập — mở ShopDesk để kiểm tra`,
+    connector: (shop: string) => `⚠️ ${shop} đang lỗi kết nối`,
+    sendFailed: (buyer: string, shop: string) => `❗ Gửi tin cho ${buyer} (${shop}) thất bại`,
+    dutyStopped: (minutes: number) => `😴 Claude đã ngừng trực hơn ${minutes} phút — mở Claude Code và chạy /mcp__shopdesk__on_duty`,
+    dutyBack: '✅ Claude đã trực lại',
+    suspending: '💤 Máy chủ sắp ngủ — tin nhắn sẽ không được trả lời',
+    onlineAgain: (since: string) => `📶 Máy chủ có mạng lại (mất mạng từ ${since})`,
+  },
   outcome: {
     sent_draft: '✅ Đã gửi tin Claude soạn',
     sent_edited: '✏️ Đã gửi tin chủ shop sửa',
