@@ -1,0 +1,194 @@
+import type { AuditLog } from '../audit';
+import type { Shop } from '../domain';
+import type { EscalationsStore } from '../escalations/escalations-store';
+import type { EventBus } from '../events';
+import type { HandbookStore } from '../handbooks/handbook-store';
+import type { InboxStore } from '../inbox/inbox-store';
+import type { OrdersStore } from '../orders/orders-store';
+import type { EnqueueInput, EnqueueResult } from '../outbox/outbox';
+import { checkSensitivity, type GateReason } from '../policy/sensitivity';
+import type { GuardReason } from '../policy/guard';
+import type { Settings } from '../settings';
+
+export interface ReplyServiceDeps {
+  inbox: InboxStore;
+  escalations: EscalationsStore;
+  handbooks: HandbookStore;
+  settings: Settings;
+  orders: OrdersStore;
+  audit: AuditLog;
+  bus: EventBus;
+  shopOf: (shopId: string) => Shop | null;
+  /** Steps 2–5 of the pipeline: ConnectorHost.send (guard → freshness → queue). */
+  send: (req: EnqueueInput) => EnqueueResult;
+}
+
+export interface SendReplyRequest {
+  conversationId: string;
+  text: string;
+  basedOnMessageId: string | null;
+  /** Default true: one message per line. */
+  splitLines?: boolean;
+  confidence?: 'high' | 'low';
+}
+
+export type SendReplyResult =
+  | { status: 'sent'; outboxIds: string[] }
+  | { status: 'escalated'; reasons: string[]; escalationId: string }
+  | { status: 'blocked'; reasons: GuardReason[]; escalationId: string }
+  | { status: 'stale' }
+  | { status: 'paused' }
+  | { status: 'invalid'; error: string };
+
+export interface EscalateRequest {
+  conversationId: string;
+  category: string;
+  reason: string;
+  draftReply: string | null;
+  /** Default true. Only sent when the escalation is new. */
+  sendHoldingMessage?: boolean;
+}
+
+export type EscalateResult =
+  | { status: 'escalated'; escalationId: string; holding: 'sent' | 'skipped' | 'blocked' | 'stale' }
+  | { status: 'paused' }
+  | { status: 'invalid'; error: string };
+
+export type OperatorAction = 'send' | 'edit' | 'instruct' | 'ignore';
+export type ActResult = { status: 'done' } | { status: 'blocked'; reasons: GuardReason[] } | { status: 'stale' } | { status: 'invalid'; error: string };
+
+/**
+ * Step 1 of the outgoing pipeline (spec §6.4) plus escalations and the operator's actions.
+ * The gate here can only turn a send into an escalation; everything that reaches a buyer
+ * still goes through `send` (the outbox).
+ */
+export class ReplyService {
+  constructor(private readonly deps: ReplyServiceDeps) {}
+
+  sendReply(req: SendReplyRequest): SendReplyResult {
+    const { inbox, escalations, orders } = this.deps;
+    const ctx = this.context(req.conversationId);
+    if ('status' in ctx) return ctx;
+
+    if (escalations.pendingFor(req.conversationId)) {
+      return this.escalateFromReply(req, ['already_waiting_owner'], 'already_waiting_owner');
+    }
+
+    const instruction = escalations.unusedInstruction(req.conversationId);
+    if (!instruction) {
+      const gate = checkSensitivity({
+        mode: ctx.shop.mode,
+        buyerTexts: inbox.buyerMessagesSinceShopReply(req.conversationId).map((m) => m.text ?? ''),
+        linkedOrderStatuses: orders.forConversation(req.conversationId).map((o) => o.status),
+        confidence: req.confidence,
+      });
+      if (gate.escalate) return this.escalateFromReply(req, gate.reasons, gate.categories[0] ?? gate.reasons[0]!);
+    }
+
+    const res = this.deps.send({
+      conversationId: req.conversationId,
+      text: req.text,
+      origin: instruction ? 'ai_after_instruction' : 'ai_auto',
+      basedOnMessageId: req.basedOnMessageId,
+      splitLines: req.splitLines ?? true,
+    });
+    switch (res.status) {
+      case 'queued':
+        if (instruction) escalations.markInstructionUsed(instruction.id);
+        return { status: 'sent', outboxIds: res.outboxIds };
+      case 'blocked': {
+        const opened = this.open({ conversationId: req.conversationId, category: 'guard_blocked', reason: res.reasons.join(','), draftReply: req.text }, true);
+        return { status: 'blocked', reasons: res.reasons, escalationId: opened.escalationId };
+      }
+      case 'stale':
+        return { status: 'stale' };
+      case 'invalid':
+        return res;
+    }
+  }
+
+  escalate(req: EscalateRequest): EscalateResult {
+    const ctx = this.context(req.conversationId);
+    if ('status' in ctx) return ctx;
+    return { status: 'escalated', ...this.open(req, req.sendHoldingMessage ?? true) };
+  }
+
+  markHandled(conversationId: string, note?: string): { status: 'handled' } | { status: 'invalid'; error: string } {
+    const owner = this.deps.inbox.shopOf(conversationId);
+    if (!owner) return { status: 'invalid', error: 'unknown_conversation' };
+    this.deps.inbox.setState(conversationId, 'handled', note);
+    this.deps.audit.record({ actor: 'claude', action: 'conversation.handled', shopId: owner.shopId, conversationId, details: { note: note ?? null } });
+    return { status: 'handled' };
+  }
+
+  /** The operator's answer to an escalation (Gửi / Sửa / Bảo Claude / Bỏ qua). */
+  act(escalationId: string, action: OperatorAction, text?: string): ActResult {
+    const { escalations, inbox } = this.deps;
+    const esc = escalations.get(escalationId);
+    if (!esc || esc.status !== 'pending') return { status: 'invalid', error: 'not_pending' };
+    const ownerText = text?.trim() ?? '';
+    if ((action === 'edit' || action === 'instruct') && !ownerText) return { status: 'invalid', error: 'text_required' };
+
+    if (action === 'send' || action === 'edit') {
+      const body = action === 'send' ? esc.draftText : ownerText;
+      if (!body?.trim()) return { status: 'invalid', error: 'no_draft' };
+      const res = this.deps.send({ conversationId: esc.conversationId, text: body, origin: 'human_app', basedOnMessageId: inbox.stats(esc.conversationId).latestMessageId });
+      if (res.status !== 'queued') return res;
+      this.resolve(esc.id, action === 'send' ? 'sent_draft' : 'sent_edited', action === 'edit' ? ownerText : undefined);
+      return { status: 'done' };
+    }
+    this.resolve(esc.id, action === 'instruct' ? 'instructed' : 'ignored', action === 'instruct' ? ownerText : undefined);
+    return { status: 'done' };
+  }
+
+  /** Expire escalations older than `maxAgeMs`. Nothing is ever sent on timeout (spec §6.4). Returns the count. */
+  expireStale(maxAgeMs: number): number {
+    const expired = this.deps.escalations.expireOlderThan(maxAgeMs);
+    for (const e of expired) {
+      this.deps.audit.record({ actor: 'system', action: 'escalation.expired', shopId: e.shopId, conversationId: e.conversationId, details: { escalationId: e.id } });
+      this.deps.bus.emit({ type: 'escalation.changed', escalationId: e.id, conversationId: e.conversationId, status: 'expired' });
+    }
+    return expired.length;
+  }
+
+  private context(conversationId: string): { shop: Shop } | { status: 'paused' } | { status: 'invalid'; error: string } {
+    const owner = this.deps.inbox.shopOf(conversationId);
+    const shop = owner ? this.deps.shopOf(owner.shopId) : null;
+    if (!shop) return { status: 'invalid', error: 'unknown_conversation' };
+    if (this.deps.settings.isPaused() || shop.mode === 'off') return { status: 'paused' };
+    return { shop };
+  }
+
+  private escalateFromReply(req: SendReplyRequest, reasons: (GateReason | string)[], category: string): SendReplyResult {
+    const opened = this.open({ conversationId: req.conversationId, category, reason: reasons.join(','), draftReply: req.text }, true);
+    return { status: 'escalated', reasons, escalationId: opened.escalationId };
+  }
+
+  private open(req: EscalateRequest, wantHolding: boolean): { escalationId: string; holding: 'sent' | 'skipped' | 'blocked' | 'stale' } {
+    const { escalations, handbooks, inbox, audit, bus } = this.deps;
+    const { escalation, created } = escalations.open({ conversationId: req.conversationId, category: req.category, reason: req.reason, draftText: req.draftReply });
+    let holding: 'sent' | 'skipped' | 'blocked' | 'stale' = 'skipped';
+    const shop = this.deps.shopOf(escalation.shopId);
+    const text = created && wantHolding && shop ? handbooks.holdingMessage(shop.id, shop.platform) : null;
+    if (text) {
+      const res = this.deps.send({ conversationId: req.conversationId, text, origin: 'ai_auto', basedOnMessageId: inbox.stats(req.conversationId).latestMessageId });
+      holding = res.status === 'queued' ? 'sent' : res.status === 'invalid' ? 'skipped' : res.status;
+      if (res.status === 'queued') escalations.markHoldingSent(escalation.id);
+    }
+    audit.record({
+      actor: 'claude',
+      action: created ? 'escalation.opened' : 'escalation.updated',
+      shopId: escalation.shopId,
+      conversationId: req.conversationId,
+      details: { escalationId: escalation.id, category: req.category, reason: req.reason, holding },
+    });
+    bus.emit({ type: 'escalation.changed', escalationId: escalation.id, conversationId: req.conversationId, status: 'pending' });
+    return { escalationId: escalation.id, holding };
+  }
+
+  private resolve(id: string, status: 'sent_draft' | 'sent_edited' | 'instructed' | 'ignored', ownerText?: string): void {
+    const esc = this.deps.escalations.resolve(id, status, ownerText);
+    this.deps.audit.record({ actor: 'operator', action: `escalation.${status}`, shopId: esc.shopId, conversationId: esc.conversationId, details: { escalationId: id } });
+    this.deps.bus.emit({ type: 'escalation.changed', escalationId: id, conversationId: esc.conversationId, status });
+  }
+}

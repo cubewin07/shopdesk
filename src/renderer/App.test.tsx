@@ -53,12 +53,25 @@ beforeEach(() => {
       list: vi.fn(async () => []),
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
-      send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1' })),
+      send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
     browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
+    escalations: { list: vi.fn(async () => []), act: vi.fn(async () => ({ status: 'done' as const })) },
+    handbooks: {
+      get: vi.fn(async (scope) => ({ scope, content: '', version: 0, updatedAt: null })),
+      save: vi.fn(async () => 1),
+      proposals: vi.fn(async () => []),
+      decide: vi.fn(async () => {}),
+    },
+    audit: { recent: vi.fn(async () => []) },
+    claude: { paused: vi.fn(async () => false), setPaused: vi.fn(async () => {}) },
+    mcp: {
+      info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
+      rotateToken: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't2' })),
+    },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {
       listeners.push(fn);
@@ -89,4 +102,29 @@ test('removing the open shop falls back to the empty state', async () => {
     await api.shops.remove('s1', false);
   });
   await waitFor(() => expect(screen.getByText('Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.')).toBeTruthy());
+});
+
+test('the approvals tab shows a badge with the pending count', async () => {
+  api.escalations.list = vi.fn(async () => [
+    {
+      id: 'e1',
+      conversationId: 'c1',
+      shopId: 's1',
+      category: 'returns',
+      reason: 'x',
+      draftText: 'nháp',
+      holdingSent: false,
+      status: 'pending' as const,
+      ownerText: null,
+      createdAt: new Date().toISOString(),
+      resolvedAt: null,
+      shopName: 'S',
+      buyerName: 'B',
+      lastBuyerTexts: [],
+    },
+  ]);
+  render(<App />);
+  expect((await screen.findByTestId('approvals-badge')).textContent).toBe('1');
+  fireEvent.click(screen.getByTestId('tab-approvals'));
+  expect(await screen.findByTestId('escalation-e1')).toBeTruthy();
 });

@@ -27,6 +27,27 @@ const api: ShopDeskApi = {
   products: {
     search: (q) => ipcRenderer.invoke(CHANNELS.productsSearch, q),
   },
+  escalations: {
+    list: () => ipcRenderer.invoke(CHANNELS.escalationsList),
+    act: (id, action, text) => ipcRenderer.invoke(CHANNELS.escalationsAct, id, action, text),
+  },
+  handbooks: {
+    get: (scope) => ipcRenderer.invoke(CHANNELS.handbooksGet, scope),
+    save: (scope, content) => ipcRenderer.invoke(CHANNELS.handbooksSave, scope, content),
+    proposals: () => ipcRenderer.invoke(CHANNELS.handbooksProposals),
+    decide: (id, accept) => ipcRenderer.invoke(CHANNELS.handbooksDecide, id, accept),
+  },
+  audit: {
+    recent: (limit) => ipcRenderer.invoke(CHANNELS.auditRecent, limit),
+  },
+  claude: {
+    paused: () => ipcRenderer.invoke(CHANNELS.claudePaused),
+    setPaused: (paused) => ipcRenderer.invoke(CHANNELS.claudeSetPaused, paused),
+  },
+  mcp: {
+    info: () => ipcRenderer.invoke(CHANNELS.mcpInfo),
+    rotateToken: () => ipcRenderer.invoke(CHANNELS.mcpRotateToken),
+  },
   browser: {
     navigate: (shopId, cmd) => ipcRenderer.invoke(CHANNELS.browserNavigate, shopId, cmd),
     state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),

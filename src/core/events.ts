@@ -1,6 +1,7 @@
 import type { OrderStatus } from '../connectors/types';
 import type { NavState } from './browser';
 import type { SessionState, Shop } from './domain';
+import type { EscalationStatus } from './escalations/escalations-store';
 
 export type AppEvent =
   | { type: 'shop.added'; shop: Shop }
@@ -14,7 +15,9 @@ export type AppEvent =
   | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }
   | { type: 'orders.synced'; shopId: string }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
-  | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string };
+  | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string }
+  | { type: 'claude.paused'; paused: boolean }
+  | { type: 'escalation.changed'; escalationId: string; conversationId: string; status: EscalationStatus };
 
 type Listener = (e: AppEvent) => void;
 

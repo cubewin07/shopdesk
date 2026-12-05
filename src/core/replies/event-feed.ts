@@ -1,0 +1,113 @@
+import type { SessionState } from '../domain';
+import type { EscalationStatus, EscalationsStore } from '../escalations/escalations-store';
+import type { AppEvent, EventBus } from '../events';
+import type { InboxStore } from '../inbox/inbox-store';
+
+export type FeedEvent =
+  | { kind: 'buyer_message'; shopId: string; conversationId: string }
+  | { kind: 'owner_instruction'; escalationId: string; conversationId: string; text: string }
+  | { kind: 'escalation_resolved'; escalationId: string; conversationId: string; status: EscalationStatus }
+  | { kind: 'session_alert'; shopId: string; state: SessionState }
+  | { kind: 'delivery_failed'; conversationId: string; reason: string }
+  | { kind: 'paused'; paused: boolean };
+
+export interface FeedResult {
+  cursor: string;
+  events: FeedEvent[];
+  /** The cursor was unknown or too old (e.g. the app restarted): re-read with list_conversations. */
+  reset: boolean;
+}
+
+interface Waiter {
+  after: number;
+  resolve: (r: FeedResult) => void;
+}
+
+/** In-memory, cursor-based long-poll feed for `wait_for_events` (spec §6.6). */
+export class EventFeed {
+  private seq = 0;
+  private readonly buffer: { seq: number; event: FeedEvent }[] = [];
+  private readonly waiters = new Set<Waiter>();
+  private readonly off: () => void;
+
+  constructor(
+    bus: EventBus,
+    private readonly deps: { inbox: InboxStore; escalations: EscalationsStore },
+    private readonly capacity = 500,
+  ) {
+    this.off = bus.onAny((e) => {
+      const fe = this.translate(e);
+      if (fe) this.push(fe);
+    });
+  }
+
+  cursor(): string {
+    return String(this.seq);
+  }
+
+  wait(cursor: string | undefined, timeoutMs: number, signal?: AbortSignal): Promise<FeedResult> {
+    const after = cursor === undefined ? this.seq : /^\d+$/.test(cursor) ? Number(cursor) : NaN;
+    const oldest = this.buffer[0]?.seq ?? this.seq + 1;
+    if (Number.isNaN(after) || after > this.seq || after < oldest - 1) return Promise.resolve({ cursor: this.cursor(), events: [], reset: true });
+    const ready = this.since(after);
+    if (ready.length || signal?.aborted) return Promise.resolve({ cursor: this.cursor(), events: ready, reset: false });
+
+    return new Promise<FeedResult>((resolve) => {
+      const finish = (r: FeedResult) => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+        this.waiters.delete(waiter);
+        resolve(r);
+      };
+      const empty = () => finish({ cursor: String(after), events: [], reset: false });
+      const onAbort = () => empty();
+      const waiter: Waiter = { after, resolve: finish };
+      const timer = setTimeout(empty, timeoutMs);
+      signal?.addEventListener('abort', onAbort, { once: true });
+      this.waiters.add(waiter);
+    });
+  }
+
+  /** For tests: pending long-polls. */
+  waiterCount(): number {
+    return this.waiters.size;
+  }
+
+  dispose(): void {
+    this.off();
+    for (const w of this.waiters) w.resolve({ cursor: this.cursor(), events: [], reset: false });
+  }
+
+  private since(after: number): FeedEvent[] {
+    return this.buffer.filter((b) => b.seq > after).map((b) => b.event);
+  }
+
+  private push(event: FeedEvent): void {
+    this.buffer.push({ seq: ++this.seq, event });
+    if (this.buffer.length > this.capacity) this.buffer.shift();
+    for (const w of this.waiters) w.resolve({ cursor: this.cursor(), events: this.since(w.after), reset: false });
+  }
+
+  private translate(e: AppEvent): FeedEvent | null {
+    switch (e.type) {
+      case 'inbox.updated':
+        return e.live && this.deps.inbox.get(e.conversationId)?.lastMessageFrom === 'buyer' ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId } : null;
+      case 'escalation.changed': {
+        if (e.status === 'pending') return null;
+        if (e.status === 'instructed') {
+          const text = this.deps.escalations.get(e.escalationId)?.ownerText ?? '';
+          return { kind: 'owner_instruction', escalationId: e.escalationId, conversationId: e.conversationId, text };
+        }
+        return { kind: 'escalation_resolved', escalationId: e.escalationId, conversationId: e.conversationId, status: e.status };
+      }
+      case 'session.changed':
+        return e.state === 'ok' ? null : { kind: 'session_alert', shopId: e.shopId, state: e.state };
+      case 'outbox.failed':
+        return { kind: 'delivery_failed', conversationId: e.conversationId, reason: e.reason };
+      case 'claude.paused':
+        return { kind: 'paused', paused: e.paused };
+      default:
+        return null;
+    }
+  }
+}

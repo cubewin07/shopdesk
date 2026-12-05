@@ -1,8 +1,14 @@
 import { app, BrowserWindow, ipcMain, Menu, Notification, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import globalHandbook from '../../config/handbooks/global.vi.md?raw';
 import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
+import { EscalationsStore } from '../core/escalations/escalations-store';
+import { HandbookStore } from '../core/handbooks/handbook-store';
+import { EventFeed } from '../core/replies/event-feed';
+import { ReplyService } from '../core/replies/reply-service';
+import { Settings } from '../core/settings';
 import { EventBus } from '../core/events';
 import { InboxStore } from '../core/inbox/inbox-store';
 import { OrdersStore } from '../core/orders/orders-store';
@@ -11,10 +17,12 @@ import { Outbox } from '../core/outbox/outbox';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
+import { registerClaudeIpc } from './claude-ipc';
 import { registerIpc } from './ipc';
 import { DownloadRegistry } from './browser/downloads';
 import { FAKE_SELLER_SCHEME } from './browser/fake-site';
 import { createLogger } from './logger';
+import { McpHost, resolveMcpPort } from './mcp-host';
 import { appMenuTemplate } from './menu';
 import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
@@ -40,7 +48,10 @@ app.on('second-instance', () => {
   }
 });
 
+const ESCALATION_MAX_AGE_MS = 12 * 3_600_000;
+
 let manager: ShopManager | null = null;
+let mcp: McpHost | null = null;
 let viewHost: ElectronViewHost | null = null;
 
 const createWindow = () => {
@@ -112,6 +123,22 @@ app.whenReady().then(async () => {
     log: (msg, details) => log.info(details ?? {}, msg),
     fastPacing: process.env.SHOPDESK_FAST_PACING === '1',
   });
+  const secrets = new SafeStorageSecretStore(db, safeStorage);
+  const escalations = new EscalationsStore(db, inbox);
+  const handbooks = new HandbookStore(db);
+  handbooks.ensureDefaults(globalHandbook);
+  const settings = new Settings(db, bus);
+  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req) });
+  const feed = new EventFeed(bus, { inbox, escalations });
+  mcp = new McpHost({
+    secrets,
+    deps: { shops: repo, inbox, orders, products, handbooks, escalations, settings, replies, feed },
+    port: resolveMcpPort(process.env.SHOPDESK_MCP_PORT, settings.get('mcp.port')),
+    log: (msg) => log.info(msg),
+  });
+  // Escalations nobody answered expire after 12 h; nothing is sent (spec §6.4).
+  replies.expireStale(ESCALATION_MAX_AGE_MS);
+  setInterval(() => replies.expireStale(ESCALATION_MAX_AGE_MS), 60_000);
   startNotifications(bus, {
     inbox,
     repo,
@@ -124,7 +151,7 @@ app.whenReady().then(async () => {
     repo,
     bus,
     audit,
-    secrets: new SafeStorageSecretStore(db, safeStorage),
+    secrets,
     views: viewHost,
     userAgent: chromeUserAgent(app.userAgentFallback, app.getName()),
     onShopReady: (shop) => connectors.attach(shop),
@@ -136,6 +163,7 @@ app.whenReady().then(async () => {
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
   }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
+  registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, shops: repo, mcp });
   // Menu actions target the focused pop-up window, else the visible shop's page; never the app UI.
   const target = () => {
     const focused = BrowserWindow.getFocusedWindow();
@@ -167,7 +195,12 @@ app.whenReady().then(async () => {
     ),
   );
 
+  await mcp.start();
   await manager.start();
+});
+
+app.on('will-quit', () => {
+  void mcp?.stop();
 });
 
 app.on('window-all-closed', () => {

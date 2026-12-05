@@ -117,3 +117,56 @@ describe('InboxStore queries', () => {
     expect(inbox.messages(conversationId)[0]).toMatchObject({ sender: 'seller_ai', origin: 'sent_by_app' });
   });
 });
+
+describe('InboxStore conversation state', () => {
+  test('handled clears needsReply; a new buyer message reopens it', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    inbox.setState(conversationId, 'handled', 'khách chỉ cảm ơn');
+    expect(inbox.get(conversationId)).toMatchObject({ state: 'handled', needsReply: false });
+    inbox.ingestMessage(shopId, msg({ text: 'shop ơi còn hàng không' }));
+    expect(inbox.get(conversationId)).toMatchObject({ state: 'open', needsReply: true });
+  });
+
+  test('a seller message does not reopen a handled conversation', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    inbox.setState(conversationId, 'handled');
+    inbox.ingestMessage(shopId, msg({ sender: 'seller_human', text: 'Dạ ạ' }));
+    expect(inbox.get(conversationId)?.state).toBe('handled');
+  });
+
+  test('waiting_owner stays waiting_owner after a new buyer message, without needing a reply', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    inbox.setState(conversationId, 'waiting_owner');
+    inbox.ingestMessage(shopId, msg({ text: 'shop ơi' }));
+    expect(inbox.get(conversationId)).toMatchObject({ state: 'waiting_owner', needsReply: false });
+  });
+
+  test('back to open recomputes needsReply from the last message', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    inbox.setState(conversationId, 'waiting_owner');
+    inbox.setState(conversationId, 'open');
+    expect(inbox.get(conversationId)?.needsReply).toBe(true);
+  });
+
+  test('the waiting_owner view lists only those conversations', () => {
+    const a = inbox.ingestMessage(shopId, msg()).conversationId;
+    inbox.ingestMessage(shopId, msg({ platformConversationId: 'c2' }));
+    inbox.setState(a, 'waiting_owner');
+    expect(inbox.list({ view: 'waiting_owner' }).map((i) => i.id)).toEqual([a]);
+  });
+
+  test('buyerMessagesSinceShopReply returns buyer messages after the last seller message', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg({ text: 'cũ' }));
+    inbox.ingestMessage(shopId, msg({ sender: 'seller_ai', text: 'Dạ ạ' }));
+    inbox.ingestMessage(shopId, msg({ text: 'size M' }));
+    inbox.ingestMessage(shopId, msg({ sender: 'platform_bot', text: 'auto' }));
+    inbox.ingestMessage(shopId, msg({ text: 'màu đen' }));
+    expect(inbox.buyerMessagesSinceShopReply(conversationId).map((m) => m.text)).toEqual(['size M', 'màu đen']);
+  });
+
+  test('buyerMessagesSinceShopReply returns all buyer messages when the shop never replied', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg({ text: 'a' }));
+    inbox.ingestMessage(shopId, msg({ text: 'b' }));
+    expect(inbox.buyerMessagesSinceShopReply(conversationId)).toHaveLength(2);
+  });
+});

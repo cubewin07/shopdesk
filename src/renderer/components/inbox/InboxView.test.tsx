@@ -36,7 +36,7 @@ beforeEach(() => {
       list: vi.fn(async () => [...listed]),
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
-      send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1' })),
+      send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
