@@ -39,3 +39,8 @@ test('items show shop, buyer, last text and unread badge, and open on click', ()
   fireEvent.click(screen.getByTestId('conversation-Khách Hà'));
   expect(onSelect).toHaveBeenCalledWith('c1');
 });
+
+test('a conversation waiting for the owner says so', () => {
+  render(<ConversationList items={[{ ...item, state: 'waiting_owner' }]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} />);
+  expect(screen.getByTestId('conversation-Khách Hà').textContent).toContain('Chờ duyệt');
+});

@@ -27,16 +27,16 @@ test('unified inbox: backfill, simulated buyer, reply, guard block', async () =>
   await page.getByTestId('conversation-Khách Hà').click();
   await page.getByTestId('simulate-buyer').click();
   await expect(page.getByTestId('thread').getByText('Shop ơi cho mình hỏi còn hàng không ạ?')).toBeVisible();
-  await page.getByRole('button', { name: 'Chưa trả lời' }).click();
+  await page.getByRole('button', { name: 'Chưa trả lời', exact: true }).click();
   await expect(page.getByTestId('conversation-Khách Hà')).toBeVisible();
-  await page.getByRole('button', { name: 'Tất cả' }).click();
+  await page.getByRole('button', { name: 'Tất cả', exact: true }).click();
 
   // 3. a normal reply goes out through the outbox and appears as sent by the shop
   await page.getByTestId('composer-input').fill('Dạ còn ạ');
   await page.getByTestId('composer-send').click();
   await expect(page.getByTestId('composer-input')).toHaveValue('');
   await expect(page.getByTestId('thread').getByText('Dạ còn ạ')).toBeVisible();
-  await expect(page.getByTestId('thread').getByText(/👤 Shop/)).toBeVisible();
+  await expect(page.getByTestId('thread').locator('[data-sender=seller_human]').last()).toBeVisible();
   await page.screenshot({ path: path.join(shotsDir, '3-inbox-reply.png') });
 
   // 4. a reply with a phone number and "zalo" is blocked with the reasons shown
