@@ -26,8 +26,9 @@ export interface ClaudeModel extends DecisionModel {
  * read-only lookup tools, ending in a structured decision. Errors come back as codes, never as
  * messages, so nothing here can leak the key.
  */
-export function createClaudeModel(opts: { apiKey?: string; baseURL?: string; maxRetries?: number; client?: Anthropic }): ClaudeModel {
-  const client = opts.client ?? new Anthropic({ apiKey: opts.apiKey, baseURL: opts.baseURL, maxRetries: opts.maxRetries ?? 2 });
+/** Without `apiKey` the SDK resolves credentials itself (ANTHROPIC_API_KEY or an `ant auth login` profile): the eval uses that. */
+export function createClaudeModel(opts: { apiKey?: string; baseURL?: string; maxRetries?: number }): ClaudeModel {
+  const client = new Anthropic({ apiKey: opts.apiKey, baseURL: opts.baseURL, maxRetries: opts.maxRetries ?? 2 });
 
   return {
     async verifyKey() {

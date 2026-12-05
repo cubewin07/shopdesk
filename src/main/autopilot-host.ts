@@ -2,7 +2,8 @@ import type { Autopilot } from '../autopilot/autopilot';
 import { SETTING } from '../autopilot/autopilot';
 import { createClaudeModel, type ClaudeModel } from '../autopilot/claude-model';
 import { DEFAULT_MODEL, isAutopilotModel, type DecisionModel } from '../autopilot/model';
-import type { RunsStore, Usage } from '../autopilot/runs-store';
+import { estimateUsd } from '../autopilot/pricing';
+import type { RunsStore } from '../autopilot/runs-store';
 import type { AuditLog } from '../core/audit';
 import type { Shop } from '../core/domain';
 import type { DutyHolder, DutyRoster } from '../core/duty';
@@ -14,24 +15,9 @@ import type { AutopilotKeyState, AutopilotStatus, SetKeyResult } from '../shared
 /** Anthropic API keys: `sk-ant-` then letters, digits, `-` and `_`. */
 export const KEY_FORMAT = /^sk-ant-[A-Za-z0-9_-]{20,}$/;
 
+export { estimateUsd };
+
 const KEY_STATE = 'autopilot.keyState';
-
-/** USD per million tokens: input, output, cache read, cache write (5-minute TTL = 1.25× input). */
-const PRICES: Record<string, [number, number, number, number]> = {
-  'claude-opus-5-5': [4, 20, 0.2, 5],
-  'claude-sonnet-5-5': [2, 10, 0.1, 2.5],
-  'claude-haiku-5-5': [0.1, 0.5, 0.01, 0.125],
-};
-
-/** An approximate cost from recorded usage; unknown models are priced as Opus (the safe side). */
-export function estimateUsd(usageByModel: Record<string, Usage>): number {
-  let usd = 0;
-  for (const [model, u] of Object.entries(usageByModel)) {
-    const [i, o, cr, cw] = PRICES[model] ?? PRICES[DEFAULT_MODEL]!;
-    usd += (u.input * i + u.output * o + u.cacheRead * cr + u.cacheWrite * cw) / 1e6;
-  }
-  return Math.round(usd * 10_000) / 10_000;
-}
 
 export interface AutopilotHostDeps {
   secrets: SecretStore;
