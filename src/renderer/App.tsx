@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Shop } from '../core/domain';
+import { ActivityView } from './components/activity/ActivityView';
 import { AddShopDialog } from './components/AddShopDialog';
 import { ApprovalsView } from './components/approvals/ApprovalsView';
 import { BrowserToolbar } from './components/BrowserToolbar';
@@ -91,7 +92,7 @@ export function App() {
             />
           )}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} />}
-          {tab !== null && tab !== 'settings' && tab !== 'inbox' && tab !== 'orders' && tab !== 'approvals' && <EmptyState text={vi.comingSoon} />}
+          {tab === 'activity' && <ActivityView shops={shops} />}
           {tab === null && !activeShopId && <EmptyState text={shops.length ? vi.pickShop : vi.noShops} />}
         </div>
       </div>
