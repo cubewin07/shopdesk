@@ -6,6 +6,7 @@ import { ApprovalsView } from './components/approvals/ApprovalsView';
 import { BrowserToolbar } from './components/BrowserToolbar';
 import { DownloadToast } from './components/DownloadToast';
 import { EmptyState } from './components/EmptyState';
+import { HandbooksView } from './components/handbooks/HandbooksView';
 import { InboxView } from './components/inbox/InboxView';
 import { OrdersView } from './components/orders/OrdersView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
@@ -92,6 +93,7 @@ export function App() {
             />
           )}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} />}
+          {tab === 'handbooks' && <HandbooksView shops={shops} />}
           {tab === 'activity' && <ActivityView shops={shops} />}
           {tab === null && !activeShopId && <EmptyState text={shops.length ? vi.pickShop : vi.noShops} />}
         </div>
