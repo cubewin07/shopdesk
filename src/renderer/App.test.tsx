@@ -130,6 +130,7 @@ test('the approvals tab shows a badge with the pending count', async () => {
       reason: 'x',
       draftText: 'nháp',
       holdingSent: false,
+      holdingDueAt: null,
       status: 'pending' as const,
       ownerText: null,
       createdAt: new Date().toISOString(),

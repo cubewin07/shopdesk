@@ -130,7 +130,7 @@ app.whenReady().then(async () => {
   const handbooks = new HandbookStore(db);
   handbooks.ensureDefaults(globalHandbook);
   const settings = new Settings(db, bus);
-  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req) });
+  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
   const feed = new EventFeed(bus, { inbox, escalations });
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({

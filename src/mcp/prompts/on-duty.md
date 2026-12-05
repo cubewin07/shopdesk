@@ -33,7 +33,7 @@ Repeat until you are paused or told to stop:
 ## Results of send_reply
 
 - `sent`: done.
-- `escalated` / `blocked`: the owner now has it, and the buyer got a holding message. Don't reply to that conversation again until an `owner_instruction` arrives.
+- `escalated` / `blocked`: the owner now has it; if the owner doesn't answer within the shop's holding delay, the buyer gets a short holding message. Don't reply to that conversation again until an `owner_instruction` arrives.
 - `stale`: the buyer wrote again or someone already replied. Re-read with `get_conversation` and retry once if a reply is still needed.
 - `paused`: stop the shift.
 - `invalid` with `autopilot_on_duty`: that shop is answered by ShopDesk's autopilot; skip it.

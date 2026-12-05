@@ -12,6 +12,8 @@ export interface Escalation {
   reason: string;
   draftText: string | null;
   holdingSent: boolean;
+  /** When the holding message goes out if the owner hasn't answered; null when none is planned. */
+  holdingDueAt: string | null;
   status: EscalationStatus;
   ownerText: string | null;
   createdAt: string;
@@ -26,6 +28,7 @@ interface Row {
   reason: string;
   draft_text: string | null;
   holding_sent: number;
+  holding_due_at: string | null;
   status: EscalationStatus;
   owner_text: string | null;
   created_at: string;
@@ -43,6 +46,7 @@ const toEscalation = (r: Row): Escalation => ({
   reason: r.reason,
   draftText: r.draft_text,
   holdingSent: r.holding_sent === 1,
+  holdingDueAt: r.holding_due_at,
   status: r.status,
   ownerText: r.owner_text,
   createdAt: r.created_at,
@@ -70,7 +74,8 @@ export class EscalationsStore {
     this.now = now ?? (() => new Date());
   }
 
-  open(input: { conversationId: string; category: string; reason: string; draftText: string | null }): { escalation: Escalation; created: boolean } {
+  /** A pending escalation is updated in place; its holding due time is set only when it is created. */
+  open(input: { conversationId: string; category: string; reason: string; draftText: string | null; holdingDueAt?: string | null }): { escalation: Escalation; created: boolean } {
     return this.db.transaction(() => {
       const existing = this.pendingFor(input.conversationId);
       if (existing) {
@@ -79,8 +84,8 @@ export class EscalationsStore {
       }
       const id = randomUUID();
       this.db
-        .prepare('INSERT INTO escalations (id, conversation_id, category, reason, draft_text, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(id, input.conversationId, input.category, input.reason, input.draftText, this.now().toISOString());
+        .prepare('INSERT INTO escalations (id, conversation_id, category, reason, draft_text, created_at, holding_due_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(id, input.conversationId, input.category, input.reason, input.draftText, this.now().toISOString(), input.holdingDueAt ?? null);
       this.inbox.setState(input.conversationId, 'waiting_owner');
       return { escalation: this.get(id)!, created: true };
     })();
@@ -109,7 +114,18 @@ export class EscalationsStore {
   }
 
   markHoldingSent(id: string): void {
-    this.db.prepare('UPDATE escalations SET holding_sent = 1 WHERE id = ?').run(id);
+    this.db.prepare('UPDATE escalations SET holding_sent = 1, holding_due_at = NULL WHERE id = ?').run(id);
+  }
+
+  /** Pending escalations of live shops whose holding message is due and not yet sent, oldest first. */
+  holdingDue(now: Date): Escalation[] {
+    return (
+      this.db.prepare(`${SELECT} ${LIVE_SHOP} WHERE e.status = 'pending' AND e.holding_sent = 0 AND e.holding_due_at IS NOT NULL AND e.holding_due_at <= ? ORDER BY e.holding_due_at, e.rowid`).all(now.toISOString()) as Row[]
+    ).map(toEscalation);
+  }
+
+  clearHoldingDue(id: string): void {
+    this.db.prepare('UPDATE escalations SET holding_due_at = NULL WHERE id = ?').run(id);
   }
 
   get(id: string): Escalation | null {

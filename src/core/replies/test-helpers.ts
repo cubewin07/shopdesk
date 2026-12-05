@@ -44,6 +44,8 @@ export function replyFixture(opts: { now?: () => Date } = {}) {
       sent.push(req);
       return outbox.enqueue(req);
     },
+    pendingCount: (id) => outbox.pendingCount(id),
+    now: opts.now,
   });
 
   let n = 0;

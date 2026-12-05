@@ -21,6 +21,25 @@ export interface ReplyServiceDeps {
   shopOf: (shopId: string) => Shop | null;
   /** Steps 2–5 of the pipeline: ConnectorHost.send (guard → freshness → queue). */
   send: (req: EnqueueInput) => EnqueueResult;
+  /** Replies to a conversation still waiting in the outbox. */
+  pendingCount: (conversationId: string) => number;
+  now?: () => Date;
+}
+
+export const HOLDING_DELAY_KEY = 'holding.delayMinutes';
+export const HOLDING_DELAYS = ['5', '10', '15', '30', 'off'] as const;
+export type HoldingDelay = (typeof HOLDING_DELAYS)[number];
+const DEFAULT_HOLDING_DELAY: HoldingDelay = '10';
+
+export function holdingDelay(settings: Settings): HoldingDelay {
+  const v = settings.get(HOLDING_DELAY_KEY);
+  return (HOLDING_DELAYS as readonly string[]).includes(v ?? '') ? (v as HoldingDelay) : DEFAULT_HOLDING_DELAY;
+}
+
+/** Minutes until the holding message, or null when the owner turned it off. */
+export function holdingDelayMinutes(settings: Settings): number | null {
+  const v = holdingDelay(settings);
+  return v === 'off' ? null : Number(v);
 }
 
 export interface SendReplyRequest {
@@ -45,12 +64,12 @@ export interface EscalateRequest {
   category: string;
   reason: string;
   draftReply: string | null;
-  /** Default true. Only sent when the escalation is new. */
+  /** Default true. Scheduled only when the escalation is new; sent after the holding delay if the owner hasn't answered. */
   sendHoldingMessage?: boolean;
 }
 
 export type EscalateResult =
-  | { status: 'escalated'; escalationId: string; holding: 'sent' | 'skipped' | 'blocked' | 'stale' }
+  | { status: 'escalated'; escalationId: string; holding: 'scheduled' | 'skipped' }
   | { status: 'paused' }
   | { status: 'invalid'; error: string };
 
@@ -142,6 +161,33 @@ export class ReplyService {
     return { status: 'done' };
   }
 
+  /**
+   * Sends the holding message of every escalation whose delay ran out while the owner hadn't answered.
+   * Runs on a timer. It only ever goes through the outbox, and is dropped (never retried) when the shop
+   * is off, someone from the shop already replied, a reply is waiting to be sent, or the guard or
+   * freshness check refuses it. While Claude is paused it waits. Returns how many were queued.
+   */
+  sendDueHolding(): number {
+    const { escalations, handbooks, inbox, audit, bus, settings } = this.deps;
+    if (settings.isPaused()) return 0;
+    let queued = 0;
+    for (const esc of escalations.holdingDue(this.now())) {
+      const shop = this.deps.shopOf(esc.shopId);
+      const text = shop ? handbooks.holdingMessage(shop.id, shop.platform) : null;
+      let result: string;
+      if (!shop || shop.mode === 'off' || !text) result = 'skipped';
+      else if (inbox.buyerMessagesSinceShopReply(esc.conversationId).length === 0 || this.deps.pendingCount(esc.conversationId) > 0) result = 'answered';
+      else result = this.deps.send({ conversationId: esc.conversationId, text, origin: 'ai_auto', basedOnMessageId: inbox.stats(esc.conversationId).latestMessageId }).status;
+      if (result === 'queued') {
+        escalations.markHoldingSent(esc.id);
+        queued++;
+      } else escalations.clearHoldingDue(esc.id);
+      audit.record({ actor: 'system', action: 'escalation.holding', shopId: esc.shopId, conversationId: esc.conversationId, details: { escalationId: esc.id, result } });
+      if (result === 'queued') bus.emit({ type: 'escalation.changed', escalationId: esc.id, conversationId: esc.conversationId, status: 'pending' });
+    }
+    return queued;
+  }
+
   /** Expire escalations older than `maxAgeMs`. Nothing is ever sent on timeout (spec §6.4). Returns the count. */
   expireStale(maxAgeMs: number): number {
     const expired = this.deps.escalations.expireOlderThan(maxAgeMs);
@@ -165,17 +211,19 @@ export class ReplyService {
     return { status: 'escalated', reasons, escalationId: opened.escalationId };
   }
 
-  private open(req: EscalateRequest, wantHolding: boolean): { escalationId: string; holding: 'sent' | 'skipped' | 'blocked' | 'stale' } {
-    const { escalations, handbooks, inbox, audit, bus } = this.deps;
-    const { escalation, created } = escalations.open({ conversationId: req.conversationId, category: req.category, reason: req.reason, draftText: req.draftReply });
-    let holding: 'sent' | 'skipped' | 'blocked' | 'stale' = 'skipped';
-    const shop = this.deps.shopOf(escalation.shopId);
-    const text = created && wantHolding && shop ? handbooks.holdingMessage(shop.id, shop.platform) : null;
-    if (text) {
-      const res = this.deps.send({ conversationId: req.conversationId, text, origin: 'ai_auto', basedOnMessageId: inbox.stats(req.conversationId).latestMessageId });
-      holding = res.status === 'queued' ? 'sent' : res.status === 'invalid' ? 'skipped' : res.status;
-      if (res.status === 'queued') escalations.markHoldingSent(escalation.id);
-    }
+  private now(): Date {
+    return this.deps.now?.() ?? new Date();
+  }
+
+  private open(req: EscalateRequest, wantHolding: boolean): { escalationId: string; holding: 'scheduled' | 'skipped' } {
+    const { escalations, handbooks, audit, bus } = this.deps;
+    const owner = this.deps.inbox.shopOf(req.conversationId);
+    const shop = owner ? this.deps.shopOf(owner.shopId) : null;
+    const minutes = holdingDelayMinutes(this.deps.settings);
+    const plan = wantHolding && minutes !== null && shop !== null && handbooks.holdingMessage(shop.id, shop.platform) !== null;
+    const holdingDueAt = plan ? new Date(this.now().getTime() + minutes * 60_000).toISOString() : null;
+    const { escalation, created } = escalations.open({ conversationId: req.conversationId, category: req.category, reason: req.reason, draftText: req.draftReply, holdingDueAt });
+    const holding = created && escalation.holdingDueAt ? 'scheduled' : 'skipped';
     audit.record({
       actor: 'claude',
       action: created ? 'escalation.opened' : 'escalation.updated',
