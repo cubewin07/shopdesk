@@ -1,7 +1,5 @@
 import type { Conversation, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
-import fakeSellerCenterHtml from './fake-seller-center.html?raw';
-
-const fakeSellerCenterUrl = `data:text/html;charset=utf-8,${encodeURIComponent(fakeSellerCenterHtml)}`;
+import { FAKE_SELLER_ORIGIN } from './fake-origin';
 
 /**
  * In-memory platform used for development, demos and tests. No network, no logins.
@@ -9,7 +7,7 @@ const fakeSellerCenterUrl = `data:text/html;charset=utf-8,${encodeURIComponent(f
  */
 export class FakeConnector implements PlatformConnector {
   readonly platform = 'fake' as const;
-  readonly urls = { login: fakeSellerCenterUrl, home: fakeSellerCenterUrl, chat: fakeSellerCenterUrl };
+  readonly urls = { login: `${FAKE_SELLER_ORIGIN}/`, home: `${FAKE_SELLER_ORIGIN}/`, chat: `${FAKE_SELLER_ORIGIN}/#chat` };
 
   private ctx: ShopContext | null = null;
   private seq = 0;

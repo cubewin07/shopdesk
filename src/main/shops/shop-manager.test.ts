@@ -35,6 +35,10 @@ class FakeViewHost implements ViewHost {
   async loadWorkspace(shopId: string, url: string) {
     this.loaded.push({ shopId, url });
   }
+  navigate() {}
+  navState() {
+    return null;
+  }
 }
 
 let views: FakeViewHost;

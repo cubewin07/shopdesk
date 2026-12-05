@@ -1,3 +1,4 @@
+import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
 import type { PageHandle } from '../../connectors/types';
 
@@ -9,4 +10,7 @@ export interface ViewHost {
   clearPartition(partition: string): Promise<void>;
   workerPage(shopId: string): PageHandle;
   loadWorkspace(shopId: string, url: string): Promise<void>;
+  /** Drive the shop's workspace like a browser tab; `go` URLs are already validated. */
+  navigate(shopId: string, cmd: NavCommand, homeUrl: string): void;
+  navState(shopId: string): NavState | null;
 }

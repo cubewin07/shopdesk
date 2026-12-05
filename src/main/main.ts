@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Notification, powerSaveBlocker, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, Notification, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lockToAppUrl } from './app-window';
@@ -10,7 +10,10 @@ import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerIpc } from './ipc';
+import { DownloadRegistry } from './browser/downloads';
+import { FAKE_SELLER_SCHEME } from './browser/fake-site';
 import { createLogger } from './logger';
+import { appMenuTemplate } from './menu';
 import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
@@ -19,6 +22,9 @@ import { chromeUserAgent } from './shops/user-agent';
 
 // Tests and multiple profiles can point ShopDesk at a separate data folder.
 if (process.env.SHOPDESK_USER_DATA) app.setPath('userData', process.env.SHOPDESK_USER_DATA);
+
+// The fake platform's site behaves like a real https origin (links, pop-ups, downloads).
+protocol.registerSchemesAsPrivileged([{ scheme: FAKE_SELLER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 // One ShopDesk per data folder: a second launch focuses the first window and does nothing else
 // (it must not open the database or load shop sessions a second time).
@@ -80,7 +86,12 @@ app.whenReady().then(async () => {
   const db = openDb(path.join(app.getPath('userData'), 'shopdesk.sqlite'));
   const bus = new EventBus();
   const window = createWindow();
-  viewHost = new ElectronViewHost(window);
+  const downloads = new DownloadRegistry();
+  viewHost = new ElectronViewHost(window, {
+    onNavState: (state) => bus.emit({ type: 'browser.state', state }),
+    // SHOPDESK_DOWNLOAD_DIR is for e2e tests only.
+    downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
+  });
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
@@ -118,7 +129,38 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p) });
+  // Menu actions target the focused pop-up window, else the visible shop's page; never the app UI.
+  const target = () => {
+    const focused = BrowserWindow.getFocusedWindow();
+    if (focused && focused !== window) return focused.webContents;
+    const shopId = manager?.visibleShopId();
+    return shopId ? (viewHost?.workspaceContents(shopId) ?? null) : null;
+  };
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      appMenuTemplate(
+        {
+          print: () => target()?.print({}),
+          back: () => {
+            const wc = target();
+            if (wc?.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+          },
+          forward: () => {
+            const wc = target();
+            if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+          },
+          reloadShop: () => target()?.reload(),
+          closePopup: () => {
+            const focused = BrowserWindow.getFocusedWindow();
+            if (focused && focused !== window) focused.close();
+          },
+        },
+        { devTools: !app.isPackaged },
+      ),
+    ),
+  );
+
   await manager.start();
 });
 

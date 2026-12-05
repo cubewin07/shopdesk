@@ -1,5 +1,8 @@
 import { z } from 'zod';
+import type { NavCommand } from '../core/browser';
 import { NewShopInputSchema } from '../core/domain';
+import { normalizeAddress } from './browser/address';
+import type { DownloadRegistry } from './browser/downloads';
 import type { EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
@@ -29,12 +32,27 @@ const Filter = z.object({ view: z.enum(['all', 'unread', 'needs_reply']), shopId
 // `origin` is deliberately not accepted: everything from the renderer is a human reply.
 const SendReq = z.object({ conversationId: Id, text: z.string().max(5000), basedOnMessageId: Id.nullable() });
 
+const NavCmd = z.discriminatedUnion('kind', [
+  z.object({ kind: z.enum(['back', 'forward', 'reload', 'stop', 'home']) }),
+  z.object({ kind: z.literal('go'), url: z.string().max(4000) }),
+]);
+
+function parseNav(raw: unknown): NavCommand {
+  const cmd = NavCmd.parse(raw);
+  if (cmd.kind !== 'go') return cmd;
+  const url = normalizeAddress(cmd.url);
+  if (!url) throw new Error('invalid address');
+  return { kind: 'go', url };
+}
+
 export interface InboxIpcDeps {
   inbox: InboxStore;
   host: ConnectorHost;
+  downloads: DownloadRegistry;
+  showItemInFolder: (filePath: string) => void;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -64,6 +82,14 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
     const connector = host.connectorOf(Id.parse(shopId));
     if (!(connector instanceof FakeConnector)) throw new Error('simulateBuyer only works for fake shops');
     await connector.simulateBuyerMessage(z.string().min(1).max(2000).parse(text), conversationId === undefined ? undefined : Id.parse(conversationId));
+  });
+
+  ipc.handle(CHANNELS.browserNavigate, (_e, id, raw) => manager.navigate(Id.parse(id), parseNav(raw)));
+  ipc.handle(CHANNELS.browserState, (_e, id) => manager.navState(Id.parse(id)));
+  ipc.handle(CHANNELS.browserShowInFolder, (_e, id) => {
+    const filePath = downloads.pathOf(Id.parse(id));
+    if (!filePath) throw new Error('unknown download');
+    showItemInFolder(filePath);
   });
 
   ipc.on(CHANNELS.layoutBounds, (_e, raw) => {

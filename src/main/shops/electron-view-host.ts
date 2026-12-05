@@ -1,8 +1,14 @@
-import { app, session, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
+import { app, session, WebContentsView, type BaseWindow, type BrowserWindow, type Rectangle, type Session, type WebContents } from 'electron';
+import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
+import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
 import type { PageHandle } from '../../connectors/types';
+import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
+import { uniqueDownloadPath, type DownloadRegistry } from '../browser/downloads';
+import { popupAction, type PopupSource } from '../browser/popup-policy';
+import type { AppEvent } from '../../core/events';
 import type { ViewHost } from './view-host';
 
 const errorPage = (url: string, reason: string) =>
@@ -14,7 +20,10 @@ interface ShopViews {
   partition: string;
   workspace: WebContentsView;
   worker: WebContentsView;
+  popups: Set<BrowserWindow>;
 }
+
+const SAFE_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
 
 /**
  * Two WebContentsViews per shop on the shop's own persistent partition (spec §6.1):
@@ -27,7 +36,16 @@ export class ElectronViewHost implements ViewHost {
   private visible: string | null = null;
   private bounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
 
-  constructor(private readonly window: BaseWindow) {}
+  private readonly sessionsWithDownloads = new WeakSet<Session>();
+  private readonly reservedDownloads = new Set<string>();
+
+  constructor(
+    private readonly window: BaseWindow,
+    private readonly opts: {
+      onNavState?: (s: NavState) => void;
+      downloads?: { dir: string; registry: DownloadRegistry; onDone: (e: Extract<AppEvent, { type: 'download.done' }>) => void };
+    } = {},
+  ) {}
 
   /** Area of the main window reserved for the shop workspace (sent by the renderer). */
   setContentBounds(bounds: Rectangle): void {
@@ -45,24 +63,124 @@ export class ElectronViewHost implements ViewHost {
     const ses = session.fromPartition(shop.partition);
     ses.setUserAgent(opts.userAgent, 'vi-VN,vi');
     await ses.setProxy(opts.proxyRules ? { proxyRules: opts.proxyRules } : { mode: 'direct' });
-
-    const make = () =>
-      new WebContentsView({
-        webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
-      });
-    const workspace = make();
-    const worker = make();
-    for (const v of [workspace, worker]) {
-      this.partitionByWebContents.set(v.webContents.id, shop.partition);
-      v.webContents.setWindowOpenHandler(({ url }) => {
-        void v.webContents.loadURL(url);
-        return { action: 'deny' };
+    if (shop.platform === 'fake' && !ses.protocol.isProtocolHandled(FAKE_SELLER_SCHEME)) {
+      ses.protocol.handle(FAKE_SELLER_SCHEME, (req) => {
+        const r = fakeSiteResponse(req.url);
+        return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.contentType, ...r.headers } });
       });
     }
+
+    this.handleDownloads(shop, ses);
+    // plugins: Chromium's PDF viewer, so shipping labels open instead of downloading.
+    const make = () => new WebContentsView({ webPreferences: { session: ses, ...SAFE_PREFS, plugins: true, backgroundThrottling: false } });
+    const workspace = make();
+    const worker = make();
+    const popups = new Set<BrowserWindow>();
+    this.partitionByWebContents.set(workspace.webContents.id, shop.partition);
+    this.partitionByWebContents.set(worker.webContents.id, shop.partition);
+    this.handlePopups(shop, ses, workspace.webContents, 'workspace', popups);
+    this.handlePopups(shop, ses, worker.webContents, 'worker', popups);
     workspace.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
       if (isMainFrame && code !== -3 /* aborted */) void workspace.webContents.loadURL(errorPage(url, desc));
     });
-    this.views.set(shop.id, { partition: shop.partition, workspace, worker });
+    const report = () => {
+      const state = this.navState(shop.id);
+      if (state) this.opts.onNavState?.(state);
+    };
+    for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading', 'page-title-updated'] as const) {
+      workspace.webContents.on(ev as 'did-navigate', report);
+    }
+    this.views.set(shop.id, { partition: shop.partition, workspace, worker, popups });
+  }
+
+  /** Downloads (order exports, labels) go straight to the Downloads folder, never overwriting. */
+  private handleDownloads(shop: Shop, ses: Session): void {
+    const cfg = this.opts.downloads;
+    if (!cfg || this.sessionsWithDownloads.has(ses)) return;
+    this.sessionsWithDownloads.add(ses);
+    ses.on('will-download', (_e, item) => {
+      // Reserve the name too: two downloads of the same file can be in flight at once.
+      const savePath = uniqueDownloadPath(cfg.dir, item.getFilename(), (p) => existsSync(p) || this.reservedDownloads.has(p));
+      this.reservedDownloads.add(savePath);
+      item.setSavePath(savePath); // synchronously: suppresses the save dialog
+      item.once('done', (_ev, state) => {
+        this.reservedDownloads.delete(savePath);
+        const downloadId = cfg.registry.add(savePath);
+        cfg.onDone({ type: 'download.done', shopId: shop.id, downloadId, filename: path.basename(savePath), state });
+      });
+    });
+  }
+
+  /**
+   * Pop-ups and target=_blank open as real windows on the shop's session (same login, same proxy),
+   * with window.opener intact. Recursive: pop-ups of pop-ups get the same treatment.
+   */
+  private handlePopups(shop: Shop, ses: Session, wc: WebContents, from: PopupSource, popups: Set<BrowserWindow>): void {
+    wc.setWindowOpenHandler(({ url }) =>
+      popupAction(url, from) === 'window'
+        ? { action: 'allow', overrideBrowserWindowOptions: { width: 1100, height: 800, autoHideMenuBar: true, webPreferences: { session: ses, ...SAFE_PREFS, plugins: true } } }
+        : { action: 'deny' },
+    );
+    wc.on('did-create-window', (win) => {
+      const id = win.webContents.id;
+      popups.add(win);
+      this.partitionByWebContents.set(id, shop.partition);
+      win.setTitle(shop.displayName);
+      win.webContents.on('page-title-updated', (e, title) => {
+        e.preventDefault();
+        win.setTitle(`${shop.displayName} — ${title}`);
+      });
+      win.on('closed', () => {
+        popups.delete(win);
+        this.partitionByWebContents.delete(id);
+      });
+      this.handlePopups(shop, ses, win.webContents, 'popup', popups);
+    });
+  }
+
+  navigate(shopId: string, cmd: NavCommand, homeUrl: string): void {
+    const wc = this.views.get(shopId)?.workspace.webContents;
+    if (!wc) throw new Error(`no views for shop ${shopId}`);
+    const history = wc.navigationHistory;
+    switch (cmd.kind) {
+      case 'back':
+        if (history.canGoBack()) history.goBack();
+        return;
+      case 'forward':
+        if (history.canGoForward()) history.goForward();
+        return;
+      case 'reload':
+        wc.reload();
+        return;
+      case 'stop':
+        wc.stop();
+        return;
+      case 'home':
+        wc.loadURL(homeUrl).catch(() => undefined);
+        return;
+      case 'go':
+        wc.loadURL(cmd.url).catch(() => undefined);
+        return;
+    }
+  }
+
+  /** The shop's workspace page (menu actions such as print target it). */
+  workspaceContents(shopId: string): WebContents | null {
+    const wc = this.views.get(shopId)?.workspace.webContents;
+    return wc && !wc.isDestroyed() ? wc : null;
+  }
+
+  navState(shopId: string): NavState | null {
+    const wc = this.views.get(shopId)?.workspace.webContents;
+    if (!wc || wc.isDestroyed()) return null;
+    return {
+      shopId,
+      url: wc.getURL(),
+      title: wc.getTitle(),
+      canGoBack: wc.navigationHistory.canGoBack(),
+      canGoForward: wc.navigationHistory.canGoForward(),
+      loading: wc.isLoading(),
+    };
   }
 
   show(shopId: string | null): void {
@@ -82,6 +200,7 @@ export class ElectronViewHost implements ViewHost {
     const v = this.views.get(shopId);
     if (!v) return;
     if (this.visible === shopId) this.show(null);
+    for (const win of v.popups) win.destroy();
     for (const view of [v.workspace, v.worker]) {
       this.partitionByWebContents.delete(view.webContents.id);
       view.webContents.close();

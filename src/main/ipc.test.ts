@@ -8,11 +8,15 @@ import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { CHANNELS } from '../shared/ipc';
 import { ConnectorHost } from './connectors/connector-host';
+import { DownloadRegistry } from './browser/downloads';
 import { registerIpc, type IpcMainLike } from './ipc';
 import { ShopManager } from './shops/shop-manager';
 import type { ViewHost } from './shops/view-host';
 
+const navCalls: { shopId: string; cmd: unknown; homeUrl: string }[] = [];
 const noopViews: ViewHost = {
+  navigate: (shopId, cmd, homeUrl) => void navCalls.push({ shopId, cmd, homeUrl }),
+  navState: (shopId) => ({ shopId, url: 'fake-seller://center/', title: 'T', canGoBack: false, canGoForward: true, loading: false }),
   createShopViews: async () => {},
   show: () => {},
   destroyShopViews: async () => {},
@@ -39,10 +43,14 @@ let bus: EventBus;
 let sent: { channel: string; payload: unknown }[];
 let bounds: unknown[];
 let db: ReturnType<typeof openDb>;
+let downloads: DownloadRegistry;
+let revealed: string[];
 
 beforeEach(() => {
   db = openDb(':memory:');
   bus = new EventBus();
+  downloads = new DownloadRegistry();
+  revealed = [];
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db);
   const inbox = new InboxStore(db);
@@ -64,7 +72,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host });
+  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p) });
 });
 
 describe('registerIpc', () => {
@@ -157,5 +165,52 @@ describe('inbox and outbox ipc', () => {
     const real = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'shopee', displayName: 'Thật' })) as { shop: { id: string } };
     await new Promise((r) => setTimeout(r, 0)); // let the stub connector attach
     await expect(ipc.invoke(CHANNELS.devSimulateBuyer, real.shop.id, 'x')).rejects.toThrow();
+  });
+});
+
+describe('browser ipc', () => {
+  async function addShop() {
+    navCalls.length = 0;
+    return ((await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'Nav' })) as { shop: { id: string } }).shop.id;
+  }
+
+  test('navigate reaches the view host with the platform home url', async () => {
+    const id = await addShop();
+    await ipc.invoke(CHANNELS.browserNavigate, id, { kind: 'back' });
+    expect(navCalls).toEqual([{ shopId: id, cmd: { kind: 'back' }, homeUrl: 'fake-seller://center/' }]);
+  });
+
+  test('go is normalized in main', async () => {
+    const id = await addShop();
+    await ipc.invoke(CHANNELS.browserNavigate, id, { kind: 'go', url: 'shopee.vn' });
+    expect(navCalls[0]!.cmd).toEqual({ kind: 'go', url: 'https://shopee.vn/' });
+  });
+
+  test('bad commands, bad urls and unknown shops are rejected', async () => {
+    const id = await addShop();
+    await expect(ipc.invoke(CHANNELS.browserNavigate, id, { kind: 'go', url: 'javascript:x' })).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.browserNavigate, id, { kind: 'explode' })).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.browserNavigate, 'nope', { kind: 'back' })).rejects.toThrow();
+    expect(navCalls).toEqual([]);
+  });
+
+  test('state comes from the view host', async () => {
+    const id = await addShop();
+    expect(await ipc.invoke(CHANNELS.browserState, id)).toMatchObject({ shopId: id, canGoForward: true });
+  });
+});
+
+describe('downloads ipc', () => {
+  test('reveals a recorded download by id', async () => {
+    const id = downloads.add('/tmp/dl/export.csv');
+    await ipc.invoke(CHANNELS.browserShowInFolder, id);
+    expect(revealed).toEqual(['/tmp/dl/export.csv']);
+  });
+
+  test('never reveals unknown ids or raw paths', async () => {
+    await expect(ipc.invoke(CHANNELS.browserShowInFolder, 'nope')).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.browserShowInFolder, '/etc/passwd')).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.browserShowInFolder, 42)).rejects.toThrow();
+    expect(revealed).toEqual([]);
   });
 });
