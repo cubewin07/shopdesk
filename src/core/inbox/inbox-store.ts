@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Conversation, Message, MessageKind, Sender } from '../../connectors/types';
 import type { Database } from '../store/db';
 
-export type InboxView = 'all' | 'unread' | 'needs_reply';
+export type InboxView = 'all' | 'unread' | 'needs_reply' | 'waiting_owner';
+export type ConversationState = 'open' | 'waiting_owner' | 'handled';
 export interface InboxFilter {
   view: InboxView;
   shopId?: string;
@@ -20,7 +21,7 @@ export interface InboxItem {
   lastText: string | null;
   unreadCount: number;
   needsReply: boolean;
-  state: 'open' | 'waiting_owner' | 'handled';
+  state: ConversationState;
 }
 
 export interface StoredMessage {
@@ -95,7 +96,10 @@ export class InboxStore {
         .run(randomUUID(), shopId, conversationId, m.platformMessageId, m.sender, m.kind, m.text, m.payload === undefined ? null : JSON.stringify(m.payload), m.sentAt, opts.origin ?? 'observed');
       const inserted = res.changes > 0;
       if (inserted) {
-        if (m.sender === 'buyer') this.db.prepare('UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?').run(conversationId);
+        if (m.sender === 'buyer') {
+          // A buyer writing again after "no reply needed" needs an answer again (Review Focus 2).
+          this.db.prepare("UPDATE conversations SET unread_count = unread_count + 1, state = CASE WHEN state = 'handled' THEN 'open' ELSE state END WHERE id = ?").run(conversationId);
+        }
         this.recompute(conversationId);
       }
       return { conversationId, inserted };
@@ -112,6 +116,22 @@ export class InboxStore {
     this.recompute(row.conversation_id);
   }
 
+  setState(conversationId: string, state: ConversationState, note?: string): void {
+    if (note === undefined) this.db.prepare('UPDATE conversations SET state = ? WHERE id = ?').run(state, conversationId);
+    else this.db.prepare('UPDATE conversations SET state = ?, note = ? WHERE id = ?').run(state, note, conversationId);
+    this.recompute(conversationId);
+  }
+
+  /** Buyer messages after the shop's last (human or AI) reply; all buyer messages if it never replied. */
+  buyerMessagesSinceShopReply(conversationId: string): StoredMessage[] {
+    const msgs = this.messages(conversationId, 1000);
+    let lastSeller = -1;
+    msgs.forEach((m, i) => {
+      if (SELLER.includes(m.sender)) lastSeller = i;
+    });
+    return msgs.slice(lastSeller + 1).filter((m) => m.sender === 'buyer');
+  }
+
   markRead(conversationId: string): void {
     this.db.prepare('UPDATE conversations SET unread_count = 0 WHERE id = ?').run(conversationId);
   }
@@ -126,6 +146,7 @@ export class InboxStore {
     const args: unknown[] = [];
     if (filter.view === 'unread') where.push('c.unread_count > 0');
     if (filter.view === 'needs_reply') where.push('c.needs_reply = 1');
+    if (filter.view === 'waiting_owner') where.push("c.state = 'waiting_owner'");
     if (filter.shopId) {
       where.push('c.shop_id = ?');
       args.push(filter.shopId);
