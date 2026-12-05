@@ -154,6 +154,7 @@ export const vi = {
   },
   approvals: {
     empty: 'Không có gì cần duyệt',
+    summary: (n: number) => `${n} cuộc trò chuyện đang chờ bạn duyệt.`,
     buyerSaid: 'Khách nhắn',
     draft: 'Claude soạn sẵn (có thể sửa)',
     noDraft: 'Claude chưa soạn tin trả lời. Hãy tự viết hoặc bảo Claude.',
