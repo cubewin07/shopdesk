@@ -70,6 +70,9 @@ export const escalationReasons: Record<string, string> = {
   too_long: 'Tin quá dài',
   consecutive_limit: 'Nhắn quá nhiều tin liên tiếp',
   reply_window: 'Quá thời hạn trả lời',
+  refused: 'Claude từ chối trả lời tin này',
+  invalid_output: 'Claude trả lời sai định dạng',
+  api_rejected: 'Claude API từ chối yêu cầu',
 };
 
 export const categoryLabel = (category: string): string =>

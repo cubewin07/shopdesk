@@ -140,6 +140,7 @@ test('the approvals tab shows a badge with the pending count', async () => {
       shopName: 'S',
       buyerName: 'B',
       lastBuyerTexts: [],
+      orders: [],
     },
   ]);
   render(<App />);

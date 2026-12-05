@@ -119,6 +119,8 @@ export interface EscalationView extends Escalation {
   buyerName: string;
   /** Buyer messages since the shop's last reply (untrusted text, shown as-is). */
   lastBuyerTexts: string[];
+  /** The buyer's orders in this shop, newest first. */
+  orders: { platformOrderId: string; status: OrderStatus; total: number; items: string }[];
 }
 
 export interface McpInfo {

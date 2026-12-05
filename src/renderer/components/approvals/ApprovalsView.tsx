@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ActResult, EscalationView, OperatorAction } from '../../../shared/ipc';
 import { vi } from '../../i18n/vi';
 import { relativeTime } from '../inbox/time';
+import { formatMoney } from '../orders/format';
 
 const t = vi.approvals;
 
@@ -17,6 +18,39 @@ function describe(res: ActResult): string[] | null {
       return [t.errors[res.error] ?? vi.inbox.invalid];
   }
 }
+
+/** Minutes until the holding message, refreshed every minute. */
+function HoldingChip({ item }: { item: EscalationView }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (item.holdingSent || !item.holdingDueAt) return;
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [item.holdingSent, item.holdingDueAt]);
+  let text: string;
+  let style = 'bg-gray-100 text-gray-600';
+  if (item.holdingSent) text = t.holdingSent;
+  else if (!item.holdingDueAt) text = t.holdingNone;
+  else {
+    const minutes = Math.ceil((new Date(item.holdingDueAt).getTime() - now) / 60_000);
+    text = minutes > 0 ? t.holdingIn(minutes) : t.holdingSoon;
+    style = 'bg-amber-50 text-amber-800';
+  }
+  return (
+    <span data-testid="holding-chip" className={`rounded px-2 py-0.5 text-xs font-medium ${style}`}>
+      {text}
+    </span>
+  );
+}
+
+/** Reason codes in plain words; anything else is Claude's own explanation, shown as-is. */
+const reasonText = (reason: string) =>
+  reason
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .map((r) => t.reasons[r] ?? r)
+    .join(', ');
 
 function EscalationCard({ item, onChanged }: { item: EscalationView; onChanged: () => void }) {
   const [text, setText] = useState(item.draftText ?? '');
@@ -47,10 +81,11 @@ function EscalationCard({ item, onChanged }: { item: EscalationView; onChanged: 
         <span className="font-semibold">{item.buyerName}</span>
         <span className="text-gray-500">· {item.shopName}</span>
         <span className="rounded bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{t.categories[item.category] ?? item.category}</span>
+        <HoldingChip item={item} />
         <span className="ml-auto text-xs text-gray-500">{relativeTime(item.createdAt)}</span>
       </div>
       <p className="mb-2 text-xs text-gray-500">
-        {t.reasonLabel}: {item.reason.split(',').map((r) => t.reasons[r.trim()] ?? r.trim()).join(', ')} · {item.holdingSent ? t.holdingSent : t.holdingNotSent}
+        {t.reasonLabel}: {reasonText(item.reason)}
       </p>
       {item.lastBuyerTexts.length > 0 && (
         <div className="mb-3 rounded bg-gray-50 px-3 py-2 text-sm">
@@ -58,6 +93,16 @@ function EscalationCard({ item, onChanged }: { item: EscalationView; onChanged: 
           {item.lastBuyerTexts.map((line, i) => (
             <p key={i} className="whitespace-pre-wrap">
               {line}
+            </p>
+          ))}
+        </div>
+      )}
+      {item.orders.length > 0 && (
+        <div className="mb-3 text-sm">
+          <div className="mb-1 text-xs text-gray-500">{t.orders}</div>
+          {item.orders.map((o) => (
+            <p key={o.platformOrderId} className="text-gray-700">
+              📦 #{o.platformOrderId} · {vi.orderStatus[o.status]} · {formatMoney(o.total, 'VND')} · {o.items}
             </p>
           ))}
         </div>

@@ -4,6 +4,7 @@ import type { AuditLog } from '../core/audit';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import { HandbookScopeSchema, type HandbookScope, type HandbookStore } from '../core/handbooks/handbook-store';
 import type { InboxStore } from '../core/inbox/inbox-store';
+import type { OrdersStore } from '../core/orders/orders-store';
 import { HOLDING_DELAY_KEY, HOLDING_DELAYS, holdingDelay, type ReplyService } from '../core/replies/reply-service';
 import type { Settings } from '../core/settings';
 import type { ShopsRepo } from '../core/store/shops-repo';
@@ -17,6 +18,7 @@ export interface ClaudeIpcDeps {
   settings: Settings;
   audit: AuditLog;
   inbox: InboxStore;
+  orders: OrdersStore;
   shops: ShopsRepo;
   answers: AnswersStore;
   mcp: { info(): McpInfo; rotateToken(): Promise<McpInfo> };
@@ -52,6 +54,7 @@ export function registerClaudeIpc(ipc: IpcMainLike, d: ClaudeIpcDeps): void {
       shopName: d.shops.get(e.shopId)?.displayName ?? '',
       buyerName: d.inbox.get(e.conversationId)?.buyerName ?? '',
       lastBuyerTexts: d.escalations.buyerTexts(e.id),
+      orders: d.orders.forConversation(e.conversationId).map((o) => ({ platformOrderId: o.platformOrderId, status: o.status, total: o.total, items: o.items.map((i) => `${i.name} ×${i.quantity}`).join(', ') })),
     })),
   );
   ipc.handle(CHANNELS.escalationsAct, (_e, id, action, text) => {

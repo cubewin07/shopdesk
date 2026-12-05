@@ -33,6 +33,7 @@ beforeEach(() => {
     settings: f.settings,
     audit: f.audit,
     inbox: f.inbox,
+    orders: f.orders,
     shops: f.repo,
     answers: f.answers,
     mcp: {
@@ -59,6 +60,14 @@ describe('claude ipc', () => {
     expect(await ipc.invoke(CHANNELS.escalationsList)).toEqual([
       expect.objectContaining({ id, shopName: 'Shop Hà', buyerName: 'Khách Hà', lastBuyerTexts: ['em muốn hoàn tiền', 'hàng bị lỗi'], draftText: 'Dạ shop kiểm tra ạ' }),
     ]);
+  });
+
+  test("escalations:list includes the buyer's orders", async () => {
+    const id = escalated();
+    f.order('c1', { platformOrderId: '2790', status: 'return_refund', total: 289000, items: [{ name: 'QUẦN JEAN', quantity: 1, price: 289000 }] });
+    const [view] = (await ipc.invoke(CHANNELS.escalationsList)) as { id: string; orders: unknown[] }[];
+    expect(view?.id).toBe(id);
+    expect(view?.orders).toEqual([{ platformOrderId: '2790', status: 'return_refund', total: 289000, items: 'QUẦN JEAN ×1' }]);
   });
 
   test('the buyer texts survive the holding message being sent', async () => {
