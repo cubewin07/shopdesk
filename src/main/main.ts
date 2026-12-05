@@ -15,6 +15,7 @@ import { Outbox } from '../core/outbox/outbox';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
+import { registerClaudeIpc } from './claude-ipc';
 import { registerIpc } from './ipc';
 import { DownloadRegistry } from './browser/downloads';
 import { FAKE_SELLER_SCHEME } from './browser/fake-site';
@@ -157,6 +158,7 @@ app.whenReady().then(async () => {
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
   }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
+  registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, shops: repo, mcp });
   // Menu actions target the focused pop-up window, else the visible shop's page; never the app UI.
   const target = () => {
     const focused = BrowserWindow.getFocusedWindow();

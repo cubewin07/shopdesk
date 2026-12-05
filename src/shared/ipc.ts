@@ -6,6 +6,10 @@ import type { EnqueueResult } from '../core/outbox/outbox';
 import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { OrderStatus } from '../connectors/types';
+import type { AuditEntry } from '../core/audit';
+import type { Escalation } from '../core/escalations/escalations-store';
+import type { Handbook, HandbookProposal, HandbookScope } from '../core/handbooks/handbook-store';
+import type { ActResult, OperatorAction } from '../core/replies/reply-service';
 
 export const CHANNELS = {
   shopsList: 'shops:list',
@@ -26,6 +30,17 @@ export const CHANNELS = {
   ordersForConversation: 'orders:forConversation',
   productsSearch: 'products:search',
   devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
+  escalationsList: 'escalations:list',
+  escalationsAct: 'escalations:act',
+  handbooksGet: 'handbooks:get',
+  handbooksSave: 'handbooks:save',
+  handbooksProposals: 'handbooks:proposals',
+  handbooksDecide: 'handbooks:decide',
+  auditRecent: 'audit:recent',
+  claudePaused: 'claude:paused',
+  claudeSetPaused: 'claude:setPaused',
+  mcpInfo: 'mcp:info',
+  mcpRotateToken: 'mcp:rotateToken',
   events: 'events',
 } as const;
 
@@ -41,6 +56,25 @@ export interface SendReplyRequest {
   text: string;
   basedOnMessageId: string | null;
 }
+
+/** A pending escalation as the Approvals tab shows it. */
+export interface EscalationView extends Escalation {
+  shopName: string;
+  buyerName: string;
+  /** Buyer messages since the shop's last reply (untrusted text, shown as-is). */
+  lastBuyerTexts: string[];
+}
+
+export interface McpInfo {
+  running: boolean;
+  port: number;
+  url: string;
+  /** 'EADDRINUSE' or another start error; null when running. */
+  error: string | null;
+  token: string | null;
+}
+
+export type { ActResult, AuditEntry, Handbook, HandbookProposal, HandbookScope, OperatorAction };
 
 export type AddShopResult = { ok: true; shop: Shop } | { ok: false; error: string };
 
@@ -71,6 +105,26 @@ export interface ShopDeskApi {
     forConversation(conversationId: string): Promise<StoredOrder[]>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
+  /** Escalations waiting for the operator (Cần duyệt). */
+  escalations: {
+    list(): Promise<EscalationView[]>;
+    act(id: string, action: OperatorAction, text?: string): Promise<ActResult>;
+  };
+  handbooks: {
+    get(scope: HandbookScope): Promise<Handbook>;
+    save(scope: HandbookScope, content: string): Promise<number>;
+    proposals(): Promise<HandbookProposal[]>;
+    decide(id: string, accept: boolean): Promise<void>;
+  };
+  audit: { recent(limit: number): Promise<AuditEntry[]> };
+  claude: {
+    paused(): Promise<boolean>;
+    setPaused(paused: boolean): Promise<void>;
+  };
+  mcp: {
+    info(): Promise<McpInfo>;
+    rotateToken(): Promise<McpInfo>;
+  };
   /** The visible shop's workspace, driven like a browser tab. */
   browser: {
     navigate(shopId: string, cmd: NavCommand): Promise<void>;

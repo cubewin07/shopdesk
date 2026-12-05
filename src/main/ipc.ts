@@ -30,7 +30,7 @@ const ERR_INVALID = 'Thông tin shop không hợp lệ';
 const Id = z.string().min(1);
 const Bounds = z.object({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(0), height: z.number().int().min(0) });
 const Mode = z.enum(['auto', 'draft_only', 'off']);
-const Filter = z.object({ view: z.enum(['all', 'unread', 'needs_reply']), shopId: Id.optional(), limit: z.number().int().min(1).max(500).optional() });
+const Filter = z.object({ view: z.enum(['all', 'unread', 'needs_reply', 'waiting_owner']), shopId: Id.optional(), limit: z.number().int().min(1).max(500).optional() });
 // `origin` is deliberately not accepted: everything from the renderer is a human reply.
 const SendReq = z.object({ conversationId: Id, text: z.string().max(5000), basedOnMessageId: Id.nullable() });
 

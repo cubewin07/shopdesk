@@ -59,6 +59,19 @@ beforeEach(() => {
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
     browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
+    escalations: { list: vi.fn(async () => []), act: vi.fn(async () => ({ status: 'done' as const })) },
+    handbooks: {
+      get: vi.fn(async (scope) => ({ scope, content: '', version: 0, updatedAt: null })),
+      save: vi.fn(async () => 1),
+      proposals: vi.fn(async () => []),
+      decide: vi.fn(async () => {}),
+    },
+    audit: { recent: vi.fn(async () => []) },
+    claude: { paused: vi.fn(async () => false), setPaused: vi.fn(async () => {}) },
+    mcp: {
+      info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
+      rotateToken: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't2' })),
+    },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {
       listeners.push(fn);

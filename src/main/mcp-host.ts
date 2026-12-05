@@ -2,17 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { secretKeys, type SecretStore } from '../core/secrets';
 import type { McpDeps } from '../mcp/deps';
 import { startMcpHttpServer, type McpHttpServer } from '../mcp/http-server';
+import type { McpInfo } from '../shared/ipc';
 
 export const DEFAULT_MCP_PORT = 47321;
-
-export interface McpInfo {
-  running: boolean;
-  port: number;
-  url: string;
-  /** 'EADDRINUSE' or another start error; null when running. */
-  error: string | null;
-  token: string | null;
-}
 
 const validPort = (v: string | null | undefined): number | null => {
   const n = v ? Number(v) : NaN;
