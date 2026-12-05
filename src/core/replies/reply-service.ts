@@ -141,6 +141,16 @@ export class ReplyService {
     return { status: 'done' };
   }
 
+  /** Expire escalations older than `maxAgeMs`. Nothing is ever sent on timeout (spec §6.4). Returns the count. */
+  expireStale(maxAgeMs: number): number {
+    const expired = this.deps.escalations.expireOlderThan(maxAgeMs);
+    for (const e of expired) {
+      this.deps.audit.record({ actor: 'system', action: 'escalation.expired', shopId: e.shopId, conversationId: e.conversationId, details: { escalationId: e.id } });
+      this.deps.bus.emit({ type: 'escalation.changed', escalationId: e.id, conversationId: e.conversationId, status: 'expired' });
+    }
+    return expired.length;
+  }
+
   private context(conversationId: string): { shop: Shop } | { status: 'paused' } | { status: 'invalid'; error: string } {
     const owner = this.deps.inbox.shopOf(conversationId);
     const shop = owner ? this.deps.shopOf(owner.shopId) : null;

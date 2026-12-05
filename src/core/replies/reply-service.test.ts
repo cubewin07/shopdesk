@@ -192,3 +192,18 @@ describe('ReplyService.act (operator)', () => {
     expect(f.replies.act(r.escalationId, 'send')).toEqual({ status: 'invalid', error: 'no_draft' });
   });
 });
+
+describe('ReplyService.expireStale', () => {
+  test('expires old escalations, sends nothing, audits and emits', () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const r = f.replies.escalate({ conversationId: b.conversationId, category: 'returns', reason: 'x', draftReply: 'nháp', sendHoldingMessage: false });
+    if (r.status !== 'escalated') throw new Error('expected escalation');
+    expect(f.replies.expireStale(60_000)).toBe(0);
+    expect(f.replies.expireStale(-1)).toBe(1);
+    expect(f.escalations.get(r.escalationId)?.status).toBe('expired');
+    expect(f.sent).toEqual([]);
+    expect(f.events).toContainEqual({ type: 'escalation.changed', escalationId: r.escalationId, conversationId: b.conversationId, status: 'expired' });
+    expect(f.audit.recent(5).some((e) => e.action === 'escalation.expired' && e.actor === 'system')).toBe(true);
+  });
+});
