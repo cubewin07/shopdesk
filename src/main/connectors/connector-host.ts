@@ -23,6 +23,8 @@ export interface ConnectorHostDeps {
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   log?: (msg: string, details?: unknown) => void;
+  /** Repeating timer (injectable for tests); returns a cancel function. */
+  every?: (fn: () => void, ms: number) => () => void;
   /** e2e only (SHOPDESK_FAST_PACING=1): near-zero gaps and no typing delay. */
   fastPacing?: boolean;
 }
@@ -32,11 +34,19 @@ const BACKFILL_MESSAGES = 30;
 const ORDER_BACKFILL_DAYS = 30;
 const ORDER_BACKFILL_LIMIT = 200;
 const PRODUCT_BACKFILL_LIMIT = 500;
+/** Products have no live events: re-read them so Claude never quotes stock or prices for long. */
+const PRODUCT_RESYNC_MS = 30 * 60_000;
+
+const defaultEvery = (fn: () => void, ms: number) => {
+  const t = setInterval(fn, ms);
+  return () => clearInterval(t);
+};
 
 /** Runs one connector per shop and routes its events into the inbox; sends only via the outbox. */
 export class ConnectorHost {
   private readonly connectors = new Map<string, PlatformConnector>();
   private readonly processor: OutboxProcessor;
+  private readonly productTimers = new Map<string, () => void>();
   private readonly log: (msg: string, details?: unknown) => void;
 
   constructor(private readonly deps: ConnectorHostDeps) {
@@ -66,7 +76,15 @@ export class ConnectorHost {
     await connector.attach({ shopId: shop.id, worker: this.deps.views.workerPage(shop.id), emit: (e) => this.onEvent(shop.id, e) });
     await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
     await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector));
-    await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector));
+    if (await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) {
+      const every = this.deps.every ?? defaultEvery;
+      this.productTimers.set(
+        shop.id,
+        every(() => {
+          if (this.connectors.get(shop.id) === connector) void this.safely(shop, 'products', () => this.syncProducts(shop.id, connector));
+        }, PRODUCT_RESYNC_MS),
+      );
+    }
     this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
     void this.kick(shop.id); // replies queued before a restart
   }
@@ -74,6 +92,8 @@ export class ConnectorHost {
   async detach(shopId: string): Promise<void> {
     // Synchronously first: nothing queued for this shop may reach the platform any more.
     this.deps.outbox.dropShop(shopId, 'shop_removed');
+    this.productTimers.get(shopId)?.();
+    this.productTimers.delete(shopId);
     const connector = this.connectors.get(shopId);
     this.connectors.delete(shopId);
     await connector?.detach();
@@ -95,12 +115,14 @@ export class ConnectorHost {
   }
 
   /** Each sync part fails on its own: a platform without orders support still gets its chat. */
-  private async safely(shop: Shop, part: string, run: () => Promise<void>): Promise<void> {
+  private async safely(shop: Shop, part: string, run: () => Promise<void>): Promise<boolean> {
     try {
       await run();
+      return true;
     } catch (e) {
       if (e instanceof NotImplementedError) this.log(`${part} sync not available for this platform yet`, { shopId: shop.id, platform: shop.platform });
       else this.fail(shop.id, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
     }
   }
 
@@ -110,7 +132,10 @@ export class ConnectorHost {
   }
 
   private async syncProducts(shopId: string, connector: PlatformConnector): Promise<void> {
-    for (const p of await connector.listProducts({ limit: PRODUCT_BACKFILL_LIMIT })) this.deps.products.upsert(shopId, p);
+    const list = await connector.listProducts({ limit: PRODUCT_BACKFILL_LIMIT });
+    // Only a complete listing proves a product is gone; a capped one just refreshes what it has.
+    if (list.length < PRODUCT_BACKFILL_LIMIT) this.deps.products.replaceAll(shopId, list);
+    else for (const p of list) this.deps.products.upsert(shopId, p);
   }
 
   private async backfill(shopId: string, connector: PlatformConnector): Promise<void> {
