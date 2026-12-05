@@ -50,7 +50,7 @@ function EscalationCard({ item, onChanged }: { item: EscalationView; onChanged: 
         <span className="ml-auto text-xs text-gray-500">{relativeTime(item.createdAt)}</span>
       </div>
       <p className="mb-2 text-xs text-gray-500">
-        {t.reasonLabel}: {item.reason} · {item.holdingSent ? t.holdingSent : t.holdingNotSent}
+        {t.reasonLabel}: {item.reason.split(',').map((r) => t.reasons[r.trim()] ?? r.trim()).join(', ')} · {item.holdingSent ? t.holdingSent : t.holdingNotSent}
       </p>
       {item.lastBuyerTexts.length > 0 && (
         <div className="mb-3 rounded bg-gray-50 px-3 py-2 text-sm">

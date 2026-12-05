@@ -39,6 +39,8 @@ test('a card shows shop, buyer, category, buyer text, draft and holding state', 
   expect(card.textContent).toContain('Đổi trả/Hoàn tiền');
   expect(card.textContent).toContain('em muốn hoàn tiền');
   expect(card.textContent).toContain('Đã gửi tin giữ khách');
+  expect(card.textContent).toContain('Khách nhắc chủ đề nhạy cảm');
+  expect(card.textContent).not.toContain('sensitive_topic');
   expect((screen.getByTestId('escalation-text') as HTMLTextAreaElement).value).toBe('Dạ shop kiểm tra ạ');
 });
 
