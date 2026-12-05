@@ -126,6 +126,30 @@ describe('Outbox.enqueue split lines', () => {
     expect(f.outbox.next(f.shop.id)).toBeNull();
   });
 
+  test('a phone number split over two lines is still blocked', () => {
+    const f = outboxFixture();
+    const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'Số em 0901\n234 567 nha', origin: 'ai_auto', basedOnMessageId: f.first.platformMessageId, splitLines: true });
+    expect(res).toEqual({ status: 'blocked', reasons: ['phone'] });
+    expect(f.outbox.next(f.shop.id)).toBeNull();
+  });
+
+  test('a phone number or link split over two sends is still blocked', () => {
+    const f = outboxFixture();
+    const send = (text: string) => f.outbox.enqueue({ conversationId: f.conversationId, text, origin: 'human_app', basedOnMessageId: f.first.platformMessageId });
+    expect(send('Số em 0901').status).toBe('queued');
+    expect(send('234 567 nha')).toEqual({ status: 'blocked', reasons: ['phone'] });
+    expect(send('Xem shopabc.').status).toBe('queued');
+    expect(send('com nhé')).toEqual({ status: 'blocked', reasons: ['url'] });
+  });
+
+  test('ordinary replies in a row are not blocked together', () => {
+    const f = outboxFixture();
+    const send = (text: string) => f.outbox.enqueue({ conversationId: f.conversationId, text, origin: 'human_app', basedOnMessageId: f.first.platformMessageId });
+    expect(send('Dạ còn ạ').status).toBe('queued');
+    expect(send('Size 29 còn 5 cái ạ').status).toBe('queued');
+    expect(send('Giá 289.000đ ạ').status).toBe('queued');
+  });
+
   test('more lines than the consecutive limit (5 on fake) is blocked', () => {
     const f = outboxFixture();
     const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'a\nb\nc\nd\ne\nf', origin: 'ai_auto', basedOnMessageId: f.first.platformMessageId, splitLines: true });

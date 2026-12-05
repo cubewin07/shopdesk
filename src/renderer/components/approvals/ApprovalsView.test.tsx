@@ -14,6 +14,7 @@ const esc: EscalationView = {
   reason: 'sensitive_topic',
   draftText: 'Dạ shop kiểm tra ạ',
   holdingSent: true,
+  basedOnMessageId: null,
   status: 'pending',
   ownerText: null,
   createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),

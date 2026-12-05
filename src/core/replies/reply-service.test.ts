@@ -156,6 +156,25 @@ describe('ReplyService.act (operator)', () => {
     expect(f.escalations.get(id)?.status).toBe('sent_draft');
   });
 
+  test('send or edit after the buyer wrote again is stale; the next try (with the new message seen) goes through', () => {
+    const { f, b, id } = escalated();
+    f.buyer('à mà thôi, em đổi size được không');
+    const changed = f.events.length;
+    expect(f.replies.act(id, 'send')).toEqual({ status: 'stale' });
+    expect(f.escalations.get(id)?.status).toBe('pending');
+    expect(f.outbox.next(f.shop.id)).toBeNull();
+    // The owner's views are told to refresh, so they show the new message before the next try.
+    expect(f.events.slice(changed)).toContainEqual({ type: 'escalation.changed', escalationId: id, conversationId: b.conversationId, status: 'pending' });
+    expect(f.replies.act(id, 'edit', 'Dạ được ạ, mình đổi size nào ạ')).toEqual({ status: 'done' });
+  });
+
+  test('a new draft from Claude for a waiting conversation counts as seeing the newest message', () => {
+    const { f, b, id } = escalated();
+    f.buyer('shop ơi?');
+    f.replies.escalate({ conversationId: b.conversationId, category: 'returns', reason: 'x', draftReply: 'Dạ shop xem ngay ạ', sendHoldingMessage: false });
+    expect(f.replies.act(id, 'send')).toEqual({ status: 'done' });
+  });
+
   test('edit sends the owner text verbatim after the guard', () => {
     const { f, id } = escalated();
     expect(f.replies.act(id, 'edit', 'Dạ shop gửi lại hàng mới ạ')).toEqual({ status: 'done' });

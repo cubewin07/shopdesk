@@ -11,11 +11,11 @@ import { ShopsRepo } from '../../core/store/shops-repo';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
 import { connectorFor } from '../../connectors/registry';
 import type { PageHandle } from '../../connectors/types';
-import { ConnectorHost } from './connector-host';
+import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
 const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {} };
 
-function setup(platform: Platform = 'fake') {
+function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = {}) {
   const db = openDb(':memory:');
   const repo = new ShopsRepo(db);
   const shop = repo.create({ platform, displayName: 'S' });
@@ -40,6 +40,7 @@ function setup(platform: Platform = 'fake') {
     connectorFor: (p) => (p === 'fake' ? fake : connectorFor(p)),
     sleep: async () => {},
     random: () => 0,
+    ...extra,
   });
   return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, host };
 }
@@ -132,5 +133,33 @@ describe('ConnectorHost', () => {
     await expect(s.host.attach(s.shop)).resolves.toBeUndefined();
     expect(s.orders.list({})).toEqual([]);
     expect(s.host.connectorOf(s.shop.id)?.platform).toBe('shopee');
+  });
+
+  test('products are re-synced on a timer, and products gone from the shop are dropped', async () => {
+    const timers: { fn: () => void; ms: number; cleared: boolean }[] = [];
+    const every = (fn: () => void, ms: number) => {
+      const t = { fn, ms, cleared: false };
+      timers.push(t);
+      return () => void (t.cleared = true);
+    };
+    const s = setup('fake', { every });
+    await s.host.attach(s.shop);
+    expect(timers).toHaveLength(1);
+    expect(timers[0]!.ms).toBe(30 * 60_000);
+
+    vi.spyOn(s.fake, 'listProducts').mockResolvedValueOnce([{ platformProductId: 'p1', name: 'ÁO THUN BASIC', variants: [{ name: 'M', price: 139000, stock: 0 }] }]);
+    timers[0]!.fn();
+    await flush();
+    expect(s.products.search({ query: '' }).map((p) => [p.platformProductId, p.variants[0]!.price, p.variants[0]!.stock])).toEqual([['p1', 139000, 0]]);
+
+    await s.host.detach(s.shop.id);
+    expect(timers[0]!.cleared).toBe(true);
+  });
+
+  test('a stub platform schedules no product re-sync', async () => {
+    const timers: unknown[] = [];
+    const s = setup('shopee', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
+    await s.host.attach(s.shop);
+    expect(timers).toEqual([]);
   });
 });
