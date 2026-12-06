@@ -29,10 +29,10 @@ const orders = [
 ];
 const links = new Map([['s1|buyer_1', { conversationId: 'c1', buyerName: 'Khách Hà' }]]);
 
-test('alert statuses are red', () => {
+test('alert statuses are lacquer red', () => {
   render(<OrdersTable orders={orders} shops={[shop]} links={links} onOpenConversation={() => {}} />);
   const status = within(screen.getByTestId('order-2790')).getByText('Trả hàng/Hoàn tiền');
-  expect(status.className).toContain('text-red-700');
+  expect(status.className).toContain('text-lacquer');
 });
 
 test('several items show "+N sản phẩm"', () => {

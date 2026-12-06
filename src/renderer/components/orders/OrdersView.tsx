@@ -22,7 +22,7 @@ const localDayEnd = (d: string) => {
   return new Date(y, m - 1, day, 23, 59, 59, 999).toISOString();
 };
 
-const select = 'h-8 rounded border border-gray-300 bg-white px-2 text-sm';
+const select = 'field';
 
 export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpenConversation: (conversationId: string) => void }) {
   const [shopId, setShopId] = useState('');
@@ -46,8 +46,10 @@ export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpe
   }, [orders]);
 
   return (
-    <div data-testid="orders" className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-end gap-3 border-b border-gray-200 p-3 text-sm">
+    <div data-testid="orders" className="flex h-full min-h-0 flex-col gap-4 px-8 pt-7 pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.orders}</h1>
+        <div className="flex flex-wrap items-end gap-2.5">
         <select aria-label={vi.orders.filterShop} value={shopId} onChange={(e) => setShopId(e.target.value)} className={select}>
           <option value="">{vi.orders.allShops}</option>
           {shops.map((s) => (
@@ -64,21 +66,22 @@ export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpe
             </option>
           ))}
         </select>
-        <label className="flex items-center gap-1 text-gray-600">
+        <label className="flex items-center gap-2 text-[13.5px] font-semibold text-muted">
           {vi.orders.from}
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={select} />
         </label>
-        <label className="flex items-center gap-1 text-gray-600">
+        <label className="flex items-center gap-2 text-[13.5px] font-semibold text-muted">
           {vi.orders.to}
           <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={select} />
         </label>
+        </div>
       </div>
       {orders.length >= ORDERS_PAGE_LIMIT && (
-        <p role="status" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <p role="status" className="rounded-xl border border-turmeric-line bg-turmeric-tint px-4 py-2.5 text-[13.5px] text-turmeric">
           {vi.orders.truncated(ORDERS_PAGE_LIMIT)}
         </p>
       )}
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="card min-h-0 flex-1 overflow-auto">
         <OrdersTable orders={orders} shops={shops} links={links} onOpenConversation={onOpenConversation} />
       </div>
     </div>

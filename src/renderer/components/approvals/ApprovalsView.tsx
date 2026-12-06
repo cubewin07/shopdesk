@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ActResult, EscalationView, OperatorAction } from '../../../shared/ipc';
 import { vi } from '../../i18n/vi';
 import { relativeTime } from '../inbox/time';
-import { formatMoney } from '../orders/format';
+import { formatMoney, statusClass } from '../orders/format';
 
 const t = vi.approvals;
 
@@ -28,16 +28,16 @@ function HoldingChip({ item }: { item: EscalationView }) {
     return () => clearInterval(id);
   }, [item.holdingSent, item.holdingDueAt]);
   let text: string;
-  let style = 'bg-gray-100 text-gray-600';
+  let style = 'bg-white/70 text-lacquer-deep';
   if (item.holdingSent) text = t.holdingSent;
   else if (!item.holdingDueAt) text = t.holdingNone;
   else {
     const minutes = Math.ceil((new Date(item.holdingDueAt).getTime() - now) / 60_000);
     text = minutes > 0 ? t.holdingIn(minutes) : t.holdingSoon;
-    style = 'bg-amber-50 text-amber-800';
+    style = 'bg-turmeric-tint text-turmeric';
   }
   return (
-    <span data-testid="holding-chip" className={`rounded px-2 py-0.5 text-xs font-medium ${style}`}>
+    <span data-testid="holding-chip" className={`pill ${style}`}>
       {text}
     </span>
   );
@@ -74,92 +74,118 @@ function EscalationCard({ item, onChanged }: { item: EscalationView; onChanged: 
     }
   };
 
-  const btn = 'rounded px-3 py-1.5 text-sm disabled:opacity-50';
   return (
-    <li data-testid={`escalation-${item.id}`} className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-semibold">{item.buyerName}</span>
-        <span className="text-gray-500">· {item.shopName}</span>
-        <span className="rounded bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{t.categories[item.category] ?? item.category}</span>
-        <HoldingChip item={item} />
-        <span className="ml-auto text-xs text-gray-500">{relativeTime(item.createdAt)}</span>
+    <li data-testid={`escalation-${item.id}`} className="card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-lacquer-tint px-5 py-3.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-base font-bold">{item.buyerName}</h2>
+          <span className="text-[13.5px] text-lacquer-deep">{item.shopName}</span>
+          <span className="pill bg-lacquer text-white">{t.categories[item.category] ?? item.category}</span>
+          <HoldingChip item={item} />
+        </div>
+        <span className="text-[13px] text-lacquer-deep">{relativeTime(item.createdAt)}</span>
       </div>
-      <p className="mb-2 text-xs text-gray-500">
-        {t.reasonLabel}: {reasonText(item.reason)}
-      </p>
-      {item.lastBuyerTexts.length > 0 && (
-        <div className="mb-3 rounded bg-gray-50 px-3 py-2 text-sm">
-          <div className="mb-1 text-xs text-gray-500">{t.buyerSaid}</div>
-          {item.lastBuyerTexts.map((line, i) => (
-            <p key={i} className="whitespace-pre-wrap">
-              {line}
-            </p>
-          ))}
+      <div className="flex flex-wrap">
+        <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-2.5 border-line-soft px-5 py-[18px] [&:not(:last-child)]:border-r">
+          {item.lastBuyerTexts.length > 0 && (
+            <>
+              <h3 className="label-sm">{t.buyerSaid}</h3>
+              {item.lastBuyerTexts.map((line, i) => (
+                <p key={i} className="max-w-[90%] self-start rounded-[14px_14px_14px_4px] border border-line bg-white px-3.5 py-2 leading-normal whitespace-pre-wrap">
+                  {line}
+                </p>
+              ))}
+            </>
+          )}
+          {item.orders.length > 0 && (
+            <>
+              <h3 className="label-sm mt-1">{t.orders}</h3>
+              {item.orders.map((o) => (
+                <div key={o.platformOrderId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[10px] border border-line px-3 py-2.5 text-[13.5px]">
+                  <span className="font-mono text-[12.5px]">#{o.platformOrderId}</span>
+                  <span className="min-w-0 flex-1">{o.items}</span>
+                  <span className="font-mono text-[12.5px]">{formatMoney(o.total, 'VND')}</span>
+                  <span className={`pill ${statusClass(o.status)}`}>{vi.orderStatus[o.status]}</span>
+                </div>
+              ))}
+            </>
+          )}
         </div>
-      )}
-      {item.orders.length > 0 && (
-        <div className="mb-3 text-sm">
-          <div className="mb-1 text-xs text-gray-500">{t.orders}</div>
-          {item.orders.map((o) => (
-            <p key={o.platformOrderId} className="text-gray-700">
-              📦 #{o.platformOrderId} · {vi.orderStatus[o.status]} · {formatMoney(o.total, 'VND')} · {o.items}
-            </p>
-          ))}
-        </div>
-      )}
-      <label className="mb-1 block text-xs text-gray-500">{item.draftText ? t.draft : t.noDraft}</label>
-      <textarea data-testid="escalation-text" value={text} onChange={(e) => setText(e.target.value)} rows={3} className="mb-2 w-full resize-y rounded border border-gray-300 px-3 py-2 text-sm" />
-      {error && (
-        <ul role="alert" className="mb-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error.map((e) => (
-            <li key={e}>{e}</li>
-          ))}
-        </ul>
-      )}
-      {instructing ? (
-        <div className="flex gap-2">
-          <input
-            data-testid="esc-instruct-text"
-            value={instruction}
-            onChange={(e) => setInstruction(e.target.value)}
-            placeholder={t.instructPlaceholder}
-            className="flex-1 rounded border border-gray-300 px-3 py-1.5 text-sm"
+        <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-2.5 px-5 py-[18px]">
+          <h3 className="label-sm">{t.reasonLabel}</h3>
+          <p className="leading-normal">{reasonText(item.reason)}</p>
+          <label htmlFor={`esc-text-${item.id}`} className="label-sm mt-1">
+            {item.draftText ? t.draft : t.noDraft}
+          </label>
+          <textarea
+            id={`esc-text-${item.id}`}
+            data-testid="escalation-text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+            className="resize-y rounded-xl border border-transparent bg-jade-tint px-3.5 py-2.5 leading-normal focus:border-jade focus:bg-white"
           />
-          <button data-testid="esc-instruct-confirm" disabled={busy || !instruction.trim()} onClick={() => void run('instruct', instruction.trim())} className={`${btn} bg-indigo-600 text-white`}>
-            {t.instructConfirm}
-          </button>
-          <button onClick={() => setInstructing(false)} className={`${btn} text-gray-600`}>
-            {t.cancel}
-          </button>
+          {error && (
+            <ul role="alert" className="rounded-xl border border-lacquer-line bg-lacquer-tint px-4 py-2.5 text-sm text-lacquer">
+              {error.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          )}
+          {instructing ? (
+            <div className="flex flex-wrap gap-2">
+              <input
+                data-testid="esc-instruct-text"
+                aria-label={t.instruct}
+                value={instruction}
+                onChange={(e) => setInstruction(e.target.value)}
+                placeholder={t.instructPlaceholder}
+                className="field min-w-0 flex-1"
+              />
+              <button data-testid="esc-instruct-confirm" disabled={busy || !instruction.trim()} onClick={() => void run('instruct', instruction.trim())} className="btn-claude min-h-11">
+                {t.instructConfirm}
+              </button>
+              <button onClick={() => setInstructing(false)} className="btn-secondary min-h-11">
+                {t.cancel}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-1 flex flex-wrap gap-2">
+              <button data-testid="esc-send" disabled={busy || edited || !item.draftText} onClick={() => void run('send')} className="btn-claude min-h-11">
+                {busy ? t.working : t.send}
+              </button>
+              <button data-testid="esc-edit" disabled={busy || !edited || !text.trim()} onClick={() => void run('edit', text.trim())} className="btn-secondary min-h-11">
+                {t.edit}
+              </button>
+              <button data-testid="esc-instruct" disabled={busy} onClick={() => setInstructing(true)} className="btn-secondary min-h-11">
+                {t.instruct}
+              </button>
+              <button data-testid="esc-ignore" disabled={busy} onClick={() => void run('ignore')} className="btn-quiet-danger min-h-11">
+                {t.ignore}
+              </button>
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <button data-testid="esc-send" disabled={busy || edited || !item.draftText} onClick={() => void run('send')} className={`${btn} bg-orange-600 font-semibold text-white`}>
-            {busy ? t.working : t.send}
-          </button>
-          <button data-testid="esc-edit" disabled={busy || !edited || !text.trim()} onClick={() => void run('edit', text.trim())} className={`${btn} border border-orange-600 text-orange-700`}>
-            {t.edit}
-          </button>
-          <button data-testid="esc-instruct" disabled={busy} onClick={() => setInstructing(true)} className={`${btn} border border-indigo-600 text-indigo-700`}>
-            {t.instruct}
-          </button>
-          <button data-testid="esc-ignore" disabled={busy} onClick={() => void run('ignore')} className={`${btn} text-gray-600 hover:bg-gray-100`}>
-            {t.ignore}
-          </button>
-        </div>
-      )}
+      </div>
     </li>
   );
 }
 
 /** Cần duyệt: conversations Claude handed to the operator (spec §6.4 escalation behaviour, §6.8). */
 export function ApprovalsView({ items, onChanged }: { items: EscalationView[]; onChanged: () => void }) {
-  if (!items.length) return <p className="p-8 text-center text-sm text-gray-500">{t.empty}</p>;
   return (
-    <ul className="mx-auto flex max-w-3xl flex-col gap-3 overflow-y-auto p-4">
-      {items.map((item) => (
-        <EscalationCard key={`${item.id}:${item.draftText ?? ''}`} item={item} onChanged={onChanged} />
-      ))}
-    </ul>
+    <div className="flex max-w-[1120px] flex-col gap-5 px-8 pt-7 pb-10">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.approvals}</h1>
+        <p className="text-muted">{items.length ? t.summary(items.length) : t.empty}</p>
+      </div>
+      {items.length > 0 && (
+        <ul className="flex flex-col gap-5">
+          {items.map((item) => (
+            <EscalationCard key={`${item.id}:${item.draftText ?? ''}`} item={item} onChanged={onChanged} />
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

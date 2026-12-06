@@ -27,20 +27,20 @@ export function BuyerOrders({ conversationId, shopId, onLoaded }: { conversation
 
   const t = vi.inbox.buyerPanel;
   return (
-    <section className="space-y-2">
-      <h3 className="text-xs font-semibold text-gray-500 uppercase">{t.orders}</h3>
-      {orders.length === 0 && <p className="text-xs text-gray-500">{t.noOrders}</p>}
-      <ul className="space-y-2">
+    <section className="flex flex-col gap-2">
+      <h3 className="label-sm">{t.orders}</h3>
+      {orders.length === 0 && <p className="text-[13.5px] text-muted">{t.noOrders}</p>}
+      <ul className="flex flex-col gap-2">
         {orders.map((o) => (
-          <li key={o.platformOrderId} data-testid={`buyer-order-${o.platformOrderId}`} className="rounded border border-gray-200 p-2 text-xs">
+          <li key={o.platformOrderId} data-testid={`buyer-order-${o.platformOrderId}`} className="flex flex-col gap-1 rounded-[10px] border border-line bg-sheet px-3 py-2.5 text-[13.5px]">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono font-semibold">#{o.platformOrderId}</span>
-              <span className={`rounded-full px-2 py-0.5 ${statusClass(o.status)}`}>{orderStatusLabel[o.status]}</span>
+              <span className="font-mono text-[12.5px]">#{o.platformOrderId}</span>
+              <span className={`pill ${statusClass(o.status)}`}>{orderStatusLabel[o.status]}</span>
             </div>
-            <div className="mt-1 text-gray-700">{o.items[0] ? itemLabel(o.items[0]) : ''}</div>
-            <div className="text-gray-700">{formatMoney(o.total, o.currency)}</div>
+            <div>{o.items[0] ? itemLabel(o.items[0]) : ''}</div>
+            <div className="font-mono text-[12.5px]">{formatMoney(o.total, o.currency)}</div>
             {o.trackingNo && (
-              <div className="text-gray-500">
+              <div className="text-muted">
                 {t.tracking}: {o.trackingNo}
               </div>
             )}

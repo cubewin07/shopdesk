@@ -13,22 +13,22 @@ export function RemoveShopDialog({ shop, onConfirm, onClose }: Props) {
   const [deleteData, setDeleteData] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
-    <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/30" role="dialog" aria-modal="true">
-      <div className="w-96 space-y-3 rounded-lg bg-white p-5 shadow-xl">
-        <h2 className="text-lg font-semibold">{t.title(shop.displayName)}</h2>
-        <p className="text-sm text-gray-600">{t.body}</p>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={deleteData} onChange={(e) => setDeleteData(e.target.checked)} />
+    <div className="fixed inset-0 z-10 flex items-center justify-center bg-ink/50 p-6" role="dialog" aria-modal="true" aria-label={t.title(shop.displayName)}>
+      <div className="flex w-[460px] max-w-full flex-col gap-3.5 rounded-2xl bg-sheet p-6 shadow-[0_24px_60px_rgba(23,37,46,0.3)]">
+        <h2 className="font-display text-[22px] font-bold tracking-tight">{t.title(shop.displayName)}</h2>
+        <p className="leading-relaxed">{t.body}</p>
+        <label className="flex min-h-11 items-center gap-2.5 text-[14.5px]">
+          <input type="checkbox" className="h-[18px] w-[18px] accent-lacquer" checked={deleteData} onChange={(e) => setDeleteData(e.target.checked)} />
           {t.deleteData}
         </label>
         <div className="flex justify-end gap-2">
-          <button className="rounded px-3 py-1.5 text-sm hover:bg-gray-100" onClick={onClose}>
+          <button className="btn-secondary min-h-11" onClick={onClose}>
             {t.cancel}
           </button>
           <button
             data-testid="confirm-remove"
             disabled={busy}
-            className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            className="btn-danger min-h-11"
             onClick={async () => {
               setBusy(true);
               try {

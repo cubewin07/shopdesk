@@ -17,4 +17,17 @@ export function formatDateTime(iso: string): string {
 
 export const itemLabel = (i: OrderItem): string => `${i.name}${i.variant ? ` (${i.variant})` : ''} ×${i.quantity}`;
 
-export const statusClass = (s: OrderStatus): string => (isAlertStatus(s) ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700');
+const STATUS_CLASS: Record<OrderStatus, string> = {
+  unpaid: 'bg-turmeric-tint text-turmeric',
+  to_ship: 'bg-line-soft text-ink-soft',
+  shipping: 'bg-jade-tint text-jade-deep',
+  delivered: 'bg-line-soft text-quiet',
+  completed: 'bg-line-soft text-quiet',
+  cancelled: 'bg-paper text-muted',
+  cancel_requested: 'bg-lacquer-tint text-lacquer',
+  return_refund: 'bg-lacquer-tint text-lacquer',
+  other: 'bg-paper text-muted',
+};
+
+/** Pill colours: lacquer for what the owner must look at, jade for on the way, turmeric for waiting on the buyer. */
+export const statusClass = (s: OrderStatus): string => STATUS_CLASS[s];

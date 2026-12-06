@@ -3,6 +3,7 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
+import { PlatformBadge } from '../PlatformBadge';
 import { useConversation, useInbox } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
 import { Composer } from './Composer';
@@ -33,7 +34,15 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
       {selected ? (
         <>
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className="border-b border-gray-200 px-4 py-2 text-sm font-semibold">{selected.buyerName}</div>
+            <div className="flex flex-col gap-0.5 border-b border-line bg-sheet px-6 py-3.5">
+              <h1 className="font-display text-xl font-bold tracking-tight">{selected.buyerName}</h1>
+              {shop && (
+                <span className="flex items-center gap-1.5 text-[13px] text-muted">
+                  <PlatformBadge platform={shop.platform} size="xs" />
+                  {vi.platform[shop.platform]} · {shop.displayName}
+                </span>
+              )}
+            </div>
             <Thread messages={messages} buyerName={selected.buyerName} />
             <Composer
               key={selected.id}
@@ -44,7 +53,7 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
           <BuyerPanel item={selected} shop={shop} onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)} />
         </>
       ) : (
-        <div className="flex flex-1 items-center justify-center text-sm text-gray-500">{vi.inbox.pick}</div>
+        <div className="flex flex-1 items-center justify-center bg-sheet font-display text-xl font-bold text-quiet">{vi.inbox.pick}</div>
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import { escalationCategories, escalationReasons, orderStatus, platformBadge, pl
 /** All UI strings (Vietnamese). */
 export const vi = {
   appName: 'ShopDesk',
+  tabsLabel: 'Các mục',
   tabs: {
     inbox: 'Hộp thư',
     orders: 'Đơn hàng',
@@ -17,6 +18,21 @@ export const vi = {
   },
   noShops: 'Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.',
   pickShop: 'Chọn một shop bên trái để mở Kênh Người Bán.',
+  shopBanner: {
+    needsLogin: {
+      title: (name: string) => `${name} cần đăng nhập lại`,
+      body: 'Đăng nhập ở trang bên dưới, kể cả mã OTP. Claude không trả lời được khách của shop này cho tới khi bạn đăng nhập.',
+    },
+    degraded: {
+      title: (name: string) => `Kết nối với ${name} đang có lỗi`,
+      body: 'Thử tải lại trang. Nếu vẫn lỗi, hãy đăng nhập lại.',
+    },
+  },
+  rail: {
+    label: 'Danh sách shop',
+    summary: (shops: number, platforms: number) => `${shops} shop · ${platforms} sàn`,
+    unread: (n: number) => `${n} tin chưa đọc`,
+  },
   addShop: {
     open: '+ Thêm shop',
     title: 'Thêm shop',
@@ -30,6 +46,8 @@ export const vi = {
     password: 'Mật khẩu',
     submit: 'Thêm shop',
     cancel: 'Hủy',
+    namePlaceholder: 'Ví dụ: Mộc Kids',
+    afterAdd: (platform: string) => `Sau khi thêm, trang đăng nhập ${platform} mở ngay trong ứng dụng để bạn tự đăng nhập. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.`,
     nameRequired: 'Vui lòng nhập tên shop',
     proxyIncomplete: 'Proxy cần có máy chủ và cổng (1–65535)',
     unexpected: 'Có lỗi xảy ra, vui lòng thử lại',
@@ -62,8 +80,11 @@ export const vi = {
       consecutive_limit: 'Đã nhắn quá nhiều tin liên tiếp, chờ khách trả lời',
       reply_window: 'Đã quá thời hạn trả lời tin này',
     } satisfies Record<GuardReason, string>,
-    sender: { buyer: 'Khách', seller_human: '👤 Shop', seller_ai: '🤖 Claude', platform_bot: '🤖 Sàn', system: 'Hệ thống' },
+    sender: { buyer: 'Khách', seller_human: 'Shop', seller_ai: 'Claude', platform_bot: 'Tin tự động của sàn', system: 'Hệ thống' },
+    rowStatus: { waiting: 'Chờ duyệt', needsReply: 'Chưa trả lời', claude: 'Claude đã trả lời' },
+    composerHint: 'Tin nhắn được kiểm tra trước khi gửi: không số điện thoại, đường link hay Zalo.',
     buyerPanel: {
+      buyer: 'Khách hàng',
       shop: 'Shop',
       orders: 'Đơn hàng của khách',
       noOrders: 'Khách chưa có đơn hàng',
@@ -73,9 +94,9 @@ export const vi = {
       noProducts: 'Không tìm thấy sản phẩm',
       inStock: (n: number) => `còn ${n}`,
       outOfStock: 'hết hàng',
-      simulateOrder: '🧪 Giả lập đơn đổi trạng thái',
+      simulateOrder: 'Giả lập đơn đổi trạng thái',
     },
-    simulate: '🧪 Giả lập khách nhắn',
+    simulate: 'Giả lập khách nhắn',
     simulateText: 'Shop ơi cho mình hỏi còn hàng không ạ?',
     justNow: 'vừa xong',
     minutesAgo: (n: number) => `${n} phút`,
@@ -133,6 +154,7 @@ export const vi = {
   },
   approvals: {
     empty: 'Không có gì cần duyệt',
+    summary: (n: number) => `${n} cuộc trò chuyện đang chờ bạn duyệt.`,
     buyerSaid: 'Khách nhắn',
     draft: 'Claude soạn sẵn (có thể sửa)',
     noDraft: 'Claude chưa soạn tin trả lời. Hãy tự viết hoặc bảo Claude.',
@@ -296,12 +318,17 @@ export const vi = {
     } as Record<string, string>,
   },
   pause: {
-    pause: '⏸ Tạm dừng Claude',
-    resume: '▶ Tiếp tục Claude',
+    pause: 'Tạm dừng Claude',
+    resume: 'Tiếp tục Claude',
+    paused: 'Claude đang tạm dừng',
   },
   settings: {
     shopsTitle: 'Các shop',
+    shopsIntro: 'Mỗi shop có phiên đăng nhập và proxy riêng. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.',
     mode: 'Chế độ Claude',
+    modesHelp: 'Tự động: Claude trả lời câu hỏi thường ngày. Chỉ soạn nháp: Claude chỉ soạn, bạn duyệt rồi mới gửi. Tắt: Claude không trả lời khách của shop này.',
+    navLabel: 'Mục cài đặt',
+    nav: { shops: 'Shop', approvals: 'Duyệt tin', autopilot: 'Claude tự động', telegram: 'Telegram', mcp: 'Kết nối Claude' },
   },
   platform: platformName,
   platformBadge,

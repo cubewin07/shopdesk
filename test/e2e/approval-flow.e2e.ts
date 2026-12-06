@@ -21,7 +21,7 @@ test('one message when the owner approves in time, and the answer shows in Lịc
 
   // 1. a fake shop, left in draft-only mode: every answer waits for approval
   await page.getByTestId('add-shop').click();
-  await page.getByLabel('Sàn').selectOption('fake');
+  await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
   await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
@@ -40,7 +40,7 @@ test('one message when the owner approves in time, and the answer shows in Lịc
   await page.getByTestId('tab-inbox').click();
   await page.getByTestId('conversation-Khách Hà').click();
   const thread = page.getByTestId('thread');
-  const sellerBefore = await thread.getByText(/🤖 Claude|👤/).count();
+  const sellerBefore = await thread.locator("[data-sender=seller_ai], [data-sender=seller_human]").count();
   const list = (await call('list_conversations', { filter: 'all' })) as unknown as { id: string; buyerName: string; latestMessageId: string }[];
   const ha = list.find((c) => c.buyerName === 'Khách Hà')!;
   expect(await call('send_reply', { conversation_id: ha.id, text: DRAFT, based_on_message_id: ha.latestMessageId })).toMatchObject({ status: 'escalated' });
@@ -56,7 +56,7 @@ test('one message when the owner approves in time, and the answer shows in Lịc
   await page.getByTestId('conversation-Khách Hà').click();
   await expect(thread.getByText(DRAFT)).toBeVisible();
   await expect(thread.getByText(/chờ em chút/)).toHaveCount(0);
-  expect(await thread.getByText(/🤖 Claude|👤/).count()).toBe(sellerBefore + 1);
+  expect(await thread.locator("[data-sender=seller_ai], [data-sender=seller_human]").count()).toBe(sellerBefore + 1);
 
   // 4. the answer is in Lịch sử trả lời as "Bố duyệt"
   await page.getByTestId('tab-history').click();

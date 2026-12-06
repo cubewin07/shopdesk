@@ -36,27 +36,27 @@ export function McpSettings() {
   };
 
   return (
-    <section className="mt-8 max-w-3xl">
-      <h2 className="mb-2 text-base font-semibold">{t.title}</h2>
-      <p data-testid="mcp-status" className={`mb-2 text-sm ${info.running ? 'text-green-700' : 'text-red-700'}`}>
+    <section className="card p-6">
+      <h2 className="section-title mb-2">{t.title}</h2>
+      <p data-testid="mcp-status" className={`mb-2 text-sm ${info.running ? 'text-jade-deep' : 'text-lacquer'}`}>
         {statusText(info)} · {info.url}
       </p>
-      <p className="mb-1 text-sm text-gray-600">{t.commandHelp}</p>
-      <pre data-testid="mcp-command" className="mb-2 overflow-x-auto rounded bg-gray-900 px-3 py-2 text-xs whitespace-pre-wrap text-gray-100 select-all">
+      <p className="mb-1 text-sm text-muted">{t.commandHelp}</p>
+      <pre data-testid="mcp-command" className="mb-2 overflow-x-auto rounded bg-ink px-4 py-3 font-mono text-[13px] whitespace-pre-wrap text-paper select-all">
         {mcpCommand(info.url, revealed ? token : MASK)}
       </pre>
-      <div className="mb-2 flex gap-2 text-sm">
-        <button data-testid="mcp-reveal" onClick={() => setRevealed((r) => !r)} className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-50">
+      <div className="mb-2 flex flex-wrap gap-2">
+        <button data-testid="mcp-reveal" onClick={() => setRevealed((r) => !r)} className="btn-secondary">
           {revealed ? t.hide : t.reveal}
         </button>
-        <button data-testid="mcp-copy" onClick={() => void copy()} className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-50">
+        <button data-testid="mcp-copy" onClick={() => void copy()} className="btn-secondary">
           {copied ? t.copied : t.copy}
         </button>
-        <button data-testid="mcp-rotate" onClick={() => void rotate()} className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50">
+        <button data-testid="mcp-rotate" onClick={() => void rotate()} className="btn-secondary text-lacquer">
           {t.rotate}
         </button>
       </div>
-      <p className="text-sm text-gray-600">{t.dutyHelp}</p>
+      <p className="text-sm text-muted">{t.dutyHelp}</p>
     </section>
   );
 }

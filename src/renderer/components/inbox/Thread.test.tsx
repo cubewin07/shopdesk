@@ -24,5 +24,5 @@ test('auto-scroll survives a scrollIntoView that returns a promise (newer Chromi
   rerender(<Thread messages={[msg(1), msg(2)]} buyerName="Khách Hà" />);
   rerender(<Thread messages={[msg(1), msg(2), msg(3)]} buyerName="Khách Hà" />);
   expect(screen.getByText('tin 3')).toBeTruthy();
-  expect(screen.getByText('👤 Shop', { exact: false })).toBeTruthy();
+  expect(screen.getByTestId('thread').querySelectorAll('[data-sender="seller_human"]').length).toBe(1);
 });

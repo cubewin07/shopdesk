@@ -31,15 +31,15 @@ export function Composer({ latestMessageId, send }: Props) {
   };
 
   return (
-    <div className="border-t border-gray-200 p-3">
+    <div className="flex flex-col gap-1.5 border-t border-line bg-sheet px-6 pt-3.5 pb-4">
       {error && (
-        <ul role="alert" data-testid="composer-error" className="mb-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <ul role="alert" data-testid="composer-error" className="rounded-xl border border-lacquer-line bg-lacquer-tint px-4 py-2.5 text-sm text-lacquer">
           {error.map((e) => (
             <li key={e}>{e}</li>
           ))}
         </ul>
       )}
-      <div className="flex gap-2">
+      <div className="flex items-end gap-2.5">
         <textarea
           data-testid="composer-input"
           value={text}
@@ -52,12 +52,13 @@ export function Composer({ latestMessageId, send }: Props) {
             }
           }}
           rows={2}
-          className="flex-1 resize-none rounded border border-gray-300 px-3 py-2 text-sm"
+          className="field min-w-0 flex-1 resize-none py-2.5 leading-normal"
         />
-        <button data-testid="composer-send" onClick={() => void submit()} disabled={busy || !text.trim()} className="rounded bg-orange-600 px-4 text-sm font-semibold text-white disabled:opacity-50">
+        <button data-testid="composer-send" onClick={() => void submit()} disabled={busy || !text.trim()} className="btn-primary min-h-[46px] px-5">
           {busy ? vi.inbox.sending : vi.inbox.send}
         </button>
       </div>
+      <p className="text-[12.5px] text-muted">{vi.inbox.composerHint}</p>
     </div>
   );
 }

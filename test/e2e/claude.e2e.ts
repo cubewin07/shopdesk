@@ -20,7 +20,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
 
   // 1. a fake shop in auto mode
   await page.getByTestId('add-shop').click();
-  await page.getByLabel('Sàn').selectOption('fake');
+  await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
   await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
@@ -51,7 +51,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   let ha = await pick();
   expect(await call('send_reply', { conversation_id: ha.id, text: 'Dạ còn ạ', based_on_message_id: ha.latestMessageId })).toMatchObject({ status: 'sent' });
   await expect(page.getByTestId('thread').getByText('Dạ còn ạ')).toBeVisible();
-  await expect(page.getByTestId('thread').getByText(/🤖 Claude/).first()).toBeVisible();
+  await expect(page.getByTestId('thread').locator('[data-sender=seller_ai]').first()).toBeVisible();
 
   // 4. a refund request is escalated to Cần duyệt
   await page.evaluate(async () => {
