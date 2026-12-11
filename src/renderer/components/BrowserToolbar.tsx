@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { NavCommand, NavState } from '../../core/browser';
 import { vi } from '../i18n/vi';
 
@@ -6,6 +6,8 @@ interface Props {
   state: NavState | null;
   /** May reject (e.g. main refused the address). */
   onCommand: (cmd: NavCommand) => void | Promise<void>;
+  /** Right-aligned overlay (e.g. toolbar toast strip) rendered without shifting layout bounds. */
+  overlay?: ReactNode;
 }
 
 const btn = 'flex h-9 w-9 items-center justify-center rounded-[9px] text-ink hover:bg-line-soft disabled:opacity-30 disabled:hover:bg-transparent';
@@ -26,7 +28,7 @@ function Icon({ d }: { d: string }) {
 }
 
 /** Back / forward / reload / home and the address of the visible shop's Seller Center. */
-export function BrowserToolbar({ state, onCommand }: Props) {
+export function BrowserToolbar({ state, onCommand, overlay }: Props) {
   const url = state?.url ?? '';
   const [text, setText] = useState(url);
   const [editing, setEditing] = useState(false);
@@ -49,7 +51,7 @@ export function BrowserToolbar({ state, onCommand }: Props) {
   };
 
   return (
-    <div data-testid="browser-toolbar" className="flex min-h-[52px] shrink-0 items-center gap-1 border-b border-line bg-paper px-3">
+    <div data-testid="browser-toolbar" className="relative flex h-[52px] shrink-0 items-center gap-1 overflow-hidden border-b border-line bg-paper px-3">
       <button data-testid="nav-back" aria-label={vi.browser.back} title={vi.browser.back} className={btn} disabled={!state?.canGoBack} onClick={() => void onCommand({ kind: 'back' })}>
         <Icon d={PATHS.back} />
       </button>
@@ -93,6 +95,7 @@ export function BrowserToolbar({ state, onCommand }: Props) {
           {vi.browser.badAddress}
         </span>
       )}
+      {overlay}
     </div>
   );
 }

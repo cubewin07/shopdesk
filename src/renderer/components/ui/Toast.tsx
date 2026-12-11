@@ -56,10 +56,10 @@ const ERROR_DURATION_MS = 8000;
 const ToastApiContext = createContext<ToastApi | null>(null);
 const ToastStateContext = createContext<ToastStateValue | null>(null);
 
-function ToneIcon({ tone }: { tone: ToastTone }) {
+function ToneIcon({ tone, className = 'mt-0.5' }: { tone: ToastTone; className?: string }) {
   if (tone === 'success') {
     return (
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-jade">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0 text-jade`}>
         <circle cx="12" cy="12" r="9" />
         <path d="m9 12 2 2 4-4" />
       </svg>
@@ -67,7 +67,7 @@ function ToneIcon({ tone }: { tone: ToastTone }) {
   }
   if (tone === 'error') {
     return (
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-lacquer">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0 text-lacquer`}>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 8v5" />
         <path d="M12 16h.01" />
@@ -75,7 +75,7 @@ function ToneIcon({ tone }: { tone: ToastTone }) {
     );
   }
   return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-ink-soft">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0 text-ink-soft`}>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5" />
       <path d="M12 8h.01" />
@@ -126,7 +126,7 @@ function ToastItem({
   const containerClass =
     variant === 'floating'
       ? `pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-pop animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
-      : `flex min-w-0 max-w-full items-center gap-2 rounded-lg border px-2.5 py-1 text-[13px] shadow-raise animate-[fade-in_var(--dur-fast)_var(--ease-out)_both] ${toneSurface}`;
+      : `pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 rounded-[9px] border px-2.5 text-[13px] shadow-raise animate-[toast-slide-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`;
 
   return (
     <div
@@ -136,11 +136,25 @@ function ToastItem({
       onMouseLeave={() => setPaused(false)}
       className={containerClass}
     >
-      <ToneIcon tone={toast.tone} />
-      <div className={variant === 'floating' ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5'}>
-        <div className="min-w-0 text-[13.5px] font-semibold leading-snug break-words">{toast.title}</div>
+      <ToneIcon tone={toast.tone} className={variant === 'floating' ? 'mt-0.5' : ''} />
+      <div className={variant === 'floating' ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>
+        <div
+          className={
+            variant === 'floating'
+              ? 'min-w-0 text-[13.5px] font-semibold leading-snug break-words'
+              : 'min-w-0 truncate text-[13px] font-semibold leading-none'
+          }
+        >
+          {toast.title}
+        </div>
         {toast.body && (
-          <div className={variant === 'floating' ? 'mt-0.5 min-w-0 text-[13px] leading-snug text-muted break-words' : 'min-w-0 text-[12.5px] text-muted break-words'}>
+          <div
+            className={
+              variant === 'floating'
+                ? 'mt-0.5 min-w-0 text-[13px] leading-snug text-muted break-words'
+                : 'hidden min-w-0 truncate text-[12.5px] text-muted sm:inline'
+            }
+          >
             {toast.body}
           </div>
         )}
@@ -239,7 +253,10 @@ export function ToastStrip() {
   if (toasts.length === 0) return null;
 
   return (
-    <div data-testid="toast-strip" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-paper px-3 py-1.5">
+    <div
+      data-testid="toast-strip"
+      className="pointer-events-none absolute inset-y-0 right-0 z-10 flex max-w-[calc(100%-172px)] items-center justify-end gap-2 bg-gradient-to-l from-paper via-paper/95 to-transparent pr-3 pl-8"
+    >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} variant="strip" onDismiss={dismiss} />
       ))}
