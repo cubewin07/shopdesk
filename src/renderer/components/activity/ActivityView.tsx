@@ -1,62 +1,140 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { AuditEntry } from '../../../shared/ipc';
 import { vi } from '../../i18n/vi';
+import { dayKey, dayLabel } from '../inbox/time';
 import { formatDateTime } from '../orders/format';
+import { ACTIVITY_KINDS, activityKind, shortDetails, type ActivityKind } from './activity-kind';
 
 const t = vi.activity;
-const MAX_DETAIL = 80;
+type Filter = 'all' | ActivityKind;
 
-/** Short, single-line details; long values (e.g. message text) are cut to 80 characters. */
-function shortDetails(details: unknown): string {
-  if (details === null || details === undefined) return '';
-  const text = typeof details === 'object' ? Object.entries(details as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' · ') : String(details);
-  return text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL - 1)}…` : text;
+const KIND_STYLE: Record<ActivityKind, { tone: string; path: string }> = {
+  // paper plane, flag, warning triangle, sliders, dot
+  sent: { tone: 'bg-jade-tint text-jade-deep', path: 'M3 11.5 21 3l-8.5 18-2-7.5L3 11.5Z' },
+  escalated: { tone: 'bg-lacquer-tint text-lacquer', path: 'M5 21V4m0 0h11l-2 4 2 4H5' },
+  problem: { tone: 'bg-turmeric-tint text-turmeric', path: 'M12 4 2.5 20h19L12 4Zm0 6v4m0 3v.01' },
+  settings: { tone: 'bg-line-soft text-ink-soft', path: 'M4 7h10m4 0h2M4 17h4m4 0h8M14 5v4M8 15v4' },
+  other: { tone: 'bg-line-soft text-muted', path: 'M12 12h.01' },
+};
+
+function KindIcon({ kind }: { kind: ActivityKind }) {
+  const { tone, path } = KIND_STYLE[kind];
+  return (
+    <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone}`}>
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={path} />
+      </svg>
+    </span>
+  );
 }
 
-/** Nhật ký: the audit log, newest first (spec §6.8). */
+const timeOfDay = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+/** Nhật ký: the audit log, newest first, grouped by day and filterable by kind (spec §6.8). */
 export function ActivityView({ shops }: { shops: Shop[] }) {
-  const [entries, setEntries] = useState<AuditEntry[]>([]);
+  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
   const refresh = useCallback(async () => setEntries(await window.shopdesk.audit.recent(200)), []);
   useEffect(() => {
     void refresh();
   }, [refresh]);
   const shopName = (id: string | null) => (id ? (shops.find((s) => s.id === id)?.displayName ?? '') : '');
 
+  const counts = useMemo(() => {
+    const c: Record<Filter, number> = { all: 0, sent: 0, escalated: 0, problem: 0, settings: 0, other: 0 };
+    for (const e of entries ?? []) {
+      c.all++;
+      c[activityKind(e.action)]++;
+    }
+    return c;
+  }, [entries]);
+
+  const days = useMemo(() => {
+    const groups: { key: string; label: string; items: AuditEntry[] }[] = [];
+    for (const e of entries ?? []) {
+      if (filter !== 'all' && activityKind(e.action) !== filter) continue;
+      const key = dayKey(e.ts);
+      const last = groups.at(-1);
+      if (last?.key === key) last.items.push(e);
+      else groups.push({ key, label: dayLabel(e.ts), items: [e] });
+    }
+    return groups;
+  }, [entries, filter]);
+
+  const filters: Filter[] = ['all', ...ACTIVITY_KINDS];
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 px-8 pt-7 pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.activity}</h1>
+        <div className="flex flex-col gap-1">
+          <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.activity}</h1>
+          <p className="text-muted">{t.subtitle}</p>
+        </div>
         <button onClick={() => void refresh()} className="btn-secondary">
           {t.refresh}
         </button>
       </div>
-      {entries.length === 0 ? (
-        <p className="p-10 text-center font-display text-xl font-bold text-quiet">{t.empty}</p>
+
+      <div role="group" aria-label={t.filterLabel} className="flex flex-wrap gap-2">
+        {filters.map((f) => (
+          <button
+            key={f}
+            type="button"
+            data-testid={`activity-filter-${f}`}
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors duration-[var(--dur-fast)] ${
+              filter === f ? 'border-ink bg-ink text-paper' : 'border-line bg-sheet text-ink hover:border-control'
+            }`}
+          >
+            {t.filters[f]}
+            <span className={`text-[11.5px] ${filter === f ? 'text-paper/70' : 'text-muted'}`}>{counts[f]}</span>
+          </button>
+        ))}
+      </div>
+
+      {entries === null ? (
+        <div aria-busy="true" className="card flex flex-col gap-3 p-5">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-10 animate-pulse rounded-lg bg-line-soft motion-reduce:animate-none" />
+          ))}
+        </div>
+      ) : days.length === 0 ? (
+        <div className="card flex flex-col items-center gap-1 px-6 py-12 text-center">
+          <p className="font-display text-xl font-bold text-quiet">{t.empty}</p>
+          <p className="text-[14px] text-muted">{t.emptyHint}</p>
+        </div>
       ) : (
         <div className="card min-h-0 overflow-y-auto">
-          <table className="w-full text-left text-[14.5px]">
-            <thead className="sticky top-0 bg-sheet text-[12.5px] text-muted">
-              <tr>
-                <th className="border-b border-line px-3.5 py-3 font-bold">{t.columns.time}</th>
-                <th className="border-b border-line px-3.5 py-3 font-bold">{t.columns.actor}</th>
-                <th className="border-b border-line px-3.5 py-3 font-bold">{t.columns.action}</th>
-                <th className="border-b border-line px-3.5 py-3 font-bold">{t.columns.shop}</th>
-                <th className="border-b border-line px-3.5 py-3 font-bold">{t.columns.details}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => (
-                <tr key={e.id} data-testid={`audit-${e.id}`} className="border-t border-line-soft">
-                  <td className="px-3.5 py-2.5 font-mono text-[13px] whitespace-nowrap text-muted">{formatDateTime(e.ts)}</td>
-                  <td className="px-3.5 py-2.5"><span className="pill bg-line-soft text-ink-soft">{t.actors[e.actor]}</span></td>
-                  <td className="px-3.5 py-2.5">{t.actions[e.action] ?? e.action}</td>
-                  <td className="px-3.5 py-2.5">{shopName(e.shopId)}</td>
-                  <td className="px-3.5 py-2.5 text-muted">{shortDetails(e.details)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {days.map((day) => (
+            <section key={day.key}>
+              <h2 className="sticky top-0 z-10 border-b border-line-soft bg-sheet/95 px-5 py-2 text-[12.5px] font-bold text-muted backdrop-blur-sm">{day.label}</h2>
+              <ul>
+                {day.items.map((e) => {
+                  const kind = activityKind(e.action);
+                  const details = shortDetails(e.details);
+                  const shop = shopName(e.shopId);
+                  return (
+                    <li key={e.id} data-testid={`audit-${e.id}`} className="flex items-center gap-3.5 border-b border-line-soft px-5 py-3 last:border-b-0">
+                      <KindIcon kind={kind} />
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="font-semibold [overflow-wrap:anywhere]">{t.actions[e.action] ?? e.action}</span>
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+                          <span className="pill bg-line-soft text-ink-soft">{t.actors[e.actor]}</span>
+                          {shop && <span>{shop}</span>}
+                          {details && <span className="min-w-0 truncate">· {details}</span>}
+                        </span>
+                      </div>
+                      <time dateTime={e.ts} title={formatDateTime(e.ts)} className="shrink-0 font-mono text-[12.5px] text-muted">
+                        {timeOfDay(e.ts)}
+                      </time>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
       )}
     </div>
