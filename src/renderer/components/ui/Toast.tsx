@@ -226,8 +226,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {children}
         {stripCount === 0 && toasts.length > 0 && (
           <div
+            /* Top-right under the tab bar: bottom-right would cover the inbox composer's send button. */
             data-testid="toast-viewport"
-            className="pointer-events-none fixed right-5 bottom-5 z-40 flex w-[360px] max-w-[calc(100vw-2.5rem)] flex-col gap-2.5"
+            className="pointer-events-none fixed top-[68px] right-5 z-40 flex w-[360px] max-w-[calc(100vw-2.5rem)] flex-col gap-2.5"
           >
             {toasts.map((toast) => (
               <ToastItem key={toast.id} toast={toast} variant="floating" onDismiss={dismiss} />
