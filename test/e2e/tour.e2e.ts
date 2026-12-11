@@ -53,6 +53,7 @@ test('visual tour of every page', async () => {
   const ha = list.find((c) => c.buyerName === 'Khách Hà')!;
   await call('send_reply', { conversation_id: ha.id, text: 'Dạ shop xin lỗi mình ạ\nMình gửi giúp shop ảnh chảo để shop kiểm tra nhé ạ', based_on_message_id: ha.latestMessageId });
   await expect(page.getByTestId('approvals-badge')).toHaveText('1');
+  await expect(page.getByTestId('conversation-Khách Hà')).toContainText('Cần duyệt');
   await shot('07-inbox-escalated');
 
   await page.getByTestId('tab-approvals').click();

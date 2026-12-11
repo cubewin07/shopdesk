@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InboxItem, InboxView, StoredMessage } from '../../core/inbox/inbox-store';
 
-const REFRESH_ON = new Set(['inbox.updated', 'outbox.sent', 'outbox.failed', 'shop.removed', 'shop.updated']);
+const REFRESH_ON = new Set(['inbox.updated', 'outbox.sent', 'outbox.failed', 'escalation.changed', 'shop.removed', 'shop.updated']);
 
 /** Latest-wins loader: a slow older response never overwrites a newer one. */
 function useLatest<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {
@@ -18,14 +18,15 @@ function useLatest<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {
 }
 
 /** Unified inbox list, kept in sync with main-process events. */
-export function useInbox(view: InboxView) {
+export function useInbox(view: InboxView, enabled = true) {
   const { value: items, refresh } = useLatest(() => window.shopdesk.inbox.list({ view }), [] as InboxItem[], [view]);
   useEffect(() => {
+    if (!enabled) return;
     void refresh();
     return window.shopdesk.onEvent((e) => {
       if (REFRESH_ON.has(e.type)) void refresh();
     });
-  }, [refresh]);
+  }, [enabled, refresh]);
   return { items, refresh };
 }
 
