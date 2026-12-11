@@ -3,14 +3,26 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { Handbook, HandbookProposal, ShopDeskApi } from '../../../shared/ipc';
+import { ToastProvider } from '../ui/Toast';
 import { HandbooksView } from './HandbooksView';
+import { SHOP_INFO_END, SHOP_INFO_START } from './shop-info';
 
 afterEach(cleanup);
 
 const shop = { id: 's1', platform: 'shopee', displayName: 'Shop Hà', mode: 'auto' } as Shop;
 
-function mount(opts: { proposals?: HandbookProposal[] } = {}) {
-  const docs = new Map<string, Handbook>([['global', { scope: 'global', content: 'Dạ … ạ', version: 3, updatedAt: '2026-12-05T10:00:00Z' }]]);
+function mount(opts: { proposals?: HandbookProposal[]; initialDocs?: Record<string, Partial<Handbook>> } = {}) {
+  const docs = new Map<string, Handbook>([
+    ['global', { scope: 'global', content: 'Dạ … ạ', version: 3, updatedAt: '2026-12-05T10:00:00Z' }],
+  ]);
+  for (const [scope, partial] of Object.entries(opts.initialDocs ?? {})) {
+    docs.set(scope, {
+      scope: scope as Handbook['scope'],
+      content: partial.content ?? '',
+      version: partial.version ?? 1,
+      updatedAt: partial.updatedAt ?? '2026-12-05T10:00:00Z',
+    });
+  }
   const api = {
     get: vi.fn(async (scope: string) => docs.get(scope) ?? { scope, content: '', version: 0, updatedAt: null }),
     save: vi.fn(async (scope: string, content: string) => {
@@ -22,7 +34,11 @@ function mount(opts: { proposals?: HandbookProposal[] } = {}) {
     decide: vi.fn(async () => {}),
   };
   window.shopdesk = { handbooks: api, onEvent: () => () => {} } as unknown as ShopDeskApi;
-  render(<HandbooksView shops={[shop]} />);
+  render(
+    <ToastProvider>
+      <HandbooksView shops={[shop]} />
+    </ToastProvider>,
+  );
   return api;
 }
 
@@ -32,9 +48,10 @@ test('lists global, the platforms in use and each shop', async () => {
   expect(screen.getByTestId('handbook-scope-platform:shopee').textContent).toContain('Shopee');
   expect(screen.getByTestId('handbook-scope-shop:s1').textContent).toContain('Shop Hà');
   expect(screen.queryByTestId('handbook-scope-platform:tiktok')).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'Thông tin shop' })).toBeNull();
 });
 
-test('edits and saves the selected scope, showing the new version', async () => {
+test('edits and saves the selected scope, showing the new version and toast', async () => {
   const api = mount();
   const editor = (await screen.findByDisplayValue('Dạ … ạ')) as HTMLTextAreaElement;
   expect(screen.getByTestId('handbook-version').textContent).toContain('3');
@@ -43,6 +60,7 @@ test('edits and saves the selected scope, showing the new version', async () => 
   await act(async () => fireEvent.click(screen.getByTestId('handbook-save')));
   expect(api.save).toHaveBeenCalledWith('global', 'Dạ … ạ\n\nKhông gửi số điện thoại');
   expect(screen.getByTestId('handbook-version').textContent).toContain('4');
+  expect(screen.getByRole('status').textContent).toContain('Đã lưu sổ tay');
 });
 
 test('switching scope with unsaved changes asks first', async () => {
@@ -73,4 +91,52 @@ test('rejecting a proposal', async () => {
   const reject = await screen.findByTestId('proposal-reject-p1');
   await act(async () => fireEvent.click(reject));
   expect(api.decide).toHaveBeenCalledWith('p1', false);
+});
+
+test('shop scope without shop-info block defaults to Thông tin shop form, preserves extra markdown on save, and shows toast', async () => {
+  const existingNote = '## Tin nhắn giữ khách\n\nDạ anh/chị chờ em chút ạ';
+  const api = mount({
+    initialDocs: {
+      'shop:s1': { content: existingNote, version: 2 },
+    },
+  });
+
+  await screen.findByTestId('handbook-scope-shop:s1');
+  await act(async () => fireEvent.click(screen.getByTestId('handbook-scope-shop:s1')));
+
+  expect(screen.getByTestId('shop-info-form')).toBeTruthy();
+  expect(screen.getByText('Điền một lần để Claude trả lời đúng về shop')).toBeTruthy();
+
+  fireEvent.change(screen.getByTestId('shop-info-induction'), {
+    target: { value: 'Chảo vân đá, nồi inox 3 đáy dùng được bếp từ; quánh nhôm thì không' },
+  });
+  fireEvent.change(screen.getByTestId('shop-info-hours'), { target: { value: '8h–22h' } });
+
+  await act(async () => fireEvent.click(screen.getByTestId('handbook-save')));
+
+  expect(api.save).toHaveBeenCalledTimes(1);
+  const [savedScope, savedContent] = api.save.mock.calls[0] as [string, string];
+  expect(savedScope).toBe('shop:s1');
+  expect(savedContent).toContain(existingNote);
+  expect(savedContent).toContain(SHOP_INFO_START);
+  expect(savedContent).toContain(SHOP_INFO_END);
+  expect(savedContent).toContain('Chảo vân đá, nồi inox 3 đáy dùng được bếp từ; quánh nhôm thì không');
+  expect(savedContent).not.toContain('Quà tặng');
+  expect(screen.getByRole('status').textContent).toContain('Đã lưu thông tin shop');
+});
+
+test('switching between Thông tin shop and Markdown keeps unsaved edits synchronized', async () => {
+  mount();
+  await screen.findByTestId('handbook-scope-shop:s1');
+  await act(async () => fireEvent.click(screen.getByTestId('handbook-scope-shop:s1')));
+
+  fireEvent.change(screen.getByTestId('shop-info-hours'), { target: { value: '9h–21h' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Markdown' }));
+
+  const editor = screen.getByTestId('handbook-editor') as HTMLTextAreaElement;
+  expect(editor.value).toContain('9h–21h');
+
+  fireEvent.change(editor, { target: { value: editor.value.replace('9h–21h', '8h–23h') } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Thông tin shop' }));
+  expect((screen.getByTestId('shop-info-hours') as HTMLInputElement).value).toBe('8h–23h');
 });

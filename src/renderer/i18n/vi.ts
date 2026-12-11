@@ -274,9 +274,57 @@ export const vi = {
     save: 'Lưu',
     saving: 'Đang lưu…',
     saved: 'Đã lưu',
+    toastSaved: 'Đã lưu sổ tay',
+    toastShopInfoSaved: 'Đã lưu thông tin shop',
     saveFailed: 'Lưu thất bại, vui lòng thử lại',
-    placeholder: 'Viết sổ tay bằng Markdown: sản phẩm, bảng size, thời gian giao hàng, chính sách đổi trả, câu hỏi thường gặp, tin nhắn giữ khách…',
+    placeholder: 'Viết sổ tay bằng Markdown: sản phẩm, chính sách đổi trả, câu hỏi thường gặp, tin nhắn giữ khách…',
     unsaved: 'Bạn chưa lưu thay đổi. Bỏ thay đổi và chuyển sổ tay?',
+    tabs: {
+      info: 'Thông tin shop',
+      markdown: 'Markdown',
+      preview: 'Xem trước',
+    },
+    modeLabel: 'Chế độ xem sổ tay',
+    previewEmpty: 'Chưa có nội dung để xem trước.',
+    shopInfo: {
+      introTitle: 'Điền một lần để Claude trả lời đúng về shop',
+      introBody: 'Chỉ cần điền những mục bạn muốn — ô bỏ trống sẽ không lưu. Ghi chú Markdown khác trong sổ tay vẫn được giữ nguyên.',
+      preserveNote: 'Các ghi chú khác ngoài khối thông tin shop vẫn được giữ nguyên khi lưu.',
+      fields: {
+        hours: {
+          label: 'Giờ trả lời tin',
+          placeholder: 'Ví dụ: 8h00 – 22h00 hàng ngày (cả Thứ 7, Chủ nhật)',
+        },
+        shippingTime: {
+          label: 'Thời gian giao hàng',
+          placeholder: 'Ví dụ: Đơn trước 15h giao trong ngày; nội thành 1–2 ngày, tỉnh 3–4 ngày',
+        },
+        returns: {
+          label: 'Chính sách đổi trả',
+          placeholder: 'Ví dụ: Đổi trả miễn phí trong 7 ngày nếu lỗi nhà sản xuất (có video mở hộp)',
+        },
+        warranty: {
+          label: 'Chính sách bảo hành',
+          placeholder: 'Ví dụ: Bảo hành đáy từ và quai inox 12 tháng; không bảo hành lớp chống dính do chà búi sắt',
+        },
+        induction: {
+          label: 'Dùng được bếp từ',
+          placeholder: 'Chảo vân đá, nồi inox 3 đáy dùng được bếp từ; quánh nhôm thì không',
+        },
+        materials: {
+          label: 'Chất liệu sản phẩm',
+          placeholder: 'Ví dụ: Nồi inox 304 dày 3 đáy; chảo hợp kim nhôm phủ chống dính vân đá không PFOA',
+        },
+        care: {
+          label: 'Cách dùng & vệ sinh',
+          placeholder: 'Ví dụ: Nồi inox rửa được máy rửa bát; chảo chống dính để nguội rồi rửa mút mềm, không dùng lửa quá to',
+        },
+        gifts: {
+          label: 'Quà tặng / khuyến mãi đang chạy',
+          placeholder: 'Ví dụ: Mua bộ nồi inox 5 món tặng kèm muỗng gỗ hoặc vá inox',
+        },
+      },
+    },
     proposals: 'Claude đề xuất thêm vào sổ tay',
     noProposals: 'Chưa có đề xuất nào',
     proposalFor: (scope: string) => `Cho: ${scope}`,
