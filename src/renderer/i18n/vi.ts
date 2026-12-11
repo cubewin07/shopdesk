@@ -67,6 +67,7 @@ export const vi = {
     body: 'Đăng nhập của shop này sẽ bị xóa khỏi máy. Lịch sử tin nhắn và đơn hàng được giữ lại.',
     deleteData: 'Xóa luôn lịch sử tin nhắn và đơn hàng',
     confirm: 'Xóa shop',
+    confirmWithData: 'Xóa shop và dữ liệu',
     cancel: 'Hủy',
   },
   inbox: {
