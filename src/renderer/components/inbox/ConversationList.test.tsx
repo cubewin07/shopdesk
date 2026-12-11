@@ -7,6 +7,9 @@ import { ConversationList } from './ConversationList';
 
 afterEach(cleanup);
 
+const NOW = Date.parse('2026-12-12T10:00:00.000Z');
+const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+
 const shop = { id: 's1', displayName: 'Shop thử', color: '#f97316', platform: 'fake' } as Shop;
 const item: InboxItem = {
   id: 'c1',
@@ -14,9 +17,9 @@ const item: InboxItem = {
   platformConversationId: 'conv-1',
   buyerId: 'buyer_1',
   buyerName: 'Khách Hà',
-  lastMessageAt: new Date().toISOString(),
+  lastMessageAt: ago(2),
   lastMessageFrom: 'buyer',
-  lastText: 'Còn size M không ạ?',
+  lastText: 'Chảo vân đá 28cm dùng được bếp từ không shop?',
   unreadCount: 2,
   needsReply: true,
   state: 'open',
@@ -24,23 +27,101 @@ const item: InboxItem = {
 
 test('filter buttons switch the view', () => {
   const onFilter = vi.fn();
-  render(<ConversationList items={[item]} shops={[shop]} view="all" onFilter={onFilter} selectedId={null} onSelect={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Chưa trả lời' }));
+  render(<ConversationList items={[item]} shops={[shop]} view="all" onFilter={onFilter} selectedId={null} onSelect={() => {}} now={NOW} />);
+  fireEvent.click(screen.getByTestId('inbox-filter-needs_reply'));
   expect(onFilter).toHaveBeenCalledWith('needs_reply');
 });
 
 test('items show shop, buyer, last text and unread badge, and open on click', () => {
   const onSelect = vi.fn();
-  render(<ConversationList items={[item]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={onSelect} />);
+  render(<ConversationList items={[item]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={onSelect} now={NOW} />);
   expect(screen.getByText('Khách Hà')).toBeTruthy();
   expect(screen.getByText('Shop thử')).toBeTruthy();
-  expect(screen.getByText('Còn size M không ạ?')).toBeTruthy();
+  expect(screen.getByText('Chảo vân đá 28cm dùng được bếp từ không shop?')).toBeTruthy();
   expect(screen.getByTestId('unread-c1').textContent).toBe('2');
   fireEvent.click(screen.getByTestId('conversation-Khách Hà'));
   expect(onSelect).toHaveBeenCalledWith('c1');
 });
 
-test('a conversation waiting for the owner says so', () => {
-  render(<ConversationList items={[{ ...item, state: 'waiting_owner' }]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} />);
-  expect(screen.getByTestId('conversation-Khách Hà').textContent).toContain('Chờ duyệt');
+test('status priority: waiting_owner takes precedence over needsReply and seller_ai', () => {
+  render(
+    <ConversationList
+      items={[{ ...item, state: 'waiting_owner', needsReply: true, lastMessageFrom: 'seller_ai' }]}
+      shops={[shop]}
+      view="all"
+      onFilter={() => {}}
+      selectedId={null}
+      onSelect={() => {}}
+      now={NOW}
+    />,
+  );
+  const pill = screen.getByTestId('status-pill-c1');
+  expect(pill.textContent).toBe('Cần duyệt');
+  expect(pill.className).toContain('text-lacquer');
+});
+
+test('needsReply shows waiting minutes in turmeric under 15m and lacquer at 15m+', () => {
+  const { rerender } = render(
+    <ConversationList items={[{ ...item, lastMessageAt: ago(5) }]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />,
+  );
+  let pill = screen.getByTestId('status-pill-c1');
+  expect(pill.textContent).toBe('Chờ 5 phút');
+  expect(pill.className).toContain('text-turmeric');
+
+  rerender(
+    <ConversationList items={[{ ...item, lastMessageAt: ago(14) }]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />,
+  );
+  pill = screen.getByTestId('status-pill-c1');
+  expect(pill.textContent).toBe('Chờ 14 phút');
+  expect(pill.className).toContain('text-turmeric');
+
+  rerender(
+    <ConversationList items={[{ ...item, lastMessageAt: ago(15) }]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />,
+  );
+  pill = screen.getByTestId('status-pill-c1');
+  expect(pill.textContent).toBe('Chờ 15 phút');
+  expect(pill.className).toContain('text-lacquer');
+});
+
+test('shows Claude pill when last message is seller_ai and no pill for seller_human', () => {
+  const { rerender } = render(
+    <ConversationList
+      items={[{ ...item, needsReply: false, lastMessageFrom: 'seller_ai', unreadCount: 0 }]}
+      shops={[shop]}
+      view="all"
+      onFilter={() => {}}
+      selectedId={null}
+      onSelect={() => {}}
+      now={NOW}
+    />,
+  );
+  const pill = screen.getByTestId('status-pill-c1');
+  expect(pill.textContent).toBe('Claude đã trả lời');
+  expect(pill.className).toContain('text-jade-deep');
+
+  rerender(
+    <ConversationList
+      items={[{ ...item, needsReply: false, lastMessageFrom: 'seller_human', unreadCount: 0 }]}
+      shops={[shop]}
+      view="all"
+      onFilter={() => {}}
+      selectedId={null}
+      onSelect={() => {}}
+      now={NOW}
+    />,
+  );
+  expect(screen.queryByTestId('status-pill-c1')).toBeNull();
+});
+
+test('filter chips display counts', () => {
+  const items: InboxItem[] = [
+    item,
+    { ...item, id: 'c2', buyerName: 'Khách Minh', unreadCount: 0, needsReply: false, state: 'waiting_owner' },
+    { ...item, id: 'c3', buyerName: 'Chị Lan', unreadCount: 1, needsReply: false, lastMessageFrom: 'seller_ai' },
+  ];
+  render(<ConversationList items={items} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />);
+  expect(screen.getByTestId('inbox-filter-all').textContent).toContain('3');
+  expect(screen.getByTestId('inbox-filter-unread').textContent).toContain('2');
+  expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toContain('1');
+  expect(screen.getByTestId('inbox-filter-waiting_owner').textContent).toContain('1');
 });

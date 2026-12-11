@@ -81,7 +81,15 @@ export const vi = {
       reply_window: 'Đã quá thời hạn trả lời tin này',
     } satisfies Record<GuardReason, string>,
     sender: { buyer: 'Khách', seller_human: 'Shop', seller_ai: 'Claude', platform_bot: 'Tin tự động của sàn', system: 'Hệ thống' },
-    rowStatus: { waiting: 'Chờ duyệt', needsReply: 'Chưa trả lời', claude: 'Claude đã trả lời' },
+    rowStatus: {
+      waiting: 'Cần duyệt',
+      needsReply: 'Chưa trả lời',
+      waitingUnderMinute: 'Chờ <1 phút',
+      waitingMinutes: (n: number) => `Chờ ${n} phút`,
+      waitingHours: (n: number) => `Chờ ${n} giờ`,
+      waitingDays: (n: number) => `Chờ ${n} ngày`,
+      claude: 'Claude đã trả lời',
+    },
     composerHint: 'Tin nhắn được kiểm tra trước khi gửi: không số điện thoại, đường link hay Zalo.',
     buyerPanel: {
       buyer: 'Khách hàng',
