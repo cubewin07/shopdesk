@@ -125,3 +125,34 @@ test('filter chips display counts', () => {
   expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toContain('1');
   expect(screen.getByTestId('inbox-filter-waiting_owner').textContent).toContain('1');
 });
+
+test('search filters by buyer name and last text ignoring Vietnamese diacritics, and clears on button or Esc', () => {
+  const items: InboxItem[] = [
+    item,
+    { ...item, id: 'c2', buyerName: 'Khách Minh', lastText: 'Nồi inox 3 đáy rửa máy rửa bát được không ạ' },
+    { ...item, id: 'c3', buyerName: 'Chị Lan', lastText: 'Shop ơi đơn của chị bao giờ giao vậy?' },
+  ];
+  render(<ConversationList items={items} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />);
+
+  const input = screen.getByTestId('inbox-search') as HTMLInputElement;
+  fireEvent.change(input, { target: { value: 'chi lan' } });
+  expect(screen.queryByTestId('conversation-Khách Hà')).toBeNull();
+  expect(screen.queryByTestId('conversation-Khách Minh')).toBeNull();
+  expect(screen.getByTestId('conversation-Chị Lan')).toBeTruthy();
+
+  fireEvent.change(input, { target: { value: 'bep tu' } });
+  expect(screen.getByTestId('conversation-Khách Hà')).toBeTruthy();
+  expect(screen.queryByTestId('conversation-Chị Lan')).toBeNull();
+
+  fireEvent.change(input, { target: { value: 'khong ton tai' } });
+  expect(screen.getByText('Không tìm thấy cuộc trò chuyện nào')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('inbox-search-clear'));
+  expect(input.value).toBe('');
+  expect(screen.getByTestId('conversation-Khách Minh')).toBeTruthy();
+
+  fireEvent.change(input, { target: { value: 'van da' } });
+  expect(screen.queryByTestId('conversation-Chị Lan')).toBeNull();
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(input.value).toBe('');
+  expect(screen.getByTestId('conversation-Chị Lan')).toBeTruthy();
+});

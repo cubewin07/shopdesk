@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem, InboxView } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
+import { normalizeVi } from '../../text/normalize';
 import { PlatformBadge } from '../PlatformBadge';
 import { relativeTime, waitingStatus } from './time';
 
@@ -35,6 +36,7 @@ function rowStatus(it: InboxItem, now: number): { text: string; className: strin
 
 export function ConversationList({ items, shops, view, counts, onFilter, selectedId, onSelect, now }: Props) {
   const [liveNow, setLiveNow] = useState(() => Date.now());
+  const [query, setQuery] = useState('');
   useEffect(() => {
     if (now !== undefined) return;
     const id = setInterval(() => setLiveNow(Date.now()), 30_000);
@@ -49,9 +51,45 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
     needs_reply: counts?.needs_reply ?? items.filter((i) => i.needsReply).length,
     waiting_owner: counts?.waiting_owner ?? items.filter((i) => i.state === 'waiting_owner').length,
   };
+  const q = normalizeVi(query);
+  const visible = q ? items.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(it.lastText ?? '').includes(q)) : items;
 
   return (
     <div className="flex w-[340px] shrink-0 flex-col border-r border-line">
+      <div className="border-b border-line px-4 pt-3 pb-2.5">
+        <div className="relative flex items-center">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-3 h-4 w-4 text-muted">
+            <circle cx="9" cy="9" r="6" />
+            <path strokeLinecap="round" d="m13.5 13.5 3.5 3.5" />
+          </svg>
+          <input
+            type="text"
+            data-testid="inbox-search"
+            aria-label={vi.inbox.searchPlaceholder}
+            placeholder={vi.inbox.searchPlaceholder}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && query.length > 0) {
+                e.preventDefault();
+                setQuery('');
+              }
+            }}
+            className="min-h-9 w-full rounded-[9px] border border-control bg-white py-1.5 pr-8 pl-9 text-sm text-ink transition-colors duration-[var(--dur-fast)] placeholder:text-muted focus:border-jade focus:outline-none"
+          />
+          {query.length > 0 && (
+            <button
+              type="button"
+              data-testid="inbox-search-clear"
+              aria-label={vi.inbox.clearSearch}
+              onClick={() => setQuery('')}
+              className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-md text-sm text-muted transition-colors duration-[var(--dur-fast)] hover:bg-paper hover:text-ink"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-1.5 border-b border-line px-4 py-3">
         {VIEWS.map((v) => {
           const active = view === v;
@@ -82,7 +120,15 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
       </div>
       <ul className="flex-1 overflow-y-auto">
         {items.length === 0 && <li className="p-5 text-muted">{vi.inbox.empty}</li>}
-        {items.map((it) => {
+        {items.length > 0 && visible.length === 0 && (
+          <li className="flex flex-col items-start gap-2 p-5 text-sm text-muted">
+            <span>{vi.inbox.noSearchResults}</span>
+            <button type="button" onClick={() => setQuery('')} className="text-[13px] font-semibold text-jade-deep hover:underline">
+              {vi.inbox.clearSearch}
+            </button>
+          </li>
+        )}
+        {visible.map((it) => {
           const shop = shopById.get(it.shopId);
           const status = rowStatus(it, effectiveNow);
           const unread = it.unreadCount > 0;
