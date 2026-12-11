@@ -14,11 +14,13 @@ import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { ShopRail } from './components/ShopRail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
-import { TopTabs, type TabId } from './components/TopTabs';
-import { OverlayProvider, useOverlayOpen } from './components/ui/overlay';
+import { TAB_IDS, TopTabs, type TabId } from './components/TopTabs';
+import { CommandPalette } from './components/ui/CommandPalette';
+import { OverlayProvider, useOverlayOpen, useOverlayStore } from './components/ui/overlay';
 import { ToastProvider, ToastStrip } from './components/ui/Toast';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
+import { useHotkeys } from './state/useHotkeys';
 import { useInbox } from './state/useInbox';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
@@ -40,6 +42,7 @@ function AppShell() {
   const [activeShopId, setActiveShopId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Shop | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [openConversation, setOpenConversation] = useState<{ id: string; seq: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
@@ -89,16 +92,35 @@ function AppShell() {
     openTab('inbox');
   };
   // Native views draw above HTML: hide the shop while any overlay is open.
+  const overlayStore = useOverlayStore();
   const overlayOpen = useOverlayOpen();
   useEffect(() => {
     void api.shops.show(overlayOpen ? null : activeShopId);
   }, [overlayOpen, activeShopId, api]);
 
+  useHotkeys({
+    'mod+k': (e) => {
+      if (!paletteOpen && overlayStore.isOpen()) return;
+      e.preventDefault();
+      setPaletteOpen((v) => !v);
+    },
+    ...Object.fromEntries(
+      TAB_IDS.map((tabId, idx) => [
+        `mod+${idx + 1}`,
+        (e: KeyboardEvent) => {
+          if (overlayStore.isOpen()) return;
+          e.preventDefault();
+          openTab(tabId);
+        },
+      ]),
+    ),
+  });
+
   return (
     <div className="flex h-screen bg-paper text-ink">
       <ShopRail shops={shops} unread={unread} activeShopId={activeShopId} onSelect={openShop} onAdd={() => setAdding(true)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} />
+        <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} onOpenPalette={() => setPaletteOpen(true)} />
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} overlay={<ToastStrip />} />}
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
@@ -121,6 +143,14 @@ function AppShell() {
       </div>
       {adding && <AddShopDialog add={api.shops.add} onAdded={(s) => openShop(s.id)} onClose={() => setAdding(false)} />}
       <DownloadToast />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        shops={shops}
+        onSelectTab={openTab}
+        onSelectShop={openShop}
+        onSelectConversation={openConversationInInbox}
+      />
       {removing && <RemoveShopDialog shop={removing} onConfirm={(deleteData) => api.shops.remove(removing.id, deleteData)} onClose={() => setRemoving(null)} />}
     </div>
   );

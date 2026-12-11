@@ -115,8 +115,8 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - Tabs: ⌘1–⌘7 switch tabs, and each tab shows its shortcut in a tooltip. The approvals badge pulses once when the count goes up.
 - The command palette (⌘K) has groups: Trang (tabs), Shop (open a shop), Khách (search the inbox by buyer name and open the conversation). It filters with fuzzy-ish `includes` that ignores diacritics: write `normalizeVi(s)` with NFD that strips combining marks and maps đ→d. Navigate with the arrow keys, open with Enter.
 
-- [ ] Tests: `normalizeVi('Chảo Đá') === 'chao da'`; the palette filters and Enter selects; `useHotkeys` ignores `j` inside a textarea.
-- [ ] Commit per item: rail, tabs plus hotkeys, palette.
+- [x] Tests: `normalizeVi('Chảo Đá') === 'chao da'`; the palette filters and Enter selects; `useHotkeys` ignores `j` inside a textarea.
+- [x] Commit per item: rail, tabs plus hotkeys, palette.
 
 ### Task A7: Simpler Settings
 
@@ -268,7 +268,7 @@ Every other status falls back to `vi.orderStatus`. Check the `OrderStatus` enum 
 - A "Thông tin shop" tab per shop scope shows the form with cookware-specific placeholders. Saving goes through the existing `handbooks.save` with the upserted content. Blank fields are left out of the block.
 - The markdown editor gets a "Xem trước" toggle. Render with a tiny internal renderer for headings, lists, bold and paragraphs only; no new dependency.
 
-- [ ] Tests: round trip parse(render(x)) equals x; upsert replaces the block and keeps the text around it; blank fields are omitted. Commit the logic, then the form, then the preview.
+- [x] Tests: round trip parse(render(x)) equals x; upsert replaces the block and keeps the text around it; blank fields are omitted. Commit the logic, then the form, then the preview.
 
 ### Task C5: Activity view
 

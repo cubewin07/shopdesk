@@ -1,6 +1,7 @@
-import type { Shop } from '../../core/domain';
+import type { Shop, ShopStatus } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
+import { Tooltip } from './ui/Tooltip';
 
 interface Props {
   shops: Shop[];
@@ -19,6 +20,13 @@ function WarnIcon() {
       <path d="M12 18h.01" />
     </svg>
   );
+}
+
+function statusDotClass(status: ShopStatus, active: boolean): string {
+  if (status === 'active') return 'bg-jade';
+  if (status === 'needs_login') return active ? 'bg-turmeric' : 'bg-turmeric-bright';
+  if (status === 'degraded') return 'bg-lacquer';
+  return 'bg-rail-muted';
 }
 
 /**
@@ -40,41 +48,64 @@ export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: 
           const count = unread[s.id] ?? 0;
           const sub = warn ? vi.status[s.status] : vi.mode[s.mode];
           const subColor = warn ? (on ? 'text-turmeric' : 'text-turmeric-bright') : on ? 'text-muted' : 'text-rail-muted';
+          const tooltipText = `${vi.platform[s.platform]} · ${vi.mode[s.mode]} · ${vi.status[s.status]}`;
           return (
             <li key={s.id}>
-              <button
-                data-testid={`shop-item-${s.displayName}`}
-                onClick={() => onSelect(s.id)}
-                aria-current={on ? 'page' : undefined}
-                title={`${vi.platform[s.platform]} · ${vi.status[s.status]}`}
-                className={`flex min-h-11 w-full items-center gap-2.5 rounded-l-[10px] py-2 pr-3.5 pl-2.5 text-left transition-colors ${on ? 'bg-paper' : 'hover:bg-ink-soft'}`}
-              >
-                <PlatformBadge platform={s.platform} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={`truncate text-[14.5px] font-semibold ${on ? 'text-ink' : 'text-rail-text'}`}>{s.displayName}</span>
-                  <span className={`flex items-center gap-1 truncate text-xs ${subColor}`}>
-                    {warn && <WarnIcon />}
-                    {vi.platform[s.platform]} · {sub}
+              <Tooltip side="bottom-start" className="block w-full" content={tooltipText}>
+                <button
+                  type="button"
+                  data-testid={`shop-item-${s.displayName}`}
+                  onClick={() => onSelect(s.id)}
+                  aria-current={on ? 'page' : undefined}
+                  className={`relative flex min-h-11 w-full items-center gap-2.5 rounded-l-[10px] py-2 pr-3.5 pl-2.5 text-left transition-colors duration-[var(--dur-fast)] ${
+                    on ? 'bg-paper' : 'hover:bg-ink-soft active:bg-ink-soft/80'
+                  }`}
+                >
+                  {on && (
+                    <span
+                      data-testid="shop-active-bar"
+                      aria-hidden="true"
+                      className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-jade"
+                    />
+                  )}
+                  <span className="relative shrink-0">
+                    <PlatformBadge platform={s.platform} />
+                    <span
+                      data-testid={`shop-status-dot-${s.displayName}`}
+                      data-status={s.status}
+                      aria-hidden="true"
+                      className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ${
+                        on ? 'ring-paper' : 'ring-ink'
+                      } ${statusDotClass(s.status, on)}`}
+                    />
                   </span>
-                </span>
-                {count > 0 && (
-                  <span
-                    data-testid={`shop-unread-${s.displayName}`}
-                    aria-label={vi.rail.unread(count)}
-                    className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold ${on ? 'bg-ink text-paper' : 'bg-paper text-ink'}`}
-                  >
-                    {count}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={`truncate text-[14.5px] font-semibold ${on ? 'text-ink' : 'text-rail-text'}`}>{s.displayName}</span>
+                    <span className={`flex items-center gap-1 truncate text-xs ${subColor}`}>
+                      {warn && <WarnIcon />}
+                      {vi.platform[s.platform]} · {sub}
+                    </span>
                   </span>
-                )}
-              </button>
+                  {count > 0 && (
+                    <span
+                      data-testid={`shop-unread-${s.displayName}`}
+                      aria-label={vi.rail.unread(count)}
+                      className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold ${on ? 'bg-ink text-paper' : 'bg-paper text-ink'}`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              </Tooltip>
             </li>
           );
         })}
       </ul>
       <button
+        type="button"
         data-testid="add-shop"
         onClick={onAdd}
-        className="mt-4 mr-3 flex min-h-11 items-center justify-center rounded-[10px] border border-dashed border-rail-line text-sm font-semibold text-rail-text hover:bg-ink-soft"
+        className="mt-4 mr-3 flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border border-rail-line/70 bg-ink-soft px-3 text-sm font-semibold text-paper shadow-raise transition-colors duration-[var(--dur-fast)] hover:border-rail-muted hover:bg-[#324551] active:translate-y-px"
       >
         {vi.addShop.open}
       </button>
