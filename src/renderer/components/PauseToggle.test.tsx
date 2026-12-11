@@ -49,7 +49,7 @@ describe('PauseToggle', () => {
     fireEvent.click(btn);
     fireEvent.click(screen.getByTestId('confirm-pause'));
     await waitFor(() => expect(setPaused).toHaveBeenCalledWith(true));
-    expect(screen.getByTestId('toast-viewport').textContent).toContain('Đã tạm dừng Claude ở mọi shop');
+    expect((await screen.findByTestId('toast-viewport')).textContent).toContain('Đã tạm dừng Claude ở mọi shop');
   });
 
   test('resuming does not ask for confirmation and shows a toast', async () => {
@@ -60,6 +60,6 @@ describe('PauseToggle', () => {
     fireEvent.click(btn);
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(setPaused).toHaveBeenCalledWith(false));
-    expect(screen.getByTestId('toast-viewport').textContent).toContain('Claude đã tiếp tục trả lời khách');
+    expect((await screen.findByTestId('toast-viewport')).textContent).toContain('Claude đã tiếp tục trả lời khách');
   });
 });
