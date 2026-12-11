@@ -22,25 +22,26 @@ test('orders across shops, linked to the buyer chat, with product lookup', async
   for (const id of ['2781', '2779', '2790', '2795']) await expect(page.getByTestId(`order-${id}`)).toBeVisible();
   await expect(page.getByTestId('order-2790')).toContainText('Trả hàng/Hoàn tiền');
   await page.screenshot({ path: path.join(shotsDir, '6-orders.png') });
-  await page.getByLabel('Lọc theo trạng thái').selectOption('return_refund');
+  await page.getByTestId('status-chip-return_refund').click();
   await expect(page.getByTestId('order-2790')).toBeVisible();
   await expect(page.getByTestId('order-2781')).toHaveCount(0);
-  await page.getByLabel('Lọc theo trạng thái').selectOption('');
+  await page.getByTestId('status-chip-all').click();
 
   // 2. the buyer's name opens their conversation in the inbox
   await page.getByTestId('order-2781').getByRole('button', { name: 'Khách Hà' }).click();
-  await expect(page.getByTestId('thread')).toContainText('Shop ơi áo thun còn size M không ạ?');
+  await expect(page.getByTestId('thread')).toContainText('Chảo vân đá 28cm dùng được bếp từ không shop?');
 
   // 3. the buyer panel shows their orders and follows a status change
   await expect(page.getByTestId('buyer-order-2781')).toContainText('Đang giao');
   await expect(page.getByTestId('buyer-order-2779')).toContainText('Hoàn thành');
+  await page.getByTestId('dev-tools').locator('summary').click();
   await page.getByTestId('simulate-order').click();
   await expect(page.getByTestId('buyer-order-2781')).toContainText('Đã giao');
 
   // 4. product lookup by name without accents
-  await page.getByTestId('product-search').fill('ao thun');
-  await expect(page.getByText(/M · 129\.000\s₫ · còn 12/)).toBeVisible();
-  await expect(page.getByText(/L · 129\.000\s₫ · hết hàng/)).toBeVisible();
+  await page.getByTestId('product-search').fill('van da');
+  await expect(page.getByText(/24cm · 189\.000\s₫ · còn 12/)).toBeVisible();
+  await expect(page.getByText(/28cm · 249\.000\s₫ · hết hàng/)).toBeVisible();
   await page.screenshot({ path: path.join(shotsDir, '7-buyer-orders.png') });
   await app.close();
 });

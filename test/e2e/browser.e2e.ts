@@ -68,7 +68,7 @@ test('downloads go to the downloads folder without overwriting, with a notice', 
   expect(existsSync(path.join(downloads, 'export.csv'))).toBe(true);
   expect(readFileSync(path.join(downloads, 'export (1).csv'), 'utf8')).toContain('2781');
   await expect(shopPage.getByTestId('fake-seller-center')).toBeVisible(); // the page stayed put
-  await page.screenshot({ path: path.join(root, 'test-results', 'screens', '5-download.png') });
+  await page.screenshot({ path: path.join(root, 'test-results', 'screens', '5-download.png'), animations: 'disabled' });
   await app.close();
 });
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { Shop, ShopMode } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
@@ -5,6 +6,8 @@ import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
 import { PlatformBadge } from './PlatformBadge';
 import { TelegramSettings } from './TelegramSettings';
+import { SegmentedControl } from './ui/SegmentedControl';
+import { useToast } from './ui/Toast';
 
 interface Props {
   shops: Shop[];
@@ -20,8 +23,12 @@ const SECTIONS = [
   { id: 'settings-mcp', label: vi.settings.nav.mcp },
 ];
 
-function ShopsSection({ shops, onSetMode, onRemove }: Props) {
+const MODES = ['auto', 'draft_only', 'off'] as const;
+
+export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
   const t = vi.settings;
+  const toast = useToast();
+  const modeOptions = MODES.map((m) => ({ value: m, label: vi.mode[m], hint: t.modeHints[m] }));
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -33,48 +40,76 @@ function ShopsSection({ shops, onSetMode, onRemove }: Props) {
       ) : (
         <ul className="card overflow-hidden">
           {shops.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line-soft px-[18px] py-3.5 last:border-b-0">
-              <div className="flex min-w-[220px] flex-1 items-center gap-3">
-                <PlatformBadge platform={s.platform} size="lg" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-[15.5px] font-bold">{s.displayName}</span>
-                  <span className="text-[13px] text-muted">{vi.platform[s.platform]}</span>
-                </span>
+            <li key={s.id} className="flex flex-col gap-3 border-b border-line-soft px-[18px] py-4 last:border-b-0">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <div className="flex min-w-[220px] flex-1 items-center gap-3">
+                  <PlatformBadge platform={s.platform} size="lg" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[15.5px] font-bold">{s.displayName}</span>
+                    <span className="text-[13px] text-muted">{vi.platform[s.platform]}</span>
+                  </span>
+                </div>
+                <span className={`text-[13.5px] font-semibold ${s.status === 'active' ? 'text-jade-deep' : s.status === 'paused' ? 'text-muted' : 'text-turmeric'}`}>{vi.status[s.status]}</span>
+                <button data-testid={`remove-${s.displayName}`} className="btn-quiet-danger" onClick={() => onRemove(s)}>
+                  {vi.removeShop.button}
+                </button>
               </div>
-              <span className={`w-36 text-[13.5px] font-semibold ${s.status === 'active' ? 'text-jade-deep' : s.status === 'paused' ? 'text-muted' : 'text-turmeric'}`}>{vi.status[s.status]}</span>
-              <span className="flex items-center gap-2">
-                <label className="text-[13px] text-muted" htmlFor={`mode-${s.id}`}>
-                  {t.mode}
-                </label>
-                <select id={`mode-${s.id}`} className="field font-semibold" value={s.mode} onChange={(e) => onSetMode(s.id, e.target.value as ShopMode)}>
-                  {(['auto', 'draft_only', 'off'] as const).map((m) => (
-                    <option key={m} value={m}>
-                      {vi.mode[m]}
-                    </option>
-                  ))}
-                </select>
-              </span>
-              <button data-testid={`remove-${s.displayName}`} className="btn-quiet-danger" onClick={() => onRemove(s)}>
-                {vi.removeShop.button}
-              </button>
+              <SegmentedControl
+                testId={`mode-${s.id}`}
+                ariaLabel={t.mode}
+                value={s.mode}
+                options={modeOptions}
+                onChange={(mode: ShopMode) => {
+                  if (mode === s.mode) return;
+                  onSetMode(s.id, mode);
+                  toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.mode[mode]) });
+                }}
+              />
             </li>
           ))}
         </ul>
       )}
-      <p className="text-[13.5px] text-muted">{t.modesHelp}</p>
     </section>
   );
 }
 
+/** The section nearest the top of the viewport, so the menu shows where the owner is. */
+function useSectionInView(ids: readonly string[]): string {
+  const [current, setCurrent] = useState(ids[0] ?? '');
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.filter((e) => e.isIntersecting).map((e) => (e.target as HTMLElement).id);
+        const first = ids.find((id) => hit.includes(id));
+        if (first) setCurrent(first);
+      },
+      { rootMargin: '0px 0px -60% 0px' },
+    );
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, [ids]);
+  return current;
+}
+
+const SECTION_IDS = SECTIONS.map((s) => s.id);
+
 export function SettingsView(props: Props) {
+  const current = useSectionInView(SECTION_IDS);
   return (
     <div className="flex min-h-full flex-wrap">
       <nav aria-label={vi.settings.navLabel} className="sticky top-0 flex w-[220px] shrink-0 flex-col gap-0.5 self-start py-6 pr-3 pl-5">
         {SECTIONS.map((s) => (
           <button
             key={s.id}
+            aria-current={current === s.id ? 'true' : undefined}
             onClick={() => document.getElementById(s.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
-            className="flex min-h-[42px] items-center rounded-[9px] px-3 text-left text-[14.5px] font-semibold text-quiet hover:bg-sheet hover:text-ink"
+            className={`relative flex min-h-[42px] items-center rounded-[9px] px-3 text-left text-[14.5px] font-semibold transition-colors duration-[var(--dur-fast)] ${
+              current === s.id ? 'bg-sheet text-ink shadow-raise' : 'text-quiet hover:bg-sheet hover:text-ink'
+            }`}
           >
             {s.label}
           </button>

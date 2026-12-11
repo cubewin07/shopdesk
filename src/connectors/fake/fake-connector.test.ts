@@ -15,10 +15,46 @@ runConnectorContract('fake', async () => {
   return { connector, ctx, events, simulateBuyerMessage: (text) => connector.simulateBuyerMessage(text) };
 });
 
-test('fake connector is seeded with 2 conversations and 3 products', async () => {
+test('fake connector is seeded with 3 cookware conversations and 5 cookware products', async () => {
   const c = new FakeConnector();
-  expect(await c.listConversations({})).toHaveLength(2);
-  expect(await c.listProducts({})).toHaveLength(3);
+  const conversations = await c.listConversations({});
+  expect(conversations).toHaveLength(3);
+  expect(conversations.map((conv) => [conv.platformConversationId, conv.buyerName])).toEqual(
+    expect.arrayContaining([
+      ['conv-buyer_1', 'Khách Hà'],
+      ['conv-buyer_2', 'Khách Minh'],
+      ['conv-buyer_3', 'Chị Lan'],
+    ]),
+  );
+  expect((await c.getMessages('conv-buyer_1')).map((m) => m.text)).toEqual(['Chảo vân đá 28cm dùng được bếp từ không shop?']);
+  expect((await c.getMessages('conv-buyer_2')).map((m) => m.text)).toEqual(['Nồi inox 3 đáy rửa máy rửa bát được không ạ']);
+  expect((await c.getMessages('conv-buyer_3')).map((m) => m.text)).toEqual(['Shop ơi đơn của chị bao giờ giao vậy?']);
+
+  const products = await c.listProducts({});
+  expect(products).toHaveLength(5);
+  expect(products.map((p) => p.name)).toEqual([
+    'CHẢO CHỐNG DÍNH VÂN ĐÁ',
+    'NỒI INOX 3 ĐÁY',
+    'QUÁNH INOX CÓ VUNG',
+    'BỘ NỒI INOX 5 MÓN',
+    'CHẢO SÂU LÒNG CHỐNG DÍNH',
+  ]);
+  expect(products[0]!.variants).toEqual([
+    { name: '24cm', price: 189000, stock: 12 },
+    { name: '26cm', price: 219000, stock: 8 },
+    { name: '28cm', price: 249000, stock: 0 },
+  ]);
+  expect(products[1]!.variants.map((v) => [v.name, v.price])).toEqual([
+    ['18cm', 259000],
+    ['20cm', 289000],
+    ['24cm', 349000],
+  ]);
+  expect(products[2]!.variants.map((v) => [v.name, v.price])).toEqual([
+    ['14cm', 149000],
+    ['16cm', 169000],
+  ]);
+  expect(products[3]!.variants.map((v) => [v.name, v.price])).toEqual([['Mặc định', 1290000]]);
+  expect(products[4]!.variants.map((v) => [v.name, v.price])).toEqual([['30cm', 299000]]);
 });
 
 test('registry returns real-platform stubs with real login urls that throw NotImplementedError', async () => {
@@ -37,8 +73,16 @@ test('fake connector is seeded with 4 orders', async () => {
   const c = new FakeConnector();
   const orders = await c.listOrders({});
   expect(orders.map((o) => o.platformOrderId).sort()).toEqual(['2779', '2781', '2790', '2795']);
+  expect(orders.map((o) => o.status).sort()).toEqual(['completed', 'return_refund', 'shipping', 'unpaid']);
   expect(await c.listOrders({ status: 'return_refund' })).toMatchObject([{ platformOrderId: '2790', buyerId: 'buyer_2' }]);
-  expect((await c.getOrder('2781')).trackingNo).toBe('SPX0001');
+  expect(await c.getOrder('2781')).toMatchObject({
+    trackingNo: 'SPX0001',
+    items: [expect.objectContaining({ name: 'CHẢO CHỐNG DÍNH VÂN ĐÁ' })],
+  });
+  expect(await c.getOrder('2795')).toMatchObject({
+    buyerId: 'buyer_3',
+    items: [expect.objectContaining({ name: 'BỘ NỒI INOX 5 MÓN' })],
+  });
 });
 
 test('simulateOrderUpdate changes the status and emits one order.updated', async () => {

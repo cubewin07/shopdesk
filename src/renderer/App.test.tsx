@@ -51,6 +51,7 @@ beforeEach(() => {
     },
     inbox: {
       list: vi.fn(async () => []),
+      counts: vi.fn(async () => ({ all: 0, unread: 0, needs_reply: 0, waiting_owner: 0 })),
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
@@ -58,6 +59,7 @@ beforeEach(() => {
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
+    policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
     browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
     escalations: { list: vi.fn(async () => []), act: vi.fn(async () => ({ status: 'done' as const })) },
     handbooks: {
@@ -148,4 +150,62 @@ test('the approvals tab shows a badge with the pending count', async () => {
   expect((await screen.findByTestId('approvals-badge')).textContent).toBe('1');
   fireEvent.click(screen.getByTestId('tab-approvals'));
   expect(await screen.findByTestId('escalation-e1')).toBeTruthy();
+});
+
+test('opening a dialog while a shop is active hides the shop view and restores it on close', async () => {
+  shops = [shop];
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+
+  fireEvent.click(screen.getByTestId('add-shop'));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith(null));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+});
+
+test('toasts render inside the browser toolbar without changing content bounds while a shop is open', async () => {
+  shops = [shop];
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+
+  const toolbar = screen.getByTestId('browser-toolbar');
+  const mainColumn = toolbar.parentElement!;
+  const initialChildCount = mainColumn.children.length;
+  const setBoundsCallsBefore = (api.layout.setContentBounds as ReturnType<typeof vi.fn>).mock.calls.length;
+
+  act(() => {
+    for (const l of listeners) l({ type: 'download.done', shopId: 's1', downloadId: 'd1', filename: 'export.csv', state: 'completed' });
+  });
+
+  const strip = screen.getByTestId('toast-strip');
+  expect(toolbar.contains(strip)).toBe(true);
+  expect(strip.className).toContain('absolute');
+  expect(strip.textContent).toContain('Đã tải xuống “export.csv”');
+  expect(screen.queryByTestId('toast-viewport')).toBeNull();
+  expect(mainColumn.children.length).toBe(initialChildCount);
+  expect((api.layout.setContentBounds as ReturnType<typeof vi.fn>).mock.calls.length).toBe(setBoundsCallsBefore);
+
+  fireEvent.click(screen.getByTestId('tab-settings'));
+  expect(screen.queryByTestId('toast-strip')).toBeNull();
+  expect(screen.getByTestId('toast-viewport').textContent).toContain('Đã tải xuống “export.csv”');
+});
+
+test('command palette opens on ⌘K, hides the shop view, and restores it on Escape', async () => {
+  shops = [shop];
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+
+  fireEvent.keyDown(document, { key: 'k', metaKey: true });
+  expect(await screen.findByTestId('command-palette')).toBeTruthy();
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith(null));
+
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+  await waitFor(() => expect(screen.queryByTestId('command-palette')).toBeNull());
 });

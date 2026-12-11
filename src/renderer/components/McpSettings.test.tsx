@@ -4,6 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { McpInfo, ShopDeskApi } from '../../shared/ipc';
 import { McpSettings } from './McpSettings';
 import { PauseToggle } from './PauseToggle';
+import { OverlayProvider } from './ui/overlay';
+import { ToastProvider } from './ui/Toast';
 import type { AppEvent } from '../../core/events';
 
 afterEach(cleanup);
@@ -16,7 +18,11 @@ function mount(info: McpInfo = running) {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
   const rotateToken = vi.fn(async () => ({ ...info, token: 'NEW-TOKEN' }));
   window.shopdesk = { mcp: { info: vi.fn(async () => info), rotateToken } } as unknown as ShopDeskApi;
-  render(<McpSettings />);
+  render(
+    <ToastProvider>
+      <McpSettings />
+    </ToastProvider>,
+  );
   return { writeText, rotateToken };
 }
 
@@ -34,19 +40,19 @@ test('Sao chép copies the full command even while hidden', async () => {
   await screen.findByTestId('mcp-command');
   await act(async () => fireEvent.click(screen.getByTestId('mcp-copy')));
   expect(writeText).toHaveBeenCalledWith(command('SECRET-TOKEN'));
+  expect(screen.getByRole('status').textContent).toContain('Đã sao chép');
 });
 
-test('Đổi mã rotates after confirming', async () => {
+test('Đổi mã rotates after confirming in a dialog', async () => {
   const { rotateToken } = mount();
   await screen.findByTestId('mcp-command');
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
   fireEvent.click(screen.getByTestId('mcp-rotate'));
   expect(rotateToken).not.toHaveBeenCalled();
-  await act(async () => fireEvent.click(screen.getByTestId('mcp-rotate')));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  await act(async () => fireEvent.click(screen.getByTestId('mcp-rotate-confirm')));
   expect(rotateToken).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByTestId('mcp-reveal'));
   expect(screen.getByTestId('mcp-command').textContent).toContain('NEW-TOKEN');
-  confirm.mockRestore();
 });
 
 test('a busy port is explained', async () => {
@@ -64,11 +70,18 @@ test('PauseToggle reflects and flips the global pause', async () => {
       return () => {};
     },
   } as unknown as ShopDeskApi;
-  render(<PauseToggle />);
+  render(
+    <OverlayProvider>
+      <ToastProvider>
+        <PauseToggle />
+      </ToastProvider>
+    </OverlayProvider>,
+  );
   const btn = await screen.findByTestId('pause-toggle');
   await act(async () => Promise.resolve());
   expect(btn.textContent).toContain('Tạm dừng Claude');
-  await act(async () => fireEvent.click(btn));
+  fireEvent.click(btn);
+  await act(async () => fireEvent.click(screen.getByTestId('confirm-pause')));
   expect(setPaused).toHaveBeenCalledWith(true);
   act(() => listener({ type: 'claude.paused', paused: true }));
   expect(screen.getByTestId('pause-toggle').textContent).toContain('Tiếp tục Claude');

@@ -130,7 +130,7 @@ describe('inbox and outbox ipc', () => {
   test('lists backfilled conversations and their messages', async () => {
     const { item } = await fakeShopConversation();
     expect(item.needsReply).toBe(true);
-    expect(await ipc.invoke(CHANNELS.inboxMessages, item.id)).toMatchObject([{ sender: 'buyer', text: 'Shop ơi áo thun còn size M không ạ?' }]);
+    expect(await ipc.invoke(CHANNELS.inboxMessages, item.id)).toMatchObject([{ sender: 'buyer', text: 'Chảo vân đá 28cm dùng được bếp từ không shop?' }]);
   });
 
   test('markRead clears the unread count', async () => {
@@ -138,6 +138,15 @@ describe('inbox and outbox ipc', () => {
     await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
     const after = (await ipc.invoke(CHANNELS.inboxList, { view: 'unread' })) as InboxItem[];
     expect(after.find((i) => i.id === item.id)).toBeUndefined();
+  });
+
+  test('inbox:counts returns SQL counts and validates optional shopId', async () => {
+    const { shopId, item } = await fakeShopConversation();
+    expect(await ipc.invoke(CHANNELS.inboxCounts)).toEqual({ all: 3, unread: 3, needs_reply: 3, waiting_owner: 0 });
+    await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
+    expect(await ipc.invoke(CHANNELS.inboxCounts, shopId)).toEqual({ all: 2 + 1, unread: 2, needs_reply: 3, waiting_owner: 0 });
+    await expect(ipc.invoke(CHANNELS.inboxCounts, 42)).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.inboxCounts, '')).rejects.toThrow();
   });
 
   test('a reply with a phone number is blocked', async () => {
@@ -249,7 +258,7 @@ describe('orders and products ipc', () => {
 
   test('products:search ignores accents', async () => {
     await addFake();
-    expect(((await ipc.invoke(CHANNELS.productsSearch, { query: 'ao thun' })) as { name: string }[]).map((p) => p.name)).toEqual(['ÁO THUN BASIC']);
+    expect(((await ipc.invoke(CHANNELS.productsSearch, { query: 'chao chong dinh' })) as { name: string }[]).map((p) => p.name)).toEqual(['CHẢO CHỐNG DÍNH VÂN ĐÁ']);
     await expect(ipc.invoke(CHANNELS.productsSearch, { query: 'x'.repeat(101) })).rejects.toThrow();
   });
 
@@ -262,5 +271,17 @@ describe('orders and products ipc', () => {
     const real = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'shopee', displayName: 'Thật' })) as { shop: { id: string } };
     await new Promise((r) => setTimeout(r, 0));
     await expect(ipc.invoke(CHANNELS.devSimulateOrderUpdate, real.shop.id, '2781', 'delivered')).rejects.toThrow();
+  });
+});
+
+describe('policy ipc', () => {
+  test('policy:limits returns maxLength per platform and rejects unknown platforms', async () => {
+    expect(await ipc.invoke(CHANNELS.policyLimits, 'shopee')).toEqual({ maxLength: 600 });
+    expect(await ipc.invoke(CHANNELS.policyLimits, 'fake')).toEqual({ maxLength: 600 });
+    expect(await ipc.invoke(CHANNELS.policyLimits, 'tiktok')).toEqual({ maxLength: 1000 });
+    expect(await ipc.invoke(CHANNELS.policyLimits, 'lazada')).toEqual({ maxLength: 1000 });
+    await expect(ipc.invoke(CHANNELS.policyLimits, 'amazon')).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.policyLimits, 42)).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.policyLimits, undefined)).rejects.toThrow();
   });
 });

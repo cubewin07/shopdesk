@@ -1,7 +1,7 @@
 import type { NavCommand, NavState } from '../core/browser';
 import type { NewShopInput, Platform, Shop, ShopMode } from '../core/domain';
 import type { AppEvent } from '../core/events';
-import type { InboxFilter, InboxItem, StoredMessage } from '../core/inbox/inbox-store';
+import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/inbox/inbox-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
 import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
 import type { StoredProduct } from '../core/orders/products-store';
@@ -24,6 +24,7 @@ export const CHANNELS = {
   shopsSetMode: 'shops:setMode',
   layoutBounds: 'layout:content-bounds',
   inboxList: 'inbox:list',
+  inboxCounts: 'inbox:counts',
   inboxMessages: 'inbox:messages',
   inboxMarkRead: 'inbox:markRead',
   inboxSend: 'inbox:send',
@@ -34,6 +35,7 @@ export const CHANNELS = {
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
   productsSearch: 'products:search',
+  policyLimits: 'policy:limits',
   devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
   escalationsList: 'escalations:list',
   escalationsAct: 'escalations:act',
@@ -147,6 +149,7 @@ export interface ShopDeskApi {
   };
   inbox: {
     list(filter: InboxFilter): Promise<InboxItem[]>;
+    counts(shopId?: string): Promise<Record<InboxView, number>>;
     messages(conversationId: string): Promise<StoredMessage[]>;
     markRead(conversationId: string): Promise<void>;
     /** Always sent as a human reply (origin `human_app`), through the outbox. */
@@ -163,6 +166,7 @@ export interface ShopDeskApi {
     forConversation(conversationId: string): Promise<StoredOrder[]>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
+  policy: { limits(platform: Platform): Promise<{ maxLength: number }> };
   /** Escalations waiting for the operator (Cần duyệt). */
   escalations: {
     list(): Promise<EscalationView[]>;

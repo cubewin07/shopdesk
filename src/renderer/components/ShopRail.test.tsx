@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Shop } from '../../core/domain';
 import { ShopRail } from './ShopRail';
 
@@ -21,10 +21,10 @@ afterEach(cleanup);
 
 describe('ShopRail', () => {
   test('shows the unread count per shop, and none when there is nothing unread', () => {
-    const other: Shop = { ...base, id: 's2', displayName: 'Mộc Kids' };
+    const other: Shop = { ...base, id: 's2', displayName: 'Gia Dụng Minh Phát' };
     render(<ShopRail shops={[base, other]} unread={{ s1: 3 }} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
     expect(screen.getByTestId('shop-unread-Áo Len Mộc').textContent).toBe('3');
-    expect(screen.queryByTestId('shop-unread-Mộc Kids')).toBeNull();
+    expect(screen.queryByTestId('shop-unread-Gia Dụng Minh Phát')).toBeNull();
   });
 
   test('a shop that needs login says so instead of its mode', () => {
@@ -34,8 +34,61 @@ describe('ShopRail', () => {
     expect(item.textContent).not.toContain('Tự động');
   });
 
-  test('marks the open shop as the current page', () => {
+  test('marks the open shop as the current page with an active indicator bar', () => {
     render(<ShopRail shops={[base]} activeShopId="s1" onSelect={() => {}} onAdd={() => {}} />);
-    expect(screen.getByTestId('shop-item-Áo Len Mộc').getAttribute('aria-current')).toBe('page');
+    const item = screen.getByTestId('shop-item-Áo Len Mộc');
+    expect(item.getAttribute('aria-current')).toBe('page');
+    expect(item.querySelector('[data-testid="shop-active-bar"]')).toBeTruthy();
+  });
+
+  test('shows status dot per shop (jade ok, turmeric needs_login, lacquer degraded)', () => {
+    render(
+      <ShopRail
+        shops={[
+          base,
+          { ...base, id: 's2', displayName: 'Shop 2', status: 'needs_login' },
+          { ...base, id: 's3', displayName: 'Shop 3', status: 'degraded' },
+        ]}
+        activeShopId={null}
+        onSelect={() => {}}
+        onAdd={() => {}}
+      />,
+    );
+
+    const okDot = screen.getByTestId('shop-status-dot-Áo Len Mộc');
+    const loginDot = screen.getByTestId('shop-status-dot-Shop 2');
+    const degradedDot = screen.getByTestId('shop-status-dot-Shop 3');
+
+    expect(okDot.getAttribute('data-status')).toBe('active');
+    expect(okDot.className).toContain('bg-jade');
+    expect(loginDot.getAttribute('data-status')).toBe('needs_login');
+    expect(loginDot.className).toContain('bg-turmeric');
+    expect(degradedDot.getAttribute('data-status')).toBe('degraded');
+    expect(degradedDot.className).toContain('bg-lacquer');
+  });
+
+  test('shows hover tooltip with platform, mode and status', () => {
+    render(<ShopRail shops={[base]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    const item = screen.getByTestId('shop-item-Áo Len Mộc');
+
+    fireEvent.mouseEnter(item);
+    const tip = screen.getByRole('tooltip');
+    expect(tip.textContent).toContain('Shopee');
+    expect(tip.textContent).toContain('Tự động');
+    expect(tip.textContent).toContain('Đang hoạt động');
+    // the shop's native view covers everything right of the 232px rail: the tooltip must fit inside it
+    expect(parseInt(tip.style.maxWidth, 10)).toBeLessThanOrEqual(232 - 24);
+
+    fireEvent.mouseLeave(item);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  test('add-shop is a button that invokes onAdd', () => {
+    const onAdd = vi.fn();
+    render(<ShopRail shops={[]} activeShopId={null} onSelect={() => {}} onAdd={onAdd} />);
+    const addBtn = screen.getByTestId('add-shop');
+    expect(addBtn.getAttribute('type')).toBe('button');
+    fireEvent.click(addBtn);
+    expect(onAdd).toHaveBeenCalledTimes(1);
   });
 });

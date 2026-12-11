@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { AppEvent } from '../../core/events';
 import type { AutopilotStatus, ShopDeskApi } from '../../shared/ipc';
 import { AutopilotSettings } from './AutopilotSettings';
+import { ToastProvider } from './ui/Toast';
 
 afterEach(cleanup);
 
@@ -40,7 +41,11 @@ function mount(first: Partial<AutopilotStatus> = {}) {
       return () => {};
     },
   } as unknown as ShopDeskApi;
-  render(<AutopilotSettings />);
+  render(
+    <ToastProvider>
+      <AutopilotSettings />
+    </ToastProvider>,
+  );
   return { api, set: (s: Partial<AutopilotStatus>) => (current = { ...current, ...s }), emit: (e: AppEvent) => act(() => listener(e)) };
 }
 
@@ -124,4 +129,24 @@ test('today shows runs, sent, escalated and ≈ USD', async () => {
 test('last error is shown', async () => {
   mount({ keyState: 'ok', lastError: 'daily_limit' });
   expect((await screen.findByTestId('ap-error')).textContent).toContain('giới hạn');
+});
+
+test('autopilot on/off is a switch, and turning it on confirms with a toast', async () => {
+  const { api } = mount({ keyState: 'ok' });
+  const toggle = await screen.findByRole('switch', { name: 'Bật Claude tự động' });
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  await act(async () => fireEvent.click(toggle));
+  expect(api.setEnabled).toHaveBeenCalledWith(true);
+  expect(screen.getByRole('status').textContent).toContain('Claude tự động');
+});
+
+test('clearing the key asks in a dialog, not a browser prompt', async () => {
+  const { api } = mount({ keyState: 'ok' });
+  const confirmSpy = vi.spyOn(window, 'confirm');
+  fireEvent.click(await screen.findByTestId('ap-clear'));
+  expect(confirmSpy).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  await act(async () => fireEvent.click(screen.getByTestId('ap-clear-confirm')));
+  expect(api.clearKey).toHaveBeenCalledTimes(1);
+  confirmSpy.mockRestore();
 });

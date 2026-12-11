@@ -75,10 +75,9 @@ test('telegram.changed refreshes the paired chats; removing asks first', async (
   t.setStatus({ ...running, chats: [{ chatId: '42', name: 'Bố Hà', pairedAt: '2026-12-05T10:00:00.000Z' }] });
   await act(async () => t.emit({ type: 'telegram.changed' }));
   expect((await screen.findByTestId('tg-chat-42')).textContent).toContain('Bố Hà');
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
   fireEvent.click(screen.getByTestId('tg-remove-42'));
   expect(t.api.removeChat).not.toHaveBeenCalled();
-  await act(async () => fireEvent.click(screen.getByTestId('tg-remove-42')));
+  expect(screen.getByRole('dialog').textContent).toContain('Bố Hà');
+  await act(async () => fireEvent.click(screen.getByTestId('tg-confirm')));
   expect(t.api.removeChat).toHaveBeenCalledWith('42');
-  confirm.mockRestore();
 });
