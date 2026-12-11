@@ -297,7 +297,7 @@ export const vi = {
         },
         shippingTime: {
           label: 'Thời gian giao hàng',
-          placeholder: 'Ví dụ: Đơn trước 15h giao trong ngày; nội thành 1–2 ngày, tỉnh 3–4 ngày',
+          placeholder: 'Ví dụ: Nội thành 1–2 ngày, tỉnh 3–4 ngày',
         },
         returns: {
           label: 'Chính sách đổi trả',
@@ -317,7 +317,7 @@ export const vi = {
         },
         care: {
           label: 'Cách dùng & vệ sinh',
-          placeholder: 'Ví dụ: Nồi inox rửa được máy rửa bát; chảo chống dính để nguội rồi rửa mút mềm, không dùng lửa quá to',
+          placeholder: 'Ví dụ: Nồi inox rửa máy rửa bát được; chảo chống dính để nguội rồi rửa mút mềm',
         },
         gifts: {
           label: 'Quà tặng / khuyến mãi đang chạy',

@@ -90,7 +90,7 @@ test('visual tour of every page', async () => {
   await page.getByTestId('shop-info-hours').fill('8h–22h hàng ngày');
   await page.getByTestId('shop-info-induction').fill('Chảo vân đá, nồi inox 3 đáy dùng được bếp từ; quánh nhôm thì không');
   await page.getByTestId('handbook-save').click();
-  await expect(page.getByRole('status')).toContainText('Đã lưu thông tin shop');
+  await expect(page.getByRole('status').filter({ hasText: 'Đã lưu thông tin shop' })).toBeVisible();
   await page.getByRole('radio', { name: 'Xem trước' }).click();
   await expect(page.getByTestId('handbook-preview')).toBeVisible();
   await shot('11c-handbooks-preview');
