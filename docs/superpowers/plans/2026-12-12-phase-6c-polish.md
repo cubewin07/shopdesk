@@ -115,8 +115,8 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - Tabs: ⌘1–⌘7 switch tabs, and each tab shows its shortcut in a tooltip. The approvals badge pulses once when the count goes up.
 - The command palette (⌘K) has groups: Trang (tabs), Shop (open a shop), Khách (search the inbox by buyer name and open the conversation). It filters with fuzzy-ish `includes` that ignores diacritics: write `normalizeVi(s)` with NFD that strips combining marks and maps đ→d. Navigate with the arrow keys, open with Enter.
 
-- [ ] Tests: `normalizeVi('Chảo Đá') === 'chao da'`; the palette filters and Enter selects; `useHotkeys` ignores `j` inside a textarea.
-- [ ] Commit per item: rail, tabs plus hotkeys, palette.
+- [x] Tests: `normalizeVi('Chảo Đá') === 'chao da'`; the palette filters and Enter selects; `useHotkeys` ignores `j` inside a textarea.
+- [x] Commit per item: rail, tabs plus hotkeys, palette.
 
 ### Task A7: Simpler Settings
 

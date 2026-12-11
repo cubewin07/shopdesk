@@ -414,6 +414,16 @@ export const vi = {
     pausedToast: 'Đã tạm dừng Claude ở mọi shop',
     resumedToast: 'Claude đã tiếp tục trả lời khách',
   },
+  palette: {
+    label: 'Tìm nhanh',
+    trigger: 'Tìm nhanh',
+    placeholder: 'Tìm trang, shop hoặc khách hàng…',
+    empty: 'Không tìm thấy kết quả phù hợp',
+    groups: { pages: 'Trang', shops: 'Shop', buyers: 'Khách' },
+    hintNavigate: 'Chọn',
+    hintOpen: 'Mở',
+    hintClose: 'Đóng',
+  },
   settings: {
     shopsTitle: 'Các shop',
     shopsIntro: 'Mỗi shop có phiên đăng nhập và proxy riêng. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.',

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { vi } from '../i18n/vi';
 import { PauseToggle } from './PauseToggle';
+import { Kbd } from './ui/Kbd';
 import { Tooltip } from './ui/Tooltip';
 
 export type TabId = keyof typeof vi.tabs;
@@ -10,10 +11,12 @@ export function TopTabs({
   active,
   onSelect,
   badges = {},
+  onOpenPalette,
 }: {
   active: TabId | null;
   onSelect: (t: TabId) => void;
   badges?: Partial<Record<TabId, number>>;
+  onOpenPalette?: () => void;
 }) {
   const approvalsCount = badges.approvals ?? 0;
   const prevApprovalsRef = useRef(approvalsCount);
@@ -63,7 +66,24 @@ export function TopTabs({
           );
         })}
       </nav>
-      <PauseToggle />
+      <div className="ml-auto flex items-center gap-2.5">
+        {onOpenPalette && (
+          <button
+            type="button"
+            data-testid="open-command-palette"
+            onClick={onOpenPalette}
+            className="inline-flex h-9 items-center gap-2 rounded-[9px] border border-line bg-sheet px-2.5 text-[13px] font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:border-control hover:text-ink"
+          >
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <span>{vi.palette.trigger}</span>
+            <Kbd>⌘K</Kbd>
+          </button>
+        )}
+        <PauseToggle />
+      </div>
     </div>
   );
 }
