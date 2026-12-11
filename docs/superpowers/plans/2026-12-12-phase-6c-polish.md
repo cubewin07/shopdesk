@@ -92,8 +92,8 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - `Select`: a styled native `<select>` wrapper with a chevron. It stays native for a11y and for e2e `selectOption`.
 - `Drawer({ open, onClose, title, width?: number, children, footer? })`: a right-hand sheet that slides in over 180ms and uses the same focus and Esc rules as Dialog, registering as an overlay.
 
-- [ ] Tests: Switch toggles on click and on Space; SegmentedControl arrow keys move the selection; Drawer Esc closes.
-- [ ] Commit `feat(ui): switch, segmented control, select, drawer`.
+- [x] Tests: Switch toggles on click and on Space; SegmentedControl arrow keys move the selection; Drawer Esc closes.
+- [x] Commit `feat(ui): switch, segmented control, select, drawer`.
 
 ### Task A5: Dialog migrations: Add shop, Remove shop, Pause
 
