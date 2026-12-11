@@ -96,5 +96,10 @@ test('visual tour of every page', async () => {
   await shot('11c-handbooks-preview');
   await page.getByTestId('tab-activity').click().catch(() => undefined);
   await shot('12-activity');
+  await page.getByTestId('open-command-palette').click();
+  await page.getByPlaceholder('Tìm trang, shop hoặc khách hàng…').fill('ha');
+  await expect(page.getByTestId('command-palette').getByText('Khách Hà')).toBeVisible();
+  await shot('13-command-palette');
+  await page.keyboard.press('Escape');
   await app.close();
 });

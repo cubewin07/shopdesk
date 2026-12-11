@@ -194,3 +194,18 @@ test('toasts render inside the browser toolbar without changing content bounds w
   expect(screen.queryByTestId('toast-strip')).toBeNull();
   expect(screen.getByTestId('toast-viewport').textContent).toContain('Đã tải xuống “export.csv”');
 });
+
+test('command palette opens on ⌘K, hides the shop view, and restores it on Escape', async () => {
+  shops = [shop];
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+
+  fireEvent.keyDown(document, { key: 'k', metaKey: true });
+  expect(await screen.findByTestId('command-palette')).toBeTruthy();
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith(null));
+
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+  await waitFor(() => expect(screen.queryByTestId('command-palette')).toBeNull());
+});
