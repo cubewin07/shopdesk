@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { focusInitialElement, prefersReducedMotion, trapTabKey } from './focus';
 import { OverlayScope, useOverlayStore, useRegisterOverlay } from './overlay';
 
 export interface DialogProps {
@@ -21,36 +22,6 @@ const SIZE_CLASSES: Record<NonNullable<DialogProps['size']>, string> = {
   md: 'w-[520px]',
   lg: 'w-[640px]',
 };
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'area[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  'iframe',
-  '[contenteditable="true"]',
-  '[contenteditable=""]',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
-function isElementFocusable(el: HTMLElement): boolean {
-  if (el.hidden || el.hasAttribute('disabled') || el.getAttribute('aria-hidden') === 'true') {
-    return false;
-  }
-  if (el.closest('[inert]') !== null) return false;
-  const style = window.getComputedStyle(el);
-  return style.display !== 'none' && style.visibility !== 'hidden';
-}
-
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(isElementFocusable);
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 /** Accessible modal dialog rendered in a portal with focus trap and open/close transitions. */
 export function Dialog({
@@ -104,14 +75,7 @@ export function Dialog({
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const opener = active && !panel.contains(active) ? active : null;
 
-    const autofocusTarget = panel.querySelector<HTMLElement>('[data-autofocus]');
-    if (autofocusTarget && isElementFocusable(autofocusTarget)) {
-      autofocusTarget.focus();
-    } else {
-      const first = getFocusableElements(panel)[0];
-      if (first) first.focus();
-      else panel.focus();
-    }
+    focusInitialElement(panel);
 
     return () => {
       if (opener && opener.isConnected) {
@@ -133,28 +97,7 @@ export function Dialog({
       }
       if (e.key !== 'Tab') return;
       const panel = panelRef.current;
-      if (!panel) return;
-
-      const focusables = getFocusableElements(panel);
-      if (focusables.length === 0) {
-        e.preventDefault();
-        panel.focus();
-        return;
-      }
-
-      const first = focusables[0]!;
-      const last = focusables[focusables.length - 1]!;
-      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-      if (e.shiftKey) {
-        if (!active || !panel.contains(active) || active === first) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else if (!active || !panel.contains(active) || active === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      if (panel) trapTabKey(e, panel);
     }
 
     document.addEventListener('keydown', onKeyDown);
