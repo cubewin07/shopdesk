@@ -174,6 +174,7 @@ export const vi = {
   },
   history: {
     empty: 'Chưa có câu trả lời nào',
+    emptyHint: 'Các câu trả lời Claude gửi tới khách sẽ được lưu tại đây để bạn theo dõi và góp ý.',
     allShops: 'Tất cả shop',
     allKinds: 'Mọi cách gửi',
     periods: { today: 'Hôm nay', '7d': '7 ngày', all: 'Tất cả' },
@@ -183,10 +184,15 @@ export const vi = {
     answered: 'Trả lời',
     open: 'Mở cuộc trò chuyện',
     wrong: 'Chưa đúng',
+    wrongDialogTitle: 'Góp ý câu trả lời chưa đúng',
+    correctLabel: 'Câu trả lời đúng',
     correctPlaceholder: 'Câu trả lời đúng là…',
     correctSave: 'Gửi vào Sổ tay',
+    saving: 'Đang gửi…',
     cancel: 'Hủy',
     corrected: 'Đã gửi vào Sổ tay để duyệt',
+    toastSubmitted: 'Đã gửi đề xuất vào Sổ tay',
+    saveFailed: 'Không gửi được đề xuất, vui lòng thử lại',
     correctHelp: 'Không gửi gì cho khách. Câu này thành gợi ý trong Sổ tay để lần sau Claude trả lời đúng.',
   },
   approvalSettings: {
@@ -223,6 +229,12 @@ export const vi = {
     cancel: 'Hủy',
     working: 'Đang xử lý…',
     reasonLabel: 'Lý do',
+    toasts: {
+      send: 'Đã gửi cho khách',
+      edit: 'Đã gửi bản đã sửa',
+      instruct: 'Đã chuyển lời dặn cho Claude',
+      ignore: 'Đã bỏ qua',
+    },
     headlines: {
       returns: 'Khách muốn đổi trả / hoàn tiền',
       complaints: 'Khách có khiếu nại về đơn hàng',

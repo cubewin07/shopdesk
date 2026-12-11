@@ -66,8 +66,21 @@ test('visual tour of every page', async () => {
   await shot('09b-order-drawer');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('order-drawer')).toHaveCount(0);
-  await page.getByTestId('tab-history').click().catch(() => undefined);
+
+  await page.getByTestId('tab-approvals').click();
+  await page.getByTestId('esc-send').click();
+  await expect(page.getByTestId('approvals-badge')).toHaveCount(0);
+
+  await page.getByTestId('tab-history').click();
+  await expect(page.locator('[data-testid^="answer-"]').first()).toBeVisible();
   await shot('10-history');
+  await page.locator('[data-testid^="answer-toggle-"]').first().click();
+  await page.locator('[data-testid^="answer-wrong-"]').first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.waitForTimeout(200);
+  await shot('10b-history-wrong-dialog');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByTestId('tab-handbooks').click().catch(() => undefined);
   await shot('11-handbooks');
   await page.getByTestId('tab-activity').click().catch(() => undefined);

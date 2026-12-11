@@ -160,7 +160,7 @@ describe('OrderDrawer', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByTestId('order-drawer-backdrop'));
+    fireEvent.click(screen.getByTestId('drawer-backdrop'));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

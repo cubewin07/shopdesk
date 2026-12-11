@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { EscalationView } from '../../../shared/ipc';
+import type { EscalationView, OperatorAction } from '../../../shared/ipc';
 import { vi } from '../../i18n/vi';
 import { useEscalationAction } from '../../state/useEscalationAction';
 import { relativeTime } from '../inbox/time';
 import { formatMoney, statusClass } from '../orders/format';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { useToast } from '../ui/Toast';
 
 const t = vi.approvals;
 const HOLDING_REFRESH_MS = 15_000;
@@ -101,13 +102,13 @@ function EscalationCard({
 }: {
   item: EscalationView;
   exiting: boolean;
-  onActed: (item: EscalationView) => void;
+  onActed: (item: EscalationView, action: OperatorAction) => void;
 }) {
   const [text, setText] = useState(item.draftText ?? '');
   const [instructing, setInstructing] = useState(false);
   const [confirmingIgnore, setConfirmingIgnore] = useState(false);
   const [instruction, setInstruction] = useState('');
-  const { run, busy, error } = useEscalationAction(item.id, () => onActed(item));
+  const { run, busy, error } = useEscalationAction(item.id, (action) => onActed(item, action));
 
   useEffect(() => {
     setText(item.draftText ?? '');
@@ -334,6 +335,7 @@ function EscalationCard({
 
 /** Cần duyệt: conversations Claude handed to the operator (spec §6.4 escalation behaviour, §6.8). */
 export function ApprovalsView({ items, onChanged }: { items: EscalationView[]; onChanged: () => void }) {
+  const toast = useToast();
   const [exiting, setExiting] = useState<Record<string, EscalationView>>({});
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -345,7 +347,8 @@ export function ApprovalsView({ items, onChanged }: { items: EscalationView[]; o
     };
   }, []);
 
-  const handleActed = (actedItem: EscalationView) => {
+  const handleActed = (actedItem: EscalationView, action: OperatorAction) => {
+    toast.show({ tone: 'success', title: t.toasts[action] });
     onChanged();
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) return;

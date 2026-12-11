@@ -4,7 +4,8 @@ import type { Shop } from '../../../core/domain';
 import type { OrderFilter } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { useOrders } from '../../state/useOrders';
-import { isAlertStatus, normalizeVi, ORDER_STATUSES, orderStatusLabel } from './format';
+import { normalizeVi } from '../../text/normalize';
+import { isAlertStatus, ORDER_STATUSES, orderStatusLabel } from './format';
 import { OrderDrawer } from './OrderDrawer';
 import { OrdersTable, type ConversationLinks } from './OrdersTable';
 

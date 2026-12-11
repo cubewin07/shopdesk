@@ -45,6 +45,7 @@ describe('useEscalationAction', () => {
     expect(result.current.busy).toBe(false);
     expect(result.current.error).toBeNull();
     expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith('send');
   });
 
   test('ignores re-entry while busy (including synchronous double-click)', async () => {
