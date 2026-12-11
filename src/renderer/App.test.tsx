@@ -164,3 +164,21 @@ test('opening a dialog while a shop is active hides the shop view and restores i
   expect(screen.queryByRole('dialog')).toBeNull();
   await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
 });
+
+test('toasts render in the toolbar strip while a shop is open and floating when on a tab', async () => {
+  shops = [shop];
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+
+  act(() => {
+    for (const l of listeners) l({ type: 'download.done', shopId: 's1', downloadId: 'd1', filename: 'export.csv', state: 'completed' });
+  });
+
+  expect(screen.getByTestId('toast-strip').textContent).toContain('Đã tải xuống “export.csv”');
+  expect(screen.queryByTestId('toast-viewport')).toBeNull();
+
+  fireEvent.click(screen.getByTestId('tab-settings'));
+  expect(screen.queryByTestId('toast-strip')).toBeNull();
+  expect(screen.getByTestId('toast-viewport').textContent).toContain('Đã tải xuống “export.csv”');
+});
