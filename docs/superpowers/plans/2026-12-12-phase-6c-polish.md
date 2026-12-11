@@ -247,7 +247,7 @@ Every other status falls back to `vi.orderStatus`. Check the `OrderStatus` enum 
 - Rows show the kind pill, buyer, shop badge and a two-line clamp of the answer, and expand on click.
 - "Chưa đúng" opens a `Dialog` holding the buyer's question, Claude's answer and a textarea for the right answer. Saving shows the toast "Đã gửi đề xuất vào Sổ tay".
 
-- [ ] Commit.
+- [x] Commit.
 
 ### Task C4: Handbooks: guided shop info for the owner
 
