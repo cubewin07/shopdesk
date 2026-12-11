@@ -48,7 +48,7 @@ test('Telegram down: no throw, no token in logs; the next tick sends the card on
 test('errors are logged with anything token-shaped redacted', async () => {
   const t = await setup();
   t.port.send = async () => {
-    throw new Error('fetch https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsawA/sendMessage failed');
+    throw new Error(`fetch https://api.telegram.org/bot123456789:${'x'.repeat(35)}/sendMessage failed`);
   };
   t.escalate();
   await t.notifier.idle();
