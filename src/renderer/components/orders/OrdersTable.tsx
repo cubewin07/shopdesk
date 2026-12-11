@@ -3,6 +3,7 @@ import type { StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { formatDateTime, formatMoney, itemLabel, orderStatusLabel, statusClass } from './format';
+import { EmptyState } from '../ui/EmptyState';
 
 /** `${shopId}|${buyerId}` → the buyer's conversation. */
 export type ConversationLinks = Map<string, { conversationId: string; buyerName: string }>;
@@ -22,7 +23,7 @@ const td = 'px-3.5 py-3 align-top';
 
 export function OrdersTable({ orders, shops, links, emptyText, selectedOrderKey, onOpenConversation, onSelectOrder }: Props) {
   const shopById = new Map(shops.map((s) => [s.id, s]));
-  if (orders.length === 0) return <p className="p-6 text-muted">{emptyText ?? vi.orders.empty}</p>;
+  if (orders.length === 0) return <EmptyState bare title={emptyText ?? vi.orders.empty} />;
   const c = vi.orders.columns;
   return (
     <table className="w-full border-collapse text-[14.5px]">

@@ -5,6 +5,7 @@ import { relativeTime } from '../inbox/time';
 import { formatMoney, statusClass } from '../orders/format';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useToast } from '../ui/Toast';
+import { EmptyState } from '../ui/EmptyState';
 import {
   EscalationDraftControls,
   escalationHeadline,
@@ -197,10 +198,7 @@ export function ApprovalsView({ items, onChanged }: { items: EscalationView[]; o
           ))}
         </ul>
       ) : (
-        <div className="card flex flex-col items-start gap-1.5 px-6 py-8">
-          <p className="font-display text-lg font-semibold text-ink">{t.empty}</p>
-          <p className="text-sm text-muted">{t.emptyHint}</p>
-        </div>
+        <EmptyState title={t.empty} hint={t.emptyHint} />
       )}
     </div>
   );

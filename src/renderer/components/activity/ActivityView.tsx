@@ -5,6 +5,7 @@ import { vi } from '../../i18n/vi';
 import { dayKey, dayLabel } from '../inbox/time';
 import { formatDateTime } from '../orders/format';
 import { ACTIVITY_KINDS, activityKind, shortDetails, type ActivityKind } from './activity-kind';
+import { EmptyState } from '../ui/EmptyState';
 
 const t = vi.activity;
 type Filter = 'all' | ActivityKind;
@@ -101,10 +102,7 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
           ))}
         </div>
       ) : days.length === 0 ? (
-        <div className="card flex flex-col items-center gap-1 px-6 py-12 text-center">
-          <p className="font-display text-xl font-bold text-quiet">{t.empty}</p>
-          <p className="text-[14px] text-muted">{t.emptyHint}</p>
-        </div>
+        <EmptyState title={t.empty} hint={t.emptyHint} />
       ) : (
         <div className="card min-h-0 overflow-y-auto">
           {days.map((day) => (

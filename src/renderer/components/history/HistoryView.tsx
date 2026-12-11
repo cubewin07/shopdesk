@@ -7,6 +7,7 @@ import { formatDateTime } from '../orders/format';
 import { PlatformBadge } from '../PlatformBadge';
 import { Dialog } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
+import { EmptyState } from '../ui/EmptyState';
 
 const t = vi.history;
 const KINDS: AnswerKind[] = ['auto', 'approved', 'edited', 'instructed'];
@@ -277,10 +278,7 @@ export function HistoryView({ shops, onOpenConversation }: { shops: Shop[]; onOp
         </select>
       </div>
       {items !== null && items.length === 0 ? (
-        <div className="card flex flex-col items-start gap-1.5 px-6 py-8">
-          <p className="font-display text-lg font-semibold text-ink">{t.empty}</p>
-          <p className="text-sm text-muted">{t.emptyHint}</p>
-        </div>
+        <EmptyState title={t.empty} hint={t.emptyHint} />
       ) : (
         <ul className="flex min-h-0 flex-col gap-3 overflow-y-auto pb-2">
           {(items ?? []).map((a) => (
