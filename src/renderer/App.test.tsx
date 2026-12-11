@@ -149,3 +149,18 @@ test('the approvals tab shows a badge with the pending count', async () => {
   fireEvent.click(screen.getByTestId('tab-approvals'));
   expect(await screen.findByTestId('escalation-e1')).toBeTruthy();
 });
+
+test('opening a dialog while a shop is active hides the shop view and restores it on close', async () => {
+  shops = [shop];
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+
+  fireEvent.click(screen.getByTestId('add-shop'));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith(null));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(api.shops.show).toHaveBeenLastCalledWith('s1'));
+});

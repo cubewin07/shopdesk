@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
+import { useRegisterOverlay } from './ui/overlay';
 
 interface Props {
   shop: Shop;
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function RemoveShopDialog({ shop, onConfirm, onClose }: Props) {
+  useRegisterOverlay(true);
   const t = vi.removeShop;
   const [deleteData, setDeleteData] = useState(false);
   const [busy, setBusy] = useState(false);
