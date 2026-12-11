@@ -54,7 +54,7 @@ export const vi = {
     password: 'Mật khẩu',
     submit: 'Thêm shop',
     cancel: 'Hủy',
-    namePlaceholder: 'Ví dụ: Mộc Kids',
+    namePlaceholder: 'Ví dụ: Gia Dụng Minh Phát',
     afterAdd: (platform: string) => `Sau khi thêm, trang đăng nhập ${platform} mở ngay trong ứng dụng để bạn tự đăng nhập. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.`,
     addedToast: (name: string) => `Đã thêm ${name}. Hãy đăng nhập trong cửa sổ shop.`,
     nameRequired: 'Vui lòng nhập tên shop',
