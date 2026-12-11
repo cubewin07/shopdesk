@@ -462,6 +462,14 @@ export const vi = {
       secrets_unavailable: 'Máy không mã hóa được khóa; khóa chưa được lưu',
     } as Record<string, string>,
     enabled: 'Bật Claude tự động',
+    toasts: {
+      keySaved: 'Đã lưu khóa API',
+      keyCleared: 'Đã xóa khóa API',
+      on: 'Đã bật Claude tự động',
+      off: 'Đã tắt Claude tự động',
+      model: (m: string) => `Đã chọn ${m}`,
+      duty: (shop: string, holder: string) => `${shop}: ${holder} trực`,
+    },
     model: 'Mô hình',
     models: {
       'claude-opus-5-5': 'Claude Opus 5.5 (Khuyên dùng)',

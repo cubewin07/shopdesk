@@ -46,8 +46,8 @@ test('the autopilot answers a buyer through the fake Messages API', async () => 
   await expect(page.getByTestId('ap-key')).toHaveValue('');
   expect(api.requests.some((r) => r.method === 'GET' && r.path === '/v1/models/claude-opus-5-5' && r.headers.authorization === `Bearer ${FAKE_KEY}`)).toBe(true);
   await page.locator('[data-testid^="ap-duty-"]').first().selectOption('autopilot');
-  await page.getByTestId('ap-enabled').check();
-  await expect(page.getByTestId('ap-enabled')).toBeChecked();
+  await page.getByTestId('ap-enabled').click();
+  await expect(page.getByTestId('ap-enabled')).toHaveAttribute('aria-checked', 'true');
 
   // 3. a buyer writes; after the debounce the autopilot answers through the pipeline
   await page.evaluate(async (question) => {
