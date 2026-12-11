@@ -112,6 +112,8 @@ export const vi = {
       noProducts: 'Không tìm thấy sản phẩm',
       inStock: (n: number) => `còn ${n}`,
       outOfStock: 'hết hàng',
+      available: 'còn hàng',
+      insertIntoReply: 'Chèn vào tin',
       simulateOrder: 'Giả lập đơn đổi trạng thái',
     },
     simulate: 'Giả lập khách nhắn',
