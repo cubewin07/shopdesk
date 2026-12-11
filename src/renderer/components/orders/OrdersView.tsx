@@ -97,7 +97,7 @@ export function OrdersView({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.orders}</h1>
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[220px]">
+          <div className="relative min-w-[270px]">
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"

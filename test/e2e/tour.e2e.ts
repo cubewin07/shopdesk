@@ -61,6 +61,7 @@ test('visual tour of every page', async () => {
   await shot('09-orders');
   await page.getByTestId('order-2781').click();
   await expect(page.getByTestId('order-drawer')).toBeVisible();
+  await page.waitForTimeout(220);
   await shot('09b-order-drawer');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('order-drawer')).toHaveCount(0);

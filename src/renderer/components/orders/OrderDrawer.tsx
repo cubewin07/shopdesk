@@ -156,6 +156,7 @@ export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, o
   const isTopmost = useRegisterOverlay(isOpen, overlayId);
 
   const [mounted, setMounted] = useState(isOpen);
+  const [entered, setEntered] = useState(false);
   const [renderedOrder, setRenderedOrder] = useState<StoredOrder | null>(order);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -167,8 +168,14 @@ export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, o
   useEffect(() => {
     if (isOpen) {
       setMounted(true);
-      return;
+      if (prefersReducedMotion()) {
+        setEntered(true);
+        return;
+      }
+      const raf = window.requestAnimationFrame(() => setEntered(true));
+      return () => window.cancelAnimationFrame(raf);
     }
+    setEntered(false);
     if (!mounted) return;
     if (prefersReducedMotion()) {
       setMounted(false);
@@ -197,25 +204,26 @@ export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, o
   }, [isOpen, isTopmost, overlayId, store]);
 
   if ((!isOpen && !mounted) || !renderedOrder) return null;
-  const closing = !isOpen && mounted;
+  const visible = isOpen && entered;
 
   return createPortal(
-    <div
-      data-testid="order-drawer-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && isTopmost) onClose();
-      }}
-      className={`fixed inset-0 z-50 flex justify-end bg-ink/35 backdrop-blur-[1px] ${
-        closing ? 'animate-[fade-out_var(--dur-med)_var(--ease-out)_both]' : 'animate-[fade-in_160ms_var(--ease-out)_both]'
-      }`}
-    >
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div
+        data-testid="order-drawer-backdrop"
+        onClick={() => {
+          if (isTopmost) onClose();
+        }}
+        className={`fixed inset-0 bg-ink/35 backdrop-blur-[1px] transition-opacity duration-[180ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${
+          visible ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid="order-drawer"
-        className={`flex h-full w-[440px] max-w-full flex-col border-l border-line bg-sheet shadow-pop transition-transform duration-[180ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${
-          closing ? 'translate-x-full' : 'translate-x-0'
+        className={`relative z-10 flex h-full w-[440px] max-w-full flex-col border-l border-line bg-sheet shadow-pop transition-transform duration-[180ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${
+          visible ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-4">
