@@ -194,7 +194,7 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
   - the buttons "Gửi" (sends the draft, or the edited text through the `edit` action), "Bảo Claude…", and "Mở trong Cần duyệt"
 - It uses exactly the same `escalations.act` actions as the Approvals page. The composer stays usable.
 
-- [ ] Tests: the card appears only for a matching escalation; an edited draft calls `act(id,'edit',text)`; a double click acts once. Commit.
+- [x] Tests: the card appears only for a matching escalation; an edited draft calls `act(id,'edit',text)`; a double click acts once. Commit.
 
 ### Task B6: Buyer panel
 

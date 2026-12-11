@@ -15,10 +15,11 @@ interface Props {
   latestMessageId: string | null;
   send: (text: string, basedOnMessageId: string | null) => Promise<EnqueueResult>;
   maxLength?: number | null;
+  pendingDraftNote?: string | null;
   ref?: Ref<ComposerHandle>;
 }
 
-export function Composer({ latestMessageId, send, maxLength, ref }: Props) {
+export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, ref }: Props) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);
@@ -80,6 +81,11 @@ export function Composer({ latestMessageId, send, maxLength, ref }: Props) {
 
   return (
     <div className="flex flex-col gap-1.5 border-t border-line bg-sheet px-6 pt-3.5 pb-4">
+      {pendingDraftNote && (
+        <p data-testid="composer-draft-note" className="text-[12.5px] text-muted">
+          {pendingDraftNote}
+        </p>
+      )}
       {alerts && (
         <ul role="alert" data-testid="composer-error" className="rounded-xl border border-lacquer-line bg-lacquer-tint px-4 py-2.5 text-sm text-lacquer">
           {alerts.map((e) => (

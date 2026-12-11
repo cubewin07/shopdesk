@@ -111,6 +111,12 @@ export const vi = {
     },
     composerHint: 'Enter để gửi · Shift+Enter để xuống dòng',
     overLimit: (max: number) => `Tin nhắn vượt quá giới hạn ${max} ký tự của sàn`,
+    inlineDraft: {
+      title: 'Bản nháp Claude chờ duyệt',
+      instruct: 'Bảo Claude…',
+      openInApprovals: 'Mở trong Cần duyệt',
+      composerNote: 'Claude đang có bản nháp chờ duyệt ở trên — bạn vẫn có thể tự nhắn trực tiếp bên dưới.',
+    },
     buyerPanel: {
       buyer: 'Khách hàng',
       shop: 'Shop',

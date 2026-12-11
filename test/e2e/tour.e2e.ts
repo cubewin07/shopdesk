@@ -54,7 +54,12 @@ test('visual tour of every page', async () => {
   await call('send_reply', { conversation_id: ha.id, text: 'Dạ shop xin lỗi mình ạ\nMình gửi giúp shop ảnh chảo để shop kiểm tra nhé ạ', based_on_message_id: ha.latestMessageId });
   await expect(page.getByTestId('approvals-badge')).toHaveText('1');
   await expect(page.getByTestId('conversation-Khách Hà')).toContainText('Cần duyệt');
+  await expect(page.getByTestId('inline-draft')).toBeVisible();
   await shot('07-inbox-escalated');
+  await page.getByTestId('inline-draft').getByTestId('escalation-text').fill('Dạ shop đổi chảo mới miễn phí ship cho mình ạ');
+  await expect(page.getByTestId('inline-draft').getByTestId('esc-send')).toContainText('Gửi bản đã sửa');
+  await shot('07b-inbox-inline-draft-edited');
+  await page.getByTestId('inline-draft').getByTestId('esc-revert').click();
 
   await page.getByTestId('tab-approvals').click();
   await shot('08-approvals');

@@ -103,7 +103,14 @@ function AppShell() {
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
-          {tab === 'inbox' && <InboxView key={openConversation?.seq ?? 0} shops={shops} openConversationId={openConversation?.id ?? null} />}
+          {tab === 'inbox' && (
+            <InboxView
+              key={openConversation?.seq ?? 0}
+              shops={shops}
+              openConversationId={openConversation?.id ?? null}
+              onOpenApprovals={() => openTab('approvals')}
+            />
+          )}
           {tab === 'orders' && <OrdersView shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
