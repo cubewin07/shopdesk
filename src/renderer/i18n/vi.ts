@@ -131,6 +131,7 @@ export const vi = {
       available: 'còn hàng',
       insertIntoReply: 'Chèn vào tin',
       simulateOrder: 'Giả lập đơn đổi trạng thái',
+      devTools: 'Công cụ thử nghiệm',
     },
     simulate: 'Giả lập khách nhắn',
     simulateText: 'Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?',

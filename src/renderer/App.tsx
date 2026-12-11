@@ -127,6 +127,7 @@ function AppShell() {
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
           {tab === 'inbox' && (
             <InboxView
+              onOpenShop={openShop}
               key={openConversation?.seq ?? 0}
               shops={shops}
               openConversationId={openConversation?.id ?? null}

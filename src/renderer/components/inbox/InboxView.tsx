@@ -16,10 +16,12 @@ export function InboxView({
   shops,
   openConversationId,
   onOpenApprovals,
+  onOpenShop,
 }: {
   shops: Shop[];
   openConversationId?: string | null;
   onOpenApprovals?: () => void;
+  onOpenShop?: (shopId: string) => void;
 }) {
   const api = window.shopdesk;
   const [view, setView] = useState<View>('all');
@@ -103,6 +105,7 @@ export function InboxView({
             shop={shop}
             onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)}
             onInsertProduct={(line) => composerRef.current?.insert(line)}
+            onOpenShop={onOpenShop}
           />
         </>
       ) : (

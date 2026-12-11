@@ -26,6 +26,7 @@ test('unified inbox: backfill, simulated buyer, reply, guard block', async () =>
 
   // 2. a simulated buyer message shows up in the open thread and under "Chưa trả lời"
   await page.getByTestId('conversation-Khách Hà').click();
+  await page.getByTestId('dev-tools').locator('summary').click();
   await page.getByTestId('simulate-buyer').click();
   await expect(page.getByTestId('thread').getByText('Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?')).toBeVisible();
   await page.getByTestId('inbox-filter-needs_reply').click();

@@ -42,6 +42,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   // 3. a routine question is answered automatically and shows in the thread as Claude's
   await page.getByTestId('tab-inbox').click();
   await page.getByTestId('conversation-Khách Hà').click();
+  await page.getByTestId('dev-tools').locator('summary').click();
   await page.getByTestId('simulate-buyer').click();
   await expect(page.getByTestId('thread').getByText('Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?')).toBeVisible();
   const pick = async () => {

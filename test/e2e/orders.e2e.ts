@@ -34,6 +34,7 @@ test('orders across shops, linked to the buyer chat, with product lookup', async
   // 3. the buyer panel shows their orders and follows a status change
   await expect(page.getByTestId('buyer-order-2781')).toContainText('Đang giao');
   await expect(page.getByTestId('buyer-order-2779')).toContainText('Hoàn thành');
+  await page.getByTestId('dev-tools').locator('summary').click();
   await page.getByTestId('simulate-order').click();
   await expect(page.getByTestId('buyer-order-2781')).toContainText('Đã giao');
 
