@@ -87,7 +87,7 @@ export const vi = {
     rowStatus: {
       waiting: 'Cần duyệt',
       needsReply: 'Chưa trả lời',
-      waitingUnderMinute: 'Chờ <1 phút',
+      waitingUnderMinute: 'Vừa nhắn',
       waitingMinutes: (n: number) => `Chờ ${n} phút`,
       waitingHours: (n: number) => `Chờ ${n} giờ`,
       waitingDays: (n: number) => `Chờ ${n} ngày`,

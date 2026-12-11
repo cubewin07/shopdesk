@@ -61,11 +61,18 @@ test('status priority: waiting_owner takes precedence over needsReply and seller
   expect(pill.className).toContain('text-lacquer');
 });
 
-test('needsReply shows waiting minutes in turmeric under 15m and lacquer at 15m+', () => {
+test('needsReply shows Vừa nhắn under 1m, waiting minutes in turmeric under 15m, and lacquer at 15m+', () => {
   const { rerender } = render(
-    <ConversationList items={[{ ...item, lastMessageAt: ago(5) }]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />,
+    <ConversationList items={[{ ...item, lastMessageAt: ago(0) }]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />,
   );
   let pill = screen.getByTestId('status-pill-c1');
+  expect(pill.textContent).toBe('Vừa nhắn');
+  expect(pill.className).toContain('text-turmeric');
+
+  rerender(
+    <ConversationList items={[{ ...item, lastMessageAt: ago(5) }]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />,
+  );
+  pill = screen.getByTestId('status-pill-c1');
   expect(pill.textContent).toBe('Chờ 5 phút');
   expect(pill.className).toContain('text-turmeric');
 
