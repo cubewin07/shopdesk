@@ -15,7 +15,15 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
   const [view, setView] = useState<View>('all');
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
-  const { items } = useInbox(view);
+  const { items: allItems } = useInbox('all');
+  const { items: filteredItems } = useInbox(view, view !== 'all');
+  const items = view === 'all' ? allItems : filteredItems;
+  const counts: Record<View, number> = {
+    all: allItems.length,
+    unread: allItems.filter((i) => i.unreadCount > 0).length,
+    needs_reply: allItems.filter((i) => i.needsReply).length,
+    waiting_owner: allItems.filter((i) => i.state === 'waiting_owner').length,
+  };
   // Opened from elsewhere (e.g. an order's buyer): select it once it is listed.
   useEffect(() => {
     if (!openConversationId) return;
@@ -30,7 +38,15 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
 
   return (
     <div data-testid="inbox" className="flex h-full min-h-0">
-      <ConversationList items={items} shops={shops} view={view} onFilter={setView} selectedId={selectedId} onSelect={(id) => setPicked(items.find((i) => i.id === id) ?? null)} />
+      <ConversationList
+        items={items}
+        shops={shops}
+        view={view}
+        counts={counts}
+        onFilter={setView}
+        selectedId={selectedId}
+        onSelect={(id) => setPicked(items.find((i) => i.id === id) ?? null)}
+      />
       {selected ? (
         <>
           <div className="flex min-w-0 flex-1 flex-col">

@@ -162,7 +162,7 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - ↑/↓ and j/k move the selection while the list has focus. The selected row is scrolled into view.
 - Filter chips show counts.
 
-- [ ] Tests for each status rule (including the 15-minute switch with a fixed `now`), the search ignoring diacritics, and arrow-key selection. One commit for status, one for search, one for keyboard.
+- [x] Tests for each status rule (including the 15-minute switch with a fixed `now`), the search ignoring diacritics, and arrow-key selection. One commit for status, one for search, one for keyboard.
 
 ### Task B3: Thread readability
 
