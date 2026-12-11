@@ -114,7 +114,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
           )}
         </div>
       </div>
-      <div className="border-b border-line px-3 py-2.5">
+      <div className="border-b border-line px-2.5 py-2.5">
         <div className="flex flex-nowrap items-center gap-0.5 rounded-[10px] border border-line-soft bg-paper p-0.5">
           {VIEWS.map((v) => {
             const active = view === v;
@@ -130,13 +130,13 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
                 aria-pressed={active}
                 title={fullLabel}
                 aria-label={`${fullLabel} (${count})`}
-                className={`flex min-h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-[8px] px-1.5 text-[11.5px] font-semibold transition-all duration-[var(--dur-fast)] active:scale-[0.98] ${
+                className={`flex min-h-8 flex-auto items-center justify-center gap-0.5 whitespace-nowrap rounded-[8px] px-1 text-[11px] font-semibold transition-all duration-[var(--dur-fast)] active:scale-[0.98] ${
                   active ? 'bg-white text-ink shadow-[var(--shadow-raise)]' : 'text-muted hover:bg-sheet/70 hover:text-ink'
                 }`}
               >
                 <span>{vi.inbox.filterShort[v]}</span>
                 <span
-                  className={`-mt-1 rounded-full px-1 py-0.5 font-mono text-[10px] leading-none ${
+                  className={`-mt-0.5 rounded-full px-1 py-0.5 font-mono text-[10px] leading-none ${
                     urgentBadge ? 'bg-lacquer-tint text-lacquer' : active ? 'bg-ink/10 text-ink' : 'text-muted'
                   }`}
                 >
