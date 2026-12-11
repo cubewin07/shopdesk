@@ -23,7 +23,8 @@ class FakeIpcMain implements IpcMainLike {
   }
 }
 
-const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsawA';
+// Obviously fake, built at runtime so secret scanners don't flag a literal.
+const TOKEN = `123456789:${'x'.repeat(35)}`;
 
 let f: ReturnType<typeof replyFixture>;
 let ipc: FakeIpcMain;
