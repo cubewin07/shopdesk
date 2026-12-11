@@ -35,6 +35,7 @@ export const CHANNELS = {
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
   productsSearch: 'products:search',
+  policyLimits: 'policy:limits',
   devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
   escalationsList: 'escalations:list',
   escalationsAct: 'escalations:act',
@@ -165,6 +166,7 @@ export interface ShopDeskApi {
     forConversation(conversationId: string): Promise<StoredOrder[]>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
+  policy: { limits(platform: Platform): Promise<{ maxLength: number }> };
   /** Escalations waiting for the operator (Cần duyệt). */
   escalations: {
     list(): Promise<EscalationView[]>;

@@ -42,6 +42,7 @@ beforeEach(() => {
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
+    policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
     onEvent: (fn: (e: AppEvent) => void) => {
       listeners.push(fn);
       return () => {};

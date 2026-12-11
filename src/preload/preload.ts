@@ -28,6 +28,9 @@ const api: ShopDeskApi = {
   products: {
     search: (q) => ipcRenderer.invoke(CHANNELS.productsSearch, q),
   },
+  policy: {
+    limits: (platform) => ipcRenderer.invoke(CHANNELS.policyLimits, platform),
+  },
   escalations: {
     list: () => ipcRenderer.invoke(CHANNELS.escalationsList),
     act: (id, action, text) => ipcRenderer.invoke(CHANNELS.escalationsAct, id, action, text),
