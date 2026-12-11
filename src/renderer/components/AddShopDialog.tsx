@@ -3,6 +3,7 @@ import { PLATFORMS, type NewShopInput, type Platform, type Shop } from '../../co
 import type { AddShopResult } from '../../shared/ipc';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
+import { useRegisterOverlay } from './ui/overlay';
 
 interface Props {
   add: (input: NewShopInput) => Promise<AddShopResult>;
@@ -16,6 +17,7 @@ const field = 'field mt-1.5 w-full';
 const label = 'block text-[13.5px] font-bold text-quiet';
 
 export function AddShopDialog({ add, onAdded, onClose }: Props) {
+  useRegisterOverlay(true);
   const t = vi.addShop;
   const [platform, setPlatform] = useState<Platform>('shopee');
   const [name, setName] = useState('');

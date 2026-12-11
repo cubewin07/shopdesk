@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { OverlayScope, useOverlayStore, useRegisterOverlay } from './overlay';
 
 export interface DialogProps {
   open: boolean;
@@ -65,6 +66,9 @@ export function Dialog({
 }: DialogProps) {
   const titleId = useId();
   const descId = useId();
+  const overlayId = useId();
+  const store = useOverlayStore();
+  const isTopmost = useRegisterOverlay(open, overlayId);
   const panelRef = useRef<HTMLDivElement>(null);
   const mouseDownInsideRef = useRef(false);
   const onCloseRef = useRef(onClose);
@@ -117,9 +121,10 @@ export function Dialog({
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !isTopmost) return;
 
     function onKeyDown(e: KeyboardEvent) {
+      if (!store.isTop(overlayId)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -154,7 +159,7 @@ export function Dialog({
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, isTopmost, overlayId, store]);
 
   if (!shouldRender) return null;
 
@@ -168,7 +173,7 @@ export function Dialog({
         if (e.target === e.currentTarget) mouseDownInsideRef.current = false;
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !mouseDownInsideRef.current && dismissible) {
+        if (e.target === e.currentTarget && !mouseDownInsideRef.current && isTopmost && dismissible) {
           onClose();
         }
         mouseDownInsideRef.current = false;
@@ -200,13 +205,15 @@ export function Dialog({
           )}
         </div>
 
-        {children !== undefined && children !== null && (
-          <div className="min-w-0 flex-1 overflow-y-auto px-6 py-2 break-words">{children}</div>
-        )}
+        <OverlayScope id={overlayId}>
+          {children !== undefined && children !== null && (
+            <div className="min-w-0 flex-1 overflow-y-auto px-6 py-2 break-words">{children}</div>
+          )}
 
-        {footer !== undefined && footer !== null && (
-          <div className="flex items-center justify-end gap-2.5 px-6 pt-4 pb-6">{footer}</div>
-        )}
+          {footer !== undefined && footer !== null && (
+            <div className="flex items-center justify-end gap-2.5 px-6 pt-4 pb-6">{footer}</div>
+          )}
+        </OverlayScope>
       </div>
     </div>,
     document.body,

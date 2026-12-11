@@ -15,6 +15,8 @@ import { SettingsView } from './components/SettingsView';
 import { ShopRail } from './components/ShopRail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
 import { TopTabs, type TabId } from './components/TopTabs';
+import { OverlayProvider, useOverlayOpen } from './components/ui/overlay';
+import { ToastProvider, ToastStrip } from './components/ui/Toast';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
 import { useInbox } from './state/useInbox';
@@ -22,6 +24,16 @@ import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
 
 export function App() {
+  return (
+    <OverlayProvider>
+      <ToastProvider>
+        <AppShell />
+      </ToastProvider>
+    </OverlayProvider>
+  );
+}
+
+function AppShell() {
   const api = window.shopdesk;
   const { shops } = useShops();
   const [tab, setTab] = useState<TabId | null>('settings');
@@ -67,22 +79,20 @@ export function App() {
   const openShop = (id: string) => {
     setActiveShopId(id);
     setTab(null);
-    void api.shops.show(id);
   };
   const openTab = (t: TabId) => {
     setTab(t);
     setActiveShopId(null);
-    void api.shops.show(null);
   };
   const openConversationInInbox = (id: string) => {
     setOpenConversation((cur) => ({ id, seq: (cur?.seq ?? 0) + 1 }));
     openTab('inbox');
   };
-  // Native views draw above HTML: hide the shop while a dialog is open.
-  const dialogOpen = adding || removing !== null;
+  // Native views draw above HTML: hide the shop while any overlay is open.
+  const overlayOpen = useOverlayOpen();
   useEffect(() => {
-    if (activeShopId) void api.shops.show(dialogOpen ? null : activeShopId);
-  }, [dialogOpen, activeShopId, api]);
+    void api.shops.show(overlayOpen ? null : activeShopId);
+  }, [overlayOpen, activeShopId, api]);
 
   return (
     <div className="flex h-screen bg-paper text-ink">
@@ -90,6 +100,7 @@ export function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} />
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} />}
+        {activeShopId && <ToastStrip />}
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
