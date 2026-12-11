@@ -14,11 +14,12 @@ import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { ShopRail } from './components/ShopRail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
-import { TopTabs, type TabId } from './components/TopTabs';
-import { OverlayProvider, useOverlayOpen } from './components/ui/overlay';
+import { TAB_IDS, TopTabs, type TabId } from './components/TopTabs';
+import { OverlayProvider, useOverlayOpen, useOverlayStore } from './components/ui/overlay';
 import { ToastProvider, ToastStrip } from './components/ui/Toast';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
+import { useHotkeys } from './state/useHotkeys';
 import { useInbox } from './state/useInbox';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
@@ -89,10 +90,24 @@ function AppShell() {
     openTab('inbox');
   };
   // Native views draw above HTML: hide the shop while any overlay is open.
+  const overlayStore = useOverlayStore();
   const overlayOpen = useOverlayOpen();
   useEffect(() => {
     void api.shops.show(overlayOpen ? null : activeShopId);
   }, [overlayOpen, activeShopId, api]);
+
+  useHotkeys(
+    Object.fromEntries(
+      TAB_IDS.map((tabId, idx) => [
+        `mod+${idx + 1}`,
+        (e: KeyboardEvent) => {
+          if (overlayStore.isOpen()) return;
+          e.preventDefault();
+          openTab(tabId);
+        },
+      ]),
+    ),
+  );
 
   return (
     <div className="flex h-screen bg-paper text-ink">
