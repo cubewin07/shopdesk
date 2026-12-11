@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem, InboxView } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
@@ -37,11 +37,17 @@ function rowStatus(it: InboxItem, now: number): { text: string; className: strin
 export function ConversationList({ items, shops, view, counts, onFilter, selectedId, onSelect, now }: Props) {
   const [liveNow, setLiveNow] = useState(() => Date.now());
   const [query, setQuery] = useState('');
+  const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   useEffect(() => {
     if (now !== undefined) return;
     const id = setInterval(() => setLiveNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, [now]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    rowRefs.current.get(selectedId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedId]);
 
   const effectiveNow = now ?? liveNow;
   const shopById = new Map(shops.map((s) => [s.id, s]));
@@ -53,6 +59,24 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
   };
   const q = normalizeVi(query);
   const visible = q ? items.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(it.lastText ?? '').includes(q)) : items;
+
+  function onListKeyDown(e: KeyboardEvent<HTMLUListElement>) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+    if (visible.length === 0) return;
+
+    const isDown = e.key === 'ArrowDown' || e.key === 'j';
+    const isUp = e.key === 'ArrowUp' || e.key === 'k';
+    if (!isDown && !isUp) return;
+
+    e.preventDefault();
+    const idx = visible.findIndex((it) => it.id === selectedId);
+    const nextIdx = isDown ? (idx === -1 ? 0 : Math.min(idx + 1, visible.length - 1)) : idx === -1 ? visible.length - 1 : Math.max(idx - 1, 0);
+    const nextId = visible[nextIdx]!.id;
+    onSelect(nextId);
+    rowRefs.current.get(nextId)?.focus({ preventScroll: true });
+  }
 
   return (
     <div className="flex w-[340px] shrink-0 flex-col border-r border-line">
@@ -118,7 +142,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
           );
         })}
       </div>
-      <ul className="flex-1 overflow-y-auto">
+      <ul data-testid="inbox-list" tabIndex={0} onKeyDown={onListKeyDown} className="flex-1 overflow-y-auto focus:outline-none">
         {items.length === 0 && <li className="p-5 text-muted">{vi.inbox.empty}</li>}
         {items.length > 0 && visible.length === 0 && (
           <li className="flex flex-col items-start gap-2 p-5 text-sm text-muted">
@@ -136,6 +160,10 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
           return (
             <li key={it.id}>
               <button
+                ref={(el) => {
+                  if (el) rowRefs.current.set(it.id, el);
+                  else rowRefs.current.delete(it.id);
+                }}
                 type="button"
                 data-testid={`conversation-${it.buyerName}`}
                 onClick={() => onSelect(it.id)}

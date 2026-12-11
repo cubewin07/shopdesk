@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
@@ -155,4 +156,61 @@ test('search filters by buyer name and last text ignoring Vietnamese diacritics,
   fireEvent.keyDown(input, { key: 'Escape' });
   expect(input.value).toBe('');
   expect(screen.getByTestId('conversation-Chị Lan')).toBeTruthy();
+});
+
+test('keyboard navigation with arrows and j/k moves selection, scrolls into view, and ignores search input or modifiers', () => {
+  const items: InboxItem[] = [
+    item,
+    { ...item, id: 'c2', buyerName: 'Khách Minh', lastText: 'Nồi inox 3 đáy' },
+    { ...item, id: 'c3', buyerName: 'Chị Lan', lastText: 'Quánh inox có vung' },
+  ];
+  const scrollSpy = vi.fn();
+  const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scrollSpy;
+
+  function Harness() {
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    return <ConversationList items={items} shops={[shop]} view="all" onFilter={() => {}} selectedId={selectedId} onSelect={setSelectedId} now={NOW} />;
+  }
+
+  try {
+    render(<Harness />);
+    const list = screen.getByTestId('inbox-list');
+
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    expect(screen.getByTestId('conversation-Khách Hà').getAttribute('aria-current')).toBe('true');
+    expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' });
+
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    expect(screen.getByTestId('conversation-Khách Minh').getAttribute('aria-current')).toBe('true');
+
+    fireEvent.keyDown(list, { key: 'j' });
+    expect(screen.getByTestId('conversation-Chị Lan').getAttribute('aria-current')).toBe('true');
+
+    // clamps at end
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    expect(screen.getByTestId('conversation-Chị Lan').getAttribute('aria-current')).toBe('true');
+
+    fireEvent.keyDown(list, { key: 'k' });
+    expect(screen.getByTestId('conversation-Khách Minh').getAttribute('aria-current')).toBe('true');
+
+    fireEvent.keyDown(list, { key: 'ArrowUp' });
+    expect(screen.getByTestId('conversation-Khách Hà').getAttribute('aria-current')).toBe('true');
+
+    // clamps at start
+    fireEvent.keyDown(list, { key: 'ArrowUp' });
+    expect(screen.getByTestId('conversation-Khách Hà').getAttribute('aria-current')).toBe('true');
+
+    // modifiers do not trigger navigation
+    fireEvent.keyDown(list, { key: 'j', ctrlKey: true });
+    fireEvent.keyDown(list, { key: 'k', metaKey: true });
+    expect(screen.getByTestId('conversation-Khách Hà').getAttribute('aria-current')).toBe('true');
+
+    // typing j/k in search input does not move selection
+    const input = screen.getByTestId('inbox-search');
+    fireEvent.keyDown(input, { key: 'j' });
+    expect(screen.getByTestId('conversation-Khách Hà').getAttribute('aria-current')).toBe('true');
+  } finally {
+    HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+  }
 });
