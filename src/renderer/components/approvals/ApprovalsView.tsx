@@ -4,6 +4,7 @@ import { vi } from '../../i18n/vi';
 import { useEscalationAction } from '../../state/useEscalationAction';
 import { relativeTime } from '../inbox/time';
 import { formatMoney, statusClass } from '../orders/format';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 const t = vi.approvals;
 const HOLDING_REFRESH_MS = 15_000;
@@ -270,30 +271,6 @@ function EscalationCard({
                     {t.cancel}
                   </button>
                 </div>
-              ) : confirmingIgnore ? (
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-lacquer-line bg-lacquer-tint px-3.5 py-2.5">
-                  <span className="text-sm font-medium text-lacquer-deep">{t.ignoreConfirmPrompt}</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      data-testid="esc-ignore-confirm"
-                      disabled={controlsDisabled}
-                      onClick={() => void run('ignore')}
-                      className={`btn-danger min-h-9 px-3.5 text-sm ${PRESS_TRANSITION}`}
-                    >
-                      {busy ? t.working : t.ignoreConfirm}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="esc-ignore-cancel"
-                      disabled={controlsDisabled}
-                      onClick={() => setConfirmingIgnore(false)}
-                      className={`btn-secondary min-h-9 px-3.5 text-sm ${PRESS_TRANSITION}`}
-                    >
-                      {t.ignoreCancel}
-                    </button>
-                  </div>
-                </div>
               ) : (
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <button
@@ -307,7 +284,7 @@ function EscalationCard({
                     {!busy && canSend && (
                       <kbd
                         aria-hidden="true"
-                        className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white/95"
+                        className="rounded bg-jade-deep px-1.5 py-0.5 font-mono text-[11px] font-medium text-white/70"
                       >
                         ⌘↵
                       </kbd>
@@ -340,6 +317,17 @@ function EscalationCard({
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmingIgnore}
+        tone="danger"
+        title={t.ignoreConfirmTitle}
+        body={t.ignoreConfirmBody}
+        confirmLabel={t.ignoreConfirm}
+        cancelLabel={t.ignoreCancel}
+        confirmTestId="esc-ignore-confirm"
+        onConfirm={() => run('ignore')}
+        onClose={() => setConfirmingIgnore(false)}
+      />
     </li>
   );
 }

@@ -172,6 +172,8 @@ export const vi = {
     instructPlaceholder: 'Dặn Claude cách trả lời (ví dụ: Đồng ý đổi size, miễn phí ship)…',
     instructConfirm: 'Gửi cho Claude',
     ignore: 'Bỏ qua',
+    ignoreConfirmTitle: 'Bỏ qua?',
+    ignoreConfirmBody: 'Khách sẽ không nhận gì.',
     ignoreConfirmPrompt: 'Bỏ qua? Khách sẽ không nhận gì.',
     ignoreConfirm: 'Bỏ qua',
     ignoreCancel: 'Không',
