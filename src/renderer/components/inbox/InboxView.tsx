@@ -28,6 +28,21 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
   // (e.g. replied to under "Chưa trả lời"), so the open thread never vanishes.
   const selected = items.find((i) => i.id === selectedId) ?? picked;
   const shop = selected ? shops.find((s) => s.id === selected.shopId) : undefined;
+  const [maxLength, setMaxLength] = useState<number | null>(null);
+  useEffect(() => {
+    const platform = shop?.platform;
+    if (!platform) {
+      setMaxLength(null);
+      return;
+    }
+    let live = true;
+    void api.policy.limits(platform).then((r) => {
+      if (live) setMaxLength(r.maxLength);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api.policy, shop?.platform]);
 
   return (
     <div data-testid="inbox" className="flex h-full min-h-0">
@@ -56,6 +71,7 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
             <Composer
               key={selected.id}
               latestMessageId={messages.at(-1)?.platformMessageId ?? null}
+              maxLength={maxLength}
               send={(text, basedOnMessageId) => api.inbox.send({ conversationId: selected.id, text, basedOnMessageId })}
             />
           </div>

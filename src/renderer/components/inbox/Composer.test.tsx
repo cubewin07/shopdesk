@@ -30,3 +30,75 @@ test('clears on queued and sends based on the latest rendered message', async ()
   await waitFor(() => expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value).toBe(''));
   expect(send).toHaveBeenCalledWith('Dạ còn ạ', 'm-7');
 });
+
+test('character counter appears at 80% of maxLength and stays hidden below it', () => {
+  const send = vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] }));
+  render(<Composer latestMessageId="m-1" send={send} maxLength={100} />);
+  const input = screen.getByTestId('composer-input');
+
+  fireEvent.change(input, { target: { value: 'a'.repeat(79) } });
+  expect(screen.queryByTestId('composer-counter')).toBeNull();
+
+  fireEvent.change(input, { target: { value: 'a'.repeat(80) } });
+  const counter = screen.getByTestId('composer-counter');
+  expect(counter.textContent).toBe('80/100');
+  expect(counter.className).not.toContain('text-lacquer');
+
+  fireEvent.change(input, { target: { value: 'a'.repeat(100) } });
+  expect(screen.getByTestId('composer-counter').textContent).toBe('100/100');
+  expect((screen.getByTestId('composer-send') as HTMLButtonElement).disabled).toBe(false);
+});
+
+test('blocks sending above maxLength with plain-words reason', () => {
+  const send = vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] }));
+  render(<Composer latestMessageId="m-1" send={send} maxLength={100} />);
+  const input = screen.getByTestId('composer-input');
+
+  fireEvent.change(input, { target: { value: 'a'.repeat(101) } });
+  const counter = screen.getByTestId('composer-counter');
+  expect(counter.textContent).toBe('101/100');
+  expect(counter.className).toContain('text-lacquer');
+  expect(screen.getByTestId('composer-error').textContent).toContain('Tin nhắn vượt quá giới hạn 100 ký tự của sàn');
+  expect((screen.getByTestId('composer-send') as HTMLButtonElement).disabled).toBe(true);
+
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('Shift+Enter does not send and Enter sends; hint and max 6 rows are applied', () => {
+  const send = vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] }));
+  render(<Composer latestMessageId="m-1" send={send} maxLength={600} />);
+  const input = screen.getByTestId('composer-input') as HTMLTextAreaElement;
+
+  expect(screen.getByText('Enter để gửi · Shift+Enter để xuống dòng')).toBeTruthy();
+
+  fireEvent.change(input, { target: { value: Array.from({ length: 10 }, (_, i) => `dòng ${i + 1}`).join('\n') } });
+  expect(input.rows).toBe(6);
+
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+  expect(send).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+test('double-clicking send while pending fires send only once', async () => {
+  let resolve!: (r: EnqueueResult) => void;
+  const send = vi.fn(
+    () =>
+      new Promise<EnqueueResult>((r) => {
+        resolve = r;
+      }),
+  );
+  render(<Composer latestMessageId="m-1" send={send} maxLength={600} />);
+  fireEvent.change(screen.getByTestId('composer-input'), { target: { value: 'Dạ còn hàng ạ' } });
+
+  const btn = screen.getByTestId('composer-send') as HTMLButtonElement;
+  fireEvent.click(btn);
+  fireEvent.click(btn);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(btn.disabled).toBe(true);
+
+  resolve({ status: 'queued', outboxId: 'o1', outboxIds: ['o1'] });
+  await waitFor(() => expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value).toBe(''));
+});

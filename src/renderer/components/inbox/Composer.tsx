@@ -1,20 +1,65 @@
-import { useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { EnqueueResult } from '../../../core/outbox/outbox';
 import { vi } from '../../i18n/vi';
+
+const MIN_ROWS = 2;
+const MAX_ROWS = 6;
+const MAX_TEXTAREA_PX = 156;
+
+export interface ComposerHandle {
+  insert(line: string): void;
+}
 
 interface Props {
   /** Newest message the user can see; the reply is checked against it (freshness). */
   latestMessageId: string | null;
   send: (text: string, basedOnMessageId: string | null) => Promise<EnqueueResult>;
+  maxLength?: number | null;
+  ref?: Ref<ComposerHandle>;
 }
 
-export function Composer({ latestMessageId, send }: Props) {
+export function Composer({ latestMessageId, send, maxLength, ref }: Props) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);
+  const busyRef = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const charCount = [...text].length;
+  const limit = maxLength && maxLength > 0 ? maxLength : null;
+  const showCounter = limit !== null && charCount >= Math.ceil(limit * 0.8);
+  const overLimit = limit !== null && charCount > limit;
+  const rows = Math.min(MAX_ROWS, Math.max(MIN_ROWS, text.split('\n').length));
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+      el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_PX)}px`;
+    }
+  }, [text]);
+
+  useImperativeHandle(ref, () => ({
+    insert(line: string) {
+      setText((prev) => {
+        if (!prev) return line;
+        return prev.endsWith('\n') ? `${prev}${line}` : `${prev}\n${line}`;
+      });
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        requestAnimationFrame(() => {
+          const end = el.value.length;
+          el.setSelectionRange(end, end);
+        });
+      }
+    },
+  }));
 
   const submit = async () => {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busyRef.current || overLimit) return;
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -26,21 +71,25 @@ export function Composer({ latestMessageId, send }: Props) {
     } catch {
       setError([vi.inbox.failed]);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
+  const alerts = overLimit && limit !== null ? [vi.inbox.overLimit(limit)] : error;
+
   return (
     <div className="flex flex-col gap-1.5 border-t border-line bg-sheet px-6 pt-3.5 pb-4">
-      {error && (
+      {alerts && (
         <ul role="alert" data-testid="composer-error" className="rounded-xl border border-lacquer-line bg-lacquer-tint px-4 py-2.5 text-sm text-lacquer">
-          {error.map((e) => (
+          {alerts.map((e) => (
             <li key={e}>{e}</li>
           ))}
         </ul>
       )}
       <div className="flex items-end gap-2.5">
         <textarea
+          ref={textareaRef}
           data-testid="composer-input"
           value={text}
           placeholder={vi.inbox.placeholder}
@@ -51,14 +100,30 @@ export function Composer({ latestMessageId, send }: Props) {
               void submit();
             }
           }}
-          rows={2}
-          className="field min-w-0 flex-1 resize-none py-2.5 leading-normal"
+          rows={rows}
+          className="field max-h-[156px] min-w-0 flex-1 resize-none overflow-y-auto py-2.5 leading-normal transition-colors duration-[var(--dur-fast)]"
         />
-        <button data-testid="composer-send" onClick={() => void submit()} disabled={busy || !text.trim()} className="btn-primary min-h-[46px] px-5">
+        <button
+          type="button"
+          data-testid="composer-send"
+          onClick={() => void submit()}
+          disabled={busy || !text.trim() || overLimit}
+          className="btn-primary min-h-[46px] px-5"
+        >
           {busy ? vi.inbox.sending : vi.inbox.send}
         </button>
       </div>
-      <p className="text-[12.5px] text-muted">{vi.inbox.composerHint}</p>
+      <div className="flex items-center justify-between gap-2 text-[12.5px] text-muted">
+        <span>{vi.inbox.composerHint}</span>
+        {showCounter && (
+          <span
+            data-testid="composer-counter"
+            className={`shrink-0 font-mono text-xs ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}
+          >
+            {charCount}/{limit}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
