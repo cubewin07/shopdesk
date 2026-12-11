@@ -124,3 +124,24 @@ test('date range updates filter and clear button resets dates', async () => {
   expect(toInput.value).toBe('');
   expect(within(document.body).queryByTestId('orders-clear-dates')).toBeNull();
 });
+
+test('clicking an order row opens the detail drawer and Mở trên sàn triggers onOpenShop', async () => {
+  const onOpenShop = vi.fn();
+  const list = vi.fn(async () => [order(2781, { buyerId: 'b_ha', trackingNo: 'GHN999' })]);
+  window.shopdesk = {
+    orders: { list, forConversation: vi.fn(async () => []) },
+    inbox: { list: vi.fn(async () => [{ id: 'c1', shopId: 's1', buyerId: 'b_ha', buyerName: 'Khách Hà' }]) },
+    onEvent: () => () => {},
+  } as unknown as ShopDeskApi;
+
+  render(<OrdersView shops={shops} onOpenConversation={() => {}} onOpenShop={onOpenShop} />);
+  const row = await screen.findByTestId('order-2781');
+  fireEvent.click(row);
+
+  const drawer = screen.getByTestId('order-drawer');
+  expect(drawer.textContent).toContain('Đơn #2781');
+  expect(drawer.textContent).toContain('GHN999');
+
+  fireEvent.click(screen.getByTestId('order-open-shop'));
+  expect(onOpenShop).toHaveBeenCalledWith('s1');
+});

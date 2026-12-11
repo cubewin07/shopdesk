@@ -5,6 +5,7 @@ import type { OrderFilter } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { useOrders } from '../../state/useOrders';
 import { isAlertStatus, normalizeVi, ORDER_STATUSES, orderStatusLabel } from './format';
+import { OrderDrawer } from './OrderDrawer';
 import { OrdersTable, type ConversationLinks } from './OrdersTable';
 
 /** The most the table loads at once (the IPC maximum). */
@@ -22,12 +23,21 @@ const localDayEnd = (d: string) => {
 
 const CHIP_TRANSITION = 'transition-colors duration-150 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none';
 
-export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpenConversation: (conversationId: string) => void }) {
+export function OrdersView({
+  shops,
+  onOpenConversation,
+  onOpenShop,
+}: {
+  shops: Shop[];
+  onOpenConversation: (conversationId: string) => void;
+  onOpenShop?: (shopId: string) => void;
+}) {
   const [shopId, setShopId] = useState('');
   const [status, setStatus] = useState<OrderStatus | ''>('');
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [selectedOrderKey, setSelectedOrderKey] = useState<string | null>(null);
 
   const filter: OrderFilter = {
     limit: ORDERS_PAGE_LIMIT,
@@ -74,6 +84,13 @@ export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpe
   );
 
   const hasFilters = Boolean(shopId || status || search.trim() || from || to);
+
+  const selectedOrder = useMemo(
+    () => (selectedOrderKey ? orders.find((o) => `${o.shopId}|${o.platformOrderId}` === selectedOrderKey) ?? null : null),
+    [orders, selectedOrderKey],
+  );
+  const selectedOrderShop = selectedOrder ? shops.find((s) => s.id === selectedOrder.shopId) : undefined;
+  const selectedOrderLink = selectedOrder?.buyerId ? links.get(`${selectedOrder.shopId}|${selectedOrder.buyerId}`) : undefined;
 
   return (
     <div data-testid="orders" className="flex h-full min-h-0 flex-col gap-4 px-8 pt-7 pb-6">
@@ -202,9 +219,20 @@ export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpe
           shops={shops}
           links={links}
           emptyText={hasFilters ? vi.orders.emptyFiltered : vi.orders.empty}
+          selectedOrderKey={selectedOrderKey}
           onOpenConversation={onOpenConversation}
+          onSelectOrder={(o) => setSelectedOrderKey(`${o.shopId}|${o.platformOrderId}`)}
         />
       </div>
+      <OrderDrawer
+        order={selectedOrder}
+        shop={selectedOrderShop}
+        buyerName={selectedOrderLink?.buyerName}
+        conversationId={selectedOrderLink?.conversationId}
+        onClose={() => setSelectedOrderKey(null)}
+        onOpenConversation={onOpenConversation}
+        onOpenShop={onOpenShop}
+      />
     </div>
   );
 }

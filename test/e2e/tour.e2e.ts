@@ -59,6 +59,11 @@ test('visual tour of every page', async () => {
   await shot('08-approvals');
   await page.getByTestId('tab-orders').click();
   await shot('09-orders');
+  await page.getByTestId('order-2781').click();
+  await expect(page.getByTestId('order-drawer')).toBeVisible();
+  await shot('09b-order-drawer');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('order-drawer')).toHaveCount(0);
   await page.getByTestId('tab-history').click().catch(() => undefined);
   await shot('10-history');
   await page.getByTestId('tab-handbooks').click().catch(() => undefined);

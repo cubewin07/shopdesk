@@ -12,13 +12,15 @@ interface Props {
   shops: Shop[];
   links: ConversationLinks;
   emptyText?: string;
+  selectedOrderKey?: string | null;
   onOpenConversation: (conversationId: string) => void;
+  onSelectOrder?: (order: StoredOrder) => void;
 }
 
 const th = 'border-b border-line px-3.5 py-3 text-left text-[12.5px] font-bold text-muted';
 const td = 'px-3.5 py-3 align-top';
 
-export function OrdersTable({ orders, shops, links, emptyText, onOpenConversation }: Props) {
+export function OrdersTable({ orders, shops, links, emptyText, selectedOrderKey, onOpenConversation, onSelectOrder }: Props) {
   const shopById = new Map(shops.map((s) => [s.id, s]));
   if (orders.length === 0) return <p className="p-6 text-muted">{emptyText ?? vi.orders.empty}</p>;
   const c = vi.orders.columns;
@@ -38,8 +40,25 @@ export function OrdersTable({ orders, shops, links, emptyText, onOpenConversatio
           const shop = shopById.get(o.shopId);
           const link = o.buyerId ? links.get(`${o.shopId}|${o.buyerId}`) : undefined;
           const [first, ...rest] = o.items;
+          const key = `${o.shopId}|${o.platformOrderId}`;
+          const selected = selectedOrderKey === key;
           return (
-            <tr key={`${o.shopId}|${o.platformOrderId}`} data-testid={`order-${o.platformOrderId}`} className="border-t border-line-soft hover:bg-white">
+            <tr
+              key={key}
+              data-testid={`order-${o.platformOrderId}`}
+              tabIndex={onSelectOrder ? 0 : undefined}
+              aria-selected={selected || undefined}
+              onClick={() => onSelectOrder?.(o)}
+              onKeyDown={(e) => {
+                if (onSelectOrder && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onSelectOrder(o);
+                }
+              }}
+              className={`border-t border-line-soft transition-colors duration-150 motion-reduce:transition-none ${
+                onSelectOrder ? 'cursor-pointer' : ''
+              } ${selected ? 'bg-jade-tint/45' : 'hover:bg-white'}`}
+            >
               <td className={td}>
                 <span className="flex items-center gap-2">
                   {shop && <PlatformBadge platform={shop.platform} size="sm" />}
@@ -49,7 +68,14 @@ export function OrdersTable({ orders, shops, links, emptyText, onOpenConversatio
               <td className={`${td} font-mono text-[13px]`}>#{o.platformOrderId}</td>
               <td className={`${td} min-w-0 [overflow-wrap:anywhere]`}>
                 {link ? (
-                  <button className="text-left font-semibold text-jade hover:text-jade-deep hover:underline" onClick={() => onOpenConversation(link.conversationId)}>
+                  <button
+                    type="button"
+                    className="text-left font-semibold text-jade hover:text-jade-deep hover:underline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenConversation(link.conversationId);
+                    }}
+                  >
                     {link.buyerName}
                   </button>
                 ) : (

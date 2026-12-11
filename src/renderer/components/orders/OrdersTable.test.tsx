@@ -65,3 +65,16 @@ test('shows per-platform to_ship labels for Shopee, TikTok and Lazada', () => {
   expect(within(screen.getByTestId('order-T1')).getByText('Chờ vận chuyển')).toBeTruthy();
   expect(within(screen.getByTestId('order-L1')).getByText('Chờ đóng gói')).toBeTruthy();
 });
+
+test('clicking a row selects the order while clicking buyer button opens conversation only', () => {
+  const openConversation = vi.fn();
+  const selectOrder = vi.fn();
+  render(<OrdersTable orders={orders} shops={[shop]} links={links} onOpenConversation={openConversation} onSelectOrder={selectOrder} />);
+
+  fireEvent.click(within(screen.getByTestId('order-2781')).getByRole('button', { name: 'Khách Hà' }));
+  expect(openConversation).toHaveBeenCalledWith('c1');
+  expect(selectOrder).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByTestId('order-2790'));
+  expect(selectOrder).toHaveBeenCalledWith(expect.objectContaining({ platformOrderId: '2790' }));
+});
