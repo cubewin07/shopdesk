@@ -128,6 +128,11 @@ export const vi = {
     truncated: (n: number) => `Đang hiện ${n} đơn mới nhất. Dùng bộ lọc để xem đơn cũ hơn.`,
     filterShop: 'Lọc theo shop',
     filterStatus: 'Lọc theo trạng thái',
+    platformStatus: {
+      shopee: { to_ship: 'Chờ lấy hàng' },
+      tiktok: { to_ship: 'Chờ vận chuyển' },
+      lazada: { to_ship: 'Chờ đóng gói' },
+    },
   },
   history: {
     empty: 'Chưa có câu trả lời nào',

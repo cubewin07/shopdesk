@@ -48,3 +48,20 @@ test('a buyer with a conversation opens it; others are plain text', () => {
   expect(within(screen.getByTestId('order-2795')).queryByRole('button')).toBeNull();
   expect(within(screen.getByTestId('order-2795')).getByText('buyer_9')).toBeTruthy();
 });
+
+test('shows per-platform to_ship labels for Shopee, TikTok and Lazada', () => {
+  const multiShops = [
+    { id: 's-shopee', displayName: 'Shopee bếp', color: '#ee4d2d', platform: 'shopee' } as Shop,
+    { id: 's-tiktok', displayName: 'TikTok bếp', color: '#111111', platform: 'tiktok' } as Shop,
+    { id: 's-lazada', displayName: 'Lazada bếp', color: '#1a2bb8', platform: 'lazada' } as Shop,
+  ];
+  const multiOrders = [
+    order({ shopId: 's-shopee', platformOrderId: 'S1', status: 'to_ship' }),
+    order({ shopId: 's-tiktok', platformOrderId: 'T1', status: 'to_ship' }),
+    order({ shopId: 's-lazada', platformOrderId: 'L1', status: 'to_ship' }),
+  ];
+  render(<OrdersTable orders={multiOrders} shops={multiShops} links={new Map()} onOpenConversation={() => {}} />);
+  expect(within(screen.getByTestId('order-S1')).getByText('Chờ lấy hàng')).toBeTruthy();
+  expect(within(screen.getByTestId('order-T1')).getByText('Chờ vận chuyển')).toBeTruthy();
+  expect(within(screen.getByTestId('order-L1')).getByText('Chờ đóng gói')).toBeTruthy();
+});

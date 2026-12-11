@@ -61,7 +61,7 @@ export function OrdersTable({ orders, shops, links, onOpenConversation }: Props)
               </td>
               <td className={`${td} font-mono text-[13.5px] whitespace-nowrap`}>{formatMoney(o.total, o.currency)}</td>
               <td className={td}>
-                <span className={`pill ${statusClass(o.status)}`}>{orderStatusLabel[o.status]}</span>
+                <span className={`pill ${statusClass(o.status)}`}>{shop ? orderStatusLabel(shop.platform, o.status) : vi.orderStatus[o.status]}</span>
               </td>
               <td className={`${td} font-mono text-[13px] whitespace-nowrap text-muted`}>{formatDateTime(o.createdAt)}</td>
             </tr>

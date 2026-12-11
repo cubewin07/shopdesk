@@ -4,13 +4,11 @@ import type { Shop } from '../../../core/domain';
 import type { OrderFilter } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { useOrders } from '../../state/useOrders';
-import { orderStatusLabel } from './format';
+import { ORDER_STATUSES } from './format';
 import { OrdersTable, type ConversationLinks } from './OrdersTable';
 
 /** The most the table loads at once (the IPC maximum). */
 export const ORDERS_PAGE_LIMIT = 500;
-
-const STATUSES = Object.keys(orderStatusLabel) as OrderStatus[];
 
 /** `<input type="date">` value (the user's local day) → ISO bounds of that local day. */
 const localDayStart = (d: string) => {
@@ -60,9 +58,9 @@ export function OrdersView({ shops, onOpenConversation }: { shops: Shop[]; onOpe
         </select>
         <select aria-label={vi.orders.filterStatus} value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | '')} className={select}>
           <option value="">{vi.orders.allStatuses}</option>
-          {STATUSES.map((s) => (
+          {ORDER_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {orderStatusLabel[s]}
+              {vi.orderStatus[s]}
             </option>
           ))}
         </select>
