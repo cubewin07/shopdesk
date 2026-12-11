@@ -67,8 +67,8 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 
 **Produces:** `<OverlayProvider>`, `useRegisterOverlay(active: boolean): void` and `useOverlayOpen(): boolean`. Dialog, Drawer and CommandPalette all call `useRegisterOverlay(open)`. App wraps everything in the provider and calls `api.shops.show(overlayOpen ? null : activeShopId)`.
 
-- [ ] Test: two overlays registered, one closed → still open; both closed → false.
-- [ ] Wire it into App and commit `feat(ui): overlay registry hides the shop view under any overlay`.
+- [x] Test: two overlays registered, one closed → still open; both closed → false.
+- [x] Wire it into App and commit `feat(ui): overlay registry hides the shop view under any overlay`.
 
 ### Task A3: Toasts
 
