@@ -268,7 +268,7 @@ Every other status falls back to `vi.orderStatus`. Check the `OrderStatus` enum 
 - A "Thông tin shop" tab per shop scope shows the form with cookware-specific placeholders. Saving goes through the existing `handbooks.save` with the upserted content. Blank fields are left out of the block.
 - The markdown editor gets a "Xem trước" toggle. Render with a tiny internal renderer for headings, lists, bold and paragraphs only; no new dependency.
 
-- [ ] Tests: round trip parse(render(x)) equals x; upsert replaces the block and keeps the text around it; blank fields are omitted. Commit the logic, then the form, then the preview.
+- [x] Tests: round trip parse(render(x)) equals x; upsert replaces the block and keeps the text around it; blank fields are omitted. Commit the logic, then the form, then the preview.
 
 ### Task C5: Activity view
 
