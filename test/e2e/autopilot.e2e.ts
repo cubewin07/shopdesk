@@ -36,7 +36,7 @@ test('the autopilot answers a buyer through the fake Messages API', async () => 
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
   await expect(page.getByLabel('Tên shop')).toHaveCount(0);
   await page.getByTestId('tab-settings').click();
-  await page.getByLabel('Chế độ Claude').selectOption('auto');
+  await page.getByRole('radiogroup', { name: 'Chế độ Claude' }).getByRole('radio', { name: 'Tự động' }).click();
 
   // 2. paste the key (checked against the fake API), hand the shop to the autopilot, switch it on
   await expect(page.getByTestId('ap-status')).toContainText('Chưa có khóa API');

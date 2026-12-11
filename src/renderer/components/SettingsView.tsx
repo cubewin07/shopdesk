@@ -5,6 +5,8 @@ import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
 import { PlatformBadge } from './PlatformBadge';
 import { TelegramSettings } from './TelegramSettings';
+import { SegmentedControl } from './ui/SegmentedControl';
+import { useToast } from './ui/Toast';
 
 interface Props {
   shops: Shop[];
@@ -20,8 +22,12 @@ const SECTIONS = [
   { id: 'settings-mcp', label: vi.settings.nav.mcp },
 ];
 
-function ShopsSection({ shops, onSetMode, onRemove }: Props) {
+const MODES = ['auto', 'draft_only', 'off'] as const;
+
+export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
   const t = vi.settings;
+  const toast = useToast();
+  const modeOptions = MODES.map((m) => ({ value: m, label: vi.mode[m], hint: t.modeHints[m] }));
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -33,35 +39,35 @@ function ShopsSection({ shops, onSetMode, onRemove }: Props) {
       ) : (
         <ul className="card overflow-hidden">
           {shops.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line-soft px-[18px] py-3.5 last:border-b-0">
-              <div className="flex min-w-[220px] flex-1 items-center gap-3">
-                <PlatformBadge platform={s.platform} size="lg" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-[15.5px] font-bold">{s.displayName}</span>
-                  <span className="text-[13px] text-muted">{vi.platform[s.platform]}</span>
-                </span>
+            <li key={s.id} className="flex flex-col gap-3 border-b border-line-soft px-[18px] py-4 last:border-b-0">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <div className="flex min-w-[220px] flex-1 items-center gap-3">
+                  <PlatformBadge platform={s.platform} size="lg" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[15.5px] font-bold">{s.displayName}</span>
+                    <span className="text-[13px] text-muted">{vi.platform[s.platform]}</span>
+                  </span>
+                </div>
+                <span className={`text-[13.5px] font-semibold ${s.status === 'active' ? 'text-jade-deep' : s.status === 'paused' ? 'text-muted' : 'text-turmeric'}`}>{vi.status[s.status]}</span>
+                <button data-testid={`remove-${s.displayName}`} className="btn-quiet-danger" onClick={() => onRemove(s)}>
+                  {vi.removeShop.button}
+                </button>
               </div>
-              <span className={`w-36 text-[13.5px] font-semibold ${s.status === 'active' ? 'text-jade-deep' : s.status === 'paused' ? 'text-muted' : 'text-turmeric'}`}>{vi.status[s.status]}</span>
-              <span className="flex items-center gap-2">
-                <label className="text-[13px] text-muted" htmlFor={`mode-${s.id}`}>
-                  {t.mode}
-                </label>
-                <select id={`mode-${s.id}`} className="field font-semibold" value={s.mode} onChange={(e) => onSetMode(s.id, e.target.value as ShopMode)}>
-                  {(['auto', 'draft_only', 'off'] as const).map((m) => (
-                    <option key={m} value={m}>
-                      {vi.mode[m]}
-                    </option>
-                  ))}
-                </select>
-              </span>
-              <button data-testid={`remove-${s.displayName}`} className="btn-quiet-danger" onClick={() => onRemove(s)}>
-                {vi.removeShop.button}
-              </button>
+              <SegmentedControl
+                testId={`mode-${s.id}`}
+                ariaLabel={t.mode}
+                value={s.mode}
+                options={modeOptions}
+                onChange={(mode: ShopMode) => {
+                  if (mode === s.mode) return;
+                  onSetMode(s.id, mode);
+                  toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.mode[mode]) });
+                }}
+              />
             </li>
           ))}
         </ul>
       )}
-      <p className="text-[13.5px] text-muted">{t.modesHelp}</p>
     </section>
   );
 }

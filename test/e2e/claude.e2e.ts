@@ -26,7 +26,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
   await expect(page.getByLabel('Tên shop')).toHaveCount(0);
   await page.getByTestId('tab-settings').click();
-  await page.getByLabel('Chế độ Claude').selectOption('auto');
+  await page.getByRole('radiogroup', { name: 'Chế độ Claude' }).getByRole('radio', { name: 'Tự động' }).click();
 
   // 2. the operator copies the connection command; Claude connects with its token
   await expect(page.getByTestId('mcp-status')).toContainText('Đang chạy');
