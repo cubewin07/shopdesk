@@ -239,7 +239,7 @@ Every other status falls back to `vi.orderStatus`. Check the `OrderStatus` enum 
 - Filters: status chips with counts replace the status select. A search box matches the order ID and buyer name (`normalizeVi` from B2's `src/renderer/text/normalize.ts`; until it merges, use a local copy and delete it on merge). The date range is styled.
 - A row click opens the drawer: items with variant × quantity and price, total, buyer, tracking number with a copy button, order date, and status. The buttons are "Mở hội thoại", and "Mở trên sàn", which opens the shop view.
 
-- [ ] Commits: labels, chips plus search, drawer.
+- [x] Commits: labels, chips plus search, drawer.
 
 ### Task C3: Answer history and the "Chưa đúng" flow
 

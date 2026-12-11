@@ -164,15 +164,22 @@ test('Bảo Claude needs an instruction', async () => {
   expect(actFn).toHaveBeenCalledWith('e1', 'instruct', 'Đồng ý hoàn tiền');
 });
 
-test('Bỏ qua asks for two-step inline confirmation before ignoring', async () => {
+test('Bỏ qua asks for ConfirmDialog confirmation before ignoring', async () => {
+  vi.useFakeTimers();
   const { actFn } = mount([esc]);
   fireEvent.click(screen.getByTestId('esc-ignore'));
   expect(actFn).not.toHaveBeenCalled();
-  expect(screen.getByText('Bỏ qua? Khách sẽ không nhận gì.')).toBeTruthy();
 
-  fireEvent.click(screen.getByTestId('esc-ignore-cancel'));
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.textContent).toContain('Bỏ qua?');
+  expect(dialog.textContent).toContain('Khách sẽ không nhận gì.');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Không' }));
   expect(actFn).not.toHaveBeenCalled();
-  expect(screen.queryByText('Bỏ qua? Khách sẽ không nhận gì.')).toBeNull();
+  act(() => {
+    vi.advanceTimersByTime(150);
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
 
   fireEvent.click(screen.getByTestId('esc-ignore'));
   await act(async () => fireEvent.click(screen.getByTestId('esc-ignore-confirm')));

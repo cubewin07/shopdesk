@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
-import { formatMoney, itemLabel, orderStatusLabel, statusClass } from '../orders/format';
+import { formatMoney, itemLabel, statusClass } from '../orders/format';
 
 /** The buyer's orders in this shop, kept live (G4). */
 export function BuyerOrders({ conversationId, shopId, onLoaded }: { conversationId: string; shopId: string; onLoaded?: (orders: StoredOrder[]) => void }) {
@@ -35,7 +35,7 @@ export function BuyerOrders({ conversationId, shopId, onLoaded }: { conversation
           <li key={o.platformOrderId} data-testid={`buyer-order-${o.platformOrderId}`} className="flex flex-col gap-1 rounded-[10px] border border-line bg-sheet px-3 py-2.5 text-[13.5px]">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[12.5px]">#{o.platformOrderId}</span>
-              <span className={`pill ${statusClass(o.status)}`}>{orderStatusLabel[o.status]}</span>
+              <span className={`pill ${statusClass(o.status)}`}>{vi.orderStatus[o.status]}</span>
             </div>
             <div>{o.items[0] ? itemLabel(o.items[0]) : ''}</div>
             <div className="font-mono text-[12.5px]">{formatMoney(o.total, o.currency)}</div>
