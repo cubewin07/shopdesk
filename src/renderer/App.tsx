@@ -16,6 +16,7 @@ import { ShopRail } from './components/ShopRail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
 import { TopTabs, type TabId } from './components/TopTabs';
 import { OverlayProvider, useOverlayOpen } from './components/ui/overlay';
+import { ToastProvider, ToastStrip } from './components/ui/Toast';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
 import { useInbox } from './state/useInbox';
@@ -25,7 +26,9 @@ import { useShops } from './state/useShops';
 export function App() {
   return (
     <OverlayProvider>
-      <AppShell />
+      <ToastProvider>
+        <AppShell />
+      </ToastProvider>
     </OverlayProvider>
   );
 }
@@ -97,6 +100,7 @@ function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} />
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} />}
+        {activeShopId && <ToastStrip />}
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
