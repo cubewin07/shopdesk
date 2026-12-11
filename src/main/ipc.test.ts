@@ -130,7 +130,7 @@ describe('inbox and outbox ipc', () => {
   test('lists backfilled conversations and their messages', async () => {
     const { item } = await fakeShopConversation();
     expect(item.needsReply).toBe(true);
-    expect(await ipc.invoke(CHANNELS.inboxMessages, item.id)).toMatchObject([{ sender: 'buyer', text: 'Shop ơi áo thun còn size M không ạ?' }]);
+    expect(await ipc.invoke(CHANNELS.inboxMessages, item.id)).toMatchObject([{ sender: 'buyer', text: 'Chảo vân đá 28cm dùng được bếp từ không shop?' }]);
   });
 
   test('markRead clears the unread count', async () => {
@@ -249,7 +249,7 @@ describe('orders and products ipc', () => {
 
   test('products:search ignores accents', async () => {
     await addFake();
-    expect(((await ipc.invoke(CHANNELS.productsSearch, { query: 'ao thun' })) as { name: string }[]).map((p) => p.name)).toEqual(['ÁO THUN BASIC']);
+    expect(((await ipc.invoke(CHANNELS.productsSearch, { query: 'chao chong dinh' })) as { name: string }[]).map((p) => p.name)).toEqual(['CHẢO CHỐNG DÍNH VÂN ĐÁ']);
     await expect(ipc.invoke(CHANNELS.productsSearch, { query: 'x'.repeat(101) })).rejects.toThrow();
   });
 

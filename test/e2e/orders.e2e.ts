@@ -29,7 +29,7 @@ test('orders across shops, linked to the buyer chat, with product lookup', async
 
   // 2. the buyer's name opens their conversation in the inbox
   await page.getByTestId('order-2781').getByRole('button', { name: 'Khách Hà' }).click();
-  await expect(page.getByTestId('thread')).toContainText('Shop ơi áo thun còn size M không ạ?');
+  await expect(page.getByTestId('thread')).toContainText('Chảo vân đá 28cm dùng được bếp từ không shop?');
 
   // 3. the buyer panel shows their orders and follows a status change
   await expect(page.getByTestId('buyer-order-2781')).toContainText('Đang giao');
@@ -38,9 +38,9 @@ test('orders across shops, linked to the buyer chat, with product lookup', async
   await expect(page.getByTestId('buyer-order-2781')).toContainText('Đã giao');
 
   // 4. product lookup by name without accents
-  await page.getByTestId('product-search').fill('ao thun');
-  await expect(page.getByText(/M · 129\.000\s₫ · còn 12/)).toBeVisible();
-  await expect(page.getByText(/L · 129\.000\s₫ · hết hàng/)).toBeVisible();
+  await page.getByTestId('product-search').fill('van da');
+  await expect(page.getByText(/24cm · 189\.000\s₫ · còn 12/)).toBeVisible();
+  await expect(page.getByText(/28cm · 249\.000\s₫ · hết hàng/)).toBeVisible();
   await page.screenshot({ path: path.join(shotsDir, '7-buyer-orders.png') });
   await app.close();
 });

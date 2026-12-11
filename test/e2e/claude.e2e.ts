@@ -43,7 +43,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   await page.getByTestId('tab-inbox').click();
   await page.getByTestId('conversation-Khách Hà').click();
   await page.getByTestId('simulate-buyer').click();
-  await expect(page.getByTestId('thread').getByText('Shop ơi cho mình hỏi còn hàng không ạ?')).toBeVisible();
+  await expect(page.getByTestId('thread').getByText('Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?')).toBeVisible();
   const pick = async () => {
     const list = (await call('list_conversations', { filter: 'all' })) as unknown as { id: string; buyerName: string; latestMessageId: string }[];
     return list.find((c) => c.buyerName === 'Khách Hà')!;

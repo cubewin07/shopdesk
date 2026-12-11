@@ -12,7 +12,7 @@ test('unified inbox: backfill, simulated buyer, reply, guard block', async () =>
   const page = await app.firstWindow();
   await page.waitForSelector('[data-testid="shop-rail"]');
 
-  // 1. a fake shop backfills its 2 seeded conversations
+  // 1. a fake shop backfills its 3 seeded conversations
   await page.getByTestId('add-shop').click();
   await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
@@ -22,11 +22,12 @@ test('unified inbox: backfill, simulated buyer, reply, guard block', async () =>
   await page.getByTestId('tab-inbox').click();
   await expect(page.getByTestId('conversation-Khách Hà')).toBeVisible();
   await expect(page.getByTestId('conversation-Khách Minh')).toBeVisible();
+  await expect(page.getByTestId('conversation-Chị Lan')).toBeVisible();
 
   // 2. a simulated buyer message shows up in the open thread and under "Chưa trả lời"
   await page.getByTestId('conversation-Khách Hà').click();
   await page.getByTestId('simulate-buyer').click();
-  await expect(page.getByTestId('thread').getByText('Shop ơi cho mình hỏi còn hàng không ạ?')).toBeVisible();
+  await expect(page.getByTestId('thread').getByText('Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?')).toBeVisible();
   await page.getByRole('button', { name: 'Chưa trả lời', exact: true }).click();
   await expect(page.getByTestId('conversation-Khách Hà')).toBeVisible();
   await page.getByRole('button', { name: 'Tất cả', exact: true }).click();

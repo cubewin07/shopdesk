@@ -10,7 +10,9 @@ describe('fakeSiteResponse', () => {
   });
 
   test('serves the orders page', () => {
-    expect(fakeSiteResponse(`${FAKE_SELLER_ORIGIN}/orders.html`).body).toContain('fake-orders');
+    const body = fakeSiteResponse(`${FAKE_SELLER_ORIGIN}/orders.html`).body;
+    expect(body).toContain('fake-orders');
+    expect(body).toContain('CHẢO CHỐNG DÍNH VÂN ĐÁ');
   });
 
   test('the export is an attachment download', () => {
@@ -18,6 +20,7 @@ describe('fakeSiteResponse', () => {
     expect(r.status).toBe(200);
     expect(r.contentType).toMatch(/^text\/csv/);
     expect(r.headers?.['Content-Disposition']).toBe('attachment; filename="export.csv"');
+    expect(r.body).toContain('CHẢO CHỐNG DÍNH VÂN ĐÁ');
   });
 
   test('unknown paths are 404', () => {

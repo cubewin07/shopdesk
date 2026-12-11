@@ -148,7 +148,7 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - Orders follow the same buyers and products, with the same mix of statuses as today (shipping, completed, return_refund, unpaid).
 - `simulateText`: "Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?"
 
-- [ ] Update the fake-connector tests first, watch them fail, change the data, then fix the e2e text. Commit `feat(fake): fake shop sells cookware`.
+- [x] Update the fake-connector tests first, watch them fail, change the data, then fix the e2e text. Commit `feat(fake): fake shop sells cookware`.
 
 ### Task B2: Conversation list that tells the owner what to do
 
