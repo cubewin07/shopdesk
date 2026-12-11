@@ -140,6 +140,15 @@ describe('inbox and outbox ipc', () => {
     expect(after.find((i) => i.id === item.id)).toBeUndefined();
   });
 
+  test('inbox:counts returns SQL counts and validates optional shopId', async () => {
+    const { shopId, item } = await fakeShopConversation();
+    expect(await ipc.invoke(CHANNELS.inboxCounts)).toEqual({ all: 3, unread: 3, needs_reply: 3, waiting_owner: 0 });
+    await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
+    expect(await ipc.invoke(CHANNELS.inboxCounts, shopId)).toEqual({ all: 2 + 1, unread: 2, needs_reply: 3, waiting_owner: 0 });
+    await expect(ipc.invoke(CHANNELS.inboxCounts, 42)).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.inboxCounts, '')).rejects.toThrow();
+  });
+
   test('a reply with a phone number is blocked', async () => {
     const { item } = await fakeShopConversation();
     expect(await ipc.invoke(CHANNELS.inboxSend, { conversationId: item.id, text: 'gọi 0901234567 nhé', basedOnMessageId: await latest(item.id) })).toEqual({

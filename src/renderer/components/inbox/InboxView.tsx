@@ -4,7 +4,7 @@ import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
-import { useConversation, useInbox } from '../../state/useInbox';
+import { useConversation, useInbox, useInboxCounts } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
 import { Composer } from './Composer';
 import { ConversationList } from './ConversationList';
@@ -15,15 +15,8 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
   const [view, setView] = useState<View>('all');
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
-  const { items: allItems } = useInbox('all');
-  const { items: filteredItems } = useInbox(view, view !== 'all');
-  const items = view === 'all' ? allItems : filteredItems;
-  const counts: Record<View, number> = {
-    all: allItems.length,
-    unread: allItems.filter((i) => i.unreadCount > 0).length,
-    needs_reply: allItems.filter((i) => i.needsReply).length,
-    waiting_owner: allItems.filter((i) => i.state === 'waiting_owner').length,
-  };
+  const { items } = useInbox(view);
+  const counts = useInboxCounts();
   // Opened from elsewhere (e.g. an order's buyer): select it once it is listed.
   useEffect(() => {
     if (!openConversationId) return;
@@ -59,7 +52,7 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
                 </span>
               )}
             </div>
-            <Thread messages={messages} buyerName={selected.buyerName} />
+            <Thread key={selected.id} messages={messages} buyerName={selected.buyerName} />
             <Composer
               key={selected.id}
               latestMessageId={messages.at(-1)?.platformMessageId ?? null}

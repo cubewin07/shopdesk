@@ -34,6 +34,7 @@ beforeEach(() => {
   window.shopdesk = {
     inbox: {
       list: vi.fn(async () => [...listed]),
+      counts: vi.fn(async () => ({ all: listed.length, unread: 0, needs_reply: 0, waiting_owner: 0 })),
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),

@@ -114,33 +114,38 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
           )}
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5 border-b border-line px-4 py-3">
-        {VIEWS.map((v) => {
-          const active = view === v;
-          const count = chipCounts[v];
-          const urgentBadge = !active && v === 'waiting_owner' && count > 0;
-          return (
-            <button
-              key={v}
-              type="button"
-              data-testid={`inbox-filter-${v}`}
-              onClick={() => onFilter(v)}
-              aria-pressed={active}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors duration-[var(--dur-fast)] active:scale-[0.98] ${
-                active ? 'border-ink bg-ink text-white' : 'border-control bg-sheet text-ink hover:border-muted hover:bg-white'
-              }`}
-            >
-              <span>{vi.inbox.filters[v]}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none ${
-                  active ? 'bg-white/20 text-white' : urgentBadge ? 'bg-lacquer-tint text-lacquer' : 'bg-paper text-muted'
+      <div className="border-b border-line px-2.5 py-2.5">
+        <div className="flex flex-nowrap items-center gap-0.5 rounded-[10px] border border-line-soft bg-paper p-0.5">
+          {VIEWS.map((v) => {
+            const active = view === v;
+            const count = chipCounts[v];
+            const urgentBadge = !active && v === 'waiting_owner' && count > 0;
+            const fullLabel = vi.inbox.filters[v];
+            return (
+              <button
+                key={v}
+                type="button"
+                data-testid={`inbox-filter-${v}`}
+                onClick={() => onFilter(v)}
+                aria-pressed={active}
+                title={fullLabel}
+                aria-label={`${fullLabel} (${count})`}
+                className={`flex min-h-8 flex-auto items-center justify-center gap-0.5 whitespace-nowrap rounded-[8px] px-1 text-[11px] font-semibold transition-all duration-[var(--dur-fast)] active:scale-[0.98] ${
+                  active ? 'bg-white text-ink shadow-[var(--shadow-raise)]' : 'text-muted hover:bg-sheet/70 hover:text-ink'
                 }`}
               >
-                {count}
-              </span>
-            </button>
-          );
-        })}
+                <span>{vi.inbox.filterShort[v]}</span>
+                <span
+                  className={`-mt-0.5 rounded-full px-1 py-0.5 font-mono text-[10px] leading-none ${
+                    urgentBadge ? 'bg-lacquer-tint text-lacquer' : active ? 'bg-ink/10 text-ink' : 'text-muted'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       <ul data-testid="inbox-list" tabIndex={0} onKeyDown={onListKeyDown} className="flex-1 overflow-y-auto focus:outline-none">
         {items.length === 0 && <li className="p-5 text-muted">{vi.inbox.empty}</li>}

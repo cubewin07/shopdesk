@@ -172,7 +172,7 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - The sender label carries an icon and word: Claude (jade, sparkle), Bạn (seller_human), Sàn (platform bot), and the buyer's name.
 - Auto-scroll to the bottom on new messages only when the view was already near the bottom. Otherwise show a "Tin mới ↓" pill.
 
-- [ ] Tests for grouping, day labels and the new-message pill. Commit.
+- [x] Tests for grouping, day labels and the new-message pill. Commit.
 
 ### Task B4: Composer that fits the platform
 

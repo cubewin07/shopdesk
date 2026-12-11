@@ -62,6 +62,7 @@ export const vi = {
   },
   inbox: {
     filters: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa trả lời', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,
+    filterShort: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa TL', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
     clearSearch: 'Xóa tìm kiếm',
     noSearchResults: 'Không tìm thấy cuộc trò chuyện nào',
@@ -83,11 +84,16 @@ export const vi = {
       consecutive_limit: 'Đã nhắn quá nhiều tin liên tiếp, chờ khách trả lời',
       reply_window: 'Đã quá thời hạn trả lời tin này',
     } satisfies Record<GuardReason, string>,
-    sender: { buyer: 'Khách', seller_human: 'Shop', seller_ai: 'Claude', platform_bot: 'Tin tự động của sàn', system: 'Hệ thống' },
+    sender: { buyer: 'Khách', seller_human: 'Bạn', seller_ai: 'Claude', platform_bot: 'Sàn', system: 'Hệ thống' },
+    thread: {
+      today: 'Hôm nay',
+      yesterday: 'Hôm qua',
+      newMessages: 'Tin mới ↓',
+    },
     rowStatus: {
       waiting: 'Cần duyệt',
       needsReply: 'Chưa trả lời',
-      waitingUnderMinute: 'Chờ <1 phút',
+      waitingUnderMinute: 'Vừa nhắn',
       waitingMinutes: (n: number) => `Chờ ${n} phút`,
       waitingHours: (n: number) => `Chờ ${n} giờ`,
       waitingDays: (n: number) => `Chờ ${n} ngày`,
