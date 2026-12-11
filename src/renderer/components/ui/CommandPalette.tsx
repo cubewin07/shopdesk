@@ -35,10 +35,11 @@ interface PaletteItem {
 const EXIT_MS = 120;
 const EMPTY_BUYER_LIMIT = 8;
 
+/** Every token must start a word of the haystack: "ha" finds "Hà" but not "Khách" or "Nhật". */
 function matchesTokens(haystack: string, tokens: string[]): boolean {
   if (tokens.length === 0) return true;
-  const norm = normalizeVi(haystack);
-  return tokens.every((tok) => norm.includes(tok));
+  const words = normalizeVi(haystack).split(/[^a-z0-9]+/).filter(Boolean);
+  return tokens.every((tok) => words.some((w) => w.startsWith(tok)));
 }
 
 /** Command palette (⌘K) searching Trang, Shop, and Khách with Vietnamese diacritic-insensitive matching. */
@@ -165,14 +166,17 @@ export function CommandPalette({
           subtitle: c.lastText ?? shop?.displayName ?? undefined,
           shop,
           searchText: `${c.buyerName} ${c.lastText ?? ''} ${shop?.displayName ?? ''}`,
+          nameMatch: tokens.length > 0 && matchesTokens(c.buyerName, tokens),
           onPick: () => onSelectConversation(c.id),
         };
       })
       .filter((item) => matchesTokens(item.searchText, tokens));
 
-    const buyerItems = tokens.length === 0 ? matchingBuyers.slice(0, EMPTY_BUYER_LIMIT) : matchingBuyers;
-
-    return [...pageItems, ...shopItems, ...buyerItems];
+    if (tokens.length === 0) return [...pageItems, ...shopItems, ...matchingBuyers.slice(0, EMPTY_BUYER_LIMIT)];
+    // Buyers found by name are what the owner is looking for: they lead, ahead of pages and shops.
+    const byName = matchingBuyers.filter((b) => b.nameMatch);
+    const byText = matchingBuyers.filter((b) => !b.nameMatch);
+    return byName.length > 0 ? [...byName, ...byText, ...pageItems, ...shopItems] : [...pageItems, ...shopItems, ...byText];
   }, [query, shops, conversations, onSelectTab, onSelectShop, onSelectConversation]);
 
   const clampedIndex = items.length === 0 ? 0 : Math.min(activeIndex, items.length - 1);
@@ -203,7 +207,8 @@ export function CommandPalette({
   if (!shouldRender) return null;
 
   const grouped: { group: PaletteGroup; label: string; items: { item: PaletteItem; flatIndex: number }[] }[] = [];
-  const groupOrder: PaletteGroup[] = ['pages', 'shops', 'buyers'];
+  // Groups render in the order their first item appears, so the flat index matches `items`.
+  const groupOrder = [...new Set(items.map((item) => item.group))];
   let flatCounter = 0;
   for (const g of groupOrder) {
     const groupEntries: { item: PaletteItem; flatIndex: number }[] = [];

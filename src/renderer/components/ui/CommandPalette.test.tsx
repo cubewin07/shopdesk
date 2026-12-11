@@ -138,6 +138,28 @@ describe('CommandPalette', () => {
     expect(onSelectTab).toHaveBeenCalledWith('orders');
   });
 
+  test('matches the start of words only, and buyer-name matches come first', async () => {
+    render(
+      <OverlayProvider>
+        <CommandPalette open onClose={() => {}} shops={shops} onSelectTab={() => {}} onSelectShop={() => {}} onSelectConversation={() => {}} />
+      </OverlayProvider>,
+    );
+    await screen.findByText('Khách Hà');
+    const input = screen.getByPlaceholderText('Tìm trang, shop hoặc khách hàng…');
+
+    // 'ha' is inside "khach" and "nhat", but only starts the word "Hà"
+    fireEvent.change(input, { target: { value: 'ha' } });
+    const options = screen.getAllByRole('option');
+    expect(options[0]!.textContent).toContain('Khách Hà');
+    expect(screen.queryByText('Khách Minh')).toBeNull();
+    expect(screen.queryByText('Nhật ký')).toBeNull();
+
+    // a buyer is also found by a word in their last message
+    fireEvent.change(input, { target: { value: 'noi' } });
+    expect(screen.getByText('Khách Minh')).toBeTruthy();
+    expect(screen.queryByText('Khách Hà')).toBeNull();
+  });
+
   test('Escape closes the palette', async () => {
     const onClose = vi.fn();
     render(
