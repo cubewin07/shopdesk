@@ -84,7 +84,12 @@ export const vi = {
       consecutive_limit: 'Đã nhắn quá nhiều tin liên tiếp, chờ khách trả lời',
       reply_window: 'Đã quá thời hạn trả lời tin này',
     } satisfies Record<GuardReason, string>,
-    sender: { buyer: 'Khách', seller_human: 'Shop', seller_ai: 'Claude', platform_bot: 'Tin tự động của sàn', system: 'Hệ thống' },
+    sender: { buyer: 'Khách', seller_human: 'Bạn', seller_ai: 'Claude', platform_bot: 'Sàn', system: 'Hệ thống' },
+    thread: {
+      today: 'Hôm nay',
+      yesterday: 'Hôm qua',
+      newMessages: 'Tin mới ↓',
+    },
     rowStatus: {
       waiting: 'Cần duyệt',
       needsReply: 'Chưa trả lời',

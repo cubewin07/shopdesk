@@ -52,7 +52,7 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
                 </span>
               )}
             </div>
-            <Thread messages={messages} buyerName={selected.buyerName} />
+            <Thread key={selected.id} messages={messages} buyerName={selected.buyerName} />
             <Composer
               key={selected.id}
               latestMessageId={messages.at(-1)?.platformMessageId ?? null}

@@ -24,3 +24,20 @@ export function waitingStatus(iso: string | null, now = Date.now()): { text: str
   if (min < 24 * 60) return { text: t.waitingHours(Math.floor(min / 60)), urgent };
   return { text: t.waitingDays(Math.floor(min / (24 * 60))), urgent };
 }
+
+export function dayKey(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+/** Local calendar day label for thread separators: Hôm nay, Hôm qua, or dd/MM. */
+export function dayLabel(iso: string, now = Date.now()): string {
+  const d = new Date(iso);
+  const msgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const n = new Date(now);
+  const today = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+  const yesterday = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1).getTime();
+  if (msgDay === today) return vi.inbox.thread.today;
+  if (msgDay === yesterday) return vi.inbox.thread.yesterday;
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
