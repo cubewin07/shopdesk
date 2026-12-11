@@ -219,6 +219,7 @@ export const vi = {
     title: 'Duyệt tin',
     holdingDelay: 'Gửi tin giữ khách nếu chưa duyệt sau',
     options: { '5': '5 phút', '10': '10 phút', '15': '15 phút', '30': '30 phút', off: 'Không gửi' },
+    saved: (option: string) => `Tin giữ khách: ${option}`,
     help: 'Duyệt kịp thì khách chỉ nhận 1 tin trả lời. Quá thời gian này, khách nhận tin giữ khách trong Sổ tay trước.',
   },
   approvals: {
@@ -402,10 +403,12 @@ export const vi = {
     copied: 'Đã sao chép',
     rotate: 'Đổi mã',
     rotateConfirm: 'Đổi mã kết nối? Claude Code đang kết nối sẽ phải chạy lại lệnh mới.',
+    rotated: 'Đã đổi mã kết nối',
     dutyHelp: 'Sau đó, trong Claude Code, gõ /mcp__shopdesk__on_duty để Claude bắt đầu trực.',
   },
   telegram: {
     title: 'Telegram (điện thoại chủ shop)',
+    confirm: 'Đồng ý',
     intro: 'Các mục cần duyệt, lời nhắc và cảnh báo sẽ gửi về Telegram của chủ shop. Chủ shop bấm ✅ Gửi · ✏️ Sửa · 🤖 Bảo Claude · ❌ Bỏ qua ngay trên điện thoại.',
     steps: [
       '1. Trên Telegram, mở @BotFather, gửi /newbot và đặt tên cho bot.',

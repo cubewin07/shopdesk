@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { TelegramStatus } from '../../shared/ipc';
 import { vi } from '../i18n/vi';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 
 const t = vi.telegram;
 
@@ -14,6 +15,7 @@ function statusText(s: TelegramStatus): string {
 export function TelegramSettings() {
   const [status, setStatus] = useState<TelegramStatus | null>(null);
   const [token, setToken] = useState('');
+  const [confirming, setConfirming] = useState<{ body: string; run: () => Promise<void> } | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -45,13 +47,11 @@ export function TelegramSettings() {
     const r = await window.shopdesk.telegram.sendTest();
     setNotice(r.error ? (t.errors[r.error] ?? r.error) : t.testSent(r.sent));
   };
-  const remove = async (chatId: string, name: string) => {
-    if (!window.confirm(t.removeConfirm(name))) return;
+  const remove = async (chatId: string) => {
     await window.shopdesk.telegram.removeChat(chatId);
     await refresh();
   };
   const clear = async () => {
-    if (!window.confirm(t.clearConfirm)) return;
     await window.shopdesk.telegram.clearToken();
     setCode(null);
     await refresh();
@@ -110,7 +110,7 @@ export function TelegramSettings() {
           {status.chats.map((c) => (
             <li key={c.chatId} data-testid={`tg-chat-${c.chatId}`} className="flex items-center gap-3 py-1">
               <span className="font-semibold">{c.name}</span>
-              <button data-testid={`tg-remove-${c.chatId}`} onClick={() => void remove(c.chatId, c.name)} className="text-lacquer hover:underline">
+              <button data-testid={`tg-remove-${c.chatId}`} onClick={() => setConfirming({ body: t.removeConfirm(c.name), run: () => remove(c.chatId) })} className="text-lacquer hover:underline">
                 {t.remove}
               </button>
             </li>
@@ -122,11 +122,24 @@ export function TelegramSettings() {
           {t.sendTest}
         </button>
         {status.configured && (
-          <button data-testid="tg-clear" onClick={() => void clear()} className="btn-secondary text-lacquer">
+          <button data-testid="tg-clear" onClick={() => setConfirming({ body: t.clearConfirm, run: clear })} className="btn-secondary text-lacquer">
             {t.clear}
           </button>
         )}
       </div>
+      <ConfirmDialog
+        open={confirming !== null}
+        tone="danger"
+        title={t.title}
+        body={confirming?.body ?? ''}
+        confirmLabel={t.confirm}
+        cancelLabel={vi.approvals.cancel}
+        confirmTestId="tg-confirm"
+        onConfirm={async () => {
+          await confirming?.run();
+        }}
+        onClose={() => setConfirming(null)}
+      />
     </section>
   );
 }
