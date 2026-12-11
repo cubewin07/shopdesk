@@ -105,7 +105,7 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - Remove shop uses `ConfirmDialog` with tone `danger`. When "xóa dữ liệu" is checked, the confirm label becomes "Xóa shop và dữ liệu".
 - Pause asks for confirmation through `ConfirmDialog` ("Tạm dừng Claude ở mọi shop?"). Resuming doesn't ask. Both show a toast.
 
-- [ ] Update the tests first: dialog role, toast shown, pause confirm. Then implement. One commit per dialog.
+- [x] Update the tests first: dialog role, toast shown, pause confirm. Then implement. One commit per dialog.
 
 ### Task A6: Chrome: shop rail, top tabs, hotkeys, command palette
 

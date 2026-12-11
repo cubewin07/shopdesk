@@ -20,7 +20,7 @@ test('visual tour of every page', async () => {
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForSelector('[data-testid="shop-rail"]');
-  const shot = (name: string) => page.screenshot({ path: path.join(shots, `${name}.png`) });
+  const shot = (name: string) => page.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' });
 
   await shot('00-empty');
   await page.getByTestId('add-shop').click();
