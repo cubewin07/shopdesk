@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { Shop, ShopMode } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
@@ -72,15 +73,43 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
   );
 }
 
+/** The section nearest the top of the viewport, so the menu shows where the owner is. */
+function useSectionInView(ids: readonly string[]): string {
+  const [current, setCurrent] = useState(ids[0] ?? '');
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.filter((e) => e.isIntersecting).map((e) => (e.target as HTMLElement).id);
+        const first = ids.find((id) => hit.includes(id));
+        if (first) setCurrent(first);
+      },
+      { rootMargin: '0px 0px -60% 0px' },
+    );
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, [ids]);
+  return current;
+}
+
+const SECTION_IDS = SECTIONS.map((s) => s.id);
+
 export function SettingsView(props: Props) {
+  const current = useSectionInView(SECTION_IDS);
   return (
     <div className="flex min-h-full flex-wrap">
       <nav aria-label={vi.settings.navLabel} className="sticky top-0 flex w-[220px] shrink-0 flex-col gap-0.5 self-start py-6 pr-3 pl-5">
         {SECTIONS.map((s) => (
           <button
             key={s.id}
+            aria-current={current === s.id ? 'true' : undefined}
             onClick={() => document.getElementById(s.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
-            className="flex min-h-[42px] items-center rounded-[9px] px-3 text-left text-[14.5px] font-semibold text-quiet hover:bg-sheet hover:text-ink"
+            className={`relative flex min-h-[42px] items-center rounded-[9px] px-3 text-left text-[14.5px] font-semibold transition-colors duration-[var(--dur-fast)] ${
+              current === s.id ? 'bg-sheet text-ink shadow-raise' : 'text-quiet hover:bg-sheet hover:text-ink'
+            }`}
           >
             {s.label}
           </button>
