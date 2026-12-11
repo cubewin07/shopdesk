@@ -389,6 +389,12 @@ export const vi = {
     pause: 'Tạm dừng Claude',
     resume: 'Tiếp tục Claude',
     paused: 'Claude đang tạm dừng',
+    confirmTitle: 'Tạm dừng Claude ở mọi shop?',
+    confirmBody: 'Claude sẽ ngừng gửi tin trả lời tự động cho tới khi bạn bấm Tiếp tục.',
+    confirmAction: 'Tạm dừng',
+    cancel: 'Hủy',
+    pausedToast: 'Đã tạm dừng Claude ở mọi shop',
+    resumedToast: 'Claude đã tiếp tục trả lời khách',
   },
   settings: {
     shopsTitle: 'Các shop',

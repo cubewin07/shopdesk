@@ -82,6 +82,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
 
   // 6. the global pause stops Claude's sends
   await page.getByTestId('pause-toggle').click();
+  await page.getByTestId('confirm-pause').click();
   await expect(page.getByTestId('pause-toggle')).toContainText('Tiếp tục Claude');
   ha = await pick();
   expect(await call('send_reply', { conversation_id: ha.id, text: 'Dạ ạ', based_on_message_id: ha.latestMessageId })).toEqual({ status: 'paused' });

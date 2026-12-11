@@ -4,6 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { McpInfo, ShopDeskApi } from '../../shared/ipc';
 import { McpSettings } from './McpSettings';
 import { PauseToggle } from './PauseToggle';
+import { OverlayProvider } from './ui/overlay';
+import { ToastProvider } from './ui/Toast';
 import type { AppEvent } from '../../core/events';
 
 afterEach(cleanup);
@@ -64,11 +66,18 @@ test('PauseToggle reflects and flips the global pause', async () => {
       return () => {};
     },
   } as unknown as ShopDeskApi;
-  render(<PauseToggle />);
+  render(
+    <OverlayProvider>
+      <ToastProvider>
+        <PauseToggle />
+      </ToastProvider>
+    </OverlayProvider>,
+  );
   const btn = await screen.findByTestId('pause-toggle');
   await act(async () => Promise.resolve());
   expect(btn.textContent).toContain('Tạm dừng Claude');
-  await act(async () => fireEvent.click(btn));
+  fireEvent.click(btn);
+  await act(async () => fireEvent.click(screen.getByTestId('confirm-pause')));
   expect(setPaused).toHaveBeenCalledWith(true);
   act(() => listener({ type: 'claude.paused', paused: true }));
   expect(screen.getByTestId('pause-toggle').textContent).toContain('Tiếp tục Claude');
