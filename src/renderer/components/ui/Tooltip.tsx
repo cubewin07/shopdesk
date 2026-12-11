@@ -7,6 +7,8 @@ export interface TooltipProps {
   shortcut?: string;
   side?: 'bottom' | 'bottom-start' | 'top';
   className?: string;
+  /** Caps the bubble width (px), e.g. to keep it inside the shop rail, which the native shop view never covers. */
+  maxWidth?: number;
   children: ReactNode;
 }
 
@@ -17,7 +19,7 @@ interface Coords {
 }
 
 /** Portal-rendered hover/focus tooltip with optional shortcut keycap. */
-export function Tooltip({ content, shortcut, side = 'bottom', className = 'inline-flex', children }: TooltipProps) {
+export function Tooltip({ content, shortcut, side = 'bottom', className = 'inline-flex', maxWidth = 260, children }: TooltipProps) {
   const triggerRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<Coords>({ top: 0, left: 0, transform: '' });
@@ -61,8 +63,8 @@ export function Tooltip({ content, shortcut, side = 'bottom', className = 'inlin
         createPortal(
           <div
             role="tooltip"
-            style={{ top: coords.top, left: coords.left, transform: coords.transform }}
-            className="pointer-events-none fixed z-50 flex max-w-[260px] items-center gap-1.5 rounded-lg border border-rail-line/50 bg-ink px-2.5 py-1.5 text-[12px] font-medium text-paper shadow-pop animate-[fade-in_var(--dur-fast)_var(--ease-out)_both]"
+            style={{ top: coords.top, left: coords.left, transform: coords.transform, maxWidth }}
+            className="pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-lg border border-rail-line/50 bg-ink px-2.5 py-1.5 text-[12px] font-medium text-paper shadow-pop animate-[fade-in_var(--dur-fast)_var(--ease-out)_both]"
           >
             <span className="min-w-0 break-words">{content}</span>
             {shortcut && <Kbd className="border-rail-line bg-ink-soft text-paper shadow-none">{shortcut}</Kbd>}

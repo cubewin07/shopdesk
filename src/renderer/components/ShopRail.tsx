@@ -33,6 +33,9 @@ function statusDotClass(status: ShopStatus, active: boolean): string {
  * The shop list, on ink. The open shop's row is drawn in the page colour and runs into the
  * content area, like an index tab pulled out of a ledger.
  */
+/** Rail is 232px with 12px inset: tooltips stay inside it, since a shop's native view covers the rest. */
+const RAIL_TOOLTIP_MAX = 200;
+
 export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: Props) {
   const platforms = new Set(shops.map((s) => s.platform)).size;
   return (
@@ -51,7 +54,7 @@ export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: 
           const tooltipText = `${vi.platform[s.platform]} · ${vi.mode[s.mode]} · ${vi.status[s.status]}`;
           return (
             <li key={s.id}>
-              <Tooltip side="bottom-start" className="block w-full" content={tooltipText}>
+              <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={tooltipText}>
                 <button
                   type="button"
                   data-testid={`shop-item-${s.displayName}`}

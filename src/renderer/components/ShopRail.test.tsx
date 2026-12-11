@@ -76,6 +76,8 @@ describe('ShopRail', () => {
     expect(tip.textContent).toContain('Shopee');
     expect(tip.textContent).toContain('Tự động');
     expect(tip.textContent).toContain('Đang hoạt động');
+    // the shop's native view covers everything right of the 232px rail: the tooltip must fit inside it
+    expect(parseInt(tip.style.maxWidth, 10)).toBeLessThanOrEqual(232 - 24);
 
     fireEvent.mouseLeave(item);
     expect(screen.queryByRole('tooltip')).toBeNull();
