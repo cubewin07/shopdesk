@@ -58,8 +58,8 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - `<ConfirmDialog open tone: 'danger'|'neutral' title body confirmLabel cancelLabel onConfirm: () => Promise<void> | void onClose />`. While `onConfirm` is pending, the confirm button shows a spinner, is disabled and is not dismissible.
 - CSS tokens: `--shadow-pop`, `--shadow-raise`, `--ease-out: cubic-bezier(.2,.8,.2,1)`, `--dur-fast: 120ms`, `--dur-med: 180ms`, plus keyframes `dialog-in`, `dialog-out` and `fade-in`. A `@media (prefers-reduced-motion: reduce)` rule sets durations to 0.
 
-- [ ] Tests: Esc closes; Esc does nothing when `dismissible={false}`; focus starts inside and returns to the opener; Tab wraps; ConfirmDialog calls `onConfirm` once on a double click.
-- [ ] Implement, run the tests, commit `feat(ui): dialog and confirm dialog primitives`.
+- [x] Tests: Esc closes; Esc does nothing when `dismissible={false}`; focus starts inside and returns to the opener; Tab wraps; ConfirmDialog calls `onConfirm` once on a double click.
+- [x] Implement, run the tests, commit `feat(ui): dialog and confirm dialog primitives`.
 
 ### Task A2: Overlay registry, so dialogs hide the native shop view
 
