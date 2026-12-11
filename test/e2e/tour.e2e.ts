@@ -1,0 +1,69 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { _electron as electron, expect, test } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+// Visual tour: screenshots every page with realistic fake data, for design review.
+// Run: pnpm exec playwright test test/e2e/tour.e2e.ts  → test-results/tour/*.png
+const root = path.resolve(__dirname, '../..');
+const shots = path.join(root, 'test-results', 'tour');
+const PORT = '47410';
+
+type Json = Record<string, unknown>;
+const data = (res: unknown): Json => JSON.parse((res as { content: { text: string }[] }).content[0]!.text) as Json;
+
+test('visual tour of every page', async () => {
+  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-tour-'));
+  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT } });
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForSelector('[data-testid="shop-rail"]');
+  const shot = (name: string) => page.screenshot({ path: path.join(shots, `${name}.png`) });
+
+  await shot('00-empty');
+  await page.getByTestId('add-shop').click();
+  await shot('01-add-shop-dialog');
+  await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
+  await page.getByLabel('Tên shop').fill('Shop thử');
+  await shot('02-add-shop-filled');
+  await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
+  await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
+  await shot('03-shop-workspace');
+
+  await page.getByTestId('tab-settings').click();
+  await shot('04-settings');
+  await page.getByTestId('mcp-reveal').click();
+  const token = /Bearer ([A-Za-z0-9_-]+)/.exec((await page.getByTestId('mcp-command').textContent()) ?? '')?.[1];
+  const claude = new Client({ name: 'tour', version: '0' });
+  await claude.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${PORT}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${token}` } } }));
+  const call = async (name: string, args: Json = {}) => data(await claude.callTool({ name, arguments: args }));
+
+  await page.getByTestId('tab-inbox').click();
+  await shot('05-inbox');
+  await page.getByTestId('conversation-Khách Hà').click();
+  await shot('06-inbox-thread');
+
+  await page.evaluate(async () => {
+    const [item] = (await window.shopdesk.inbox.list({ view: 'all' })).filter((c) => c.buyerName === 'Khách Hà');
+    await window.shopdesk.dev.simulateBuyerMessage(item!.shopId, 'chảo bị bong lớp chống dính sau 2 tuần, em muốn hoàn tiền', item!.platformConversationId);
+  });
+  const list = (await call('list_conversations', { filter: 'all' })) as unknown as { id: string; buyerName: string; latestMessageId: string }[];
+  const ha = list.find((c) => c.buyerName === 'Khách Hà')!;
+  await call('send_reply', { conversation_id: ha.id, text: 'Dạ shop xin lỗi mình ạ\nMình gửi giúp shop ảnh chảo để shop kiểm tra nhé ạ', based_on_message_id: ha.latestMessageId });
+  await expect(page.getByTestId('approvals-badge')).toHaveText('1');
+  await shot('07-inbox-escalated');
+
+  await page.getByTestId('tab-approvals').click();
+  await shot('08-approvals');
+  await page.getByTestId('tab-orders').click();
+  await shot('09-orders');
+  await page.getByTestId('tab-history').click().catch(() => undefined);
+  await shot('10-history');
+  await page.getByTestId('tab-handbooks').click().catch(() => undefined);
+  await shot('11-handbooks');
+  await page.getByTestId('tab-activity').click().catch(() => undefined);
+  await shot('12-activity');
+  await app.close();
+});
