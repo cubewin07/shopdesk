@@ -22,10 +22,10 @@ test('orders across shops, linked to the buyer chat, with product lookup', async
   for (const id of ['2781', '2779', '2790', '2795']) await expect(page.getByTestId(`order-${id}`)).toBeVisible();
   await expect(page.getByTestId('order-2790')).toContainText('Trả hàng/Hoàn tiền');
   await page.screenshot({ path: path.join(shotsDir, '6-orders.png') });
-  await page.getByLabel('Lọc theo trạng thái').selectOption('return_refund');
+  await page.getByTestId('status-chip-return_refund').click();
   await expect(page.getByTestId('order-2790')).toBeVisible();
   await expect(page.getByTestId('order-2781')).toHaveCount(0);
-  await page.getByLabel('Lọc theo trạng thái').selectOption('');
+  await page.getByTestId('status-chip-all').click();
 
   // 2. the buyer's name opens their conversation in the inbox
   await page.getByTestId('order-2781').getByRole('button', { name: 'Khách Hà' }).click();

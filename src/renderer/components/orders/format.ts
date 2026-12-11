@@ -19,6 +19,15 @@ export function formatMoney(amount: number, currency: string): string {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency }).format(amount);
 }
 
+// Temporary local copy; switch to src/renderer/text/normalize.ts once Track B merges B2.
+export function normalizeVi(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase();
+}
+
 export function formatDateTime(iso: string): string {
   return iso ? new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 }

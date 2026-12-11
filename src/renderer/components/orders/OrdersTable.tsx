@@ -11,15 +11,16 @@ interface Props {
   orders: StoredOrder[];
   shops: Shop[];
   links: ConversationLinks;
+  emptyText?: string;
   onOpenConversation: (conversationId: string) => void;
 }
 
 const th = 'border-b border-line px-3.5 py-3 text-left text-[12.5px] font-bold text-muted';
 const td = 'px-3.5 py-3 align-top';
 
-export function OrdersTable({ orders, shops, links, onOpenConversation }: Props) {
+export function OrdersTable({ orders, shops, links, emptyText, onOpenConversation }: Props) {
   const shopById = new Map(shops.map((s) => [s.id, s]));
-  if (orders.length === 0) return <p className="p-6 text-muted">{vi.orders.empty}</p>;
+  if (orders.length === 0) return <p className="p-6 text-muted">{emptyText ?? vi.orders.empty}</p>;
   const c = vi.orders.columns;
   return (
     <table className="w-full border-collapse text-[14.5px]">
@@ -46,16 +47,16 @@ export function OrdersTable({ orders, shops, links, onOpenConversation }: Props)
                 </span>
               </td>
               <td className={`${td} font-mono text-[13px]`}>#{o.platformOrderId}</td>
-              <td className={td}>
+              <td className={`${td} min-w-0 [overflow-wrap:anywhere]`}>
                 {link ? (
-                  <button className="font-semibold text-jade hover:text-jade-deep hover:underline" onClick={() => onOpenConversation(link.conversationId)}>
+                  <button className="text-left font-semibold text-jade hover:text-jade-deep hover:underline" onClick={() => onOpenConversation(link.conversationId)}>
                     {link.buyerName}
                   </button>
                 ) : (
                   <span className="text-muted">{o.buyerId}</span>
                 )}
               </td>
-              <td className={td}>
+              <td className={`${td} min-w-0 [overflow-wrap:anywhere]`}>
                 {first ? itemLabel(first) : ''}
                 {rest.length > 0 && <span className="ml-1 text-xs text-muted">{vi.orders.moreItems(rest.length)}</span>}
               </td>

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { OrderStatus } from '../../../connectors/types';
 import { vi } from '../../i18n/vi';
-import { formatMoney, isAlertStatus, ORDER_STATUSES, orderStatusLabel } from './format';
+import { formatMoney, isAlertStatus, normalizeVi, ORDER_STATUSES, orderStatusLabel } from './format';
 
 test('money is shown in Vietnamese đồng', () => {
   expect(formatMoney(129000, 'VND').replace(/ /g, ' ')).toBe('129.000 ₫');
@@ -26,4 +26,9 @@ test('to_ship uses per-platform wording and other statuses fall back to vi.order
       expect(orderStatusLabel(platform, status)).toBe(vi.orderStatus[status]);
     }
   }
+});
+
+test('normalizeVi strips Vietnamese diacritics and maps đ to d', () => {
+  expect(normalizeVi('Chảo Đá')).toBe('chao da');
+  expect(normalizeVi('Đơn Hàng')).toBe('don hang');
 });
