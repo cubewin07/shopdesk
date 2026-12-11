@@ -140,3 +140,30 @@ test('switching between Thông tin shop and Markdown keeps unsaved edits synchro
   fireEvent.click(screen.getByRole('radio', { name: 'Thông tin shop' }));
   expect((screen.getByTestId('shop-info-hours') as HTMLInputElement).value).toBe('8h–23h');
 });
+
+test('Xem trước toggles formatted preview on both global and shop scopes', async () => {
+  mount({
+    initialDocs: {
+      global: { content: '# Quy định\n\n- Giữ thái độ **lịch sự**', version: 1 },
+    },
+  });
+
+  await screen.findByTestId('handbook-editor');
+  fireEvent.click(screen.getByRole('radio', { name: 'Xem trước' }));
+
+  const preview = screen.getByTestId('handbook-preview');
+  expect(preview.querySelector('h1')?.textContent).toBe('Quy định');
+  expect(preview.querySelector('strong')?.textContent).toBe('lịch sự');
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Markdown' }));
+  expect(screen.getByTestId('handbook-editor')).toBeTruthy();
+
+  await act(async () => fireEvent.click(screen.getByTestId('handbook-scope-shop:s1')));
+  fireEvent.change(screen.getByTestId('shop-info-induction'), {
+    target: { value: 'Nồi inox 3 đáy dùng được bếp từ' },
+  });
+  fireEvent.click(screen.getByRole('radio', { name: 'Xem trước' }));
+  const shopPreview = screen.getByTestId('handbook-preview');
+  expect(shopPreview.querySelector('h2')?.textContent).toBe('Thông tin shop');
+  expect(shopPreview.textContent).toContain('Nồi inox 3 đáy dùng được bếp từ');
+});

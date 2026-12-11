@@ -5,11 +5,12 @@ import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { SegmentedControl, type SegmentedOption } from '../ui/SegmentedControl';
 import { useToast } from '../ui/Toast';
+import { MarkdownPreview } from './MarkdownPreview';
 import { parseShopInfo, SHOP_INFO_END, SHOP_INFO_START, upsertShopInfo, type ShopInfo } from './shop-info';
 import { ShopInfoForm } from './ShopInfoForm';
 
 const t = vi.handbooks;
-type HandbookMode = 'info' | 'edit';
+type HandbookMode = 'info' | 'edit' | 'preview';
 
 function stripShopInfoBlock(content: string): string {
   const startIdx = content.indexOf(SHOP_INFO_START);
@@ -129,8 +130,12 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
     ? [
         { value: 'info', label: t.tabs.info },
         { value: 'edit', label: t.tabs.markdown },
+        { value: 'preview', label: t.tabs.preview },
       ]
-    : [{ value: 'edit', label: t.tabs.markdown }];
+    : [
+        { value: 'edit', label: t.tabs.markdown },
+        { value: 'preview', label: t.tabs.preview },
+      ];
 
   return (
     <div className="flex h-full min-h-0">
@@ -162,15 +167,13 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
           </span>
           {status && <span className="text-xs text-muted">{status}</span>}
           <div className="ml-auto flex flex-wrap items-center gap-2.5">
-            {isShopScope && (
-              <SegmentedControl
-                value={mode}
-                options={modeOptions}
-                onChange={switchMode}
-                ariaLabel={t.modeLabel}
-                testId="handbook-mode-tabs"
-              />
-            )}
+            <SegmentedControl
+              value={mode}
+              options={modeOptions}
+              onChange={switchMode}
+              ariaLabel={t.modeLabel}
+              testId="handbook-mode-tabs"
+            />
             <button
               type="button"
               data-testid="handbook-save"
@@ -194,6 +197,8 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
               setStatus(null);
             }}
           />
+        ) : mode === 'preview' ? (
+          <MarkdownPreview content={currentContent} />
         ) : (
           <textarea
             data-testid="handbook-editor"
