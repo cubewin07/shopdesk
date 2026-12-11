@@ -273,3 +273,15 @@ describe('orders and products ipc', () => {
     await expect(ipc.invoke(CHANNELS.devSimulateOrderUpdate, real.shop.id, '2781', 'delivered')).rejects.toThrow();
   });
 });
+
+describe('policy ipc', () => {
+  test('policy:limits returns maxLength per platform and rejects unknown platforms', async () => {
+    expect(await ipc.invoke(CHANNELS.policyLimits, 'shopee')).toEqual({ maxLength: 600 });
+    expect(await ipc.invoke(CHANNELS.policyLimits, 'fake')).toEqual({ maxLength: 600 });
+    expect(await ipc.invoke(CHANNELS.policyLimits, 'tiktok')).toEqual({ maxLength: 1000 });
+    expect(await ipc.invoke(CHANNELS.policyLimits, 'lazada')).toEqual({ maxLength: 1000 });
+    await expect(ipc.invoke(CHANNELS.policyLimits, 'amazon')).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.policyLimits, 42)).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.policyLimits, undefined)).rejects.toThrow();
+  });
+});

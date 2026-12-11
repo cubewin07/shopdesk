@@ -109,7 +109,8 @@ export const vi = {
       waitingDays: (n: number) => `Chờ ${n} ngày`,
       claude: 'Claude đã trả lời',
     },
-    composerHint: 'Tin nhắn được kiểm tra trước khi gửi: không số điện thoại, đường link hay Zalo.',
+    composerHint: 'Enter để gửi · Shift+Enter để xuống dòng',
+    overLimit: (max: number) => `Tin nhắn vượt quá giới hạn ${max} ký tự của sàn`,
     buyerPanel: {
       buyer: 'Khách hàng',
       shop: 'Shop',
@@ -121,6 +122,8 @@ export const vi = {
       noProducts: 'Không tìm thấy sản phẩm',
       inStock: (n: number) => `còn ${n}`,
       outOfStock: 'hết hàng',
+      available: 'còn hàng',
+      insertIntoReply: 'Chèn vào tin',
       simulateOrder: 'Giả lập đơn đổi trạng thái',
     },
     simulate: 'Giả lập khách nhắn',

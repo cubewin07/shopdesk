@@ -181,7 +181,7 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - Enter sends and Shift+Enter makes a new line. A hint under the field reads "Mỗi dòng gửi thành một tin". The composer grows to at most 6 lines.
 - The ProductLookup result gets a "Chèn vào tin" button that inserts `"{NAME} {variant}: {price}đ, {còn hàng|hết hàng}"`, built from the product row only.
 
-- [ ] Tests: the counter appears at 80%; the send is blocked over the limit; Shift+Enter makes a newline; insert puts the product line into the text. Separate commits for IPC, the composer, and insert.
+- [x] Tests: the counter appears at 80%; the send is blocked over the limit; Shift+Enter makes a newline; insert puts the product line into the text. Separate commits for IPC, the composer, and insert.
 
 ### Task B5: Pending draft inline in the thread (approve without leaving the inbox)
 

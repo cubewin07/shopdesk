@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
@@ -6,7 +6,7 @@ import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { useConversation, useInbox, useInboxCounts } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
-import { Composer } from './Composer';
+import { Composer, type ComposerHandle } from './Composer';
 import { ConversationList } from './ConversationList';
 import { Thread } from './Thread';
 
@@ -15,6 +15,7 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
   const [view, setView] = useState<View>('all');
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
+  const composerRef = useRef<ComposerHandle>(null);
   const { items } = useInbox(view);
   const counts = useInboxCounts();
   // Opened from elsewhere (e.g. an order's buyer): select it once it is listed.
@@ -28,6 +29,21 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
   // (e.g. replied to under "Chưa trả lời"), so the open thread never vanishes.
   const selected = items.find((i) => i.id === selectedId) ?? picked;
   const shop = selected ? shops.find((s) => s.id === selected.shopId) : undefined;
+  const [maxLength, setMaxLength] = useState<number | null>(null);
+  useEffect(() => {
+    const platform = shop?.platform;
+    if (!platform) {
+      setMaxLength(null);
+      return;
+    }
+    let live = true;
+    void api.policy.limits(platform).then((r) => {
+      if (live) setMaxLength(r.maxLength);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api.policy, shop?.platform]);
 
   return (
     <div data-testid="inbox" className="flex h-full min-h-0">
@@ -55,11 +71,18 @@ export function InboxView({ shops, openConversationId }: { shops: Shop[]; openCo
             <Thread key={selected.id} messages={messages} buyerName={selected.buyerName} />
             <Composer
               key={selected.id}
+              ref={composerRef}
               latestMessageId={messages.at(-1)?.platformMessageId ?? null}
+              maxLength={maxLength}
               send={(text, basedOnMessageId) => api.inbox.send({ conversationId: selected.id, text, basedOnMessageId })}
             />
           </div>
-          <BuyerPanel item={selected} shop={shop} onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)} />
+          <BuyerPanel
+            item={selected}
+            shop={shop}
+            onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)}
+            onInsertProduct={(line) => composerRef.current?.insert(line)}
+          />
         </>
       ) : (
         <div className="flex flex-1 items-center justify-center bg-sheet font-display text-xl font-bold text-quiet">{vi.inbox.pick}</div>
