@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest';
 import { escalationReasons } from '../../../shared/labels.vi';
 import type { ActResult, EscalationView, ShopDeskApi } from '../../../shared/ipc';
+import { ToastProvider } from '../ui/Toast';
 import { ApprovalsView } from './ApprovalsView';
 
 afterEach(() => {
@@ -34,8 +35,22 @@ function mount(items: EscalationView[], result: ActResult = { status: 'done' }) 
   const actFn = vi.fn(async () => result);
   const onChanged = vi.fn();
   window.shopdesk = { escalations: { list: vi.fn(), act: actFn } } as unknown as ShopDeskApi;
-  const view = render(<ApprovalsView items={items} onChanged={onChanged} />);
-  return { actFn, onChanged, ...view };
+  const view = render(
+    <ToastProvider>
+      <ApprovalsView items={items} onChanged={onChanged} />
+    </ToastProvider>,
+  );
+  return {
+    actFn,
+    onChanged,
+    ...view,
+    rerender: (nextItems: EscalationView[]) =>
+      view.rerender(
+        <ToastProvider>
+          <ApprovalsView items={nextItems} onChanged={onChanged} />
+        </ToastProvider>,
+      ),
+  };
 }
 
 test('a card shows plain headline, shop, buyer, secondary reason, buyer text, draft and holding state', () => {
@@ -76,6 +91,7 @@ test('smart primary button sends draft when unchanged, switches to Gửi bản �
   await act(async () => fireEvent.click(primary));
   expect(actFn).toHaveBeenCalledWith('e1', 'edit', 'Dạ shop hoàn tiền cho mình ạ');
   expect(onChanged).toHaveBeenCalled();
+  expect(screen.getByRole('status').textContent).toContain('Đã gửi bản đã sửa');
 });
 
 test('Gửi sends the unchanged draft', async () => {
@@ -83,6 +99,7 @@ test('Gửi sends the unchanged draft', async () => {
   await act(async () => fireEvent.click(screen.getByTestId('esc-send')));
   expect(actFn).toHaveBeenCalledWith('e1', 'send', undefined);
   expect(onChanged).toHaveBeenCalled();
+  expect(screen.getByRole('status').textContent).toContain('Đã gửi cho khách');
 });
 
 test('double-clicking Gửi while busy only triggers one act call', async () => {
@@ -95,7 +112,11 @@ test('double-clicking Gửi while busy only triggers one act call', async () => 
   );
   const onChanged = vi.fn();
   window.shopdesk = { escalations: { list: vi.fn(), act: actFn } } as unknown as ShopDeskApi;
-  render(<ApprovalsView items={[esc]} onChanged={onChanged} />);
+  render(
+    <ToastProvider>
+      <ApprovalsView items={[esc]} onChanged={onChanged} />
+    </ToastProvider>,
+  );
 
   const primary = screen.getByTestId('esc-send') as HTMLButtonElement;
   act(() => {
@@ -141,6 +162,7 @@ test('a blocked result explains why and keeps the card', async () => {
   expect(screen.getByRole('alert').textContent).toContain('Có số điện thoại');
   expect(screen.getByTestId('escalation-e1')).toBeTruthy();
   expect(onChanged).not.toHaveBeenCalled();
+  expect(screen.queryByRole('status')).toBeNull();
 });
 
 test('escalation resolved elsewhere removes card on rerender and acting on it shows invalid message without crashing', async () => {
@@ -149,7 +171,7 @@ test('escalation resolved elsewhere removes card on rerender and acting on it sh
   expect(screen.getByRole('alert').textContent).toContain('Mục này đã được xử lý');
   expect(onChanged).not.toHaveBeenCalled();
 
-  rerender(<ApprovalsView items={[]} onChanged={onChanged} />);
+  rerender([]);
   expect(screen.queryByTestId('escalation-e1')).toBeNull();
   expect(screen.getByText('Không có gì cần duyệt')).toBeTruthy();
 });
@@ -162,6 +184,7 @@ test('Bảo Claude needs an instruction', async () => {
   fireEvent.change(screen.getByTestId('esc-instruct-text'), { target: { value: 'Đồng ý hoàn tiền' } });
   await act(async () => fireEvent.click(confirm));
   expect(actFn).toHaveBeenCalledWith('e1', 'instruct', 'Đồng ý hoàn tiền');
+  expect(screen.getByRole('status').textContent).toContain('Đã chuyển lời dặn cho Claude');
 });
 
 test('Bỏ qua asks for ConfirmDialog confirmation before ignoring', async () => {
@@ -184,6 +207,7 @@ test('Bỏ qua asks for ConfirmDialog confirmation before ignoring', async () =>
   fireEvent.click(screen.getByTestId('esc-ignore'));
   await act(async () => fireEvent.click(screen.getByTestId('esc-ignore-confirm')));
   expect(actFn).toHaveBeenCalledWith('e1', 'ignore', undefined);
+  expect(screen.getByRole('status').textContent).toContain('Đã bỏ qua');
 });
 
 test('a draft-less escalation starts disabled and can be written without showing Hoàn tác sửa', async () => {
@@ -206,9 +230,8 @@ test('empty state', () => {
 });
 
 test('a draft Claude replaced is shown before it can be sent', () => {
-  window.shopdesk = { escalations: { list: vi.fn(), act: vi.fn() } } as unknown as ShopDeskApi;
-  const { rerender } = render(<ApprovalsView items={[esc]} onChanged={() => {}} />);
-  rerender(<ApprovalsView items={[{ ...esc, draftText: 'Dạ nháp mới ạ' }]} onChanged={() => {}} />);
+  const { rerender } = mount([esc]);
+  rerender([{ ...esc, draftText: 'Dạ nháp mới ạ' }]);
   expect((screen.getByTestId('escalation-text') as HTMLTextAreaElement).value).toBe('Dạ nháp mới ạ');
 });
 
@@ -256,7 +279,7 @@ test('acted card collapses out over 180ms before unmounting', async () => {
   await act(async () => fireEvent.click(screen.getByTestId('esc-send')));
   expect(onChanged).toHaveBeenCalled();
 
-  rerender(<ApprovalsView items={[]} onChanged={onChanged} />);
+  rerender([]);
   const card = screen.getByTestId('escalation-e1');
   expect(card.dataset.exiting).toBe('true');
 

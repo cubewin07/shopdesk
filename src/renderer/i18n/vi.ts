@@ -217,6 +217,12 @@ export const vi = {
     cancel: 'Hủy',
     working: 'Đang xử lý…',
     reasonLabel: 'Lý do',
+    toasts: {
+      send: 'Đã gửi cho khách',
+      edit: 'Đã gửi bản đã sửa',
+      instruct: 'Đã chuyển lời dặn cho Claude',
+      ignore: 'Đã bỏ qua',
+    },
     headlines: {
       returns: 'Khách muốn đổi trả / hoàn tiền',
       complaints: 'Khách có khiếu nại về đơn hàng',

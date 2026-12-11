@@ -22,7 +22,7 @@ export function describeActResult(res: ActResult): string[] | null {
  */
 export function useEscalationAction(
   id: string,
-  onDone: () => void,
+  onDone: (action: OperatorAction) => void,
 ): { run(action: OperatorAction, text?: string): Promise<void>; busy: boolean; error: string[] | null } {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);
@@ -52,7 +52,7 @@ export function useEscalationAction(
         const msg = describeActResult(await window.shopdesk.escalations.act(id, action, text));
         if (!mountedRef.current) return;
         if (msg) setError(msg);
-        else onDoneRef.current();
+        else onDoneRef.current(action);
       } catch {
         if (mountedRef.current) setError([vi.inbox.failed]);
       } finally {
