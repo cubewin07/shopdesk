@@ -126,7 +126,7 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - Autopilot on/off is a `Switch`. Duty holders use `Select`. Telegram and MCP secrets get a "copy" button with a toast "Đã sao chép".
 - Every change that saves shows a toast. Errors show inline under the control.
 
-- [ ] One commit per settings card.
+- [x] One commit per settings card. (Done by the orchestrator while the agents were out of quota. The MCP command already had a copy button, which now confirms with a toast. Telegram has no secret to copy: its token is write-only.)
 
 ---
 
@@ -203,7 +203,7 @@ Visual check: `pnpm exec electron-forge package && pnpm exec playwright test tes
 - Status pills use the per-platform labels from C2's `orderStatusLabel`.
 - The dev "Giả lập …" buttons move into a collapsed "Công cụ thử nghiệm" section, shown only for `platform === 'fake'`.
 
-- [ ] Commit.
+- [x] Commit. (Done by the orchestrator.)
 
 ---
 
@@ -275,7 +275,7 @@ Every other status falls back to `vi.orderStatus`. Check the `OrderStatus` enum 
 **Files:** Modify `activity/ActivityView.tsx` (+ test).
 - Events are grouped by day. Each row has an icon by kind (sent, escalated, blocked, login, settings) and is filtered with chips. Relative time, with the full time on hover.
 
-- [ ] Commit.
+- [x] Commit. (Done by the orchestrator. Under a day heading, the clock time (HH:mm) reads better than "5 phút trước", so rows show that, with the full date and time on hover. A follow-up commit gives approvals, history, activity and orders one shared `EmptyState`.)
 
 ---
 
