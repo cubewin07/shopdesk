@@ -62,6 +62,7 @@ export const vi = {
   },
   inbox: {
     filters: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa trả lời', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,
+    filterShort: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa TL', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
     clearSearch: 'Xóa tìm kiếm',
     noSearchResults: 'Không tìm thấy cuộc trò chuyện nào',

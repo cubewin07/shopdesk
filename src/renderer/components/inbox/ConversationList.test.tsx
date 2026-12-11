@@ -132,6 +132,8 @@ test('filter chips display counts', () => {
   expect(screen.getByTestId('inbox-filter-unread').textContent).toContain('2');
   expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toContain('1');
   expect(screen.getByTestId('inbox-filter-waiting_owner').textContent).toContain('1');
+  expect(screen.getByTestId('inbox-filter-needs_reply').getAttribute('title')).toBe('Chưa trả lời');
+  expect(screen.getByTestId('inbox-filter-needs_reply').getAttribute('aria-label')).toBe('Chưa trả lời (1)');
 });
 
 test('search filters by buyer name and last text ignoring Vietnamese diacritics, and clears on button or Esc', () => {
