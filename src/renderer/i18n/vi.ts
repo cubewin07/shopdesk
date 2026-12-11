@@ -1,3 +1,4 @@
+import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { GuardReason } from '../../core/policy/guard';
 
@@ -37,7 +38,14 @@ export const vi = {
     open: '+ Thêm shop',
     title: 'Thêm shop',
     platform: 'Sàn',
+    platformHints: {
+      shopee: 'Đăng nhập bằng tài khoản Kênh Người Bán',
+      tiktok: 'Đăng nhập Seller Center TikTok Shop',
+      lazada: 'Đăng nhập Lazada Seller Center',
+      fake: 'Shop giả lập để thử',
+    } as Record<Platform, string>,
     name: 'Tên shop',
+    advanced: 'Nâng cao',
     proxyToggle: 'Proxy (không bắt buộc)',
     scheme: 'Loại',
     host: 'Máy chủ',
@@ -48,6 +56,7 @@ export const vi = {
     cancel: 'Hủy',
     namePlaceholder: 'Ví dụ: Mộc Kids',
     afterAdd: (platform: string) => `Sau khi thêm, trang đăng nhập ${platform} mở ngay trong ứng dụng để bạn tự đăng nhập. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.`,
+    addedToast: (name: string) => `Đã thêm ${name}. Hãy đăng nhập trong cửa sổ shop.`,
     nameRequired: 'Vui lòng nhập tên shop',
     proxyIncomplete: 'Proxy cần có máy chủ và cổng (1–65535)',
     unexpected: 'Có lỗi xảy ra, vui lòng thử lại',
