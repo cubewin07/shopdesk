@@ -97,7 +97,7 @@ export const vi = {
       simulateOrder: 'Giả lập đơn đổi trạng thái',
     },
     simulate: 'Giả lập khách nhắn',
-    simulateText: 'Shop ơi cho mình hỏi còn hàng không ạ?',
+    simulateText: 'Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?',
     justNow: 'vừa xong',
     minutesAgo: (n: number) => `${n} phút`,
     hoursAgo: (n: number) => `${n} giờ`,
