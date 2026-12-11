@@ -24,7 +24,7 @@ test('renders friendly intro, all 8 fields with cookware placeholders, and calls
   }
 
   const induction = screen.getByTestId('shop-info-induction') as HTMLTextAreaElement;
-  expect(induction.placeholder).toBe('Chảo vân đá, nồi inox 3 đáy dùng được bếp từ; quánh nhôm thì không');
+  expect(induction.placeholder).toBe('Ví dụ: Chảo vân đá, nồi inox 3 đáy dùng được bếp từ; quánh nhôm thì không');
   expect((screen.getByTestId('shop-info-hours') as HTMLInputElement).value).toBe('8h–21h');
 
   fireEvent.change(induction, { target: { value: 'Chảo vân đá dùng được bếp từ' } });

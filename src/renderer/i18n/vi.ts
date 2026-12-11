@@ -320,7 +320,7 @@ export const vi = {
         },
         induction: {
           label: 'Dùng được bếp từ',
-          placeholder: 'Chảo vân đá, nồi inox 3 đáy dùng được bếp từ; quánh nhôm thì không',
+          placeholder: 'Ví dụ: Chảo vân đá, nồi inox 3 đáy dùng được bếp từ; quánh nhôm thì không',
         },
         materials: {
           label: 'Chất liệu sản phẩm',
