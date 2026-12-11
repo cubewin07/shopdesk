@@ -223,8 +223,8 @@ Card rework:
 - "Bỏ qua" asks for a two-step inline confirmation ("Bỏ qua? Khách sẽ không nhận gì." with "Bỏ qua" and "Không"). After A merges, switch this to `ConfirmDialog` and add a toast.
 - An acted card collapses out over 180ms.
 
-- [ ] Tests for the hook: busy re-entry, the invalid mapping, and an escalation resolved elsewhere returning `invalid` (Review Focus 3). Commit.
-- [ ] Tests for the card: the primary label switches when edited, ⌘Enter sends, ignore needs confirmation. Commit.
+- [x] Tests for the hook: busy re-entry, the invalid mapping, and an escalation resolved elsewhere returning `invalid` (Review Focus 3). Commit.
+- [x] Tests for the card: the primary label switches when edited, ⌘Enter sends, ignore needs confirmation. Commit.
 
 ### Task C2: Orders: per-platform labels, status chips, detail drawer
 
