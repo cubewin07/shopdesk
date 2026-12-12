@@ -2,6 +2,9 @@ import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, pow
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
+import lazadaHandbook from '../../config/handbooks/platform-lazada.vi.md?raw';
+import shopeeHandbook from '../../config/handbooks/platform-shopee.vi.md?raw';
+import tiktokHandbook from '../../config/handbooks/platform-tiktok.vi.md?raw';
 import { AnswersStore } from '../core/answers/answers-store';
 import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
@@ -134,7 +137,7 @@ app.whenReady().then(async () => {
   const secrets = new SafeStorageSecretStore(db, safeStorage);
   const escalations = new EscalationsStore(db, inbox);
   const handbooks = new HandbookStore(db);
-  handbooks.ensureDefaults(globalHandbook);
+  handbooks.ensureDefaults(globalHandbook, { shopee: shopeeHandbook, tiktok: tiktokHandbook, lazada: lazadaHandbook });
   const settings = new Settings(db, bus);
   const answers = new AnswersStore(db);
   const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });

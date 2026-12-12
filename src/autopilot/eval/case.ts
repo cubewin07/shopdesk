@@ -2,6 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import globalHandbook from '../../../config/handbooks/global.vi.md?raw';
+import lazadaHandbook from '../../../config/handbooks/platform-lazada.vi.md?raw';
+import shopeeHandbook from '../../../config/handbooks/platform-shopee.vi.md?raw';
+import tiktokHandbook from '../../../config/handbooks/platform-tiktok.vi.md?raw';
 import { EscalationsStore } from '../../core/escalations/escalations-store';
 import { PLATFORMS } from '../../core/domain';
 import { HandbookStore } from '../../core/handbooks/handbook-store';
@@ -60,7 +63,7 @@ export function caseFixture(c: EvalCase): { ctx: RunContext; tools: LookupTool[]
   const inbox = new InboxStore(db);
   const escalations = new EscalationsStore(db, inbox);
   const handbooks = new HandbookStore(db);
-  handbooks.ensureDefaults(globalHandbook);
+  handbooks.ensureDefaults(globalHandbook, { shopee: shopeeHandbook, tiktok: tiktokHandbook, lazada: lazadaHandbook });
   handbooks.save(`shop:${shop.id}`, c.handbook);
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
