@@ -20,6 +20,10 @@ export interface ShopManagerDeps {
   onShopRemoved?: (shopId: string) => Promise<void>;
 }
 
+/** Sapo shops are served by the Chrome extension: their ShopDesk workspace stays blank. */
+const SAPO_WORKSPACE = 'about:blank';
+const homeUrlFor = (shop: Shop): string => (shop.source === 'sapo' ? SAPO_WORKSPACE : connectorFor(shop.platform).urls.home);
+
 const proxyRulesFor = (shop: Shop): string | null => (shop.proxy ? `${shop.proxy.scheme}://${shop.proxy.host}:${shop.proxy.port}` : null);
 
 /** Spec §6.1: one isolated, persistent session (and optional proxy) per shop. */
@@ -30,7 +34,7 @@ export class ShopManager {
 
   async start(): Promise<void> {
     for (const shop of this.deps.repo.list()) {
-      await this.openViews(shop, connectorFor(shop.platform).urls.home);
+      await this.openViews(shop, homeUrlFor(shop));
       await this.ready(shop);
     }
   }
@@ -55,6 +59,14 @@ export class ShopManager {
     void this.ready(shop);
     this.deps.audit.record({ actor: 'operator', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName } });
     return shop;
+  }
+
+  /** A Sapo page seen for the first time (the shop row already exists, in draft_only mode). */
+  async adoptSapoShop(shop: Shop): Promise<void> {
+    await this.openViews(shop, SAPO_WORKSPACE);
+    this.deps.bus.emit({ type: 'shop.added', shop });
+    this.deps.audit.record({ actor: 'system', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName, source: 'sapo', mode: shop.mode } });
+    await this.ready(shop);
   }
 
   async remove(shopId: string, opts: { deleteData: boolean }): Promise<void> {
@@ -86,7 +98,7 @@ export class ShopManager {
   navigate(shopId: string, cmd: NavCommand): void {
     const shop = this.deps.repo.get(shopId);
     if (!shop) throw new Error(`unknown shop ${shopId}`);
-    this.deps.views.navigate(shopId, cmd, connectorFor(shop.platform).urls.home);
+    this.deps.views.navigate(shopId, cmd, homeUrlFor(shop));
   }
 
   navState(shopId: string): NavState | null {

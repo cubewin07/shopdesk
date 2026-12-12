@@ -36,6 +36,14 @@ describe('SapoHub', () => {
     expect(sinks.get('page_test_shopee')?.events[0]).toMatchObject({ type: 'inbox', conversation: { platformConversationId: 'conv_test_1' } });
   });
 
+  test('messages for a page discovered before its connector attached are delivered on register', () => {
+    const later: unknown[] = [];
+    const hub = new SapoHub({ dryRun: false, onPage: () => {}, onError: () => {} });
+    hub.ingestFrames([frame(inbox), frame(inbox)]);
+    hub.register('page_test_shopee', { onEvent: (e) => later.push(e) });
+    expect(later).toHaveLength(2);
+  });
+
   test('channels outside ShopDesk (Zalo, Facebook) are ignored', () => {
     const { hub, discovered } = setup();
     const z = clone(inbox);

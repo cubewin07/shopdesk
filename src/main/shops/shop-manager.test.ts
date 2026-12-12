@@ -223,3 +223,23 @@ describe('ShopManager connector hooks', () => {
     expect(m.list().map((s) => s.id)).toEqual([shop.id]);
   });
 });
+
+describe('Sapo shops', () => {
+  test('adoptSapoShop opens a blank workspace, announces the shop and gets it ready', async () => {
+    const ready: string[] = [];
+    const added: string[] = [];
+    bus.on('shop.added', (e) => added.push(e.shop.id));
+    manager = new ShopManager({ repo, bus, audit: new AuditLog(openDb(':memory:')), secrets, views, userAgent: 'UA', onShopReady: async (s) => void ready.push(s.id) });
+    const { shop } = repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'Shop A' });
+    await manager.adoptSapoShop(shop);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+    expect(added).toEqual([shop.id]);
+    expect(ready).toEqual([shop.id]);
+  });
+
+  test('start never opens a platform site for a Sapo shop', async () => {
+    const { shop } = repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'Shop A' });
+    await manager.start();
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+  });
+});
