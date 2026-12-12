@@ -1,0 +1,71 @@
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import inbox from '../../../test/fixtures/sapo/new_update_inbox_msg.json';
+import { SapoHub } from '../../connectors/sapo/hub';
+import { startSapoBridge, type SapoBridge } from './bridge';
+
+const TOKEN = 't'.repeat(43);
+const EXT = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+const frame = (payload: unknown) => `42${JSON.stringify(['social_notification', JSON.stringify(payload)])}`;
+
+let hub: SapoHub;
+let bridge: SapoBridge;
+let pages: string[];
+
+beforeEach(async () => {
+  pages = [];
+  hub = new SapoHub({ dryRun: false, onPage: (p) => pages.push(p.pageId), onError: () => {} });
+  bridge = await startSapoBridge({ port: 0, token: TOKEN, hub });
+});
+afterEach(() => bridge.close());
+
+const call = (path: string, init: { method?: string; body?: unknown; token?: string | null; origin?: string | null } = {}) =>
+  fetch(`http://127.0.0.1:${bridge.port}${path}`, {
+    method: init.method ?? 'GET',
+    headers: {
+      ...(init.token === null ? {} : { authorization: `Bearer ${init.token ?? TOKEN}` }),
+      ...(init.origin === null ? {} : { origin: init.origin ?? EXT }),
+      ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+
+describe('Sapo bridge', () => {
+  test('rejects request without token', async () => {
+    expect((await call('/sapo/health', { token: null })).status).toBe(401);
+    expect((await call('/sapo/health', { token: 'wrong' })).status).toBe(401);
+  });
+
+  test('rejects web origin', async () => {
+    expect((await call('/sapo/health', { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await call('/sapo/health', { origin: null })).status).toBe(403);
+  });
+
+  test('health reports dry run and pages', async () => {
+    const r = await call('/sapo/health');
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, dryRun: false, pages: [] });
+  });
+
+  test('frames reach the hub', async () => {
+    expect((await call('/sapo/frames', { method: 'POST', body: { frames: [frame(inbox)] } })).status).toBe(204);
+    expect(pages).toEqual(['page_test_shopee']);
+  });
+
+  test('bad bodies are refused', async () => {
+    expect((await call('/sapo/frames', { method: 'POST', body: { frames: 'x' } })).status).toBe(400);
+    expect((await call('/sapo/results', { method: 'POST', body: { ok: true } })).status).toBe(400);
+  });
+
+  test('commands long-poll and results resolve the send', async () => {
+    const send = hub.requestSend({ pageId: 'p', conversationId: 'c', text: 'Dạ' });
+    const r = await call('/sapo/commands?wait=1');
+    const { commands } = (await r.json()) as { commands: { id: string }[] };
+    expect(commands).toHaveLength(1);
+    expect((await call('/sapo/results', { method: 'POST', body: { id: commands[0]!.id, ok: true, platformMessageId: 'm1' } })).status).toBe(204);
+    await expect(send).resolves.toEqual({ ok: true, platformMessageId: 'm1' });
+  });
+
+  test('unknown paths are 404', async () => {
+    expect((await call('/mcp')).status).toBe(404);
+  });
+});
