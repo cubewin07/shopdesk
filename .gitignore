@@ -20,3 +20,6 @@ playwright-report/
 # Autopilot eval: real conversations and results stay local
 eval/autopilot/local/
 eval/autopilot/results/
+
+# Built stdio channel server
+dist-channel/
