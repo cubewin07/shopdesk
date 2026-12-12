@@ -73,7 +73,7 @@ export function parseSapoFrame(raw: string): SapoEvent[] {
       type: 'inbox',
       pageId: c.page_id,
       pageName: c.account_name ?? '',
-      platform: CHANNEL_PLATFORM[c.channel_type] ?? null,
+      platform: CHANNEL_PLATFORM[c.channel_type.toLowerCase()] ?? null,
       channelType: c.channel_type,
       conversation: {
         platformConversationId: c.id,
