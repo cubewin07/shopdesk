@@ -4,7 +4,7 @@ const settings = () => chrome.storage.local.get({ address: 'http://127.0.0.1:478
 async function call(path, init = {}) {
   const { address, token } = await settings();
   if (!token) throw new Error('no_token');
-  const res = await fetch(`${address}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(init.headers || {}) } });
+  const res = await fetch(`${address}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...init.headers } });
   if (!res.ok) throw new Error(`bridge_${res.status}`);
   return res.status === 204 ? null : res.json();
 }
