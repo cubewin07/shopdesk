@@ -32,6 +32,8 @@ export interface SapoHubOptions {
   sendTimeoutMs?: number;
 }
 
+const MAX_EARLY_EVENTS = 200;
+
 interface Pending {
   cmd: SendCommand;
   resolve: (r: SendResult) => void;
@@ -45,6 +47,8 @@ interface Pending {
 export class SapoHub {
   private readonly sinks = new Map<string, SapoPageSink>();
   private readonly known = new Set<string>();
+  /** Events for a page whose connector hasn't registered yet (its shop is being created). */
+  private readonly early = new Map<string, Parameters<SapoPageSink['onEvent']>[0][]>();
   private queue: SendCommand[] = [];
   private readonly pending = new Map<string, Pending>();
   private readonly waiters = new Set<() => void>();
@@ -61,6 +65,9 @@ export class SapoHub {
 
   register(pageId: string, sink: SapoPageSink): () => void {
     this.sinks.set(pageId, sink);
+    const held = this.early.get(pageId) ?? [];
+    this.early.delete(pageId);
+    for (const e of held) sink.onEvent(e);
     return () => {
       if (this.sinks.get(pageId) === sink) this.sinks.delete(pageId);
     };
@@ -140,6 +147,8 @@ export class SapoHub {
       this.known.add(e.pageId);
       if (!this.sinks.has(e.pageId)) this.o.onPage({ pageId: e.pageId, platform: e.platform, name: e.pageName });
     }
-    this.sinks.get(e.pageId)?.onEvent(e);
+    const sink = this.sinks.get(e.pageId);
+    if (sink) sink.onEvent(e);
+    else this.early.set(e.pageId, [...(this.early.get(e.pageId) ?? []), e].slice(-MAX_EARLY_EVENTS));
   }
 }
