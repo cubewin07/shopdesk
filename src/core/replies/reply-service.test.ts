@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { replyFixture } from './test-helpers';
 
-const HOLDING = 'Dạ vâng ạ, anh/chị chờ em chút, em kiểm tra lại rồi báo mình ngay ạ';
+const HOLDING = 'Dạ shop đã nhận được tin của anh/chị, shop kiểm tra rồi báo anh/chị ngay ạ 🙏';
 
 describe('ReplyService.sendReply', () => {
   test('a routine question in auto mode is sent, split by line, as ai_auto', () => {

@@ -65,7 +65,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   });
   await expect(page.getByTestId('approvals-badge')).toHaveText('1');
   // the holding message waits for the delay (10 min by default): nothing reaches the buyer yet
-  await expect(page.getByTestId('thread').getByText(/chờ em chút/)).toHaveCount(0);
+  await expect(page.getByTestId('thread').getByText(/shop kiểm tra rồi báo/)).toHaveCount(0);
   await page.getByTestId('tab-approvals').click();
   await expect(page.getByText('Khách nhắn')).toBeVisible();
   await expect(page.locator('li', { hasText: 'Khách nhắn' }).getByText('em muốn hoàn tiền')).toBeVisible();
