@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "ShopDesk Sapo",
+  "version": "0.1.0",
+  "description": "Links the Sapo Chat OmniAI inbox to ShopDesk on this Mac. Reads incoming messages; types only replies the owner approved in ShopDesk.",
+  "permissions": ["storage", "alarms", "tabs"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://sapo-socials.sapoapps.vn/*"],
+      "all_frames": true,
+      "run_at": "document_start",
+      "world": "MAIN",
+      "js": ["hook.js"]
+    },
+    {
+      "matches": ["https://sapo-socials.sapoapps.vn/*"],
+      "all_frames": true,
+      "run_at": "document_start",
+      "js": ["selectors.js", "sender.js", "content.js"]
+    }
+  ]
+}
