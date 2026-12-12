@@ -77,3 +77,27 @@ describe('startMcpHttpServer', () => {
     await expect(start(srv.port)).rejects.toMatchObject({ code: 'EADDRINUSE' });
   });
 });
+
+describe('GET /events (push for the channel server, issue #10)', () => {
+  test('SSE rejects missing token', async () => {
+    const { srv } = await start();
+    expect((await raw(srv.port, { path: '/events', method: 'GET', headers: { host: `127.0.0.1:${srv.port}` } })).status).toBe(401);
+    expect((await raw(srv.port, { path: '/events', method: 'GET', headers: { host: `127.0.0.1:${srv.port}`, origin: 'https://evil.example', authorization: `Bearer ${TOKEN}` } })).status).toBe(403);
+  });
+
+  test('streams feed events and keeps the session on duty while connected', async () => {
+    const { f, srv } = await start();
+    const ctrl = new AbortController();
+    const res = await fetch(`http://127.0.0.1:${srv.port}/events`, { headers: { authorization: `Bearer ${TOKEN}` }, signal: ctrl.signal });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    await expect.poll(() => f.feed.onDuty()).toBe(true);
+    f.deps.settings.setPaused(true);
+    const reader = res.body!.getReader();
+    let text = '';
+    while (!/data: .*\n\n/.test(text)) text += new TextDecoder().decode((await reader.read()).value);
+    expect(JSON.parse(text.split('data: ')[1]!.split('\n')[0]!)).toEqual({ kind: 'paused', paused: true });
+    ctrl.abort();
+    await expect.poll(() => f.feed.onDuty()).toBe(false);
+  });
+});

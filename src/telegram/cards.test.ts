@@ -93,3 +93,19 @@ test("shows 'Đã gửi tin giữ khách' once sent, and nothing without a due t
   expect(none).not.toContain('giữ khách');
 });
 
+
+test('card shows platform and Sapo tag', () => {
+  const { text } = renderCard(data({ platform: 'tiktok', source: 'sapo', escalation: esc({ category: 'template:ship', reason: 'template' }) }));
+  const first = text.split('\n')[0]!;
+  expect(first).toContain('TikTok Shop');
+  expect(first).toContain('qua Sapo');
+  expect(first).toContain('Shop Hà');
+  expect(text).toContain('Mẫu trả lời nhanh /ship');
+});
+
+test('urgent escalation card starts with 🚨', () => {
+  expect(renderCard(data()).text.startsWith('🚨')).toBe(true); // returns = refund
+  expect(renderCard(data({ escalation: esc({ category: 'template:loi', reason: 'template,complaints' }) })).text.startsWith('🚨')).toBe(true);
+  expect(renderCard(data({ escalation: esc({ category: 'draft_only', reason: 'draft_only,sensitive_topic,urgent' }) })).text.startsWith('🚨')).toBe(true);
+  expect(renderCard(data({ escalation: esc({ category: 'template:ship', reason: 'template' }) })).text.startsWith('🚨')).toBe(false);
+});

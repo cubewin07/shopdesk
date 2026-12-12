@@ -1,0 +1,196 @@
+# Owner-approved quick replies (source: "Mau tin nhan nhanh CSKH.xlsx", owner confirmed 17/11/2026).
+# triggers: whole-word phrases, compared without diacritics. escalate: never sent without the owner (xlsx notes + handbook).
+# greeting: used only when the buyer sent nothing else a template answers.
+templates:
+  - id: chao
+    group: "Chào hỏi & chốt đơn"
+    question: "Khách nhắn lần đầu, hỏi chung chung"
+    triggers: ["shop oi", "alo shop", "chao shop", "hello shop", "co ai khong", "tu van giup", "tu van cho"]
+    greeting: true
+    text: |-
+      Dạ shop chào anh/chị ạ 😊 Shop chuyên nồi, chảo, quánh inox dùng được bếp từ.
+      👉 Anh/chị đang quan tâm sản phẩm nào, size bao nhiêu, nhắn shop để shop tư vấn ngay nhé.
+  - id: conhang
+    group: "Chào hỏi & chốt đơn"
+    question: "Còn hàng không?"
+    triggers: ["con hang", "het hang", "con khong shop", "con size", "co san khong"]
+    escalate: true
+    text: |-
+      Dạ shop kiểm tra kho và báo anh/chị ngay ạ 😊
+      👉 Anh/chị cho shop xin tên sản phẩm và size đang chọn nhé.
+  - id: dat
+    group: "Chào hỏi & chốt đơn"
+    question: "Khách muốn đặt, hỏi cách đặt"
+    triggers: ["dat hang the nao", "dat nhu the nao", "dat sao", "cach dat", "mua the nao", "mua nhu the nao"]
+    text: |-
+      Dạ anh/chị chọn đúng phân loại (size, màu) ngay trên trang sản phẩm rồi bấm Mua ngay giúp shop nhé 😊
+      ✅ Áp mã giảm giá của shop và mã freeship của sàn ở bước thanh toán (nếu có).
+      Shop sẽ đóng gói kỹ và gửi sớm cho anh/chị ạ ❤️
+  - id: ma
+    group: "Chào hỏi & chốt đơn"
+    question: "Có mã giảm giá không? Bớt được không?"
+    triggers: ["ma giam gia", "voucher", "bot duoc", "giam gia khong", "bot chut", "co ma"]
+    text: |-
+      Dạ các mã giảm giá shop đang có đều hiển thị trên trang shop và ngay dưới giá sản phẩm ạ 😊
+      👉 Anh/chị bấm Lưu mã rồi áp ở bước thanh toán, hệ thống sẽ tự trừ nhé. Ngoài các mã này shop không có ưu đãi riêng, mong anh/chị thông cảm ạ.
+  - id: mualai
+    group: "Chào hỏi & chốt đơn"
+    question: "Khách cũ muốn mua thêm / đặt lại"
+    triggers: ["mua them", "dat lai", "mua lai", "dat them"]
+    text: |-
+      Dạ shop cảm ơn anh/chị đã tiếp tục ủng hộ shop ❤️
+      👉 Anh/chị cho shop biết sản phẩm và size cần mua thêm, shop kiểm tra và gửi thẻ sản phẩm để anh/chị đặt nhanh nhé.
+  - id: ship
+    group: "Giao hàng"
+    question: "Phí ship bao nhiêu?"
+    triggers: ["phi ship", "tien ship", "ship bao nhieu", "phi van chuyen", "phi giao hang"]
+    text: |-
+      Dạ phí ship được sàn tính tự động theo địa chỉ nhận hàng, anh/chị xem chính xác ở bước thanh toán nhé 😊
+      👉 Nếu có mã freeship của sàn, anh/chị áp ở bước thanh toán để được giảm phí ship ạ.
+  - id: baolau
+    group: "Giao hàng"
+    question: "Bao lâu nhận được hàng?"
+    triggers: ["bao lau nhan", "bao lau thi nhan", "may ngay nhan", "bao lau co hang", "khi nao nhan duoc", "giao mat bao lau", "bao lau giao"]
+    text: |-
+      Dạ thời gian giao tùy khu vực và đơn vị vận chuyển ạ 😊
+      👉 Sau khi shop gửi hàng, anh/chị theo dõi hành trình đơn ngay trong mục Đơn hàng trên app nhé. Shop luôn cố gắng đóng gói và gửi sớm nhất cho anh/chị ❤️
+  - id: donchuagiao
+    group: "Giao hàng"
+    question: "Sao chưa nhận được hàng? Đơn lâu quá"
+    triggers: ["chua nhan duoc hang", "chua nhan duoc", "sao chua giao", "chua thay giao", "don lau qua", "giao lau qua", "chua thay hang"]
+    escalate: true
+    text: |-
+      Dạ shop xin lỗi vì anh/chị phải chờ lâu 🙏 Anh/chị cho shop xin mã đơn để shop kiểm tra hành trình với đơn vị vận chuyển ngay nhé.
+      Shop sẽ báo lại anh/chị sớm nhất ạ.
+  - id: size
+    group: "Kiến thức sản phẩm"
+    question: "Nên chọn size nào?"
+    triggers: ["size nao", "chon size", "size bao nhieu", "may nguoi an", "nen lay size", "nen chon size", "co nao"]
+    text: |-
+      Dạ shop gợi ý size theo số người ăn nhé 😊
+      🔹 1–2 người: 16–18cm
+      🔹 3–4 người: 20–22cm
+      🔹 5–6 người: 24–26cm
+      👉 Nhà mình mấy người ăn, hay nấu món gì, anh/chị nhắn shop tư vấn thêm nha.
+  - id: duongkinh
+    group: "Kiến thức sản phẩm"
+    question: "Size 24cm đo ở đâu?"
+    triggers: ["do o dau", "duong kinh", "do mieng", "do day", "24cm la", "26cm la", "20cm la"]
+    text: |-
+      Dạ size của nồi chảo (20, 24, 26cm...) là đường kính đo ở miệng nồi/chảo anh/chị nhé 😊
+      👉 Kích thước đáy và dung tích chi tiết shop ghi trong mô tả từng sản phẩm ạ.
+  - id: beptu
+    group: "Kiến thức sản phẩm"
+    question: "Dùng được bếp từ không?"
+    triggers: ["bep tu", "bep dien tu"]
+    text: |-
+      Dạ tất cả sản phẩm của shop đều dùng được bếp từ anh/chị nhé 😊 Ngoài ra dùng tốt trên bếp gas và bếp hồng ngoại ạ.
+  - id: day3lop
+    group: "Kiến thức sản phẩm"
+    question: "Nồi 3 lớp liền khối dày bao nhiêu?"
+    triggers: ["3 lop", "ba lop", "lien khoi"]
+    text: |-
+      Dạ dòng 3 lớp liền khối của shop dày 2.3mm đồng đều từ thân xuống đáy anh/chị nhé 😊
+      🔹 Lòng trong inox 304, giữa là nhôm truyền nhiệt, ngoài inox 430 dùng được bếp từ.
+      👉 Nhiệt truyền đều cả thân và đáy, hạn chế cháy khét ở giữa đáy ạ.
+  - id: lau3day
+    group: "Kiến thức sản phẩm"
+    question: "Nồi lẩu um xào 3 đáy inox 430 dày bao nhiêu?"
+    triggers: ["noi lau", "3 day", "ba day", "um xao"]
+    text: |-
+      Dạ nồi lẩu um xào inox 430 3 đáy có thân dày 0,6mm, đáy 3 lớp dày 5mm anh/chị nhé 😊
+      🔹 Đáy dày giúp giữ nhiệt và truyền nhiệt đều, dùng được bếp từ.
+      🔹 Quai inox sẽ nóng khi nấu lâu, anh/chị dùng găng tay hoặc khăn khô khi nhấc nồi ạ.
+  - id: quai
+    group: "Kiến thức sản phẩm"
+    question: "Quai có nóng không?"
+    triggers: ["quai co nong", "quai nong", "tay cam nong", "quai noi nong"]
+    text: |-
+      Dạ quai inox gắn liền với thân nồi nên khi nấu lâu nhiệt sẽ truyền sang và làm quai nóng lên anh/chị nhé. Đây là đặc tính tự nhiên của kim loại, không phải lỗi sản phẩm ạ.
+      🧤 Anh/chị dùng găng tay cách nhiệt hoặc khăn khô khi nhấc nồi cho an toàn nhé 😊
+  - id: baohanh
+    group: "Kiến thức sản phẩm"
+    question: "Bảo hành bao lâu?"
+    triggers: ["bao hanh"]
+    text: |-
+      Dạ sản phẩm của shop đều có bảo hành chính hãng, thời gian 5, 15 hoặc 25 năm tùy dòng sản phẩm anh/chị nhé 😊
+      👉 Anh/chị cho shop biết sản phẩm đang quan tâm, shop báo thời gian bảo hành cụ thể ngay ạ.
+  - id: dungdau
+    group: "Kiến thức sản phẩm"
+    question: "Dùng lần đầu cần làm gì?"
+    triggers: ["dung lan dau", "moi mua ve", "lan dau dung", "truoc khi dung", "cach dung"]
+    text: |-
+      Dạ trước khi dùng lần đầu anh/chị rửa sạch bằng nước rửa chén và nước ấm, sau đó đun sôi nước với vài lát chanh hoặc chút giấm rồi rửa lại nhé 😊
+      ✅ Nấu lửa vừa, làm nóng từ từ, không đổ nước lạnh vào nồi đang nóng để nồi bền đẹp lâu ạ.
+  - id: troc
+    group: "Lỗi & khiếu nại"
+    question: "Lớp chống dính bị tróc"
+    triggers: ["troc", "bong troc", "chong dinh bi", "bi bong"]
+    escalate: true
+    text: |-
+      Shop thành thật xin lỗi anh/chị về tình trạng lớp chống dính 🙏 Anh/chị gửi giúp shop hình ảnh rõ phần bị tróc và mã đơn hàng nhé.
+      👉 Trong lúc chờ, anh/chị tạm ngưng dùng sản phẩm. Shop sẽ kiểm tra và báo phương án hỗ trợ cho anh/chị sớm nhất ạ.
+  - id: tuchoinhan
+    group: "Lỗi & khiếu nại"
+    question: "Đã từ chối nhận hàng, hỏi khi nào hoàn tiền"
+    triggers: ["tu choi nhan", "khong nhan hang", "bom hang"]
+    escalate: true
+    text: |-
+      Dạ shop đã ghi nhận đơn hàng anh/chị từ chối nhận ạ 🙏 Tiền sẽ được hoàn theo tiến trình xử lý trả hàng của sàn, khi hàng hoàn về hệ thống sẽ tự cập nhật.
+      👉 Anh/chị theo dõi trạng thái hoàn tiền trong mục Đơn hàng trên app nhé. Cần đặt lại sản phẩm khác, anh/chị nhắn shop tư vấn ạ.
+  - id: cho
+    group: "Lỗi & khiếu nại"
+    question: "Khách hỏi lại khi shop đang kiểm tra"
+    triggers: ["sao chua tra loi", "cho lau qua", "sao im vay", "co kiem tra chua", "kiem tra chua"]
+    escalate: true
+    text: |-
+      Dạ shop xin lỗi để anh/chị chờ ạ 🙏 Shop vẫn đang kiểm tra thông tin cho anh/chị và sẽ phản hồi lại ngay khi có kết quả nhé. Cảm ơn anh/chị đã kiên nhẫn ❤️
+  - id: loi
+    group: "Lỗi & khiếu nại"
+    question: "Sản phẩm bị lỗi, muốn trả"
+    triggers: ["bi loi", "hang loi", "san pham loi", "tra hang", "bi hong", "bi ri", "gi set"]
+    escalate: true
+    text: |-
+      Shop thành thật xin lỗi vì sản phẩm chưa làm anh/chị hài lòng 🙏 Anh/chị gửi giúp shop hình ảnh hoặc video phần bị lỗi để shop kiểm tra nhé.
+      Shop có các phương án hỗ trợ, anh/chị chọn giúp shop:
+      1️⃣ Hướng dẫn sử dụng nếu lỗi do cách dùng
+      2️⃣ Voucher giảm giá cho đơn tiếp theo
+      3️⃣ Hoàn tiền qua hệ thống khi anh/chị tạo yêu cầu Trả hàng/Hoàn tiền trên app
+  - id: mop
+    group: "Lỗi & khiếu nại"
+    question: "Hàng bị móp do vận chuyển"
+    triggers: ["bi mop", "mop meo", "bi bep", "bi lom", "van chuyen lam mop"]
+    escalate: true
+    text: |-
+      Dạ shop rất xin lỗi anh/chị vì sản phẩm bị móp khi vận chuyển 🙏 Anh/chị gửi giúp shop hình ảnh hoặc video mở hàng nhé.
+      👉 Còn dùng được: shop hỗ trợ hoàn một phần tiền qua hệ thống của sàn.
+      👉 Không dùng được: anh/chị bấm Trả hàng/Hoàn tiền trên app, shop xử lý nhanh để anh/chị đặt lại đơn mới ạ.
+  - id: nhamsize
+    group: "Lỗi & khiếu nại"
+    question: "Đặt nhầm size / không còn nhu cầu"
+    triggers: ["nham size", "dat nham", "dat sai size", "khong con nhu cau", "doi size"]
+    escalate: true
+    text: |-
+      Dạ shop đã nhận thông tin anh/chị đặt nhầm size hoặc không còn nhu cầu ạ 😊 Muốn đổi size khác, anh/chị nhắn shop tư vấn nhé.
+      Trường hợp muốn trả hàng, anh/chị giúp shop:
+      ✅ Đóng gói kỹ như lúc nhận
+      ✅ Giữ đủ phụ kiện, tem, hộp
+      ✅ Chọn đúng lý do trả hàng để sàn duyệt nhanh
+  - id: datrahang
+    group: "Lỗi & khiếu nại"
+    question: "Khách đã gửi yêu cầu trả hàng"
+    triggers: ["da gui yeu cau tra", "da yeu cau tra", "yeu cau hoan tien", "da tao yeu cau"]
+    escalate: true
+    text: |-
+      Dạ shop đã nhận yêu cầu Trả hàng/Hoàn tiền của anh/chị rồi ạ 😊 Anh/chị giúp shop:
+      ✅ Đóng gói kỹ, giữ đầy đủ phụ kiện và hộp như lúc nhận
+      ✅ Chọn đúng lý do trả hàng để hệ thống xử lý nhanh hơn
+      Shop sẽ theo dõi và xử lý sớm cho anh/chị ❤️
+  - id: camon
+    group: "Sau bán"
+    question: "Cảm ơn sau khi khách nhận hàng"
+    triggers: ["da nhan duoc hang", "nhan duoc hang roi", "nhan hang roi", "hang dep", "cam on shop"]
+    text: |-
+      Dạ shop cảm ơn anh/chị đã tin chọn sản phẩm của shop ❤️
+      🧤 Lưu ý nhỏ: quai inox sẽ nóng khi nấu lâu, anh/chị dùng găng tay khi nhấc nồi nhé.
+      Có gì cần hỗ trợ, anh/chị nhắn shop ngay tại khung chat này ạ. Nếu hài lòng, anh/chị để lại đánh giá giúp shop nhé 😊

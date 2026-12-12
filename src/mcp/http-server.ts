@@ -43,6 +43,18 @@ function readBody(req: IncomingMessage): Promise<string | null> {
   });
 }
 
+/** Server-sent events of the duty feed, for the stdio channel server (issue #10). */
+function streamEvents(req: IncomingMessage, res: ServerResponse, deps: McpDeps): void {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+  res.write(': connected\n\n');
+  const off = deps.feed.subscribe((e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
+  const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
+  req.on('close', () => {
+    clearInterval(ping);
+    off();
+  });
+}
+
 /**
  * ShopDesk's MCP endpoint (spec §6.6, §6.10): Streamable HTTP on 127.0.0.1 only, bearer token
  * required, browser-originated and DNS-rebinding requests refused. Stateless: one MCP server per request.
@@ -53,11 +65,12 @@ export function startMcpHttpServer(opts: { port: number; token: string; deps: Mc
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '').split('?')[0];
-    if (path !== '/mcp') return deny(res, 404);
+    if (path !== '/mcp' && path !== '/events') return deny(res, 404);
     const host = req.headers.host ?? '';
     if ((host !== `${HOST}:${port}` && host !== `localhost:${port}`) || req.headers.origin !== undefined) return deny(res, 403);
     const auth = req.headers.authorization ?? '';
     if (!auth.startsWith('Bearer ') || !sameSecret(auth.slice('Bearer '.length), opts.token)) return deny(res, 401, { 'www-authenticate': 'Bearer' });
+    if (path === '/events') return req.method === 'GET' ? streamEvents(req, res, opts.deps) : deny(res, 405);
 
     let body: unknown;
     if (req.method === 'POST') {

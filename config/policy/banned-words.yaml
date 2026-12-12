@@ -14,4 +14,31 @@ common:
   - lien he ngoai
   - sdt
   - so dien thoai
-byPlatform: {}
+  # From the owner's tu-cam.md (mau-tin-nhan-nhanh-shop), groups the keyword guard can catch.
+  # Meaning-level rules (no cancellation pressure, no absolute claims, no blaming) live in the handbooks.
+  # Group 1: steering buyers off the platform
+  - za lo
+  - zep lao
+  - mess
+  - hotline
+  - ket ban zalo
+  - ship ngoai
+  - don ngoai
+  - giao ngoai
+  # Group 2: paying or refunding outside the platform
+  - chuyen khoan
+  - ck
+  - stk
+  - so tai khoan
+  - momo
+  - zalopay
+  - dat coc
+  - coc truoc
+  # Group 4: buying reviews
+  - 5 sao
+  - nang sao
+# Naming another marketplace is steering off-platform (config/policy/rules/*.md).
+byPlatform:
+  shopee: [tiktok, tik tok, lazada, tiki, sendo]
+  tiktok: [shopee, lazada, tiki, sendo]
+  lazada: [shopee, tiktok, tik tok, tiki, sendo]

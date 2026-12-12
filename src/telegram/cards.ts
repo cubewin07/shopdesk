@@ -1,7 +1,7 @@
 import type { OrderStatus } from '../connectors/types';
 import type { Platform } from '../core/domain';
 import type { Escalation } from '../core/escalations/escalations-store';
-import { categoryLabel, orderStatus, platformBadge, reasonLabels } from '../shared/labels.vi';
+import { categoryLabel, orderStatus, platformBadge, platformName, reasonLabels } from '../shared/labels.vi';
 import { tg } from './strings.vi';
 
 export interface OrderSummary {
@@ -15,6 +15,8 @@ export interface CardData {
   escalation: Escalation;
   shopName: string;
   platform: Platform;
+  /** `sapo`: the shop is reached through the Sapo inbox. */
+  source?: 'native' | 'sapo';
   buyerName: string;
   buyerTexts: string[];
   orders: OrderSummary[];
@@ -25,6 +27,12 @@ export interface CardData {
 export type InlineKeyboard = { text: string; data: string }[][];
 
 const MAX_CARD = 4000;
+
+/** Angry buyers, refunds and complaints: the owner should see these first (owner's request, 2026-12-12). */
+const URGENT = new Set(['urgent', 'complaints', 'returns', 'reputation']);
+const URGENT_TEMPLATES = new Set(['template:loi', 'template:mop', 'template:troc', 'template:tuchoinhan', 'template:datrahang']);
+export const isUrgent = (e: Pick<Escalation, 'category' | 'reason'>): boolean =>
+  URGENT.has(e.category) || URGENT_TEMPLATES.has(e.category) || e.reason.split(',').some((r) => URGENT.has(r.trim()));
 const MAX_BUYER_LINES = 10;
 const MAX_LINE = 300;
 
@@ -48,7 +56,7 @@ function fitText(raw: string, budget: number): string {
 export function renderCard(d: CardData): { text: string; keyboard: InlineKeyboard | null } {
   const e = d.escalation;
   const head = [
-    `${platformBadge[d.platform]} <b>${escapeHtml(d.shopName)}</b> · ${escapeHtml(d.buyerName)}`,
+    `${isUrgent(e) ? '🚨 ' : ''}${platformBadge[d.platform]} ${platformName[d.platform]}${d.source === 'sapo' ? ' (qua Sapo)' : ''} · <b>${escapeHtml(d.shopName)}</b> · ${escapeHtml(d.buyerName)}`,
     `🏷 ${escapeHtml(categoryLabel(e.category))} — ${escapeHtml(reasonLabels(e.reason))}`,
   ];
   if (e.holdingSent) head.push(tg.card.holdingSent);

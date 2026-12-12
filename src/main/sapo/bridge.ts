@@ -1,0 +1,110 @@
+import { timingSafeEqual } from 'node:crypto';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { z } from 'zod';
+import type { SapoHub } from '../../connectors/sapo/hub';
+
+const HOST = '127.0.0.1';
+const MAX_BODY = 4_000_000;
+const MAX_WAIT_S = 25;
+
+export interface SapoBridge {
+  port: number;
+  close(): Promise<void>;
+}
+
+const FramesSchema = z.object({ frames: z.array(z.string().max(1_000_000)).max(500) });
+const ResultSchema = z.object({ id: z.string().min(1), ok: z.boolean(), platformMessageId: z.string().optional(), error: z.string().max(500).optional() });
+
+const sameSecret = (a: string, b: string): boolean => {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+const reply = (res: ServerResponse, status: number, body?: unknown) => {
+  if (body === undefined) res.writeHead(status).end();
+  else res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+};
+
+function readJson(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > MAX_BODY) return resolve(undefined);
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        resolve(undefined);
+      }
+    });
+    req.on('error', () => resolve(undefined));
+  });
+}
+
+/**
+ * The Chrome extension's link to ShopDesk: HTTP on 127.0.0.1 only, bearer token required, and only
+ * requests from a Chrome extension origin (never a web page, never DNS-rebinding hosts).
+ */
+export function startSapoBridge(opts: { port: number; token: string; hub: SapoHub; log?: (msg: string) => void }): Promise<SapoBridge> {
+  let port = opts.port;
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    const url = new URL(req.url ?? '/', `http://${HOST}`);
+    if (!url.pathname.startsWith('/sapo/')) return reply(res, 404, { error: 404 });
+    const host = req.headers.host ?? '';
+    if ((host !== `${HOST}:${port}` && host !== `localhost:${port}`) || !/^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin ?? '')) return reply(res, 403, { error: 403 });
+    const auth = req.headers.authorization ?? '';
+    if (!auth.startsWith('Bearer ') || !sameSecret(auth.slice(7), opts.token)) return reply(res, 401, { error: 401 });
+
+    const route = `${req.method} ${url.pathname}`;
+    switch (route) {
+      case 'GET /sapo/health':
+        return reply(res, 200, { ok: true, dryRun: opts.hub.dryRun, pages: opts.hub.pages() });
+      case 'POST /sapo/frames': {
+        const body = FramesSchema.safeParse(await readJson(req));
+        if (!body.success) return reply(res, 400, { error: 400 });
+        opts.hub.ingestFrames(body.data.frames);
+        return reply(res, 204);
+      }
+      case 'GET /sapo/commands': {
+        const wait = Math.min(Math.max(Number(url.searchParams.get('wait') ?? 0) || 0, 0), MAX_WAIT_S);
+        return reply(res, 200, { commands: await opts.hub.waitForCommands(wait * 1000) });
+      }
+      case 'POST /sapo/results': {
+        const body = ResultSchema.safeParse(await readJson(req));
+        if (!body.success) return reply(res, 400, { error: 400 });
+        opts.hub.result(body.data);
+        return reply(res, 204);
+      }
+      default:
+        return reply(res, 404, { error: 404 });
+    }
+  };
+
+  const http = createServer((req, res) => {
+    handle(req, res).catch((err: unknown) => {
+      opts.log?.(`sapo bridge request failed: ${err instanceof Error ? err.message : String(err)}`);
+      if (!res.headersSent) reply(res, 500, { error: 500 });
+    });
+  });
+  return new Promise((resolve, reject) => {
+    http.once('error', reject);
+    http.listen(opts.port, HOST, () => {
+      http.off('error', reject);
+      port = (http.address() as AddressInfo).port;
+      resolve({
+        port,
+        close: () =>
+          new Promise<void>((done) => {
+            http.closeAllConnections();
+            http.close(() => done());
+          }),
+      });
+    });
+  });
+}

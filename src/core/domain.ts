@@ -25,7 +25,13 @@ export interface Shop {
   platformShopId: string | null;
   color: string;
   createdAt: string;
+  /** `sapo`: reached through the Sapo Chat OmniAI inbox via the Chrome extension, not a logged-in shop view. */
+  source: ShopSource;
+  /** The Sapo page id for `source: 'sapo'` shops; null otherwise. */
+  sapoPageId: string | null;
 }
+
+export type ShopSource = 'native' | 'sapo';
 
 export const ProxyConfigSchema = z.object({
   scheme: z.enum(['http', 'https', 'socks5']),

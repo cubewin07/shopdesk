@@ -17,6 +17,7 @@ export const secretKeys = {
   telegramToken: 'telegram-token',
   mcpToken: 'mcp-token',
   anthropicApiKey: 'anthropic-api-key',
+  sapoBridgeToken: 'sapo-bridge-token',
 } as const;
 
 /** In-memory store for tests. */

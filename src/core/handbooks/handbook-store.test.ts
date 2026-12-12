@@ -55,6 +55,15 @@ describe('HandbookStore', () => {
     expect(store.get('global').content).toBe('đã sửa');
   });
 
+  test('ensureDefaults seeds platform handbooks once', () => {
+    store.ensureDefaults('chung', { shopee: 'luật Shopee', tiktok: 'luật TikTok' });
+    store.save('platform:shopee', 'đã sửa');
+    store.ensureDefaults('chung', { shopee: 'luật Shopee', tiktok: 'luật TikTok mới' });
+    expect(store.get('platform:shopee').content).toBe('đã sửa');
+    expect(store.get('platform:tiktok').content).toBe('luật TikTok');
+    expect(store.get('platform:lazada').version).toBe(0);
+  });
+
   test('an accepted proposal is appended and bumps the version; a rejected one changes nothing', () => {
     store.save('shop:s1', 'Áo thun');
     const a = store.propose('shop:s1', 'Ship 2-3 ngày', 'khách hay hỏi');

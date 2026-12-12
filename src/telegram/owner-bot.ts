@@ -78,6 +78,7 @@ export class OwnerBot {
       escalation,
       shopName: shop.displayName,
       platform: shop.platform,
+      source: shop.source,
       buyerName: this.d.inbox.get(escalation.conversationId)?.buyerName ?? '',
       buyerTexts: this.d.escalations.buyerTexts(escalation.id),
       orders: this.d.orders.forConversation(escalation.conversationId).map((o) => ({

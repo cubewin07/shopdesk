@@ -17,6 +17,8 @@ const shop: Shop = {
   platformShopId: null,
   color: '#f97316',
   createdAt: '2026-12-05T00:00:00.000Z',
+  source: 'native',
+  sapoPageId: null,
 };
 
 let listeners: ((e: AppEvent) => void)[];
@@ -70,6 +72,7 @@ beforeEach(() => {
     claude: { paused: vi.fn(async () => false), setPaused: vi.fn(async () => {}) },
     answers: { list: vi.fn(async () => []), correct: vi.fn(async () => {}) },
     replies: { holdingDelay: vi.fn(async () => '10' as const), setHoldingDelay: vi.fn(async () => {}) },
+    sapo: { info: vi.fn(async () => ({ enabled: true, port: 47820, dryRun: true, token: 'st' })) },
     mcp: {
       info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
       rotateToken: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't2' })),
