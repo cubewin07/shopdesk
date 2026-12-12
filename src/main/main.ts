@@ -122,7 +122,7 @@ app.whenReady().then(async () => {
     downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
   });
   const repo = new ShopsRepo(db);
-  const audit = new AuditLog(db);
+  const audit = new AuditLog(db, (shopId) => repo.get(shopId)?.platform ?? null);
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   outbox.failInterrupted();
