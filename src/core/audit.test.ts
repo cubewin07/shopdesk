@@ -11,3 +11,12 @@ test('record then recent round-trips details through JSON, newest first', () => 
   expect(older).toMatchObject({ actor: 'operator', action: 'shop.add', details: { name: 'A' } });
   expect(typeof older!.ts).toBe('string');
 });
+
+test('entries about a shop are tagged with its platform', () => {
+  const db = openDb(':memory:');
+  const audit = new AuditLog(db, (shopId) => (shopId === 's1' ? 'tiktok' : null));
+  audit.record({ actor: 'system', action: 'outbox.sent', shopId: 's1', details: { outboxId: 'o1' } });
+  audit.record({ actor: 'system', action: 'outbox.sent', shopId: 's1' });
+  audit.record({ actor: 'system', action: 'app.start' });
+  expect(audit.recent(3).map((e) => e.details)).toEqual([null, { platform: 'tiktok' }, { outboxId: 'o1', platform: 'tiktok' }]);
+});

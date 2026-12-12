@@ -23,9 +23,22 @@ interface AuditRow {
 }
 
 export class AuditLog {
-  constructor(private readonly db: Database) {}
+  /** `platformOf` tags every entry about a shop with its platform (owner's logging request, 2026-12-12). */
+  constructor(
+    private readonly db: Database,
+    private readonly platformOf?: (shopId: string) => string | null,
+  ) {}
 
   record(entry: { actor: AuditActor; action: string; shopId?: string; conversationId?: string; details?: unknown }): void {
+    const platform = entry.shopId ? (this.platformOf?.(entry.shopId) ?? null) : null;
+    const details =
+      platform === null
+        ? entry.details
+        : entry.details === undefined || entry.details === null
+          ? { platform }
+          : typeof entry.details === 'object' && !Array.isArray(entry.details)
+            ? { ...(entry.details as Record<string, unknown>), platform }
+            : { value: entry.details, platform };
     this.db
       .prepare('INSERT INTO audit_log (ts, actor, action, shop_id, conversation_id, details_json) VALUES (?, ?, ?, ?, ?, ?)')
       .run(
@@ -34,7 +47,7 @@ export class AuditLog {
         entry.action,
         entry.shopId ?? null,
         entry.conversationId ?? null,
-        entry.details === undefined ? null : JSON.stringify(entry.details),
+        details === undefined ? null : JSON.stringify(details),
       );
   }
 
