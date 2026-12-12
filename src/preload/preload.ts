@@ -52,6 +52,9 @@ const api: ShopDeskApi = {
     holdingDelay: () => ipcRenderer.invoke(CHANNELS.repliesHoldingDelay),
     setHoldingDelay: (value) => ipcRenderer.invoke(CHANNELS.repliesSetHoldingDelay, value),
   },
+  sapo: {
+    info: () => ipcRenderer.invoke(CHANNELS.sapoInfo),
+  },
   mcp: {
     info: () => ipcRenderer.invoke(CHANNELS.mcpInfo),
     rotateToken: () => ipcRenderer.invoke(CHANNELS.mcpRotateToken),
