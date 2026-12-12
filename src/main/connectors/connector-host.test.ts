@@ -37,7 +37,7 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
     products,
     bus,
     views: { workerPage: () => page },
-    connectorFor: (p) => (p === 'fake' ? fake : connectorFor(p)),
+    connectorFor: (s) => (s.platform === 'fake' ? fake : connectorFor(s.platform)),
     sleep: async () => {},
     random: () => 0,
     ...extra,
