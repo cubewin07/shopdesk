@@ -28,6 +28,8 @@ export class EventFeed {
   private seq = 0;
   private readonly buffer: { seq: number; event: FeedEvent }[] = [];
   private readonly waiters = new Set<Waiter>();
+  /** Push subscribers (the channel server, issue #10). */
+  private readonly subscribers = new Set<(e: FeedEvent) => void>();
   private readonly off: () => void;
   private lastActivity: string | null = null;
 
@@ -57,9 +59,19 @@ export class EventFeed {
     return this.lastActivity;
   }
 
-  /** Whether a duty session is waiting for events right now. */
+  /** Whether a duty session is waiting for events right now, or subscribed for pushes. */
   onDuty(): boolean {
-    return this.waiters.size > 0;
+    return this.waiters.size > 0 || this.subscribers.size > 0;
+  }
+
+  /** Push mode: `fn` gets every new event until the returned function is called. */
+  subscribe(fn: (e: FeedEvent) => void): () => void {
+    this.subscribers.add(fn);
+    this.touch();
+    return () => {
+      this.subscribers.delete(fn);
+      this.touch();
+    };
   }
 
   wait(cursor: string | undefined, timeoutMs: number, signal?: AbortSignal): Promise<FeedResult> {
@@ -109,6 +121,13 @@ export class EventFeed {
     this.buffer.push({ seq: ++this.seq, event });
     if (this.buffer.length > this.capacity) this.buffer.shift();
     for (const w of this.waiters) w.resolve({ cursor: this.cursor(), events: this.since(w.after), reset: false });
+    for (const fn of this.subscribers) {
+      try {
+        fn(event);
+      } catch {
+        // a broken subscriber must not stop the feed
+      }
+    }
   }
 
   private translate(e: AppEvent): FeedEvent | null {

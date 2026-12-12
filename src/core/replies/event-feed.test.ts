@@ -40,6 +40,19 @@ describe('EventFeed', () => {
     skipping.dispose();
   });
 
+  test('a push subscriber gets each event and counts as on duty while connected', () => {
+    const got: unknown[] = [];
+    expect(feed.onDuty()).toBe(false);
+    const off = feed.subscribe((e) => got.push(e));
+    expect(feed.onDuty()).toBe(true);
+    const b = buyerLive('alo');
+    expect(got).toEqual([{ kind: 'buyer_message', shopId: f.shop.id, conversationId: b.conversationId }]);
+    off();
+    expect(feed.onDuty()).toBe(false);
+    buyerLive('alo nữa');
+    expect(got).toHaveLength(1);
+  });
+
   test('wait resolves on the next event', async () => {
     const p = feed.wait(feed.cursor(), 50_000);
     buyerLive('alo');
