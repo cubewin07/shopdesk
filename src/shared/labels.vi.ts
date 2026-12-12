@@ -54,6 +54,8 @@ export const escalationCategories: Record<string, string> = {
   low_confidence: 'Claude chưa chắc',
   already_waiting_owner: 'Đang chờ chủ shop',
   autopilot_unsure: 'Claude tự động chưa chắc',
+  owner_decides: 'Chủ shop quyết',
+  urgent: 'Khách bức xúc',
 };
 
 /** Gate and guard reason codes. */
@@ -73,10 +75,16 @@ export const escalationReasons: Record<string, string> = {
   refused: 'Claude từ chối trả lời tin này',
   invalid_output: 'Claude trả lời sai định dạng',
   api_rejected: 'Claude API từ chối yêu cầu',
+  template: 'Soạn từ mẫu trả lời nhanh',
+  urgent: 'Khách bức xúc',
+  complaints: 'Khiếu nại',
+  returns: 'Đổi trả/Hoàn tiền',
+  reputation: 'Uy tín',
+  owner_decides: 'Chủ shop quyết',
 };
 
 export const categoryLabel = (category: string): string =>
-  escalationCategories[category] ?? category;
+  category.startsWith('template:') ? `Mẫu trả lời nhanh /${category.slice('template:'.length)}` : (escalationCategories[category] ?? category);
 
 /** Comma-separated reason codes → Vietnamese, unknown codes kept as-is. */
 export const reasonLabels = (reason: string): string =>
