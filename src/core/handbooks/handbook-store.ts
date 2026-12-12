@@ -77,8 +77,12 @@ export class HandbookStore {
     })();
   }
 
-  ensureDefaults(globalMd: string): void {
+  /** Seeds each scope from the repo's defaults only while it has never been saved. */
+  ensureDefaults(globalMd: string, platformMd: Partial<Record<Platform, string>> = {}): void {
     if (this.get('global').version === 0) this.save('global', globalMd);
+    for (const [platform, md] of Object.entries(platformMd) as [Platform, string][]) {
+      if (md.trim() && this.get(`platform:${platform}`).version === 0) this.save(`platform:${platform}`, md);
+    }
   }
 
   merged(shopId: string, platform: Platform): { text: string; version: string } {
