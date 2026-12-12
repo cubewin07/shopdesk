@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { partitionFor, type NewShopInput, type ProxyConfig, type Shop } from '../domain';
+import { partitionFor, type NewShopInput, type Platform, type ProxyConfig, type Shop } from '../domain';
 import type { Database } from './db';
 
 export const SHOP_COLORS = ['#f97316', '#0ea5e9', '#22c55e', '#a855f7', '#ef4444', '#eab308', '#14b8a6', '#ec4899'] as const;
@@ -24,6 +24,8 @@ interface ShopRow {
   platform_shop_id: string | null;
   color: string;
   created_at: string;
+  source: Shop['source'];
+  sapo_page_id: string | null;
 }
 
 const toShop = (r: ShopRow): Shop => ({
@@ -37,6 +39,8 @@ const toShop = (r: ShopRow): Shop => ({
   platformShopId: r.platform_shop_id,
   color: r.color,
   createdAt: r.created_at,
+  source: r.source,
+  sapoPageId: r.sapo_page_id,
 });
 
 export class ShopsRepo {
@@ -77,6 +81,31 @@ export class ShopsRepo {
       throw e;
     }
     return this.get(id)!;
+  }
+
+  bySapoPage(pageId: string): Shop | null {
+    const row = this.db.prepare('SELECT * FROM shops WHERE sapo_page_id = ? AND deleted_at IS NULL').get(pageId) as ShopRow | undefined;
+    return row ? toShop(row) : null;
+  }
+
+  /**
+   * The shop for a Sapo page, created on first sight in `draft_only` mode (approve-first).
+   * Keyed on the page id; the display name only gets a suffix when the platform already has that name.
+   */
+  upsertSapoShop(input: { pageId: string; platform: Platform; name: string }): { shop: Shop; created: boolean } {
+    const existing = this.bySapoPage(input.pageId);
+    if (existing) return { shop: existing, created: false };
+    const base = input.name.trim() || `Sapo ${input.pageId.slice(-6)}`;
+    for (let n = 1; ; n++) {
+      const displayName = n === 1 ? base : `${base} #${n}`;
+      try {
+        const shop = this.create({ platform: input.platform, displayName });
+        this.db.prepare("UPDATE shops SET source = 'sapo', sapo_page_id = ?, mode = 'draft_only' WHERE id = ?").run(input.pageId, shop.id);
+        return { shop: this.get(shop.id)!, created: true };
+      } catch (e) {
+        if (!(e instanceof DuplicateShopNameError) || n >= 50) throw e;
+      }
+    }
   }
 
   update(id: string, patch: ShopPatch): Shop {
