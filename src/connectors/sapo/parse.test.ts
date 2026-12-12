@@ -40,6 +40,9 @@ describe('parseSapoFrame', () => {
     ['tiktokshop', 'tiktok'],
     ['tiktok', 'tiktok'],
     ['lazada', 'lazada'],
+    ['SHOPEE', 'shopee'],
+    ['TIKTOK_SHOP', 'tiktok'],
+    ['ZALO_PS', null],
     ['zalo', null],
     ['facebook', null],
   ])('channel_type %s maps to %s', (channel, platform) => {
