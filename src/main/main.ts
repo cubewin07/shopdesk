@@ -12,6 +12,7 @@ import { EscalationsStore } from '../core/escalations/escalations-store';
 import { HandbookStore } from '../core/handbooks/handbook-store';
 import { DutyRoster } from '../core/duty';
 import { EventFeed } from '../core/replies/event-feed';
+import { TemplateResponder } from '../core/templates/template-responder';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
 import { EventBus } from '../core/events';
@@ -141,7 +142,9 @@ app.whenReady().then(async () => {
   const settings = new Settings(db, bus);
   const answers = new AnswersStore(db);
   const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
-  const feed = new EventFeed(bus, { inbox, escalations });
+  // Quick replies run first (they listen by event type); the feed then skips what they answered.
+  const templates = new TemplateResponder(bus, { inbox, escalations, orders, replies, audit, shopOf: (id) => repo.get(id) });
+  const feed = new EventFeed(bus, { inbox, escalations, skipBuyerMessage: (id) => templates.handled(id) });
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,

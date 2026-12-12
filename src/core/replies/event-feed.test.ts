@@ -30,6 +30,16 @@ describe('EventFeed', () => {
     expect(r.cursor).not.toBe(start);
   });
 
+  test('a buyer message a template already answered does not wake Claude', async () => {
+    const skipping = new EventFeed(f.bus, { inbox: f.inbox, escalations: f.escalations, skipBuyerMessage: () => true });
+    const start = skipping.cursor();
+    buyerLive('phí ship bao nhiêu');
+    const p = skipping.wait(start, 10);
+    await vi.advanceTimersByTimeAsync(20);
+    expect((await p).events).toEqual([]);
+    skipping.dispose();
+  });
+
   test('wait resolves on the next event', async () => {
     const p = feed.wait(feed.cursor(), 50_000);
     buyerLive('alo');
