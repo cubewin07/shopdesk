@@ -33,7 +33,13 @@ export class EventFeed {
 
   constructor(
     bus: EventBus,
-    private readonly deps: { inbox: InboxStore; escalations: EscalationsStore; now?: () => Date },
+    private readonly deps: {
+      inbox: InboxStore;
+      escalations: EscalationsStore;
+      now?: () => Date;
+      /** True when the conversation's latest buyer message was already answered (the quick-reply template layer). */
+      skipBuyerMessage?: (conversationId: string) => boolean;
+    },
     private readonly capacity = 500,
   ) {
     this.off = bus.onAny((e) => {
@@ -108,7 +114,9 @@ export class EventFeed {
   private translate(e: AppEvent): FeedEvent | null {
     switch (e.type) {
       case 'inbox.updated':
-        return e.live && this.deps.inbox.get(e.conversationId)?.lastMessageFrom === 'buyer' ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId } : null;
+        return e.live && this.deps.inbox.get(e.conversationId)?.lastMessageFrom === 'buyer' && !this.deps.skipBuyerMessage?.(e.conversationId)
+          ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId }
+          : null;
       case 'escalation.changed': {
         if (e.status === 'pending') return null;
         if (e.status === 'instructed') {
