@@ -29,3 +29,18 @@ discounts:
   - freeship
 cancellations:
   - hủy đơn
+# From Mau tin nhan nhanh CSKH.xlsx ("Ghi chú"): /troc, /tuchoinhan and /cho must go to Anh Tài.
+owner_decides:
+  - tróc
+  - bong tróc
+  - từ chối nhận
+# Angry buyers: escalate and alert the owner at once. Phrases only, so "thực tế" or "kiện hàng" don't match.
+urgent:
+  - bức xúc
+  - quá tệ
+  - tệ quá
+  - thất vọng
+  - báo công an
+  - khởi kiện
+  - kiện shop
+  - làm ăn kiểu gì

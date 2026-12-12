@@ -55,7 +55,7 @@ test('one message when the owner approves in time, and the answer shows in Lịc
   await page.getByTestId('tab-inbox').click();
   await page.getByTestId('conversation-Khách Hà').click();
   await expect(thread.getByText(DRAFT)).toBeVisible();
-  await expect(thread.getByText(/chờ em chút/)).toHaveCount(0);
+  await expect(thread.getByText(/shop kiểm tra rồi báo/)).toHaveCount(0);
   expect(await thread.locator("[data-sender=seller_ai], [data-sender=seller_human]").count()).toBe(sellerBefore + 1);
 
   // 4. the answer is in Lịch sử trả lời as "Bố duyệt"
