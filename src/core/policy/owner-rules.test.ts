@@ -40,3 +40,14 @@ describe('owner escalation lexicon', () => {
     expect(gate('kiện hàng thực tế có mấy cái nồi')).toEqual({ escalate: false });
   });
 });
+
+describe('per-platform banned words (config/policy/rules)', () => {
+  const on = (platform: 'shopee' | 'tiktok', text: string) => checkContent({ platform, text, sellerMessagesSinceBuyer: 0, lastBuyerMessageAt: now.toISOString(), now });
+  test('naming another marketplace is blocked', () => {
+    expect(on('shopee', 'Dạ bên TikTok shop cũng có bán ạ')).toMatchObject({ ok: false });
+    expect(on('tiktok', 'Dạ anh/chị qua Shopee đặt nhé')).toMatchObject({ ok: false });
+  });
+  test('a platform may name itself', () => {
+    expect(on('shopee', 'Dạ anh/chị đặt trên Shopee giúp shop nhé')).toEqual({ ok: true });
+  });
+});

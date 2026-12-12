@@ -37,4 +37,8 @@ common:
   # Group 4: buying reviews
   - 5 sao
   - nang sao
-byPlatform: {}
+# Naming another marketplace is steering off-platform (config/policy/rules/*.md).
+byPlatform:
+  shopee: [tiktok, tik tok, lazada, tiki, sendo]
+  tiktok: [shopee, lazada, tiki, sendo]
+  lazada: [shopee, tiktok, tik tok, tiki, sendo]

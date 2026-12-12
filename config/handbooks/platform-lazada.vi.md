@@ -1,3 +1,5 @@
-# Luật chat của sàn
+# Luật chat Lazada
 
-Xem chi tiết và nguồn trong `config/policy/rules/lazada.md`.
+Nguồn và chi tiết: `config/policy/rules/lazada.md` (chưa xác minh cho Việt Nam).
+
+- Cấm kéo khách giao dịch ngoài Lazada; cấm số điện thoại, email, ID sàn khác, mã QR, đường link.
