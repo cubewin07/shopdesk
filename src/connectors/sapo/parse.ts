@@ -3,7 +3,19 @@ import type { Conversation, Message, MessageKind, Sender } from '../types';
 import { SapoInboxSchema, SapoSentSchema } from './schema';
 
 export type SapoEvent =
-  | { type: 'inbox'; pageId: string; pageName: string; platform: Platform | null; channelType: string; conversation: Conversation; messages: Message[] }
+  | {
+      type: 'inbox';
+      pageId: string;
+      pageName: string;
+      platform: Platform | null;
+      channelType: string;
+      /** The platform's own shop id (Sapo calls it facebook_page_id on every channel). */
+      channelPageId: string;
+      /** The platform's own conversation id, when Sapo sends it. */
+      channelConversationId: string | null;
+      conversation: Conversation;
+      messages: Message[];
+    }
   | { type: 'sent'; pageId: string | null; conversationId: string; tempId: string | null; platformMessageId: string | null; text: string | null; ok: boolean; error: string | null };
 
 export class SapoPayloadError extends Error {
@@ -75,6 +87,8 @@ export function parseSapoFrame(raw: string): SapoEvent[] {
       pageName: c.account_name ?? '',
       platform: CHANNEL_PLATFORM[c.channel_type.toLowerCase()] ?? null,
       channelType: c.channel_type,
+      channelPageId: c.facebook_page_id,
+      channelConversationId: c.channel_conversation_id ?? null,
       conversation: {
         platformConversationId: c.id,
         buyerId: c.facebook_user_id,

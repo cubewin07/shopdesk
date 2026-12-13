@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Platform } from '../../core/domain';
 import type { SendResult } from '../types';
+import { toDetections, type Detection } from './detection';
 import { parseSapoFrame, SapoPayloadError, type SapoEvent } from './parse';
 
 export interface SendCommand {
@@ -30,6 +31,11 @@ export interface SapoHubOptions {
   onError: (message: string) => void;
   onDryRun?: (cmd: Omit<SendCommand, 'id'>) => void;
   sendTimeoutMs?: number;
+  /**
+   * Detection only: buyer messages become detections for this callback; no Sapo shop is created and
+   * nothing is sent through Sapo (ShopManager reads and answers Shopee/TikTok).
+   */
+  detectOnly?: (d: Detection) => void;
 }
 
 const MAX_EARLY_EVENTS = 200;
@@ -87,6 +93,7 @@ export class SapoHub {
   }
 
   requestSend(input: Omit<SendCommand, 'id'>): Promise<SendResult> {
+    if (this.o.detectOnly) return Promise.resolve({ ok: false, error: 'sapo_detect_only' });
     if (this.o.dryRun) {
       this.o.onDryRun?.(input);
       return Promise.resolve({ ok: false, error: 'dry_run' });
@@ -139,6 +146,10 @@ export class SapoHub {
       const match = [...this.pending.values()].find((p) => p.cmd.conversationId === e.conversationId && (e.text === null || p.cmd.text.trim() === e.text.trim()));
       if (match) this.finish(match.cmd.id, e.ok ? { ok: true, platformMessageId: e.platformMessageId ?? `sapo:${match.cmd.id}` } : { ok: false, error: e.error ?? 'failed' });
       if (e.pageId) this.sinks.get(e.pageId)?.onEvent(e);
+      return;
+    }
+    if (this.o.detectOnly) {
+      for (const d of toDetections(e)) this.o.detectOnly(d);
       return;
     }
     if (!e.platform) return;

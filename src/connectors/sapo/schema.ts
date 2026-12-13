@@ -22,6 +22,7 @@ export const SapoInboxSchema = z.object({
     page_id: id,
     facebook_page_id: id,
     facebook_user_id: id,
+    channel_conversation_id: id.nullish(),
     facebook_user_name: z.string().nullish(),
     account_name: z.string().nullish(),
     channel_type: z.string(),
