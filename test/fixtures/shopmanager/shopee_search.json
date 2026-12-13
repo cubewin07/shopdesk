@@ -1,0 +1,9 @@
+{
+  "_note": "Sanitized: shape of sm_shopee_chat_search seen 2026-12-13, fake ids and names.",
+  "items": [
+    { "_id": "loc-conv-1", "conversationId": "900000000000000001", "count": 0, "lastMsg": "shop ơi còn nồi 20cm không", "platform": "shopee", "shopId": "sm-shop-shopee-1", "shopName": "Shop Test", "timeLasted": "2026-12-13T03:39:45.000Z", "username": "khachtest1" },
+    { "_id": "loc-conv-2", "conversationId": "900000000000000002", "count": 1, "lastMsg": "ok", "platform": "shopee", "shopId": "sm-shop-shopee-2", "shopName": "Shop Khác", "timeLasted": "2026-12-12T12:22:11.000Z", "username": "khachtest2" }
+  ],
+  "total": 2,
+  "hasMore": false
+}

@@ -1,0 +1,32 @@
+{
+  "_note": "Sanitized, shape from the Sapo bundle (docs/sapo-layout.md §3); replace with a sanitized live capture once recon runs.",
+  "type": "new_update_inbox_msg",
+  "conversation": {
+    "id": "conv_test_1",
+    "page_id": "page_test_shopee",
+    "facebook_page_id": "shop_channel_1",
+    "facebook_user_id": "buyer_test_1",
+    "facebook_user_name": "Khách Test",
+    "account_name": "Shop Test Shopee",
+    "channel_type": "shopee",
+    "unread": true,
+    "unread_count": 1,
+    "replied": false,
+    "has_orders": false
+  },
+  "extra_data": { "tags": [] },
+  "messages": [
+    {
+      "id": "msg_test_1",
+      "content": "phí ship bao nhiêu vậy shop",
+      "type": "text",
+      "facebook_sender_id": "buyer_test_1",
+      "facebook_message_id": "pm_test_1",
+      "facebook_conversation_id": "pc_test_1",
+      "facebook_created_on": 1797051854000,
+      "channel_type": "shopee",
+      "reactions": []
+    }
+  ],
+  "message_metadata": { "total": 1 }
+}

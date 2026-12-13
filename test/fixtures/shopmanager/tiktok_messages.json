@@ -1,0 +1,9 @@
+{
+  "_note": "Sanitized: shape of sm_tiktok_chat_message_list seen 2026-12-13 (no senderRole).",
+  "items": [
+    { "_id": "t1", "sendBy": "customer", "text": "còn hàng không shop", "timeChat": "2026-12-11T11:57:13.429Z", "type": "text" },
+    { "_id": "t2", "sendBy": "system", "text": "", "timeChat": "2026-12-11T11:57:15.302Z", "type": "allocated_service" },
+    { "_id": "t3", "sendBy": "shop", "text": "Dạ còn ạ", "timeChat": "2026-12-11T13:18:51.800Z", "type": "text" },
+    { "_id": "t4", "sendBy": "system", "text": "", "timeChat": "2026-12-12T13:18:51.986Z", "type": "invite_comment_v2" }
+  ]
+}

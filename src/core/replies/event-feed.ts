@@ -28,12 +28,20 @@ export class EventFeed {
   private seq = 0;
   private readonly buffer: { seq: number; event: FeedEvent }[] = [];
   private readonly waiters = new Set<Waiter>();
+  /** Push subscribers (the channel server, issue #10). */
+  private readonly subscribers = new Set<(e: FeedEvent) => void>();
   private readonly off: () => void;
   private lastActivity: string | null = null;
 
   constructor(
     bus: EventBus,
-    private readonly deps: { inbox: InboxStore; escalations: EscalationsStore; now?: () => Date },
+    private readonly deps: {
+      inbox: InboxStore;
+      escalations: EscalationsStore;
+      now?: () => Date;
+      /** True when the conversation's latest buyer message was already answered (the quick-reply template layer). */
+      skipBuyerMessage?: (conversationId: string) => boolean;
+    },
     private readonly capacity = 500,
   ) {
     this.off = bus.onAny((e) => {
@@ -51,9 +59,19 @@ export class EventFeed {
     return this.lastActivity;
   }
 
-  /** Whether a duty session is waiting for events right now. */
+  /** Whether a duty session is waiting for events right now, or subscribed for pushes. */
   onDuty(): boolean {
-    return this.waiters.size > 0;
+    return this.waiters.size > 0 || this.subscribers.size > 0;
+  }
+
+  /** Push mode: `fn` gets every new event until the returned function is called. */
+  subscribe(fn: (e: FeedEvent) => void): () => void {
+    this.subscribers.add(fn);
+    this.touch();
+    return () => {
+      this.subscribers.delete(fn);
+      this.touch();
+    };
   }
 
   wait(cursor: string | undefined, timeoutMs: number, signal?: AbortSignal): Promise<FeedResult> {
@@ -103,12 +121,21 @@ export class EventFeed {
     this.buffer.push({ seq: ++this.seq, event });
     if (this.buffer.length > this.capacity) this.buffer.shift();
     for (const w of this.waiters) w.resolve({ cursor: this.cursor(), events: this.since(w.after), reset: false });
+    for (const fn of this.subscribers) {
+      try {
+        fn(event);
+      } catch {
+        // a broken subscriber must not stop the feed
+      }
+    }
   }
 
   private translate(e: AppEvent): FeedEvent | null {
     switch (e.type) {
       case 'inbox.updated':
-        return e.live && this.deps.inbox.get(e.conversationId)?.lastMessageFrom === 'buyer' ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId } : null;
+        return e.live && this.deps.inbox.get(e.conversationId)?.lastMessageFrom === 'buyer' && !this.deps.skipBuyerMessage?.(e.conversationId)
+          ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId }
+          : null;
       case 'escalation.changed': {
         if (e.status === 'pending') return null;
         if (e.status === 'instructed') {

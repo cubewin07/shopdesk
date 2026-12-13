@@ -1,0 +1,12 @@
+{
+  "_note": "Sanitized, shape from the Sapo bundle (docs/sapo-layout.md §3).",
+  "type": "post_inbox_msg",
+  "id_fake": "tmp_1",
+  "message_id": "msg_test_2",
+  "status": "success",
+  "conversation_id": "conv_test_1",
+  "page_id": "page_test_shopee",
+  "message": "Dạ phí ship được sàn tính tự động ạ",
+  "date": 1797051860000,
+  "admin_reply": true
+}

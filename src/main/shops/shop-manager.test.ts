@@ -223,3 +223,40 @@ describe('ShopManager connector hooks', () => {
     expect(m.list().map((s) => s.id)).toEqual([shop.id]);
   });
 });
+
+describe('Sapo shops', () => {
+  test('adoptExternalShop opens a blank workspace, announces the shop and gets it ready', async () => {
+    const ready: string[] = [];
+    const added: string[] = [];
+    bus.on('shop.added', (e) => added.push(e.shop.id));
+    manager = new ShopManager({ repo, bus, audit: new AuditLog(openDb(':memory:')), secrets, views, userAgent: 'UA', onShopReady: async (s) => void ready.push(s.id) });
+    const { shop } = repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'Shop A' });
+    await manager.adoptExternalShop(shop);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+    expect(added).toEqual([shop.id]);
+    expect(ready).toEqual([shop.id]);
+  });
+
+  test('start never opens a platform site for a Sapo shop', async () => {
+    const { shop } = repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'Shop A' });
+    await manager.start();
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+  });
+});
+
+describe('ShopManager (AutoShopee) shops', () => {
+  test('start never opens a platform site for a ShopManager shop', async () => {
+    const { shop } = repo.upsertShopManagerShop({ smShopId: 'sm-1', platform: 'shopee', name: 'shopee FS', sellerId: '1' });
+    await manager.start();
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+  });
+
+  test('adoptExternalShop audits a ShopManager shop with its source', async () => {
+    const audit = new AuditLog(openDb(':memory:'));
+    manager = new ShopManager({ repo, bus, audit, secrets, views, userAgent: 'UA' });
+    const { shop } = repo.upsertShopManagerShop({ smShopId: 'sm-1', platform: 'tiktok', name: 'TT', sellerId: null });
+    await manager.adoptExternalShop(shop);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+    expect(audit.recent(10).find((e) => e.action === 'shop.add')?.details).toMatchObject({ source: 'shopmanager' });
+  });
+});

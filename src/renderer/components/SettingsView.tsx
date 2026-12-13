@@ -3,6 +3,7 @@ import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
+import { SapoSettings } from './SapoSettings';
 import { PlatformBadge } from './PlatformBadge';
 import { TelegramSettings } from './TelegramSettings';
 
@@ -95,6 +96,9 @@ export function SettingsView(props: Props) {
         </div>
         <div id="settings-mcp" className="scroll-mt-6">
           <McpSettings />
+        </div>
+        <div id="settings-sapo" className="scroll-mt-6">
+          <SapoSettings />
         </div>
       </div>
     </div>

@@ -1,0 +1,306 @@
+import { NotImplementedError } from '../registry';
+import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import type { ShopManagerClient } from './client';
+import { toConversation, toMessage, toOrder, toProduct } from './map';
+import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
+
+export interface SmShopRef {
+  platform: 'shopee' | 'tiktok';
+  /** ShopManager's local shop UUID. */
+  smShopId: string;
+  /** The platform's shop id (Shopee sellerId); null when ShopManager hides it (TikTok). */
+  sellerId: string | null;
+}
+
+export interface ShopManagerConnectorOptions {
+  /** Approved sends are reported, never handed to ShopManager. */
+  dryRun: boolean;
+  onDryRun?: (c: { conversationId: string; chars: number }) => void;
+  pollMs?: number;
+  every?: (fn: () => void, ms: number) => () => void;
+}
+
+const PAGE = 20;
+const MAX_SEARCH_PAGES = 10;
+const DEFAULT_POLL_MS = 90_000;
+const HEALTH_MS = 60_000;
+const MAX_ROWS = 100;
+/** ShopManager shows at most 20 product rows per call, whatever the limit. */
+const PRODUCT_PAGE = 20;
+const SM_URL = 'about:blank';
+
+const defaultEvery = (fn: () => void, ms: number) => {
+  const t = setInterval(fn, ms);
+  return () => clearInterval(t);
+};
+
+/**
+ * One ShopManager (AutoShopee) shop as a ShopDesk connector: ShopManager is the only source for its
+ * chats, and the only way replies leave (docs/2026-12-13-chat-autopilot-discovery.md). New buyer
+ * messages are found by polling (backup) or by `detect` when Sapo saw them first.
+ */
+export class ShopManagerConnector implements PlatformConnector {
+  readonly platform: 'shopee' | 'tiktok';
+  readonly urls = { login: SM_URL, home: SM_URL, chat: SM_URL };
+  private ctx: ShopContext | null = null;
+  private readonly rows = new Map<string, SmSearchRow>();
+  private readonly byPlatformId = new Map<string, string>();
+  private readonly lastSeenTime = new Map<string, string>();
+  private readonly seen = new Set<string>();
+  private readonly known = new Set<string>();
+  private baselined = false;
+  private healthy = true;
+  private stops: (() => void)[] = [];
+
+  constructor(
+    private readonly client: Pick<ShopManagerClient, 'call' | 'health'>,
+    private readonly shop: SmShopRef,
+    private readonly o: ShopManagerConnectorOptions,
+  ) {
+    this.platform = shop.platform;
+  }
+
+  attach(ctx: ShopContext): Promise<void> {
+    this.ctx = ctx;
+    const every = this.o.every ?? defaultEvery;
+    this.stops.push(every(() => void this.refresh().catch((e: unknown) => this.emit({ type: 'connector.error', error: `poll: ${String(e)}` })), this.o.pollMs ?? DEFAULT_POLL_MS));
+    this.stops.push(every(() => void this.checkHealth(), HEALTH_MS));
+    return Promise.resolve();
+  }
+
+  detach(): Promise<void> {
+    for (const s of this.stops) s();
+    this.stops = [];
+    this.ctx = null;
+    return Promise.resolve();
+  }
+
+  async getSessionState(): Promise<SessionState> {
+    return (await this.client.health()) ? 'ok' : 'logged_out';
+  }
+
+  getShopIdentity(): Promise<{ platformShopId: string; name: string }> {
+    return Promise.resolve({ platformShopId: this.shop.sellerId ?? this.shop.smShopId, name: '' });
+  }
+
+  async listConversations(opts: { limit?: number } = {}): Promise<Conversation[]> {
+    const rows = await this.search('unReply', 0);
+    return rows.slice(0, opts.limit ?? PAGE).map(toConversation);
+  }
+
+  /** Newest messages, oldest first. Everything returned here counts as seen. */
+  async getMessages(conversationId: string, opts: { limit?: number } = {}): Promise<Message[]> {
+    const out = await this.readThread(conversationId, opts.limit ?? PAGE);
+    for (const m of out) this.seen.add(m.platformMessageId);
+    this.known.add(conversationId);
+    return out;
+  }
+
+  /** One poll pass. The first pass only records what is already there (no replies to old chats). */
+  async refresh(): Promise<void> {
+    const rows = await this.search('unReply', 0);
+    const first = !this.baselined;
+    this.baselined = true;
+    for (const r of rows) {
+      if (this.lastSeenTime.get(r.localId) === r.timeLasted) continue;
+      this.lastSeenTime.set(r.localId, r.timeLasted);
+      if (first) await this.getMessages(r.localId);
+      else await this.emitNew(r.localId);
+    }
+  }
+
+  /** Sapo saw a buyer message in this platform conversation: read it from ShopManager. */
+  async detect(platformConversationId: string): Promise<boolean> {
+    let localId = await this.findByPlatformConversationId(platformConversationId);
+    if (!localId) {
+      // A brand-new chat is not in ShopManager's list until it fetches unread chats from the platform.
+      await this.client.call('sm_chat_unread_list', { shopIds: [this.shop.smShopId] }, SmReplyResultSchema);
+      localId = await this.findByPlatformConversationId(platformConversationId);
+      if (!localId) return false;
+    }
+    if (this.platform === 'shopee' && (await this.readThread(localId, 1)).length === 0) {
+      // The conversation row exists but its messages were never synced: have ShopManager fetch unread threads.
+      await this.client.call('sm_chat_unread_list', { shopIds: [this.shop.smShopId] }, SmReplyResultSchema);
+      if ((await this.readThread(localId, 1)).length === 0) return false;
+    }
+    await this.emitNew(localId);
+    return true;
+  }
+
+  /** A conversation's row by local id, searching ShopManager when it is not loaded yet (after a restart). */
+  private async findRow(localId: string): Promise<SmSearchRow | undefined> {
+    for (let page = 0; page < MAX_SEARCH_PAGES; page++) {
+      const { rows, raw } = await this.searchPage('time', page * PAGE);
+      const hit = rows.find((r) => r.localId === localId);
+      if (hit) return hit;
+      if (raw < PAGE) break;
+    }
+    return undefined;
+  }
+
+  async findByPlatformConversationId(cid: string): Promise<string | null> {
+    const cached = this.byPlatformId.get(cid);
+    if (cached) return cached;
+    for (let page = 0; page < MAX_SEARCH_PAGES; page++) {
+      const { rows, raw } = await this.searchPage('time', page * PAGE);
+      const hit = rows.find((r) => r.conversationId === cid);
+      if (hit) return hit.localId;
+      if (raw < PAGE) break;
+    }
+    return null;
+  }
+
+  /**
+   * fresh (default true): refuse a stale reply (the shop answered last, or the buyer wrote since).
+   * fresh: false is for text the owner typed himself (Telegram), which he means to send regardless.
+   */
+  async sendText(conversationId: string, text: string, opts: { fresh?: boolean } = {}): Promise<SendResult> {
+    const row = this.rows.get(conversationId) ?? (await this.findRow(conversationId));
+    if (row && opts.fresh !== false) {
+      // ShopDesk's inbox can lag ShopManager by a poll interval: re-check here, right before sending.
+      const stale = await this.staleness(conversationId);
+      if (stale) return { ok: false, error: stale };
+    }
+    if (this.o.dryRun) {
+      this.o.onDryRun?.({ conversationId, chars: text.length });
+      return { ok: false, error: 'dry_run' };
+    }
+    if (!row) return { ok: false, error: 'unknown_conversation' };
+    try {
+      if (this.platform === 'shopee') await this.client.call('sm_shopee_chat_reply', { shopId: this.shop.smShopId, conversationId: row.conversationId, text }, SmReplyResultSchema);
+      else await this.client.call('sm_tiktok_chat_reply', { id: row.localId, shopId: this.shop.smShopId, text }, SmReplyResultSchema);
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+    await this.emitNew(conversationId).catch(() => {}); // pick up the real echo; the poll catches it otherwise
+    return { ok: true, platformMessageId: `sm-send:${Date.now()}` };
+  }
+
+  /**
+   * Sends a Shopee product card after a reply. Only a product of this shop's own catalogue; no
+   * freshness check (the shop's own reply was just sent). TikTok has no card tool in ShopManager.
+   */
+  async sendProductCard(conversationId: string, productId: string): Promise<SendResult> {
+    if (this.platform !== 'shopee') return { ok: false, error: 'unsupported' };
+    if (!/^\d+$/.test(productId)) return { ok: false, error: 'bad_product_id' };
+    if (this.o.dryRun) return { ok: false, error: 'dry_run' };
+    const row = this.rows.get(conversationId) ?? (await this.findRow(conversationId));
+    if (!row) return { ok: false, error: 'unknown_conversation' };
+    try {
+      const found = await this.client.call('sm_shopee_product_search', { filter: { productId, shopDoc: this.shop.smShopId }, limit: 1 }, SmProductSearchSchema);
+      if (!found.items.some((p) => p.productId === productId)) return { ok: false, error: 'product_not_in_shop' };
+      await this.client.call('sm_shopee_chat_send_card', { shopId: this.shop.smShopId, conversationId: row.conversationId, type: 'product', productId }, SmReplyResultSchema);
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+    return { ok: true, platformMessageId: `sm-card:${Date.now()}` };
+  }
+
+  async listOrders(opts: { since?: Date; limit?: number }): Promise<Order[]> {
+    const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
+    if (opts.since) filter.timeOrder = { $gte: opts.since.toISOString() };
+    const r = await this.client.call(this.orderTool(), { filter, limit: Math.min(opts.limit ?? MAX_ROWS, MAX_ROWS) }, SmOrderSearchSchema);
+    return r.items.map((o) => toOrder(this.platform, o));
+  }
+
+  /** Accepts the visible order code or the platform order id. */
+  async getOrder(platformOrderId: string): Promise<Order> {
+    const r = await this.client.call(this.orderTool(), { keyword: platformOrderId, filter: { shopDoc: this.shop.smShopId }, limit: 1 }, SmOrderSearchSchema);
+    const row = r.items[0];
+    if (!row) throw new Error(`order ${platformOrderId} not found in ShopManager`);
+    return toOrder(this.platform, row);
+  }
+
+  /** Shopee from ShopManager's local catalogue; TikTok has no local product search in ShopManager. */
+  async listProducts(opts: { query?: string; limit?: number }): Promise<Product[]> {
+    if (this.platform !== 'shopee') throw new NotImplementedError('shopmanager.tiktok.listProducts');
+    const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
+    if (opts.query) filter.name = { $like: `%${opts.query}%` };
+    // ShopManager shows at most 20 rows a call; page so the host's "complete listing" check holds.
+    const want = opts.limit ?? MAX_ROWS;
+    const out: Product[] = [];
+    for (let skip = 0; out.length < want; skip += PRODUCT_PAGE) {
+      const r = await this.client.call('sm_shopee_product_search', { filter, limit: PRODUCT_PAGE, skip }, SmProductSearchSchema);
+      out.push(...r.items.map(toProduct));
+      if (r.items.length < PRODUCT_PAGE || r.hasMore === false) break;
+    }
+    return out;
+  }
+
+  private orderTool(): 'sm_shopee_order_search' | 'sm_tiktok_order_search' {
+    return this.platform === 'shopee' ? 'sm_shopee_order_search' : 'sm_tiktok_order_search';
+  }
+
+  /** Reports a change only: logged_out once when ShopManager stops answering, ok once when it is back. */
+  private async checkHealth(): Promise<void> {
+    const ok = await this.client.health();
+    if (ok === this.healthy) return;
+    this.healthy = ok;
+    this.emit({ type: 'session.changed', state: ok ? 'ok' : 'logged_out' });
+  }
+
+  /**
+   * Re-reads the thread from ShopManager (emitting what is new) and says why a reply would be stale:
+   * someone from the shop answered last, or the buyer wrote something ShopDesk had not read yet.
+   */
+  private async staleness(localId: string): Promise<'stale_shop_replied' | 'stale_buyer_wrote' | null> {
+    const before = new Set(this.seen);
+    const msgs = await this.readThread(localId, PAGE);
+    await this.emitNew(localId, msgs);
+    const last = msgs.filter((m) => m.sender === 'buyer' || m.sender === 'seller_human' || m.sender === 'seller_ai').at(-1);
+    if (last && last.sender !== 'buyer') return 'stale_shop_replied';
+    if (msgs.some((m) => m.sender === 'buyer' && !before.has(m.platformMessageId))) return 'stale_buyer_wrote';
+    return null;
+  }
+
+  /**
+   * Emits messages not seen before. For a conversation ShopDesk has never read, only the buyer
+   * messages after the shop's last reply count as new; older history is recorded silently.
+   */
+  private async emitNew(localId: string, read?: Message[]): Promise<void> {
+    const firstContact = !this.known.has(localId);
+    const msgs = read ?? (await this.readThread(localId, PAGE));
+    this.known.add(localId);
+    const row = this.rows.get(localId);
+    if (row) this.emit({ type: 'conversation.updated', conversation: { ...toConversation(row), lastMessageFrom: msgs.at(-1)?.sender ?? 'buyer' } });
+    const lastShop = msgs.map((m) => m.sender).lastIndexOf('seller_human');
+    msgs.forEach((m, i) => {
+      if (this.seen.has(m.platformMessageId)) return;
+      this.seen.add(m.platformMessageId);
+      if (firstContact && i <= lastShop) return;
+      this.emit({ type: m.sender === 'buyer' ? 'message.received' : 'message.sent', message: m });
+    });
+  }
+
+  private async readThread(localId: string, limit: number): Promise<Message[]> {
+    const n = Math.min(Math.max(limit, 1), PAGE);
+    if (this.platform === 'tiktok') {
+      const r = await this.client.call('sm_tiktok_chat_message_list', { id: localId, limit: n, offset: 0 }, SmMessageListSchema);
+      return r.items.map((m) => toMessage(localId, m));
+    }
+    let r = await this.client.call('sm_shopee_chat_message_list', { id: localId }, SmMessageListSchema);
+    const total = r.total ?? r.items.length;
+    if (total > r.items.length || total > n) r = await this.client.call('sm_shopee_chat_message_list', { id: localId, offset: Math.max(0, total - n) }, SmMessageListSchema);
+    return r.items.slice(-n).map((m) => toMessage(localId, m));
+  }
+
+  private async search(sort: 'unReply' | 'time', skip: number): Promise<SmSearchRow[]> {
+    return (await this.searchPage(sort, skip)).rows;
+  }
+
+  /** One page of this platform's chat search, kept to this shop's rows (ShopManager returns all shops). */
+  private async searchPage(sort: 'unReply' | 'time', skip: number): Promise<{ rows: SmSearchRow[]; raw: number }> {
+    const tool = this.platform === 'shopee' ? 'sm_shopee_chat_search' : 'sm_tiktok_chat_search';
+    const r = await this.client.call(tool, { sort, limit: PAGE, skip }, SmSearchResultSchema);
+    const rows = r.items.filter((x) => x.shopRef === this.shop.smShopId);
+    for (const x of rows) {
+      this.rows.set(x.localId, x);
+      this.byPlatformId.set(x.conversationId, x.localId);
+    }
+    return { rows, raw: r.items.length };
+  }
+
+  private emit(e: ConnectorEvent): void {
+    this.ctx?.emit(e);
+  }
+}

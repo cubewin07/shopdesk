@@ -30,6 +30,29 @@ describe('EventFeed', () => {
     expect(r.cursor).not.toBe(start);
   });
 
+  test('a buyer message a template already answered does not wake Claude', async () => {
+    const skipping = new EventFeed(f.bus, { inbox: f.inbox, escalations: f.escalations, skipBuyerMessage: () => true });
+    const start = skipping.cursor();
+    buyerLive('phí ship bao nhiêu');
+    const p = skipping.wait(start, 10);
+    await vi.advanceTimersByTimeAsync(20);
+    expect((await p).events).toEqual([]);
+    skipping.dispose();
+  });
+
+  test('a push subscriber gets each event and counts as on duty while connected', () => {
+    const got: unknown[] = [];
+    expect(feed.onDuty()).toBe(false);
+    const off = feed.subscribe((e) => got.push(e));
+    expect(feed.onDuty()).toBe(true);
+    const b = buyerLive('alo');
+    expect(got).toEqual([{ kind: 'buyer_message', shopId: f.shop.id, conversationId: b.conversationId }]);
+    off();
+    expect(feed.onDuty()).toBe(false);
+    buyerLive('alo nữa');
+    expect(got).toHaveLength(1);
+  });
+
   test('wait resolves on the next event', async () => {
     const p = feed.wait(feed.cursor(), 50_000);
     buyerLive('alo');
