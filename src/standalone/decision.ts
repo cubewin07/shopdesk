@@ -9,6 +9,8 @@ export const DecisionSchema = z
     reply: z.string().max(2000).default(''),
     reason: z.string().max(500).default(''),
     summary: z.string().max(500).default(''),
+    /** Shopee item ids of this shop's products to send as cards after the reply (from product search). */
+    productIds: z.array(z.string().regex(/^\d+$/)).max(5).default([]),
   })
   .refine((d) => d.action !== 'reply' || d.reply.trim().length > 0, 'a reply needs text');
 export type Decision = z.infer<typeof DecisionSchema>;

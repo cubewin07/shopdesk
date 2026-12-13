@@ -13,6 +13,8 @@ export interface HandleChatDeps {
   getMessages(localId: string): Promise<Message[]>;
   /** ShopManager send; the connector re-reads the thread and refuses a stale reply. */
   sendText(localId: string, text: string): Promise<SendResult>;
+  /** ShopManager product card (Shopee); checks the product is this shop's. Absent: no cards. */
+  sendCard?(localId: string, productId: string): Promise<SendResult>;
   /** One headless Claude run with the prompt for this job. */
   runClaude(job: ChatJob): Promise<{ text: string; isError: boolean; costUsd?: number }>;
   telegram(text: string): Promise<void>;
@@ -24,6 +26,7 @@ export interface HandleChatDeps {
 
 const PLATFORM_NAME = { shopee: 'Shopee', tiktok: 'TikTok' } as const;
 const HUMAN: Message['sender'][] = ['buyer', 'seller_human', 'seller_ai'];
+const MAX_CARDS = 3;
 
 /**
  * One waiting buyer: check the thread, let Claude decide, apply ShopDesk's gate and guard (which may
@@ -57,12 +60,13 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
   const gate = checkSensitivity({ mode: 'auto', buyerTexts, linkedOrderStatuses: [] });
   const guard = checkContent({ platform: job.platform, text: decision.reply, sellerMessagesSinceBuyer: 0, lastBuyerMessageAt: last.sentAt, now: d.now() });
   const final = finalAction(decision, gate, guard);
-  const draft = decision.reply.trim() ? `\nNháp: ${decision.reply.trim()}` : '';
+  const cards = [...new Set(decision.productIds)].slice(0, MAX_CARDS);
+  const draft = `${decision.reply.trim() ? `\nNháp: ${decision.reply.trim()}` : ''}${cards.length ? `\n+ thẻ sản phẩm: ${cards.join(', ')}` : ''}`;
 
   if (final.action === 'skip') return { outcome: 'skipped', ...base };
   if (final.action === 'escalate') {
     const why = [decision.reason, final.why].filter(Boolean).join('; ');
-    await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, summary: decision.summary, why, draft: decision.reply }));
+    await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, summary: decision.summary, why, draft: decision.reply, productIds: cards }));
     return { outcome: 'escalated', ...base };
   }
   if (!d.send) {
@@ -73,6 +77,10 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
   if (!sent.ok) {
     d.log(`${tag}: không gửi được (${sent.error})`);
     return { outcome: 'send_failed', ...base };
+  }
+  for (const productId of d.sendCard ? cards : []) {
+    const card = await d.sendCard!(job.localId, productId);
+    if (!card.ok) d.log(`${tag}: không gửi được thẻ sản phẩm ${productId} (${card.error})`);
   }
   return { outcome: 'sent', ...base };
 }
@@ -93,12 +101,13 @@ function isRepeatAlreadyAnswered(human: Message[]): boolean {
 const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 /** The owner's Telegram card for a chat Claude may not answer alone. Plain text, one fact per line. */
-export function escalationText(e: { tag: string; buyerName: string; buyerTexts: string[]; summary?: string; why: string; draft?: string }): string {
+export function escalationText(e: { tag: string; buyerName: string; buyerTexts: string[]; summary?: string; why: string; draft?: string; productIds?: string[] }): string {
   const lines = ['🔔 CẦN ANH XỬ LÝ', `${e.tag} · khách ${e.buyerName}`, ''];
   if (e.buyerTexts.length) lines.push('Khách nhắn:', ...e.buyerTexts.slice(-3).map((t) => `• ${clip(t.trim().replace(/\s+/g, ' '), 300)}`), '');
   if (e.summary?.trim()) lines.push(`Khách muốn: ${e.summary.trim()}`);
   lines.push(`Vì sao chưa tự trả lời: ${e.why || 'cần anh xem'}`);
   if (e.draft?.trim()) lines.push('', 'Gợi ý trả lời (chưa gửi):', e.draft.trim());
+  if (e.productIds?.length) lines.push(`+ thẻ sản phẩm: ${e.productIds.join(', ')}`);
   lines.push('', '👉 Trả lời khách trong Shop Manager.');
   return lines.join('\n');
 }

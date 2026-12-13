@@ -18,6 +18,8 @@ export const ALLOWED_TOOLS = [
   'sm_shopee_product_search',
   'sm_shopee_chat_reply',
   'sm_tiktok_chat_reply',
+  // A product card from this shop's own catalogue, after a reply (the runner checks the product first).
+  'sm_shopee_chat_send_card',
 ] as const;
 export type AllowedTool = (typeof ALLOWED_TOOLS)[number];
 

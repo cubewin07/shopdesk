@@ -165,6 +165,7 @@ async function drain(): Promise<void> {
           send: SEND,
           getMessages: (id) => connector.getMessages(id),
           sendText: (id, text) => connector.sendText(id, text),
+          sendCard: (id, productId) => connector.sendProductCard(id, productId),
           runClaude,
           telegram,
           log,

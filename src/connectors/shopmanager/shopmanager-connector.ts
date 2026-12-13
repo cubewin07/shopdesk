@@ -156,6 +156,26 @@ export class ShopManagerConnector implements PlatformConnector {
     return { ok: true, platformMessageId: `sm-send:${Date.now()}` };
   }
 
+  /**
+   * Sends a Shopee product card after a reply. Only a product of this shop's own catalogue; no
+   * freshness check (the shop's own reply was just sent). TikTok has no card tool in ShopManager.
+   */
+  async sendProductCard(conversationId: string, productId: string): Promise<SendResult> {
+    if (this.platform !== 'shopee') return { ok: false, error: 'unsupported' };
+    if (!/^\d+$/.test(productId)) return { ok: false, error: 'bad_product_id' };
+    if (this.o.dryRun) return { ok: false, error: 'dry_run' };
+    const row = this.rows.get(conversationId);
+    if (!row) return { ok: false, error: 'unknown_conversation' };
+    try {
+      const found = await this.client.call('sm_shopee_product_search', { filter: { productId, shopDoc: this.shop.smShopId }, limit: 1 }, SmProductSearchSchema);
+      if (!found.items.some((p) => p.productId === productId)) return { ok: false, error: 'product_not_in_shop' };
+      await this.client.call('sm_shopee_chat_send_card', { shopId: this.shop.smShopId, conversationId: row.conversationId, type: 'product', productId }, SmReplyResultSchema);
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+    return { ok: true, platformMessageId: `sm-card:${Date.now()}` };
+  }
+
   async listOrders(opts: { since?: Date; limit?: number }): Promise<Order[]> {
     const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
     if (opts.since) filter.timeOrder = { $gte: opts.since.toISOString() };

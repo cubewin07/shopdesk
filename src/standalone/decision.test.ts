@@ -14,7 +14,7 @@ describe('parseClaudeOutput', () => {
 describe('parseDecision', () => {
   test('takes the JSON object out of a fenced block', () => {
     const d = parseDecision('Đã đọc.\n```json\n{"action":"reply","reply":"Dạ shop chào anh/chị ạ","reason":"chào hỏi","summary":"khách chào"}\n```');
-    expect(d).toEqual({ action: 'reply', reply: 'Dạ shop chào anh/chị ạ', reason: 'chào hỏi', summary: 'khách chào' });
+    expect(d).toEqual({ action: 'reply', reply: 'Dạ shop chào anh/chị ạ', reason: 'chào hỏi', summary: 'khách chào', productIds: [] });
   });
   test('takes a bare JSON object with text around it', () => {
     expect(parseDecision('ok {"action":"skip","reason":"đã trả lời"} xong')?.action).toBe('skip');
@@ -27,7 +27,7 @@ describe('parseDecision', () => {
 });
 
 describe('finalAction (may only make things safer)', () => {
-  const reply = { action: 'reply' as const, reply: 'Dạ', reason: '', summary: '' };
+  const reply = { action: 'reply' as const, reply: 'Dạ', reason: '', summary: '', productIds: [] };
   const ok = { ok: true as const };
   test('a reply stays a reply when gate and guard pass', () => {
     expect(finalAction(reply, { escalate: false }, ok)).toEqual({ action: 'reply' });
@@ -41,5 +41,10 @@ describe('finalAction (may only make things safer)', () => {
   test('escalate and skip are never turned into a reply', () => {
     expect(finalAction({ ...reply, action: 'escalate' }, { escalate: false }, ok)).toEqual({ action: 'escalate' });
     expect(finalAction({ ...reply, action: 'skip' }, { escalate: false }, ok)).toEqual({ action: 'skip' });
+  });
+
+  test('product ids must be digits; at most 5', () => {
+    expect(parseDecision('{"action":"reply","reply":"Dạ","productIds":["123"]}')?.productIds).toEqual(['123']);
+    expect(parseDecision('{"action":"reply","reply":"Dạ","productIds":["https://shopee.vn/x"]}')).toBeNull();
   });
 });

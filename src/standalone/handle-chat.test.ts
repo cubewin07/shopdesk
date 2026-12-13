@@ -12,6 +12,7 @@ function deps(over: Partial<Omit<HandleChatDeps, 'telegram'>> & { thread?: Messa
     send: false,
     getMessages: vi.fn(async () => thread),
     sendText: vi.fn(async () => ({ ok: true as const, platformMessageId: 'x' })),
+    sendCard: vi.fn(async (_id: string, _productId: string) => ({ ok: true as const, platformMessageId: 'c' })),
     runClaude: vi.fn(async () => ({ text: typeof answer === 'string' ? answer : JSON.stringify(answer), isError: false, costUsd: 0.01 })),
     log: vi.fn(),
     now: () => new Date('2026-12-13T05:01:00Z'),
@@ -115,5 +116,33 @@ describe('handleChat', () => {
     const d = deps({ thread: [msg('b1', 'buyer', 'còn hàng không shop'), msg('b2', 'buyer', 'còn hàng không shop')] });
     await handleChat(job, d);
     expect(d.runClaude).toHaveBeenCalledOnce();
+  });
+
+  test('send mode: product cards Claude names are sent after the text, at most 3, no duplicates', async () => {
+    const d = deps({ send: true, answer: { action: 'reply', reply: 'Dạ shop gửi anh/chị thẻ sản phẩm ạ', productIds: ['222', '333', '222'] } });
+    expect(await handleChat(job, d)).toMatchObject({ outcome: 'sent' });
+    expect(d.sendText).toHaveBeenCalledOnce();
+    expect(vi.mocked(d.sendCard!).mock.calls.map((c) => c[1])).toEqual(['222', '333']);
+    expect(vi.mocked(d.sendText).mock.invocationCallOrder[0]!).toBeLessThan(vi.mocked(d.sendCard!).mock.invocationCallOrder[0]!);
+  });
+
+  test('no cards when the text was not sent', async () => {
+    const d = deps({ send: true, sendText: vi.fn(async () => ({ ok: false as const, error: 'stale_shop_replied' })), answer: { action: 'reply', reply: 'Dạ', productIds: ['222'] } });
+    await handleChat(job, d);
+    expect(d.sendCard).not.toHaveBeenCalled();
+  });
+
+  test('a card ShopManager refuses is logged; the reply still counts as sent', async () => {
+    const d = deps({ send: true, sendCard: vi.fn(async () => ({ ok: false as const, error: 'product_not_in_shop' })), answer: { action: 'reply', reply: 'Dạ', productIds: ['999'] } });
+    expect(await handleChat(job, d)).toMatchObject({ outcome: 'sent' });
+    expect(d.log).toHaveBeenCalledWith(expect.stringContaining('product_not_in_shop'));
+    expect(d.telegram).not.toHaveBeenCalled();
+  });
+
+  test('an escalation names the product cards Claude suggested', async () => {
+    const d = deps({ send: true, thread: [msg('b1', 'buyer', 'em muốn hoàn tiền')], answer: { action: 'escalate', reply: 'Dạ shop xin lỗi ạ', productIds: ['222'] } });
+    await handleChat(job, d);
+    expect(d.sendCard).not.toHaveBeenCalled();
+    expect(d.telegram.mock.calls[0]![0]).toContain('thẻ sản phẩm: 222');
   });
 });

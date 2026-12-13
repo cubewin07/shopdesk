@@ -24,7 +24,12 @@ function fakeClient(opts: { search?: unknown; messages?: Record<string, Msg[]>; 
         const offset = (args.offset as number | undefined) ?? 0;
         return schema.parse({ items: all.slice(offset, offset + 20), total: all.length });
       }
-      if (tool.endsWith('_chat_reply')) return schema.parse({ ok: true });
+      if (tool.endsWith('_chat_reply') || tool === 'sm_shopee_chat_send_card') return schema.parse({ ok: true });
+      if (tool === 'sm_shopee_product_search') {
+        const f = args.filter as { productId?: string; shopDoc?: string };
+        const mine = f.productId === '222' && f.shopDoc === 'sm-shop-shopee-1';
+        return schema.parse({ items: mine ? [{ productId: '222', name: 'Nồi inox 304 18cm', priceMin: 100000, stock: 3 }] : [], total: mine ? 1 : 0 });
+      }
       throw new Error(`unexpected tool ${tool}`);
     }),
     health: vi.fn(async () => state.healthy),
@@ -186,5 +191,39 @@ describe('ShopManagerConnector', () => {
     c.state.messages['loc-conv-1']!.push(shop('s1', '2026-12-13T01:01:00Z'));
     expect(await h.connector.sendText('loc-conv-1', 'Dạ')).toEqual({ ok: false, error: 'stale_shop_replied' });
     expect(h.dryRuns).toEqual([]);
+  });
+
+  describe('sendProductCard', () => {
+    async function live(dryRun = false) {
+      const c = fakeClient({ messages: { 'loc-conv-1': [] } });
+      const h = harness(c, SHOPEE, dryRun);
+      await h.connector.attach(h.ctx);
+      await h.connector.listConversations({});
+      return { c, h };
+    }
+
+    test("sends a card for a product of this shop, by the platform conversation id", async () => {
+      const { c, h } = await live();
+      expect(await h.connector.sendProductCard('loc-conv-1', '222')).toMatchObject({ ok: true });
+      expect(c.calls.find((x) => x.tool === 'sm_shopee_chat_send_card')?.args).toEqual({ shopId: 'sm-shop-shopee-1', conversationId: '900000000000000001', type: 'product', productId: '222' });
+    });
+
+    test("refuses a product that is not in this shop's catalogue", async () => {
+      const { c, h } = await live();
+      expect(await h.connector.sendProductCard('loc-conv-1', '999')).toEqual({ ok: false, error: 'product_not_in_shop' });
+      expect(c.calls.some((x) => x.tool === 'sm_shopee_chat_send_card')).toBe(false);
+    });
+
+    test('dry run sends no card', async () => {
+      const { c, h } = await live(true);
+      expect(await h.connector.sendProductCard('loc-conv-1', '222')).toEqual({ ok: false, error: 'dry_run' });
+      expect(c.calls.some((x) => x.tool === 'sm_shopee_chat_send_card')).toBe(false);
+    });
+
+    test('TikTok has no product cards in ShopManager', async () => {
+      const c = fakeClient({ search: tiktokSearch });
+      const h = harness(c, TIKTOK, false);
+      expect(await h.connector.sendProductCard('loc-tt-1', '222')).toEqual({ ok: false, error: 'unsupported' });
+    });
   });
 });
