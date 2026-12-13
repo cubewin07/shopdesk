@@ -51,7 +51,10 @@ function readJson(req: IncomingMessage): Promise<unknown> {
  * The Chrome extension's link to ShopDesk: HTTP on 127.0.0.1 only, bearer token required, and only
  * requests from a Chrome extension origin (never a web page, never DNS-rebinding hosts).
  */
-export function startSapoBridge(opts: { port: number; token: string; hub: SapoHub; log?: (msg: string) => void }): Promise<SapoBridge> {
+/** What the bridge needs from the hub; the terminal runner (src/standalone) supplies its own. */
+export type SapoBridgeHub = Pick<SapoHub, 'dryRun' | 'pages' | 'ingestFrames' | 'waitForCommands' | 'result'>;
+
+export function startSapoBridge(opts: { port: number; token: string; hub: SapoBridgeHub; log?: (msg: string) => void }): Promise<SapoBridge> {
   let port = opts.port;
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', `http://${HOST}`);

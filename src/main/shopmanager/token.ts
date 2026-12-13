@@ -7,6 +7,18 @@ const ClaudeConfig = z.object({
   mcpServers: z.object({ shopmanager: z.object({ headers: z.object({ Authorization: z.string() }) }).optional() }).optional(),
 });
 
+/** ShopManager's MCP token from Claude Code's config (~/.claude.json), or null. Never logs it. */
+export function readShopManagerToken(homeDir: string): string | null {
+  const file = path.join(homeDir, '.claude.json');
+  if (!existsSync(file)) return null;
+  try {
+    const auth = ClaudeConfig.parse(JSON.parse(readFileSync(file, 'utf8'))).mcpServers?.shopmanager?.headers.Authorization;
+    return auth?.replace(/^Bearer\s+/i, '').trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * One-time import of ShopManager's MCP token from Claude Code's config (~/.claude.json), where the
  * owner added the ShopManager server. Afterwards the token lives only in ShopDesk's SecretStore.
@@ -14,15 +26,8 @@ const ClaudeConfig = z.object({
  */
 export function importTokenFromClaudeConfig(homeDir: string, secrets: SecretStore): boolean {
   if (secrets.get(secretKeys.shopManagerToken)) return false;
-  const file = path.join(homeDir, '.claude.json');
-  if (!existsSync(file)) return false;
-  try {
-    const auth = ClaudeConfig.parse(JSON.parse(readFileSync(file, 'utf8'))).mcpServers?.shopmanager?.headers.Authorization;
-    const token = auth?.replace(/^Bearer\s+/i, '').trim();
-    if (!token) return false;
-    secrets.set(secretKeys.shopManagerToken, token);
-    return true;
-  } catch {
-    return false;
-  }
+  const token = readShopManagerToken(homeDir);
+  if (!token) return false;
+  secrets.set(secretKeys.shopManagerToken, token);
+  return true;
 }

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { MemorySecretStore, secretKeys } from '../../core/secrets';
-import { importTokenFromClaudeConfig } from './token';
+import { importTokenFromClaudeConfig, readShopManagerToken } from './token';
 
 const home = (json?: string) => {
   const d = mkdtempSync(path.join(tmpdir(), 'sm-home-'));
@@ -35,5 +35,12 @@ describe('importTokenFromClaudeConfig', () => {
 
   test('never throws on bad JSON', () => {
     expect(importTokenFromClaudeConfig(home('{oops'), new MemorySecretStore())).toBe(false);
+  });
+});
+
+describe('readShopManagerToken', () => {
+  test('reads the Bearer token without storing it, null when absent', () => {
+    expect(readShopManagerToken(home(cfg('Bearer abc123')))).toBe('abc123');
+    expect(readShopManagerToken(mkdtempSync(path.join(tmpdir(), 'sm-none-')))).toBeNull();
   });
 });
