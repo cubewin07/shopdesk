@@ -16,7 +16,7 @@ export interface HandleChatDeps {
   /** ShopManager product card (Shopee); checks the product is this shop's. Absent: no cards. */
   sendCard?(localId: string, productId: string): Promise<SendResult>;
   /** One headless Claude run with the prompt for this job. */
-  runClaude(job: ChatJob): Promise<{ text: string; isError: boolean; costUsd?: number }>;
+  runClaude(job: ChatJob, thread: Message[]): Promise<{ text: string; isError: boolean; costUsd?: number }>;
   telegram(text: string): Promise<void>;
   log(msg: string): void;
   now(): Date;
@@ -49,7 +49,7 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
     return { outcome: 'skipped', ...base };
   }
 
-  const run = await d.runClaude(job);
+  const run = await d.runClaude(job, thread);
   const decision = run.isError ? null : parseDecision(run.text);
   d.log(`${tag}: Claude ${decision ? decision.action : 'no answer'}${run.costUsd === undefined ? '' : ` ($${run.costUsd.toFixed(3)})`}`);
   if (!decision) {

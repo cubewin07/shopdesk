@@ -15,7 +15,7 @@ import { parseSapoFrame, SapoPayloadError } from '../connectors/sapo/parse';
 import { ShopManagerClient } from '../connectors/shopmanager/client';
 import { SmSellersSchema } from '../connectors/shopmanager/schema';
 import { ShopManagerConnector } from '../connectors/shopmanager/shopmanager-connector';
-import type { ConnectorEvent, PageHandle } from '../connectors/types';
+import type { ConnectorEvent, Message, PageHandle } from '../connectors/types';
 import { startSapoBridge } from '../main/sapo/bridge';
 import { DetectionRouter, type RouteTarget } from '../main/shopmanager/router';
 import { readShopManagerToken } from '../main/shopmanager/token';
@@ -80,17 +80,24 @@ if (!smToken) {
   console.error('Không tìm thấy mã AutoShopee ShopManager trong ~/.claude.json (server "shopmanager").');
   process.exit(1);
 }
-// Claude gets ShopManager through this file; the token stays in the environment, never on disk here.
-const mcpConfigPath = path.join(configDir, 'mcp.json');
-writeFileSync(mcpConfigPath, JSON.stringify({ mcpServers: { shopmanager: { type: 'http', url: SM_URL, headers: { Authorization: 'Bearer ${SHOPMANAGER_TOKEN}' } } } }), { mode: 0o600 });
+// Claude gets ShopManager through the read-only proxy (dist-standalone/sm-proxy.mjs), which shows it
+// only its few read tools instead of ShopManager's ~300 (~100k tokens a step). One config per platform;
+// the token stays in the environment, never on disk here.
+const proxyPath = fileURLToPath(new URL('./sm-proxy.mjs', import.meta.url));
+const mcpConfigFor = (platform: ChatPlatform): string => {
+  const file = path.join(configDir, `mcp-${platform}.json`);
+  writeFileSync(file, JSON.stringify({ mcpServers: { shopmanager: { type: 'stdio', command: process.execPath, args: [proxyPath, platform], env: { SHOPMANAGER_TOKEN: '${SHOPMANAGER_TOKEN}', SHOPMANAGER_URL: SM_URL } } } }), { mode: 0o600 });
+  return file;
+};
+const mcpConfig = { shopee: mcpConfigFor('shopee'), tiktok: mcpConfigFor('tiktok') };
 
-function runClaude(job: ChatJob): Promise<{ text: string; isError: boolean; costUsd?: number }> {
+function runClaude(job: ChatJob, thread: Message[]): Promise<{ text: string; isError: boolean; costUsd?: number }> {
   const handbooks = {
     global: readFileSync(path.join(repoRoot, 'config/handbooks/global.vi.md'), 'utf8'),
     platform: readFileSync(path.join(repoRoot, `config/handbooks/platform-${job.platform}.vi.md`), 'utf8'),
   };
   return new Promise((resolve) => {
-    const child = spawn('claude', claudeArgs({ model: MODEL, mcpConfigPath, platform: job.platform }), {
+    const child = spawn('claude', claudeArgs({ model: MODEL, mcpConfigPath: mcpConfig[job.platform], platform: job.platform }), {
       cwd: path.join(configDir, 'claude-cwd'),
       env: { ...process.env, SHOPMANAGER_TOKEN: smToken ?? '' },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -110,7 +117,7 @@ function runClaude(job: ChatJob): Promise<{ text: string; isError: boolean; cost
       if (/not logged in/i.test(r.text)) log('claude chưa đăng nhập: mở Terminal, chạy `claude`, gõ /login');
       resolve(r);
     });
-    child.stdin.end(buildPrompt(job, handbooks));
+    child.stdin.end(buildPrompt(job, handbooks, thread));
   });
 }
 
