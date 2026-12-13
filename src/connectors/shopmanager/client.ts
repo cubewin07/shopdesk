@@ -90,6 +90,22 @@ export class ShopManagerClient {
     return parsed.data;
   }
 
+  /**
+   * Raw tools/list or tools/call, for the read-only proxy Claude uses (src/standalone/sm-proxy.ts),
+   * which enforces its own, smaller tool list before anything reaches this method.
+   */
+  async request(method: 'tools/list' | 'tools/call', params: Record<string, unknown> = {}): Promise<unknown> {
+    try {
+      await this.ensureSession();
+      return await this.rpc(method, params);
+    } catch (e) {
+      if (!(e instanceof SessionLost)) throw e;
+      this.session = null;
+      await this.ensureSession();
+      return this.rpc(method, params);
+    }
+  }
+
   async health(): Promise<boolean> {
     try {
       return (await this.call('sm_system_health', {}, Health)).ok;
