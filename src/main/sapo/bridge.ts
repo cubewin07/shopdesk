@@ -62,14 +62,22 @@ export function startSapoBridge(opts: { port: number; token: string; hub: SapoBr
     if (!url.pathname.startsWith('/sapo/')) return reply(res, 404, { error: 404 });
     const host = req.headers.host ?? '';
     const origin = req.headers.origin ?? '';
-    if ((host !== `${HOST}:${port}` && host !== `localhost:${port}`) || !/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) {
-      opts.log?.(`sapo bridge refused ${req.method} ${url.pathname}: not from a Chrome extension (403)`);
+    // An extension's background worker that holds host permission sends no Origin at all; it is
+    // accepted only with our custom header, which no web page can add without a CORS preflight
+    // (and a preflight carries the page's Origin, refused here).
+    const fromExtension = /^chrome-extension:\/\/[a-p]{32}$/.test(origin) || (origin === '' && req.headers['x-shopdesk-ext'] !== undefined);
+    if (host !== `${HOST}:${port}` && host !== `localhost:${port}`) {
+      opts.log?.(`sapo bridge refused ${req.method} ${url.pathname}: wrong host (403)`);
+      return reply(res, 403, { error: 403 });
+    }
+    if (!fromExtension) {
+      opts.log?.(`sapo bridge refused ${req.method} ${url.pathname}: origin ${origin ? origin.slice(0, 60) : 'none'} is not the extension (403)`);
       return reply(res, 403, { error: 403 });
     }
     // Chrome checks CORS and local-network access before an extension page may call 127.0.0.1: answer
     // its preflight (it carries no key) and name the extension on every response. The key is still
     // required for every real request below.
-    res.setHeader('access-control-allow-origin', origin);
+    if (origin) res.setHeader('access-control-allow-origin', origin);
     res.setHeader('vary', 'origin');
     if (req.method === 'OPTIONS') {
       res.setHeader('access-control-allow-methods', 'GET, POST');

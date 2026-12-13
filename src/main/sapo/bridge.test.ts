@@ -101,4 +101,11 @@ describe('Sapo bridge', () => {
     expect(lines).toEqual(['sapo bridge refused GET /sapo/health: wrong key (401)', 'sapo extension connected (v0.2.0)']);
     expect(lines.join()).not.toContain(TOKEN);
   });
+
+  test("accepts the extension's background worker (no Origin) only with the extension header", async () => {
+    const bare = (headers: Record<string, string>) => fetch(`http://127.0.0.1:${bridge.port}/sapo/health`, { headers: { authorization: `Bearer ${TOKEN}`, ...headers } });
+    expect((await bare({ 'x-shopdesk-ext': '0.2.0' })).status).toBe(200);
+    expect((await bare({})).status).toBe(403);
+    expect((await bare({ 'x-shopdesk-ext': '0.2.0', origin: 'https://evil.example' })).status).toBe(403);
+  });
 });
