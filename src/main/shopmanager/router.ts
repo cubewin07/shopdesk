@@ -83,7 +83,7 @@ export class DetectionRouter {
     }
     const delays = this.o.retryDelaysMs ?? RETRY_DELAYS_MS;
     const delay = delays[tryNo];
-    this.o.log?.('sapo detection not in ShopManager yet', { platform: d.platform, attempt: tryNo + 1, retryInMs: delay ?? null });
+    this.o.log?.('sapo detection not in ShopManager yet', { platform: d.platform, conversationId: d.channelConversationId, attempt: tryNo + 1, retryInMs: delay ?? null });
     if (delay === undefined) {
       this.o.onUnmatched(d);
       return;
