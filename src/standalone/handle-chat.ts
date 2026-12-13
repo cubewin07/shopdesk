@@ -1,0 +1,72 @@
+import type { Message, SendResult } from '../connectors/types';
+import { checkContent } from '../core/policy/guard';
+import { checkSensitivity } from '../core/policy/sensitivity';
+import { finalAction, parseDecision } from './decision';
+import type { ChatJob } from './prompt';
+
+export type Outcome = 'already_answered' | 'draft' | 'sent' | 'escalated' | 'send_failed' | 'skipped';
+
+export interface HandleChatDeps {
+  /** Off: nothing reaches the buyer; replies go to Telegram as drafts. */
+  send: boolean;
+  /** The newest messages of the conversation, oldest first (ShopManager). */
+  getMessages(localId: string): Promise<Message[]>;
+  /** ShopManager send; the connector re-reads the thread and refuses a stale reply. */
+  sendText(localId: string, text: string): Promise<SendResult>;
+  /** One headless Claude run with the prompt for this job. */
+  runClaude(job: ChatJob): Promise<{ text: string; isError: boolean; costUsd?: number }>;
+  telegram(text: string): Promise<void>;
+  log(msg: string): void;
+  now(): Date;
+}
+
+const PLATFORM_NAME = { shopee: 'Shopee', tiktok: 'TikTok' } as const;
+const HUMAN: Message['sender'][] = ['buyer', 'seller_human', 'seller_ai'];
+
+/**
+ * One waiting buyer: check the thread, let Claude decide, apply ShopDesk's gate and guard (which may
+ * only make it safer), then send (send mode) or tell the owner on Telegram.
+ */
+export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ outcome: Outcome; lastBuyerMessageId?: string }> {
+  const thread = await d.getMessages(job.localId);
+  const human = thread.filter((m) => HUMAN.includes(m.sender));
+  const last = human.at(-1);
+  if (!last || last.sender !== 'buyer') return { outcome: 'already_answered' };
+  const lastShop = Math.max(...human.map((m, i) => (m.sender === 'buyer' ? -1 : i)));
+  const buyerTexts = human
+    .slice(lastShop + 1)
+    .map((m) => m.text ?? '')
+    .filter(Boolean);
+  const tag = `${PLATFORM_NAME[job.platform]} · ${job.shopName}`;
+  const base = { lastBuyerMessageId: last.platformMessageId };
+
+  const run = await d.runClaude(job);
+  const decision = run.isError ? null : parseDecision(run.text);
+  d.log(`${tag}: Claude ${decision ? decision.action : 'no answer'}${run.costUsd === undefined ? '' : ` ($${run.costUsd.toFixed(3)})`}`);
+  if (!decision) {
+    await d.telegram(`🔔 ${tag}: khách ${job.buyerName} đang chờ, Claude không trả lời được. Cần anh xử lý.`);
+    return { outcome: 'escalated', ...base };
+  }
+
+  const gate = checkSensitivity({ mode: 'auto', buyerTexts, linkedOrderStatuses: [] });
+  const guard = checkContent({ platform: job.platform, text: decision.reply, sellerMessagesSinceBuyer: 0, lastBuyerMessageAt: last.sentAt, now: d.now() });
+  const final = finalAction(decision, gate, guard);
+  const draft = decision.reply.trim() ? `\nNháp: ${decision.reply.trim()}` : '';
+
+  if (final.action === 'skip') return { outcome: 'skipped', ...base };
+  if (final.action === 'escalate') {
+    const why = [decision.reason, final.why].filter(Boolean).join('; ');
+    await d.telegram(`🔔 ${tag}: khách ${job.buyerName} – ${decision.summary || 'cần xem'}${why ? ` (${why})` : ''}.${draft}\nCần anh xử lý.`);
+    return { outcome: 'escalated', ...base };
+  }
+  if (!d.send) {
+    await d.telegram(`📝 NHÁP (chưa gửi) ${tag}: khách ${job.buyerName} – ${decision.summary || 'hỏi'}.${draft}`);
+    return { outcome: 'draft', ...base };
+  }
+  const sent = await d.sendText(job.localId, decision.reply.trim());
+  if (!sent.ok) {
+    await d.telegram(`⚠️ ${tag}: không gửi được cho khách ${job.buyerName} (${sent.error}).${draft}`);
+    return { outcome: 'send_failed', ...base };
+  }
+  return { outcome: 'sent', ...base };
+}
