@@ -26,6 +26,7 @@ interface ShopRow {
   created_at: string;
   source: Shop['source'];
   sapo_page_id: string | null;
+  shopmanager_id: string | null;
 }
 
 const toShop = (r: ShopRow): Shop => ({
@@ -41,6 +42,7 @@ const toShop = (r: ShopRow): Shop => ({
   createdAt: r.created_at,
   source: r.source,
   sapoPageId: r.sapo_page_id,
+  shopManagerId: r.shopmanager_id,
 });
 
 export class ShopsRepo {
@@ -101,6 +103,28 @@ export class ShopsRepo {
       try {
         const shop = this.create({ platform: input.platform, displayName });
         this.db.prepare("UPDATE shops SET source = 'sapo', sapo_page_id = ?, mode = 'draft_only' WHERE id = ?").run(input.pageId, shop.id);
+        return { shop: this.get(shop.id)!, created: true };
+      } catch (e) {
+        if (!(e instanceof DuplicateShopNameError) || n >= 50) throw e;
+      }
+    }
+  }
+
+  byShopManagerId(smShopId: string): Shop | null {
+    const row = this.db.prepare('SELECT * FROM shops WHERE shopmanager_id = ? AND deleted_at IS NULL').get(smShopId) as ShopRow | undefined;
+    return row ? toShop(row) : null;
+  }
+
+  /** The shop for a ShopManager shop, created on first sight in `draft_only` mode; keyed on ShopManager's UUID. */
+  upsertShopManagerShop(input: { smShopId: string; platform: Platform; name: string; sellerId: string | null }): { shop: Shop; created: boolean } {
+    const existing = this.byShopManagerId(input.smShopId);
+    if (existing) return { shop: existing, created: false };
+    const base = input.name.trim() || `ShopManager ${input.smShopId.slice(0, 6)}`;
+    for (let n = 1; ; n++) {
+      const displayName = n === 1 ? base : `${base} #${n}`;
+      try {
+        const shop = this.create({ platform: input.platform, displayName });
+        this.db.prepare("UPDATE shops SET shopmanager_id = ?, platform_shop_id = ?, mode = 'draft_only' WHERE id = ?").run(input.smShopId, input.sellerId, shop.id);
         return { shop: this.get(shop.id)!, created: true };
       } catch (e) {
         if (!(e instanceof DuplicateShopNameError) || n >= 50) throw e;
