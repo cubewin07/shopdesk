@@ -19,9 +19,12 @@ import type { ConnectorEvent, Message, PageHandle } from '../connectors/types';
 import { startSapoBridge } from '../main/sapo/bridge';
 import { DetectionRouter, type RouteTarget } from '../main/shopmanager/router';
 import { readShopManagerToken } from '../main/shopmanager/token';
+import { checkContent } from '../core/policy/guard';
 import { parseClaudeOutput } from './decision';
 import { handleChat } from './handle-chat';
+import { CardStore, handleOwnerUpdate, type OwnerDeps } from './owner-telegram';
 import { buildPrompt, claudeArgs, type ChatJob, type ChatPlatform } from './prompt';
+import { TelegramLink } from './telegram-link';
 
 const SM_URL = 'http://127.0.0.1:23090/mcp';
 const CLAUDE_TIMEOUT_MS = 5 * 60_000;
@@ -126,7 +129,7 @@ function runClaude(job: ChatJob, thread: Message[]): Promise<{ text: string; isE
  * helper unlocks the key in ShopDesk's SecretStore and sends; the key never reaches this process.
  * SAPO_CLAUDE_TELEGRAM=<script> overrides it (the script gets the text as its argument), for tests.
  */
-function telegram(text: string): Promise<void> {
+function telegramOneShot(text: string): Promise<void> {
   const override = process.env.SAPO_CLAUDE_TELEGRAM;
   const [cmd, args] = override
     ? ['bash', [override, text]]
@@ -143,6 +146,28 @@ function telegram(text: string): Promise<void> {
     });
     child.stdin.end(override ? '' : text);
   });
+}
+
+// The owner's cards (🔔) with their ✅ button and reply-to-send; kept on disk so buttons survive a restart.
+const cardsFile = path.join(configDir, 'cards.json');
+const cards = CardStore.fromJSON(existsSync(cardsFile) ? JSON.parse(readFileSync(cardsFile, 'utf8')) : []);
+const saveCards = () => writeFileSync(cardsFile, JSON.stringify(cards.toJSON()), { mode: 0o600 });
+let telegramLink: TelegramLink | null = null;
+
+/** Sends to the owner; with a card it gets a ✅ button (when there is a draft) and answers to replies. */
+async function telegram(text: string, card?: { job: ChatJob; draft: string; productIds: string[] }): Promise<void> {
+  if (!telegramLink?.owners.length) return telegramOneShot(text);
+  const c = card ? cards.add({ ...card.job, draft: card.draft, productIds: card.productIds }) : null;
+  const markup = c?.draft ? { reply_markup: { inline_keyboard: [[{ text: '✅ Gửi gợi ý', callback_data: `send:${c.id}` }]] } } : {};
+  const r = await telegramLink.request('sendMessage', { chat_id: '*', text, disable_web_page_preview: true, ...markup });
+  if (!r.ok) {
+    log(`telegram chưa gửi được: ${r.error ?? ''}`);
+    return telegramOneShot(text);
+  }
+  if (c) {
+    for (const m of r.result as { chatId: string; messageId: number }[]) cards.linkMessage(c.id, m.chatId, m.messageId);
+    saveCards();
+  }
 }
 
 const client = new ShopManagerClient({ url: SM_URL, token: smToken });
@@ -219,7 +244,7 @@ const router = new DetectionRouter({
   log: (msg, details) => log(`${msg} ${details ? JSON.stringify(details) : ''}`),
   onUnmatched: (d) => {
     // Log only: the 90 s ShopManager poll still picks the chat up once AutoShopee has synced it.
-    log(`sapo: ${d.platform} chat không tìm thấy trong AutoShopee (sẽ bắt lại ở lượt quét 90 giây)`);
+    log(`sapo: ${d.platform} chat ${d.channelConversationId} không tìm thấy trong AutoShopee (sẽ bắt lại ở lượt quét 90 giây)`);
   },
 });
 
@@ -269,6 +294,36 @@ const bridge = await startSapoBridge({
   process.exit(1);
 });
 
+const connectorOf = (smShopId: string) => connectors[sellers.findIndex((s) => s.id === smShopId)];
+const ownerDeps = (link: TelegramLink): OwnerDeps => ({
+  owners: link.owners,
+  cards,
+  saved: saveCards,
+  send: async (card, text, opts) => (await connectorOf(card.smShopId)?.sendText(card.localId, text, opts)) ?? { ok: false, error: 'unknown_shop' },
+  sendProductCards: async (card) => {
+    const failed: string[] = [];
+    for (const id of card.productIds) if (!(await connectorOf(card.smShopId)?.sendProductCard(card.localId, id))?.ok) failed.push(id);
+    return failed;
+  },
+  guard: (platform, text) => {
+    const g = checkContent({ platform, text, sellerMessagesSinceBuyer: 0, lastBuyerMessageAt: null, now: new Date() });
+    return g.ok ? { ok: true, reasons: [] } : { ok: false, reasons: g.reasons };
+  },
+  answerCallback: async (id, text) => void (await link.request('answerCallbackQuery', { callback_query_id: id, text })),
+  reply: async (chatId, messageId, text) => void (await link.request('sendMessage', { chat_id: chatId, text, reply_parameters: { message_id: messageId, allow_sending_without_reply: true } })),
+  clearButtons: async (chatId, messageId) => void (await link.request('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } })),
+});
+if (!process.env.SAPO_CLAUDE_TELEGRAM) {
+  const link: TelegramLink = new TelegramLink({
+    command: path.join(repoRoot, 'node_modules', '.bin', 'electron'),
+    args: [path.join(repoRoot, 'scripts', 'shopdesk-telegram-bot.cjs')],
+    log,
+    onUpdate: (u) => void handleOwnerUpdate(u, ownerDeps(link)).catch((e: unknown) => log(`telegram lệnh lỗi: ${e instanceof Error ? e.message : String(e)}`)),
+  });
+  await link.start();
+  telegramLink = link;
+}
+
 if (BACKLOG_HOURS > 0) await queueBacklog();
 log(`sẵn sàng: ${sellers.map((s) => s.name).join(', ')} | Sapo: cổng ${bridge.port} | Claude: ${MODEL} | ${SEND ? 'GỬI THẬT' : 'chỉ nháp qua Telegram (thêm --send để gửi)'}`);
 
@@ -277,6 +332,7 @@ const stop = async () => {
   router.dispose();
   for (const c of connectors) await c.detach();
   await bridge.close();
+  telegramLink?.stop();
   process.exit(0);
 };
 process.on('SIGINT', () => void stop());

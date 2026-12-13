@@ -17,7 +17,7 @@ function deps(over: Partial<Omit<HandleChatDeps, 'telegram'>> & { thread?: Messa
     log: vi.fn(),
     now: () => new Date('2026-12-13T05:01:00Z'),
     ...over,
-    telegram: vi.fn(async (_text: string) => {}),
+    telegram: vi.fn(async (_text: string, _card?: unknown) => {}),
   };
   return d;
 }
@@ -85,7 +85,8 @@ describe('handleChat', () => {
     expect(text).toContain('Khách muốn: Khách muốn hoàn tiền vì hàng móp');
     expect(text).toMatch(/Vì sao chưa tự trả lời: .*hàng lỗi/);
     expect(text).toContain('Gợi ý trả lời (chưa gửi):\nDạ shop xin lỗi anh/chị ạ');
-    expect(text).toContain('Shop Manager');
+    expect(text).toContain('reply');
+    expect(d.telegram.mock.calls[0]![1]).toEqual({ job, draft: 'Dạ shop xin lỗi anh/chị ạ', productIds: [] });
   });
 
   test('skip from Claude sends nothing and tells nobody', async () => {
@@ -132,11 +133,12 @@ describe('handleChat', () => {
     expect(d.sendCard).not.toHaveBeenCalled();
   });
 
-  test('a card ShopManager refuses is logged; the reply still counts as sent', async () => {
+  test('a card ShopManager refuses: the reply still counts as sent, and the owner is asked to send the card by hand', async () => {
     const d = deps({ send: true, sendCard: vi.fn(async () => ({ ok: false as const, error: 'product_not_in_shop' })), answer: { action: 'reply', reply: 'Dạ', productIds: ['999'] } });
     expect(await handleChat(job, d)).toMatchObject({ outcome: 'sent' });
     expect(d.log).toHaveBeenCalledWith(expect.stringContaining('product_not_in_shop'));
-    expect(d.telegram).not.toHaveBeenCalled();
+    expect(d.telegram.mock.calls[0]![0]).toMatch(/thẻ sản phẩm 999/);
+    expect(d.telegram.mock.calls[0]![1]).toMatchObject({ job, draft: '' });
   });
 
   test('an escalation names the product cards Claude suggested', async () => {

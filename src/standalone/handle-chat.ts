@@ -17,7 +17,8 @@ export interface HandleChatDeps {
   sendCard?(localId: string, productId: string): Promise<SendResult>;
   /** One headless Claude run with the prompt for this job. */
   runClaude(job: ChatJob, thread: Message[]): Promise<{ text: string; isError: boolean; costUsd?: number }>;
-  telegram(text: string): Promise<void>;
+  /** Tells the owner. With a card, the owner can send the draft (button) or his own text (reply). */
+  telegram(text: string, card?: { job: ChatJob; draft: string; productIds: string[] }): Promise<void>;
   log(msg: string): void;
   now(): Date;
   /** True when this buyer message was already handled (one Claude run per buyer message). */
@@ -53,7 +54,7 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
   const decision = run.isError ? null : parseDecision(run.text);
   d.log(`${tag}: Claude ${decision ? decision.action : 'no answer'}${run.costUsd === undefined ? '' : ` ($${run.costUsd.toFixed(3)})`}`);
   if (!decision) {
-    await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, why: 'Claude không đọc được cuộc chat này' }));
+    await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, why: 'Claude không đọc được cuộc chat này' }), { job, draft: '', productIds: [] });
     return { outcome: 'escalated', ...base };
   }
 
@@ -66,7 +67,11 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
   if (final.action === 'skip') return { outcome: 'skipped', ...base };
   if (final.action === 'escalate') {
     const why = [decision.reason, final.why].filter(Boolean).join('; ');
-    await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, summary: decision.summary, why, draft: decision.reply, productIds: cards }));
+    await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, summary: decision.summary, why, draft: decision.reply, productIds: cards }), {
+      job,
+      draft: decision.reply.trim(),
+      productIds: cards,
+    });
     return { outcome: 'escalated', ...base };
   }
   if (!d.send) {
@@ -78,9 +83,19 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
     d.log(`${tag}: không gửi được (${sent.error})`);
     return { outcome: 'send_failed', ...base };
   }
+  const failed: string[] = [];
   for (const productId of d.sendCard ? cards : []) {
     const card = await d.sendCard!(job.localId, productId);
-    if (!card.ok) d.log(`${tag}: không gửi được thẻ sản phẩm ${productId} (${card.error})`);
+    if (!card.ok) {
+      d.log(`${tag}: không gửi được thẻ sản phẩm ${productId} (${card.error})`);
+      failed.push(productId);
+    }
+  }
+  if (failed.length) {
+    await d.telegram(
+      [`⚠️ CHƯA GỬI ĐƯỢC THẺ SẢN PHẨM`, `${tag} · khách ${job.buyerName}`, '', `Shop đã trả lời khách nhưng AutoShopee không gửi được thẻ sản phẩm ${failed.join(', ')}.`, '', '👉 Anh gửi thẻ tay trong Shop Manager, hoặc trả lời (reply) tin này để nhắn khách.'].join('\n'),
+      { job, draft: '', productIds: failed },
+    );
   }
   return { outcome: 'sent', ...base };
 }
@@ -108,6 +123,6 @@ export function escalationText(e: { tag: string; buyerName: string; buyerTexts: 
   lines.push(`Vì sao chưa tự trả lời: ${e.why || 'cần anh xem'}`);
   if (e.draft?.trim()) lines.push('', 'Gợi ý trả lời (chưa gửi):', e.draft.trim());
   if (e.productIds?.length) lines.push(`+ thẻ sản phẩm: ${e.productIds.join(', ')}`);
-  lines.push('', '👉 Trả lời khách trong Shop Manager.');
+  lines.push('', e.draft?.trim() ? '👉 Bấm "✅ Gửi gợi ý" để gửi, hoặc trả lời (reply) tin này để gửi nội dung khác.' : '👉 Trả lời (reply) tin này để gửi cho khách.');
   return lines.join('\n');
 }
