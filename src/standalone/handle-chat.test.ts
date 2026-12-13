@@ -75,4 +75,10 @@ describe('handleChat', () => {
     expect(d.sendText).not.toHaveBeenCalled();
     expect(d.telegram).not.toHaveBeenCalled();
   });
+
+  test('a buyer message already handled is not sent to Claude again', async () => {
+    const d = deps({ alreadyHandled: (id) => id === 'b1' });
+    expect(await handleChat(job, d)).toMatchObject({ outcome: 'already_answered' });
+    expect(d.runClaude).not.toHaveBeenCalled();
+  });
 });

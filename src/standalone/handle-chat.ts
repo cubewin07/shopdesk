@@ -18,6 +18,8 @@ export interface HandleChatDeps {
   telegram(text: string): Promise<void>;
   log(msg: string): void;
   now(): Date;
+  /** True when this buyer message was already handled (one Claude run per buyer message). */
+  alreadyHandled?(lastBuyerMessageId: string): boolean;
 }
 
 const PLATFORM_NAME = { shopee: 'Shopee', tiktok: 'TikTok' } as const;
@@ -31,7 +33,7 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
   const thread = await d.getMessages(job.localId);
   const human = thread.filter((m) => HUMAN.includes(m.sender));
   const last = human.at(-1);
-  if (!last || last.sender !== 'buyer') return { outcome: 'already_answered' };
+  if (!last || last.sender !== 'buyer' || d.alreadyHandled?.(last.platformMessageId)) return { outcome: 'already_answered' };
   const lastShop = Math.max(...human.map((m, i) => (m.sender === 'buyer' ? -1 : i)));
   const buyerTexts = human
     .slice(lastShop + 1)
