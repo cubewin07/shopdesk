@@ -135,11 +135,16 @@ export class ShopManagerConnector implements PlatformConnector {
   }
 
   async sendText(conversationId: string, text: string): Promise<SendResult> {
+    const row = this.rows.get(conversationId);
+    if (row) {
+      // ShopDesk's inbox can lag ShopManager by a poll interval: re-check here, right before sending.
+      const stale = await this.staleness(conversationId);
+      if (stale) return { ok: false, error: stale };
+    }
     if (this.o.dryRun) {
       this.o.onDryRun?.({ conversationId, chars: text.length });
       return { ok: false, error: 'dry_run' };
     }
-    const row = this.rows.get(conversationId);
     if (!row) return { ok: false, error: 'unknown_conversation' };
     try {
       if (this.platform === 'shopee') await this.client.call('sm_shopee_chat_reply', { shopId: this.shop.smShopId, conversationId: row.conversationId, text }, SmReplyResultSchema);
@@ -195,12 +200,26 @@ export class ShopManagerConnector implements PlatformConnector {
   }
 
   /**
+   * Re-reads the thread from ShopManager (emitting what is new) and says why a reply would be stale:
+   * someone from the shop answered last, or the buyer wrote something ShopDesk had not read yet.
+   */
+  private async staleness(localId: string): Promise<'stale_shop_replied' | 'stale_buyer_wrote' | null> {
+    const before = new Set(this.seen);
+    const msgs = await this.readThread(localId, PAGE);
+    await this.emitNew(localId, msgs);
+    const last = msgs.filter((m) => m.sender === 'buyer' || m.sender === 'seller_human' || m.sender === 'seller_ai').at(-1);
+    if (last && last.sender !== 'buyer') return 'stale_shop_replied';
+    if (msgs.some((m) => m.sender === 'buyer' && !before.has(m.platformMessageId))) return 'stale_buyer_wrote';
+    return null;
+  }
+
+  /**
    * Emits messages not seen before. For a conversation ShopDesk has never read, only the buyer
    * messages after the shop's last reply count as new; older history is recorded silently.
    */
-  private async emitNew(localId: string): Promise<void> {
+  private async emitNew(localId: string, read?: Message[]): Promise<void> {
     const firstContact = !this.known.has(localId);
-    const msgs = await this.readThread(localId, PAGE);
+    const msgs = read ?? (await this.readThread(localId, PAGE));
     this.known.add(localId);
     const row = this.rows.get(localId);
     if (row) this.emit({ type: 'conversation.updated', conversation: { ...toConversation(row), lastMessageFrom: msgs.at(-1)?.sender ?? 'buyer' } });

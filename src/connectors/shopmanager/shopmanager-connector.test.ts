@@ -154,4 +154,37 @@ describe('ShopManagerConnector', () => {
     await h.connector.attach(h.ctx);
     expect(await h.connector.detect('900000000000000001')).toBe(false);
   });
+
+  test('send re-reads ShopManager and refuses when the shop already replied', async () => {
+    const c = fakeClient({ messages: { 'loc-conv-1': [buyer('b1', '2026-12-13T01:00:00Z')] } });
+    const h = harness(c, SHOPEE, false);
+    await h.connector.attach(h.ctx);
+    await h.connector.listConversations({});
+    await h.connector.getMessages('loc-conv-1');
+    c.state.messages['loc-conv-1']!.push(shop('s1', '2026-12-13T01:01:00Z')); // owner answered by hand in ShopManager
+    expect(await h.connector.sendText('loc-conv-1', 'Dạ')).toEqual({ ok: false, error: 'stale_shop_replied' });
+    expect(c.calls.some((x) => x.tool.endsWith('_chat_reply'))).toBe(false);
+    expect(h.events.some((e) => e.type === 'message.sent' && e.message.platformMessageId === 's1')).toBe(true);
+  });
+
+  test('send refuses when the buyer wrote again since ShopDesk last read the thread', async () => {
+    const c = fakeClient({ messages: { 'loc-conv-1': [buyer('b1', '2026-12-13T01:00:00Z')] } });
+    const h = harness(c, SHOPEE, false);
+    await h.connector.attach(h.ctx);
+    await h.connector.listConversations({});
+    await h.connector.getMessages('loc-conv-1');
+    c.state.messages['loc-conv-1']!.push(buyer('b2', '2026-12-13T01:02:00Z', 'à mà thôi'));
+    expect(await h.connector.sendText('loc-conv-1', 'Dạ')).toEqual({ ok: false, error: 'stale_buyer_wrote' });
+    expect(c.calls.some((x) => x.tool.endsWith('_chat_reply'))).toBe(false);
+  });
+
+  test('dry run also reports a stale reply instead of dry_run', async () => {
+    const c = fakeClient({ messages: { 'loc-conv-1': [buyer('b1', '2026-12-13T01:00:00Z')] } });
+    const h = harness(c);
+    await h.connector.listConversations({});
+    await h.connector.getMessages('loc-conv-1');
+    c.state.messages['loc-conv-1']!.push(shop('s1', '2026-12-13T01:01:00Z'));
+    expect(await h.connector.sendText('loc-conv-1', 'Dạ')).toEqual({ ok: false, error: 'stale_shop_replied' });
+    expect(h.dryRuns).toEqual([]);
+  });
 });
