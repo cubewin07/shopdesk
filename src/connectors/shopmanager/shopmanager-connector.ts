@@ -25,6 +25,8 @@ const MAX_SEARCH_PAGES = 10;
 const DEFAULT_POLL_MS = 90_000;
 const HEALTH_MS = 60_000;
 const MAX_ROWS = 100;
+/** ShopManager shows at most 20 product rows per call, whatever the limit. */
+const PRODUCT_PAGE = 20;
 const SM_URL = 'about:blank';
 
 const defaultEvery = (fn: () => void, ms: number) => {
@@ -111,6 +113,11 @@ export class ShopManagerConnector implements PlatformConnector {
   async detect(platformConversationId: string): Promise<boolean> {
     const localId = await this.findByPlatformConversationId(platformConversationId);
     if (!localId) return false;
+    if (this.platform === 'shopee' && (await this.readThread(localId, 1)).length === 0) {
+      // The conversation row exists but its messages were never synced: have ShopManager fetch unread threads.
+      await this.client.call('sm_chat_unread_list', { shopIds: [this.shop.smShopId] }, SmReplyResultSchema);
+      if ((await this.readThread(localId, 1)).length === 0) return false;
+    }
     await this.emitNew(localId);
     return true;
   }
@@ -164,13 +171,13 @@ export class ShopManagerConnector implements PlatformConnector {
     if (this.platform !== 'shopee') throw new NotImplementedError('shopmanager.tiktok.listProducts');
     const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
     if (opts.query) filter.name = { $like: `%${opts.query}%` };
-    // ShopManager returns at most 100 rows a call; page so the host's "complete listing" check holds.
+    // ShopManager shows at most 20 rows a call; page so the host's "complete listing" check holds.
     const want = opts.limit ?? MAX_ROWS;
     const out: Product[] = [];
-    for (let skip = 0; out.length < want; skip += MAX_ROWS) {
-      const r = await this.client.call('sm_shopee_product_search', { filter, limit: Math.min(MAX_ROWS, want - out.length), skip }, SmProductSearchSchema);
+    for (let skip = 0; out.length < want; skip += PRODUCT_PAGE) {
+      const r = await this.client.call('sm_shopee_product_search', { filter, limit: PRODUCT_PAGE, skip }, SmProductSearchSchema);
       out.push(...r.items.map(toProduct));
-      if (r.items.length < MAX_ROWS) break;
+      if (r.items.length < PRODUCT_PAGE || r.hasMore === false) break;
     }
     return out;
   }

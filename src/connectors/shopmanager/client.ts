@@ -7,6 +7,8 @@ import { z } from 'zod';
 export const ALLOWED_TOOLS = [
   'sm_system_context',
   'sm_system_health',
+  // Read-only: makes ShopManager fetch and save unread Shopee threads (it does not mark them read).
+  'sm_chat_unread_list',
   'sm_shopee_chat_search',
   'sm_tiktok_chat_search',
   'sm_shopee_chat_message_list',

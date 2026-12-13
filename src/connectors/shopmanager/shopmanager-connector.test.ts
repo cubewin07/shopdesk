@@ -127,4 +127,31 @@ describe('ShopManagerConnector', () => {
     const h = harness(fakeClient({ healthy: false }));
     expect(await h.connector.getSessionState()).toBe('logged_out');
   });
+
+  test('detect on a thread ShopManager has not synced asks it to fetch unread chats, then re-reads', async () => {
+    const c = fakeClient({ messages: { 'loc-conv-1': [] } });
+    const base = c.call.getMockImplementation()!;
+    c.call.mockImplementation(async (tool, args, schema) => {
+      if (tool === 'sm_chat_unread_list') {
+        c.state.messages['loc-conv-1'] = [buyer('n1', '2026-12-13T05:00:00Z', 'alo shop')];
+        c.calls.push({ tool, args });
+        return schema.parse({ items: [] });
+      }
+      return base(tool, args, schema);
+    });
+    const h = harness(c);
+    await h.connector.attach(h.ctx);
+    expect(await h.connector.detect('900000000000000001')).toBe(true);
+    expect(c.calls.find((x) => x.tool === 'sm_chat_unread_list')?.args).toEqual({ shopIds: ['sm-shop-shopee-1'] });
+    expect(h.received().map((e) => e.type === 'message.received' && e.message.text)).toEqual(['alo shop']);
+  });
+
+  test('detect returns false when the thread stays empty after the unread fetch', async () => {
+    const c = fakeClient({ messages: { 'loc-conv-1': [] } });
+    const base = c.call.getMockImplementation()!;
+    c.call.mockImplementation(async (tool, args, schema) => (tool === 'sm_chat_unread_list' ? schema.parse({ items: [] }) : base(tool, args, schema)));
+    const h = harness(c);
+    await h.connector.attach(h.ctx);
+    expect(await h.connector.detect('900000000000000001')).toBe(false);
+  });
 });

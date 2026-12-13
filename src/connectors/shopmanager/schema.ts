@@ -75,7 +75,7 @@ export const SmProductRowSchema = z.object({
   stock: z.number().int(),
 });
 export type SmProductRow = z.infer<typeof SmProductRowSchema>;
-export const SmProductSearchSchema = z.object({ items: z.array(SmProductRowSchema), total: z.number().optional() });
+export const SmProductSearchSchema = z.object({ items: z.array(SmProductRowSchema), total: z.number().optional(), hasMore: z.boolean().optional() });
 
-/** Result of a chat reply: only checked for presence; the platform message id is not reliable. */
+/** Results ShopDesk only needs to succeed (chat replies, the unread fetch); their content is not used. */
 export const SmReplyResultSchema = z.unknown();
