@@ -36,6 +36,9 @@ const option = (name: string) => {
 const SEND = flag('--send');
 const MODEL = option('--model') ?? process.env.SAPO_CLAUDE_MODEL ?? 'claude-haiku-5-5';
 const PORT = Number(option('--port') ?? DEFAULT_PORT);
+/** One-time pass at start over chats already waiting: last activity within this many hours. */
+const BACKLOG_HOURS = Number(option('--backlog-hours') ?? 0);
+const BACKLOG_MAX = Number(option('--backlog-max') ?? 20);
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const configDir = path.join(homedir(), '.config', 'shopdesk-sapo-claude');
@@ -136,7 +139,9 @@ const sellers = (await client.call('sm_system_context', { sections: ['sellers'] 
 
 // One run at a time; the newest request per conversation wins; one Claude run per buyer message.
 const queued = new Map<string, { job: ChatJob; connector: ShopManagerConnector }>();
-const handled = new Map<string, string>();
+/** Chat → last buyer message already given to Claude; kept on disk so a restart doesn't run Claude again. */
+const handledFile = path.join(configDir, 'handled.json');
+const handled = new Map<string, string>(existsSync(handledFile) ? (Object.entries(JSON.parse(readFileSync(handledFile, 'utf8')) as Record<string, string>)) : []);
 let busy = false;
 async function drain(): Promise<void> {
   if (busy) return;
@@ -156,7 +161,10 @@ async function drain(): Promise<void> {
           now: () => new Date(),
           alreadyHandled: (id) => handled.get(job.localId) === id,
         });
-        if (r.lastBuyerMessageId) handled.set(job.localId, r.lastBuyerMessageId);
+        if (r.lastBuyerMessageId) {
+          handled.set(job.localId, r.lastBuyerMessageId);
+          writeFileSync(handledFile, JSON.stringify(Object.fromEntries(handled)), { mode: 0o600 });
+        }
         log(`${job.platform} · ${job.shopName}: ${r.outcome}`);
       } catch (e) {
         log(`${job.platform} · ${job.shopName}: lỗi ${e instanceof Error ? e.message : String(e)}`);
@@ -198,6 +206,27 @@ const router = new DetectionRouter({
 });
 
 writeExtensionConfig();
+/** Chats where the buyer wrote last, newest first, within BACKLOG_HOURS. */
+async function queueBacklog(): Promise<void> {
+  const since = Date.now() - BACKLOG_HOURS * 3_600_000;
+  const found: { at: number; job: ChatJob; connector: ShopManagerConnector }[] = [];
+  for (const [i, s] of sellers.entries()) {
+    const connector = connectors[i]!;
+    for (const c of await connector.listConversations({ limit: 50 })) {
+      const at = Date.parse(c.lastMessageAt);
+      if (!(at >= since)) continue;
+      const human = (await connector.getMessages(c.platformConversationId)).filter((m) => m.sender === 'buyer' || m.sender === 'seller_human' || m.sender === 'seller_ai');
+      if (human.at(-1)?.sender !== 'buyer') continue;
+      found.push({ at, connector, job: { platform: s.platform, shopName: s.name, smShopId: s.id, localId: c.platformConversationId, buyerName: c.buyerName } });
+    }
+  }
+  found.sort((a, b) => b.at - a.at);
+  const take = found.slice(0, BACKLOG_MAX);
+  log(`tồn đọng: ${found.length} khách đang chờ trong ${BACKLOG_HOURS} giờ qua, xử lý ${take.length}`);
+  for (const f of take) queued.set(f.job.localId, { job: f.job, connector: f.connector });
+  void drain();
+}
+
 const bridge = await startSapoBridge({
   port: PORT,
   token: bridgeToken(),
@@ -222,6 +251,7 @@ const bridge = await startSapoBridge({
   process.exit(1);
 });
 
+if (BACKLOG_HOURS > 0) await queueBacklog();
 log(`sẵn sàng: ${sellers.map((s) => s.name).join(', ')} | Sapo: cổng ${bridge.port} | Claude: ${MODEL} | ${SEND ? 'GỬI THẬT' : 'chỉ nháp qua Telegram (thêm --send để gửi)'}`);
 
 const stop = async () => {
