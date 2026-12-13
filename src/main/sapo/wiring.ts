@@ -3,6 +3,7 @@ import type { AuditLog } from '../../core/audit';
 import type { Shop } from '../../core/domain';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
+import type { Detection } from '../../connectors/sapo/detection';
 import { SapoHub } from '../../connectors/sapo/hub';
 import { SapoConnector } from '../../connectors/sapo/sapo-connector';
 import type { PlatformConnector } from '../../connectors/types';
@@ -30,6 +31,8 @@ export function wireSapo(d: {
   audit: AuditLog;
   adopt: (shop: Shop) => Promise<void>;
   log: (msg: string, details?: unknown) => void;
+  /** Detection only (ShopManager engine on): buyer messages go here; no Sapo shops, no sends through Sapo. */
+  detectOnly?: (d: Detection) => void;
 }): SapoWiring {
   const { config, error } = loadSapoConfig(d.userDataDir);
   if (error) d.log(error);
@@ -44,6 +47,7 @@ export function wireSapo(d: {
   const hub = new SapoHub({
     dryRun: config.dryRun,
     allowPages: config.allowPages,
+    detectOnly: d.detectOnly,
     onPage: (page) => {
       const { shop, created } = d.repo.upsertSapoShop(page);
       if (created) void d.adopt(shop).catch((e: unknown) => d.log('sapo shop adopt failed', { error: String(e) }));

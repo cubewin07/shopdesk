@@ -1,0 +1,107 @@
+import type { AuditLog } from '../../core/audit';
+import type { Shop } from '../../core/domain';
+import { secretKeys, type SecretStore } from '../../core/secrets';
+import type { ShopsRepo } from '../../core/store/shops-repo';
+import type { Detection } from '../../connectors/sapo/detection';
+import { ShopManagerClient } from '../../connectors/shopmanager/client';
+import { SmSellersSchema } from '../../connectors/shopmanager/schema';
+import { ShopManagerConnector } from '../../connectors/shopmanager/shopmanager-connector';
+import type { PlatformConnector } from '../../connectors/types';
+import { tg } from '../../telegram/strings.vi';
+import { loadShopManagerConfig, type ShopManagerConfig } from './local-config';
+import { DetectionRouter, type RouteTarget } from './router';
+import { importTokenFromClaudeConfig } from './token';
+
+type Client = Pick<ShopManagerClient, 'call' | 'health'>;
+
+export interface ShopManagerWiring {
+  config: ShopManagerConfig;
+  /** The ShopManager connector for a ShopManager shop, or null for any other shop (or without a token). */
+  connectorFor(shop: Shop): PlatformConnector | null;
+  /** A Sapo detection: debounced, then read from ShopManager by the shop that owns it. */
+  route(d: Detection): void;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+const PLATFORM_NAME = { shopee: 'Shopee', tiktok: 'TikTok' } as const;
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+
+/**
+ * AutoShopee ShopManager as the engine for Shopee and TikTok (docs/2026-12-13-chat-autopilot-discovery.md):
+ * one draft_only ShopDesk shop per connected ShopManager shop, a connector each, and the router
+ * that turns Sapo detections into ShopManager reads. Dry run unless shopmanager.local.json says otherwise.
+ */
+export function wireShopManager(d: {
+  userDataDir: string;
+  homeDir: string;
+  secrets: SecretStore;
+  repo: ShopsRepo;
+  audit: AuditLog;
+  adopt: (shop: Shop) => Promise<void>;
+  alert: (text: string) => void;
+  log: (msg: string, details?: unknown) => void;
+  makeClient?: (o: { url: string; token: string }) => Client;
+  setTimer?: (fn: () => void, ms: number) => () => void;
+}): ShopManagerWiring {
+  const { config, error } = loadShopManagerConfig(d.userDataDir);
+  if (error) d.log(error);
+  if (config.enabled && importTokenFromClaudeConfig(d.homeDir, d.secrets)) {
+    d.audit.record({ actor: 'system', action: 'shopmanager.token_imported', details: { from: '~/.claude.json' } });
+  }
+  const token = config.enabled ? d.secrets.get(secretKeys.shopManagerToken) : null;
+  const client: Client | null = token ? (d.makeClient ?? ((o) => new ShopManagerClient(o)))({ url: config.url, token }) : null;
+  const live = new Map<string, { shop: Shop; connector: ShopManagerConnector }>();
+
+  const targets = (): RouteTarget[] =>
+    [...live.values()]
+      .filter(({ shop }) => shop.platform === 'shopee' || shop.platform === 'tiktok')
+      .map(({ shop, connector }) => ({ shopId: shop.id, platform: shop.platform as 'shopee' | 'tiktok', sellerId: shop.platformShopId, connector }));
+
+  const router = new DetectionRouter({
+    targets,
+    setTimer: d.setTimer,
+    log: d.log,
+    onUnmatched: (det) => {
+      d.audit.record({ actor: 'system', action: 'shopmanager.unmatched', details: { platform: det.platform, channelPageId: det.channelPageId, conversation: det.channelConversationId } });
+      d.alert(tg.alerts.shopManagerUnmatched(PLATFORM_NAME[det.platform], hhmm(det.at)));
+    },
+  });
+
+  return {
+    config,
+    connectorFor(shop) {
+      if (!client || !shop.shopManagerId || (shop.platform !== 'shopee' && shop.platform !== 'tiktok')) return null;
+      const connector = new ShopManagerConnector(client, { platform: shop.platform, smShopId: shop.shopManagerId, sellerId: shop.platformShopId }, {
+        dryRun: config.dryRun,
+        pollMs: config.pollMs,
+        onDryRun: (c) => d.audit.record({ actor: 'system', action: 'shopmanager.dry_run_send', shopId: shop.id, details: { platform: shop.platform, conversation: c.conversationId, chars: c.chars } }),
+      });
+      live.set(shop.id, { shop, connector });
+      return connector;
+    },
+    route: (det) => router.route(det),
+    async start() {
+      if (!config.enabled) return;
+      if (!client) {
+        d.audit.record({ actor: 'system', action: 'shopmanager.no_token' });
+        d.alert(tg.alerts.shopManagerNoToken);
+        return;
+      }
+      const sellers = (await client.call('sm_system_context', { sections: ['sellers'] }, SmSellersSchema)).data.sellers.items;
+      for (const s of sellers) {
+        if ((s.platform !== 'shopee' && s.platform !== 'tiktok') || !s.connected) continue;
+        if (config.allowShops && !config.allowShops.includes(s.id)) continue;
+        // ShopManager hides TikTok seller ids ("[redacted]"); only digits are a real platform id.
+        const sellerId = /^\d+$/.test(s.sellerId) ? s.sellerId : null;
+        const { shop, created } = d.repo.upsertShopManagerShop({ smShopId: s.id, platform: s.platform, name: s.name, sellerId });
+        if (created) await d.adopt(shop).catch((e: unknown) => d.log('shopmanager shop adopt failed', { error: String(e) }));
+      }
+      d.log('shopmanager engine started', { dryRun: config.dryRun, shops: live.size });
+    },
+    stop() {
+      router.dispose();
+      return Promise.resolve();
+    },
+  };
+}

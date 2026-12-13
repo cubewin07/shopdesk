@@ -39,6 +39,7 @@ import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
 import { CHANNELS } from '../shared/ipc';
 import { wireSapo, type SapoWiring } from './sapo/wiring';
+import { wireShopManager, type ShopManagerWiring } from './shopmanager/wiring';
 import { ShopManager } from './shops/shop-manager';
 import { connectorFor } from '../connectors/registry';
 import { chromeUserAgent } from './shops/user-agent';
@@ -69,6 +70,7 @@ let telegram: TelegramHost | null = null;
 let autopilot: ReturnType<typeof wireAutopilot> | null = null;
 let viewHost: ElectronViewHost | null = null;
 let sapo: SapoWiring | null = null;
+let shopManagerEngine: ShopManagerWiring | null = null;
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
@@ -129,12 +131,34 @@ app.whenReady().then(async () => {
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
   const secrets = new SafeStorageSecretStore(db, safeStorage);
-  // Sapo inbox via the Chrome extension (docs/sapo-layout.md). Dry run unless sapo.local.json says otherwise.
-  sapo = wireSapo({ userDataDir: app.getPath('userData'), secrets, repo, audit, adopt: (shop) => manager?.adoptExternalShop(shop) ?? Promise.resolve(), log: (msg, details) => log.info(details ?? {}, msg) });
+  // Shopee/TikTok through AutoShopee ShopManager's MCP (docs/2026-12-13-chat-autopilot-discovery.md).
+  // Dry run unless shopmanager.local.json says otherwise. Telegram is wired later, so alerts bind late.
+  let alertOwner: (text: string) => void = () => {};
+  const sm = wireShopManager({
+    userDataDir: app.getPath('userData'),
+    homeDir: app.getPath('home'),
+    secrets,
+    repo,
+    audit,
+    adopt: (shop) => manager?.adoptExternalShop(shop) ?? Promise.resolve(),
+    alert: (text) => alertOwner(text),
+    log: (msg, details) => log.info(details ?? {}, msg),
+  });
+  shopManagerEngine = sm;
+  // Sapo inbox via the Chrome extension (docs/sapo-layout.md). With ShopManager on, Sapo only detects.
+  sapo = wireSapo({
+    userDataDir: app.getPath('userData'),
+    secrets,
+    repo,
+    audit,
+    adopt: (shop) => manager?.adoptExternalShop(shop) ?? Promise.resolve(),
+    log: (msg, details) => log.info(details ?? {}, msg),
+    detectOnly: sm.config.enabled ? (d) => sm.route(d) : undefined,
+  });
   const sapoWiring = sapo;
   const connectors = new ConnectorHost({
     repo,
-    connectorFor: (shop) => sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform),
+    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform),
     inbox,
     outbox,
     orders,
@@ -193,6 +217,7 @@ app.whenReady().then(async () => {
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
+  alertOwner = (text) => void tg.notifier.alert(text);
   autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
   // Host alerts to the owner's phone: about to sleep, and network back after an outage.
   powerMonitor.on('suspend', () => void tg.notifier.host('suspending'));
@@ -233,12 +258,14 @@ app.whenReady().then(async () => {
   await sapo.start().catch((e: unknown) => log.error({ error: String(e) }, 'sapo bridge failed to start'));
   void telegram.start(); // never delays the shops: a slow or unreachable Telegram only shows in Settings
   await manager.start();
+  await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
 });
 
 app.on('will-quit', () => {
   void mcp?.stop();
   void sapo?.stop();
+  void shopManagerEngine?.stop();
   void telegram?.stop();
   autopilot?.stop();
 });

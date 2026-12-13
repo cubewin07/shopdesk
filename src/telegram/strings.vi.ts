@@ -63,6 +63,9 @@ export const tg = {
     dutyBack: '✅ Claude đã trực lại',
     suspending: '💤 Máy chủ sắp ngủ — tin nhắn sẽ không được trả lời',
     onlineAgain: (since: string) => `📶 Máy chủ có mạng lại (mất mạng từ ${since})`,
+    shopManagerUnmatched: (platform: string, at: string) =>
+      `⚠️ ${platform}: Sapo thấy khách nhắn lúc ${at} nhưng ShopManager chưa có hội thoại này — mở ShopManager để trả lời tay`,
+    shopManagerNoToken: '🔑 ShopDesk chưa có mã kết nối ShopManager — chưa đọc được chat Shopee/TikTok',
     autopilot: {
       invalid_key: '🔑 Claude tự động đã dừng: khóa API bị từ chối — mở ShopDesk → Cài đặt và dán khóa mới',
       unreachable: '⚠️ Claude tự động không kết nối được Claude API — đang thử lại, tin khách vẫn chờ',
