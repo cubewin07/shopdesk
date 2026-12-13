@@ -1,0 +1,5 @@
+{
+  "_note": "Sanitized: compact rows of sm_shopee_order_search / sm_tiktok_order_search seen 2026-12-13.",
+  "shopee": { "_id": "loc-o-1", "orderSn": "261213TEST0001", "orderId": "100000000001", "shopDoc": "sm-shop-shopee-1", "shopName": "Shop Test", "status": "ORDER_STATUS_PENDING", "shipByDate": "2026-12-15T00:00:00.000Z", "totalAmount": 220000, "totalQty": 1, "timeOrder": "2026-12-13T03:13:54.000Z", "trackingNumber": "", "logisticsName": "SPX", "isPrinted": false, "isPackaged": false, "statusText": "Chờ xử lý", "itemSummary": "Nồi inox 3 đáy 20cm × 1" },
+  "tiktok": { "_id": "loc-o-2", "orderId": "580000000000000001", "shopDoc": "sm-shop-tiktok-1", "shopName": "TikTok Test", "status": "ORDER_STATUS_WAITING_APRROVAL", "statusText": "Chờ gửi hàng", "timeOrder": "2026-12-13T03:13:02.000Z", "shipByDate": "", "trackingNumber": "VN0001", "logisticsName": "J&T", "isPrinted": false, "isPackaged": false, "totalAmount": 300000, "totalQty": 3, "itemSummary": "Quánh 16cm × 2\nChảo 26cm × 1" }
+}

@@ -1,0 +1,9 @@
+{
+  "_note": "Sanitized: shape of sm_shopee_chat_message_list seen 2026-12-13.",
+  "items": [
+    { "_id": "m1", "sendBy": "shop", "senderRole": "shop", "text": "Dạ shop chào anh/chị ạ", "timeChat": "2026-12-13T02:40:58.000Z", "type": "text" },
+    { "_id": "m2", "sendBy": "customer", "senderRole": "customer", "text": "còn nồi 20cm không shop", "timeChat": "2026-12-13T02:41:14.000Z", "type": "text" },
+    { "_id": "m3", "sendBy": "customer", "senderRole": "customer", "text": "", "timeChat": "2026-12-13T02:41:20.000Z", "type": "product" }
+  ],
+  "total": 3
+}

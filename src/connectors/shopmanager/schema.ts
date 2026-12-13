@@ -1,0 +1,81 @@
+import { z } from 'zod';
+
+// Shapes of the ShopManager MCP results ShopDesk reads (seen live 2026-12-13). Only the fields used
+// are declared; anything else passes through. Ids may come as numbers, so they are normalised to strings.
+
+const id = z.union([z.string().min(1), z.number()]).transform(String);
+
+/** One row of sm_shopee_chat_search / sm_tiktok_chat_search (Shopee says shopId, TikTok says shopDoc). */
+export const SmSearchRowSchema = z
+  .object({
+    _id: id,
+    conversationId: id,
+    count: z.number().int().nonnegative().nullish(),
+    lastMsg: z.string().nullish(),
+    shopId: z.string().nullish(),
+    shopDoc: z.string().nullish(),
+    shopName: z.string().nullish(),
+    timeLasted: z.string(),
+    username: z.string().nullish(),
+  })
+  .transform((r) => ({
+    localId: r._id,
+    conversationId: r.conversationId,
+    unread: r.count ?? 0,
+    shopRef: r.shopId ?? r.shopDoc ?? '',
+    timeLasted: r.timeLasted,
+    username: r.username ?? '',
+  }));
+export type SmSearchRow = z.infer<typeof SmSearchRowSchema>;
+
+export const SmSearchResultSchema = z.object({ items: z.array(SmSearchRowSchema), total: z.number().optional(), hasMore: z.boolean().optional() });
+
+/** One message of sm_shopee_chat_message_list (has senderRole) or sm_tiktok_chat_message_list (sendBy only). */
+export const SmMessageSchema = z.object({
+  _id: id,
+  sendBy: z.string().nullish(),
+  senderRole: z.string().nullish(),
+  text: z.string().nullish(),
+  summary: z.string().nullish(),
+  timeChat: z.string(),
+  type: z.string().nullish(),
+});
+export type SmMessage = z.infer<typeof SmMessageSchema>;
+
+export const SmMessageListSchema = z.object({ items: z.array(SmMessageSchema), total: z.number().optional() });
+
+export const SmSellersSchema = z.object({
+  data: z.object({
+    sellers: z.object({
+      items: z.array(z.object({ id: z.string(), name: z.string(), platform: z.string(), sellerId: z.string(), connected: z.boolean() })),
+    }),
+  }),
+});
+
+/** Compact rows of sm_shopee_order_search / sm_tiktok_order_search. */
+export const SmOrderRowSchema = z.object({
+  orderId: id,
+  orderSn: z.string().nullish(),
+  shopDoc: z.string().nullish(),
+  status: z.string(),
+  totalAmount: z.number().nonnegative(),
+  timeOrder: z.string(),
+  trackingNumber: z.string().nullish(),
+  itemSummary: z.string().nullish(),
+});
+export type SmOrderRow = z.infer<typeof SmOrderRowSchema>;
+export const SmOrderSearchSchema = z.object({ items: z.array(SmOrderRowSchema), total: z.number().optional() });
+
+export const SmProductRowSchema = z.object({
+  productId: id,
+  name: z.string(),
+  sku: z.string().nullish(),
+  priceMin: z.number().nonnegative(),
+  priceMax: z.number().nonnegative().nullish(),
+  stock: z.number().int(),
+});
+export type SmProductRow = z.infer<typeof SmProductRowSchema>;
+export const SmProductSearchSchema = z.object({ items: z.array(SmProductRowSchema), total: z.number().optional() });
+
+/** Result of a chat reply: only checked for presence; the platform message id is not reliable. */
+export const SmReplyResultSchema = z.unknown();
