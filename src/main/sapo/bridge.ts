@@ -60,7 +60,20 @@ export function startSapoBridge(opts: { port: number; token: string; hub: SapoBr
     const url = new URL(req.url ?? '/', `http://${HOST}`);
     if (!url.pathname.startsWith('/sapo/')) return reply(res, 404, { error: 404 });
     const host = req.headers.host ?? '';
-    if ((host !== `${HOST}:${port}` && host !== `localhost:${port}`) || !/^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin ?? '')) return reply(res, 403, { error: 403 });
+    const origin = req.headers.origin ?? '';
+    if ((host !== `${HOST}:${port}` && host !== `localhost:${port}`) || !/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) return reply(res, 403, { error: 403 });
+    // Chrome checks CORS and local-network access before an extension page may call 127.0.0.1: answer
+    // its preflight (it carries no key) and name the extension on every response. The key is still
+    // required for every real request below.
+    res.setHeader('access-control-allow-origin', origin);
+    res.setHeader('vary', 'origin');
+    if (req.method === 'OPTIONS') {
+      res.setHeader('access-control-allow-methods', 'GET, POST');
+      res.setHeader('access-control-allow-headers', 'authorization, content-type');
+      res.setHeader('access-control-allow-private-network', 'true');
+      res.setHeader('access-control-max-age', '600');
+      return reply(res, 204);
+    }
     const auth = req.headers.authorization ?? '';
     if (!auth.startsWith('Bearer ') || !sameSecret(auth.slice(7), opts.token)) return reply(res, 401, { error: 401 });
 

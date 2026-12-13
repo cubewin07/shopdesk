@@ -68,4 +68,24 @@ describe('Sapo bridge', () => {
   test('unknown paths are 404', async () => {
     expect((await call('/mcp')).status).toBe(404);
   });
+
+  test("answers Chrome's CORS / local-network preflight for an extension only, without the key", async () => {
+    const pre = (origin: string) =>
+      fetch(`http://127.0.0.1:${bridge.port}/sapo/health`, {
+        method: 'OPTIONS',
+        headers: { origin, 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization', 'access-control-request-private-network': 'true' },
+      });
+    const ok = await pre(EXT);
+    expect(ok.status).toBe(204);
+    expect(ok.headers.get('access-control-allow-origin')).toBe(EXT);
+    expect(ok.headers.get('access-control-allow-headers')).toMatch(/authorization/i);
+    expect(ok.headers.get('access-control-allow-private-network')).toBe('true');
+    expect((await pre('https://evil.example')).status).toBe(403);
+  });
+
+  test('real responses name the extension as the allowed origin; the key is still required', async () => {
+    const res = await call('/sapo/health');
+    expect(res.headers.get('access-control-allow-origin')).toBe(EXT);
+    expect((await call('/sapo/health', { token: null })).status).toBe(401);
+  });
 });
