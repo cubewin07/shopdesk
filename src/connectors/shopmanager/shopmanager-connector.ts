@@ -111,8 +111,13 @@ export class ShopManagerConnector implements PlatformConnector {
 
   /** Sapo saw a buyer message in this platform conversation: read it from ShopManager. */
   async detect(platformConversationId: string): Promise<boolean> {
-    const localId = await this.findByPlatformConversationId(platformConversationId);
-    if (!localId) return false;
+    let localId = await this.findByPlatformConversationId(platformConversationId);
+    if (!localId) {
+      // A brand-new chat is not in ShopManager's list until it fetches unread chats from the platform.
+      await this.client.call('sm_chat_unread_list', { shopIds: [this.shop.smShopId] }, SmReplyResultSchema);
+      localId = await this.findByPlatformConversationId(platformConversationId);
+      if (!localId) return false;
+    }
     if (this.platform === 'shopee' && (await this.readThread(localId, 1)).length === 0) {
       // The conversation row exists but its messages were never synced: have ShopManager fetch unread threads.
       await this.client.call('sm_chat_unread_list', { shopIds: [this.shop.smShopId] }, SmReplyResultSchema);
@@ -120,6 +125,17 @@ export class ShopManagerConnector implements PlatformConnector {
     }
     await this.emitNew(localId);
     return true;
+  }
+
+  /** A conversation's row by local id, searching ShopManager when it is not loaded yet (after a restart). */
+  private async findRow(localId: string): Promise<SmSearchRow | undefined> {
+    for (let page = 0; page < MAX_SEARCH_PAGES; page++) {
+      const { rows, raw } = await this.searchPage('time', page * PAGE);
+      const hit = rows.find((r) => r.localId === localId);
+      if (hit) return hit;
+      if (raw < PAGE) break;
+    }
+    return undefined;
   }
 
   async findByPlatformConversationId(cid: string): Promise<string | null> {
@@ -134,9 +150,13 @@ export class ShopManagerConnector implements PlatformConnector {
     return null;
   }
 
-  async sendText(conversationId: string, text: string): Promise<SendResult> {
-    const row = this.rows.get(conversationId);
-    if (row) {
+  /**
+   * fresh (default true): refuse a stale reply (the shop answered last, or the buyer wrote since).
+   * fresh: false is for text the owner typed himself (Telegram), which he means to send regardless.
+   */
+  async sendText(conversationId: string, text: string, opts: { fresh?: boolean } = {}): Promise<SendResult> {
+    const row = this.rows.get(conversationId) ?? (await this.findRow(conversationId));
+    if (row && opts.fresh !== false) {
       // ShopDesk's inbox can lag ShopManager by a poll interval: re-check here, right before sending.
       const stale = await this.staleness(conversationId);
       if (stale) return { ok: false, error: stale };
@@ -164,7 +184,7 @@ export class ShopManagerConnector implements PlatformConnector {
     if (this.platform !== 'shopee') return { ok: false, error: 'unsupported' };
     if (!/^\d+$/.test(productId)) return { ok: false, error: 'bad_product_id' };
     if (this.o.dryRun) return { ok: false, error: 'dry_run' };
-    const row = this.rows.get(conversationId);
+    const row = this.rows.get(conversationId) ?? (await this.findRow(conversationId));
     if (!row) return { ok: false, error: 'unknown_conversation' };
     try {
       const found = await this.client.call('sm_shopee_product_search', { filter: { productId, shopDoc: this.shop.smShopId }, limit: 1 }, SmProductSearchSchema);

@@ -25,6 +25,7 @@ function fakeClient(opts: { search?: unknown; messages?: Record<string, Msg[]>; 
         return schema.parse({ items: all.slice(offset, offset + 20), total: all.length });
       }
       if (tool.endsWith('_chat_reply') || tool === 'sm_shopee_chat_send_card') return schema.parse({ ok: true });
+      if (tool === 'sm_chat_unread_list') return schema.parse({ items: [] });
       if (tool === 'sm_shopee_product_search') {
         const f = args.filter as { productId?: string; shopDoc?: string };
         const mine = f.productId === '222' && f.shopDoc === 'sm-shop-shopee-1';
@@ -225,5 +226,40 @@ describe('ShopManagerConnector', () => {
       const h = harness(c, TIKTOK, false);
       expect(await h.connector.sendProductCard('loc-tt-1', '222')).toEqual({ ok: false, error: 'unsupported' });
     });
+  });
+
+  describe('owner sends (from Telegram)', () => {
+    test('a conversation not loaded yet is found by its local id before sending', async () => {
+      const c = fakeClient({ messages: { 'loc-conv-1': [] } });
+      const h = harness(c, SHOPEE, false);
+      expect(await h.connector.sendText('loc-conv-1', 'Dạ', { fresh: false })).toMatchObject({ ok: true });
+      expect(c.calls.find((x) => x.tool === 'sm_shopee_chat_reply')?.args).toMatchObject({ conversationId: '900000000000000001' });
+    });
+
+    test('fresh: false sends even when the shop replied last (the owner typed it)', async () => {
+      const c = fakeClient({ messages: { 'loc-conv-1': [buyer('b1', '2026-12-13T00:00:00.000Z'), shop('s1', '2026-12-13T00:01:00.000Z')] } });
+      const h = harness(c, SHOPEE, false);
+      await h.connector.attach(h.ctx);
+      await h.connector.listConversations({});
+      expect(await h.connector.sendText('loc-conv-1', 'Dạ', { fresh: false })).toMatchObject({ ok: true });
+      expect(await h.connector.sendText('loc-conv-1', 'Dạ')).toEqual({ ok: false, error: 'stale_shop_replied' });
+    });
+  });
+
+  test('detect on a TikTok chat ShopManager has not listed yet asks it to fetch unread chats, then finds it', async () => {
+    const c = fakeClient({ search: { items: [], total: 0 }, messages: { 'loc-tt-1': [buyer('t1', '2026-12-13T06:43:00Z', 'shop ơi')] } });
+    const base = c.call.getMockImplementation()!;
+    c.call.mockImplementation(async (tool, args, schema) => {
+      if (tool === 'sm_chat_unread_list') {
+        c.state.search = tiktokSearch;
+        c.calls.push({ tool, args });
+        return schema.parse({ items: [] });
+      }
+      return base(tool, args, schema);
+    });
+    const h = harness(c, TIKTOK);
+    await h.connector.attach(h.ctx);
+    expect(await h.connector.detect('7700000000000000001')).toBe(true);
+    expect(c.calls.find((x) => x.tool === 'sm_chat_unread_list')?.args).toEqual({ shopIds: ['sm-shop-tiktok-1'] });
   });
 });
