@@ -43,7 +43,6 @@ const BACKLOG_MAX = Number(option('--backlog-max') ?? 20);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const configDir = path.join(homedir(), '.config', 'shopdesk-sapo-claude');
 mkdirSync(path.join(configDir, 'claude-cwd'), { recursive: true, mode: 0o700 });
-const telegramScript = process.env.SAPO_CLAUDE_TELEGRAM ?? path.resolve(repoRoot, '..', 'cskh-bot', 'bao_tele.sh');
 
 const time = () => new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
 function log(msg: string): void {
@@ -115,16 +114,27 @@ function runClaude(job: ChatJob): Promise<{ text: string; isError: boolean; cost
   });
 }
 
+/**
+ * Telegram through ShopDesk's own bot (@shopdesk_cubewin_bot): a short-lived ShopDesk Electron
+ * helper unlocks the key in ShopDesk's SecretStore and sends; the key never reaches this process.
+ * SAPO_CLAUDE_TELEGRAM=<script> overrides it (the script gets the text as its argument), for tests.
+ */
 function telegram(text: string): Promise<void> {
+  const override = process.env.SAPO_CLAUDE_TELEGRAM;
+  const [cmd, args] = override
+    ? ['bash', [override, text]]
+    : [path.join(repoRoot, 'node_modules', '.bin', 'electron'), [path.join(repoRoot, 'scripts', 'shopdesk-telegram-send.cjs')]];
   return new Promise((resolve) => {
-    const child = spawn('bash', [telegramScript, text], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (c: Buffer) => (out += c.toString('utf8')));
+    child.stderr.on('data', (c: Buffer) => (out += c.toString('utf8')));
     child.on('error', (e) => (log(`telegram lỗi: ${e.message}`), resolve()));
     child.on('close', () => {
-      if (!out.includes('Gui OK')) log(`telegram chưa gửi được: ${out.trim().slice(0, 120)}`);
+      if (!/^ok @|Gui OK/m.test(out)) log(`telegram chưa gửi được: ${out.trim().split('\n').at(-1)?.slice(0, 160) ?? ''}`);
       resolve();
     });
+    child.stdin.end(override ? '' : text);
   });
 }
 
@@ -189,7 +199,7 @@ for (const s of sellers) {
       queued.set(job.localId, { job, connector });
       void drain();
     } else if (e.type === 'connector.error') log(`${s.name}: ${e.error}`);
-    else if (e.type === 'session.changed' && e.state !== 'ok') void telegram('⚠️ AutoShopee ShopManager không phản hồi: tin khách sẽ chưa được trả lời. Kiểm tra app Shop Manager.');
+    else if (e.type === 'session.changed' && e.state !== 'ok') void telegram('⚠️ AUTOSHOPEE KHÔNG PHẢN HỒI\nTin khách Shopee/TikTok sẽ chưa được trả lời.\n\n👉 Mở lại app Shop Manager và đăng nhập.');
   };
   await connector.attach({ shopId: s.id, worker: noPage, emit });
   connectors.push(connector);
@@ -200,8 +210,8 @@ const router = new DetectionRouter({
   targets: () => targets,
   log: (msg, details) => log(`${msg} ${details ? JSON.stringify(details) : ''}`),
   onUnmatched: (d) => {
-    log(`sapo: ${d.platform} chat không tìm thấy trong AutoShopee`);
-    void telegram(`⚠️ Sapo báo khách mới trên ${d.platform === 'shopee' ? 'Shopee' : 'TikTok'} nhưng AutoShopee chưa có hội thoại này. Anh kiểm tra trong Shop Manager.`);
+    // Log only: the 90 s ShopManager poll still picks the chat up once AutoShopee has synced it.
+    log(`sapo: ${d.platform} chat không tìm thấy trong AutoShopee (sẽ bắt lại ở lượt quét 90 giây)`);
   },
 });
 

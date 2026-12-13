@@ -138,7 +138,8 @@ How it works:
 - **Detection.** The Sapo extension reports each new buyer message on Shopee and TikTok. After 20 s, the runner finds the chat in Shop Manager. Shop Manager is also checked every 90 s, in case Sapo misses a message. Chats that were already waiting at start are left alone.
 - **Claude.** Only when the buyer is really still waiting, the runner starts `claude -p` (default model Haiku 5.5, `--model` to change). Claude gets the handbooks in `config/handbooks/` and Shop Manager's **read** tools only: messages, orders and products of that shop. It answers with one decision: reply, escalate or skip. Each buyer message gets at most one Claude run.
 - **Safety.** ShopDesk's sensitivity gate and content guard check every reply. They can only turn a reply into an escalation.
-- **Sending.** By default nothing is sent to buyers: replies arrive on Telegram as **NHÁP** (via `../cskh-bot/bao_tele.sh`), escalations as 🔔. With `--send`, routine replies are sent through Shop Manager. Before sending, Shop Manager re-reads the chat, and the reply is dropped if the shop already answered or the buyer wrote again.
+- **Sending.** By default nothing is sent to buyers: replies arrive on Telegram as **NHÁP**. With `--send`, routine replies are sent through Shop Manager, and Telegram only gets 🔔 **CẦN ANH XỬ LÝ** for chats that are sensitive or that Claude couldn't decide: who, what the buyer wrote, why, and a suggested reply. Before sending, Shop Manager re-reads the chat, and the reply is dropped if the shop already answered or the buyer wrote again.
+- **Telegram** goes through ShopDesk's own bot. `scripts/shopdesk-telegram-send.cjs` runs under ShopDesk's Electron to unlock the bot key from ShopDesk's store, so the key is never copied out. The ShopDesk app doesn't need to be open.
 - **Log.** Shown in the terminal and kept in `~/.config/shopdesk-sapo-claude/run.log`. It has no buyer text.
 
 ## Test

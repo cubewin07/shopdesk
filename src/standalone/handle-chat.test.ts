@@ -63,10 +63,28 @@ describe('handleChat', () => {
     expect(d.telegram.mock.calls[0]![0]).toContain('Claude');
   });
 
-  test('a send refused by ShopManager (stale thread) is reported on Telegram', async () => {
+  test('a send refused by ShopManager (stale thread) is only logged, not sent to Telegram', async () => {
     const d = deps({ send: true, sendText: vi.fn(async () => ({ ok: false as const, error: 'stale_shop_replied' })) });
     expect(await handleChat(job, d)).toMatchObject({ outcome: 'send_failed' });
-    expect(d.telegram.mock.calls[0]![0]).toContain('stale_shop_replied');
+    expect(d.telegram).not.toHaveBeenCalled();
+    expect(d.log).toHaveBeenCalledWith(expect.stringContaining('stale_shop_replied'));
+  });
+
+  test('the escalation message says who, what the buyer wrote, why, and the suggested reply', async () => {
+    const d = deps({
+      send: true,
+      thread: [msg('b1', 'buyer', 'Shop ơi hàng bị móp'), msg('b2', 'buyer', 'em muốn hoàn tiền')],
+      answer: { action: 'reply', reply: 'Dạ shop xin lỗi anh/chị ạ', reason: 'hàng lỗi', summary: 'Khách muốn hoàn tiền vì hàng móp' },
+    });
+    await handleChat(job, d);
+    const text = d.telegram.mock.calls[0]![0];
+    expect(text.split('\n')[0]).toBe('🔔 CẦN ANH XỬ LÝ');
+    expect(text).toContain('Shopee · Shopbepxinh · khách khach_a');
+    expect(text).toContain('Khách nhắn:\n• Shop ơi hàng bị móp\n• em muốn hoàn tiền');
+    expect(text).toContain('Khách muốn: Khách muốn hoàn tiền vì hàng móp');
+    expect(text).toMatch(/Vì sao chưa tự trả lời: .*hàng lỗi/);
+    expect(text).toContain('Gợi ý trả lời (chưa gửi):\nDạ shop xin lỗi anh/chị ạ');
+    expect(text).toContain('Shop Manager');
   });
 
   test('skip from Claude sends nothing and tells nobody', async () => {

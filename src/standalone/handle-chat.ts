@@ -50,7 +50,7 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
   const decision = run.isError ? null : parseDecision(run.text);
   d.log(`${tag}: Claude ${decision ? decision.action : 'no answer'}${run.costUsd === undefined ? '' : ` ($${run.costUsd.toFixed(3)})`}`);
   if (!decision) {
-    await d.telegram(`🔔 ${tag}: khách ${job.buyerName} đang chờ, Claude không trả lời được. Cần anh xử lý.`);
+    await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, why: 'Claude không đọc được cuộc chat này' }));
     return { outcome: 'escalated', ...base };
   }
 
@@ -62,7 +62,7 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
   if (final.action === 'skip') return { outcome: 'skipped', ...base };
   if (final.action === 'escalate') {
     const why = [decision.reason, final.why].filter(Boolean).join('; ');
-    await d.telegram(`🔔 ${tag}: khách ${job.buyerName} – ${decision.summary || 'cần xem'}${why ? ` (${why})` : ''}.${draft}\nCần anh xử lý.`);
+    await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, summary: decision.summary, why, draft: decision.reply }));
     return { outcome: 'escalated', ...base };
   }
   if (!d.send) {
@@ -71,7 +71,7 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
   }
   const sent = await d.sendText(job.localId, decision.reply.trim());
   if (!sent.ok) {
-    await d.telegram(`⚠️ ${tag}: không gửi được cho khách ${job.buyerName} (${sent.error}).${draft}`);
+    d.log(`${tag}: không gửi được (${sent.error})`);
     return { outcome: 'send_failed', ...base };
   }
   return { outcome: 'sent', ...base };
@@ -88,4 +88,17 @@ function isRepeatAlreadyAnswered(human: Message[]): boolean {
   const text = norm(last.text);
   if (!text) return false;
   return human.slice(0, -1).some((m, i, all) => m.sender === 'buyer' && norm(m.text) === text && all.slice(i + 1).some((x) => x.sender !== 'buyer'));
+}
+
+const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+
+/** The owner's Telegram card for a chat Claude may not answer alone. Plain text, one fact per line. */
+export function escalationText(e: { tag: string; buyerName: string; buyerTexts: string[]; summary?: string; why: string; draft?: string }): string {
+  const lines = ['🔔 CẦN ANH XỬ LÝ', `${e.tag} · khách ${e.buyerName}`, ''];
+  if (e.buyerTexts.length) lines.push('Khách nhắn:', ...e.buyerTexts.slice(-3).map((t) => `• ${clip(t.trim().replace(/\s+/g, ' '), 300)}`), '');
+  if (e.summary?.trim()) lines.push(`Khách muốn: ${e.summary.trim()}`);
+  lines.push(`Vì sao chưa tự trả lời: ${e.why || 'cần anh xem'}`);
+  if (e.draft?.trim()) lines.push('', 'Gợi ý trả lời (chưa gửi):', e.draft.trim());
+  lines.push('', '👉 Trả lời khách trong Shop Manager.');
+  return lines.join('\n');
 }
