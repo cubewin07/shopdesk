@@ -1,0 +1,225 @@
+// sapo-claude: the chat autopilot as a plain terminal process, without the ShopDesk app.
+//   Sapo (Chrome extension) says "a buyer wrote"  →  AutoShopee ShopManager confirms the chat waits
+//   →  `claude -p` reads it with AutoShopee read tools and decides  →  ShopDesk's gate and guard
+//   →  send through AutoShopee (--send) or a Telegram draft (default).
+// AutoShopee is also polled every 90 s, so a message Sapo misses is still answered.
+// Run: scripts/sapo-claude.sh [--send] [--model <id>] [--port <n>] | scripts/sapo-claude.sh --setup
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { toDetections } from '../connectors/sapo/detection';
+import { parseSapoFrame, SapoPayloadError } from '../connectors/sapo/parse';
+import { ShopManagerClient } from '../connectors/shopmanager/client';
+import { SmSellersSchema } from '../connectors/shopmanager/schema';
+import { ShopManagerConnector } from '../connectors/shopmanager/shopmanager-connector';
+import type { ConnectorEvent, PageHandle } from '../connectors/types';
+import { startSapoBridge } from '../main/sapo/bridge';
+import { DetectionRouter, type RouteTarget } from '../main/shopmanager/router';
+import { readShopManagerToken } from '../main/shopmanager/token';
+import { parseClaudeOutput } from './decision';
+import { handleChat } from './handle-chat';
+import { buildPrompt, claudeArgs, type ChatJob, type ChatPlatform } from './prompt';
+
+const SM_URL = 'http://127.0.0.1:23090/mcp';
+const CLAUDE_TIMEOUT_MS = 5 * 60_000;
+const DEFAULT_PORT = 47830; // not ShopDesk's 47820: both can run side by side
+
+const argv = process.argv.slice(2);
+const flag = (name: string) => argv.includes(name);
+const option = (name: string) => {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+const SEND = flag('--send');
+const MODEL = option('--model') ?? process.env.SAPO_CLAUDE_MODEL ?? 'claude-haiku-5-5';
+const PORT = Number(option('--port') ?? DEFAULT_PORT);
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const configDir = path.join(homedir(), '.config', 'shopdesk-sapo-claude');
+mkdirSync(path.join(configDir, 'claude-cwd'), { recursive: true, mode: 0o700 });
+const telegramScript = process.env.SAPO_CLAUDE_TELEGRAM ?? path.resolve(repoRoot, '..', 'cskh-bot', 'bao_tele.sh');
+
+const time = () => new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
+function log(msg: string): void {
+  const line = `[${time()}] ${msg}`;
+  console.log(line);
+  appendFileSync(path.join(configDir, 'run.log'), `${new Date().toISOString()} ${msg}\n`);
+}
+
+/** The bridge token the Chrome extension must present; created once, readable by this user only. */
+function bridgeToken(): string {
+  const file = path.join(configDir, 'bridge-token');
+  if (!existsSync(file)) writeFileSync(file, randomBytes(24).toString('base64url'), { mode: 0o600 });
+  chmodSync(file, 0o600);
+  return readFileSync(file, 'utf8').trim();
+}
+
+if (flag('--setup')) {
+  console.log('Dán vào phần Tùy chọn của tiện ích ShopDesk Sapo trong Chrome:');
+  console.log(`  Địa chỉ:      http://127.0.0.1:${PORT}`);
+  console.log(`  Mã kết nối:   ${bridgeToken()}`);
+  process.exit(0);
+}
+
+const smToken = readShopManagerToken(homedir());
+if (!smToken) {
+  console.error('Không tìm thấy mã AutoShopee ShopManager trong ~/.claude.json (server "shopmanager").');
+  process.exit(1);
+}
+// Claude gets ShopManager through this file; the token stays in the environment, never on disk here.
+const mcpConfigPath = path.join(configDir, 'mcp.json');
+writeFileSync(mcpConfigPath, JSON.stringify({ mcpServers: { shopmanager: { type: 'http', url: SM_URL, headers: { Authorization: 'Bearer ${SHOPMANAGER_TOKEN}' } } } }), { mode: 0o600 });
+
+function runClaude(job: ChatJob): Promise<{ text: string; isError: boolean; costUsd?: number }> {
+  const handbooks = {
+    global: readFileSync(path.join(repoRoot, 'config/handbooks/global.vi.md'), 'utf8'),
+    platform: readFileSync(path.join(repoRoot, `config/handbooks/platform-${job.platform}.vi.md`), 'utf8'),
+  };
+  return new Promise((resolve) => {
+    const child = spawn('claude', claudeArgs({ model: MODEL, mcpConfigPath, platform: job.platform }), {
+      cwd: path.join(configDir, 'claude-cwd'),
+      env: { ...process.env, SHOPMANAGER_TOKEN: smToken ?? '' },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let out = '';
+    child.stdout.on('data', (c: Buffer) => (out += c.toString('utf8')));
+    child.stderr.on('data', () => {});
+    const timer = setTimeout(() => child.kill('SIGTERM'), CLAUDE_TIMEOUT_MS);
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      log(`không chạy được claude: ${e.message}`);
+      resolve({ text: '', isError: true });
+    });
+    child.on('close', () => {
+      clearTimeout(timer);
+      const r = parseClaudeOutput(out);
+      if (/not logged in/i.test(r.text)) log('claude chưa đăng nhập: mở Terminal, chạy `claude`, gõ /login');
+      resolve(r);
+    });
+    child.stdin.end(buildPrompt(job, handbooks));
+  });
+}
+
+function telegram(text: string): Promise<void> {
+  return new Promise((resolve) => {
+    const child = spawn('bash', [telegramScript, text], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    child.stdout.on('data', (c: Buffer) => (out += c.toString('utf8')));
+    child.on('error', (e) => (log(`telegram lỗi: ${e.message}`), resolve()));
+    child.on('close', () => {
+      if (!out.includes('Gui OK')) log(`telegram chưa gửi được: ${out.trim().slice(0, 120)}`);
+      resolve();
+    });
+  });
+}
+
+const client = new ShopManagerClient({ url: SM_URL, token: smToken });
+if (!(await client.health())) {
+  console.error('AutoShopee ShopManager chưa mở hoặc chưa đăng nhập (127.0.0.1:23090). Mở app rồi chạy lại.');
+  process.exit(1);
+}
+const sellers = (await client.call('sm_system_context', { sections: ['sellers'] }, SmSellersSchema)).data.sellers.items.filter(
+  (s): s is typeof s & { platform: ChatPlatform } => (s.platform === 'shopee' || s.platform === 'tiktok') && s.connected,
+);
+
+// One run at a time; the newest request per conversation wins; one Claude run per buyer message.
+const queued = new Map<string, { job: ChatJob; connector: ShopManagerConnector }>();
+const handled = new Map<string, string>();
+let busy = false;
+async function drain(): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try {
+    for (let next = queued.entries().next(); !next.done; next = queued.entries().next()) {
+      const [key, { job, connector }] = next.value;
+      queued.delete(key);
+      try {
+        const r = await handleChat(job, {
+          send: SEND,
+          getMessages: (id) => connector.getMessages(id),
+          sendText: (id, text) => connector.sendText(id, text),
+          runClaude,
+          telegram,
+          log,
+          now: () => new Date(),
+          alreadyHandled: (id) => handled.get(job.localId) === id,
+        });
+        if (r.lastBuyerMessageId) handled.set(job.localId, r.lastBuyerMessageId);
+        log(`${job.platform} · ${job.shopName}: ${r.outcome}`);
+      } catch (e) {
+        log(`${job.platform} · ${job.shopName}: lỗi ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+const noPage: PageHandle = { executeJavaScript: () => Promise.reject(new Error('no page')), url: () => 'about:blank', loadURL: () => Promise.resolve() };
+const targets: RouteTarget[] = [];
+const connectors: ShopManagerConnector[] = [];
+for (const s of sellers) {
+  const sellerId = /^\d+$/.test(s.sellerId) ? s.sellerId : null;
+  const connector = new ShopManagerConnector(client, { platform: s.platform, smShopId: s.id, sellerId }, { dryRun: !SEND, pollMs: 90_000 });
+  const emit = (e: ConnectorEvent) => {
+    // Any update: handleChat itself decides whether the buyer is still waiting (the newest message
+    // may be a system card), and runs Claude at most once per buyer message.
+    if (e.type === 'conversation.updated') {
+      const job: ChatJob = { platform: s.platform, shopName: s.name, smShopId: s.id, localId: e.conversation.platformConversationId, buyerName: e.conversation.buyerName };
+      queued.set(job.localId, { job, connector });
+      void drain();
+    } else if (e.type === 'connector.error') log(`${s.name}: ${e.error}`);
+    else if (e.type === 'session.changed' && e.state !== 'ok') void telegram('⚠️ AutoShopee ShopManager không phản hồi: tin khách sẽ chưa được trả lời. Kiểm tra app Shop Manager.');
+  };
+  await connector.attach({ shopId: s.id, worker: noPage, emit });
+  connectors.push(connector);
+  targets.push({ shopId: s.id, platform: s.platform, sellerId, connector });
+}
+
+const router = new DetectionRouter({
+  targets: () => targets,
+  log: (msg, details) => log(`${msg} ${details ? JSON.stringify(details) : ''}`),
+  onUnmatched: (d) => {
+    log(`sapo: ${d.platform} chat không tìm thấy trong AutoShopee`);
+    void telegram(`⚠️ Sapo báo khách mới trên ${d.platform === 'shopee' ? 'Shopee' : 'TikTok'} nhưng AutoShopee chưa có hội thoại này. Anh kiểm tra trong Shop Manager.`);
+  },
+});
+
+const bridge = await startSapoBridge({
+  port: PORT,
+  token: bridgeToken(),
+  log,
+  hub: {
+    dryRun: !SEND,
+    pages: () => [],
+    ingestFrames(frames) {
+      for (const raw of frames) {
+        try {
+          for (const e of parseSapoFrame(raw)) if (e.type === 'inbox') for (const d of toDetections(e)) router.route(d);
+        } catch (e) {
+          log(`sapo frame bỏ qua: ${e instanceof SapoPayloadError ? e.message : String(e)}`);
+        }
+      }
+    },
+    waitForCommands: (ms) => new Promise((r) => setTimeout(() => r([]), ms)),
+    result: () => {},
+  },
+}).catch((e: unknown) => {
+  console.error(`Không mở được cổng ${PORT} (${e instanceof Error ? e.message : String(e)}). Có thể đang chạy ở cửa sổ khác.`);
+  process.exit(1);
+});
+
+log(`sẵn sàng: ${sellers.map((s) => s.name).join(', ')} | Sapo: cổng ${bridge.port} | Claude: ${MODEL} | ${SEND ? 'GỬI THẬT' : 'chỉ nháp qua Telegram (thêm --send để gửi)'}`);
+
+const stop = async () => {
+  log('dừng');
+  router.dispose();
+  for (const c of connectors) await c.detach();
+  await bridge.close();
+  process.exit(0);
+};
+process.on('SIGINT', () => void stop());
+process.on('SIGTERM', () => void stop());
