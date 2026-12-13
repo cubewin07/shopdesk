@@ -12,6 +12,7 @@ const api: ShopDeskApi = {
   },
   inbox: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.inboxList, filter),
+    counts: (shopId) => ipcRenderer.invoke(CHANNELS.inboxCounts, shopId),
     messages: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxMessages, conversationId),
     markRead: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxMarkRead, conversationId),
     send: (req) => ipcRenderer.invoke(CHANNELS.inboxSend, req),
@@ -26,6 +27,9 @@ const api: ShopDeskApi = {
   },
   products: {
     search: (q) => ipcRenderer.invoke(CHANNELS.productsSearch, q),
+  },
+  policy: {
+    limits: (platform) => ipcRenderer.invoke(CHANNELS.policyLimits, platform),
   },
   escalations: {
     list: () => ipcRenderer.invoke(CHANNELS.escalationsList),

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { NavCommand } from '../core/browser';
-import { NewShopInputSchema } from '../core/domain';
+import { NewShopInputSchema, PLATFORMS } from '../core/domain';
+import { loadPolicy } from '../core/policy/config';
 import { normalizeAddress } from './browser/address';
 import type { DownloadRegistry } from './browser/downloads';
 import type { EventBus } from '../core/events';
@@ -28,6 +29,7 @@ const ERR_DUPLICATE = 'Tên shop đã tồn tại trên sàn này';
 const ERR_INVALID = 'Thông tin shop không hợp lệ';
 
 const Id = z.string().min(1);
+const PlatformSchema = z.enum(PLATFORMS);
 const Bounds = z.object({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(0), height: z.number().int().min(0) });
 const Mode = z.enum(['auto', 'draft_only', 'off']);
 const Filter = z.object({ view: z.enum(['all', 'unread', 'needs_reply', 'waiting_owner']), shopId: Id.optional(), limit: z.number().int().min(1).max(500).optional() });
@@ -87,6 +89,7 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.shopsSetMode, (_e, id, mode) => manager.setMode(Id.parse(id), Mode.parse(mode)));
 
   ipc.handle(CHANNELS.inboxList, (_e, raw) => inbox.list(Filter.parse(raw)));
+  ipc.handle(CHANNELS.inboxCounts, (_e, shopId) => inbox.counts(Id.optional().parse(shopId)));
   ipc.handle(CHANNELS.inboxMessages, (_e, id) => inbox.messages(Id.parse(id)));
   ipc.handle(CHANNELS.inboxMarkRead, (_e, id) => inbox.markRead(Id.parse(id)));
   ipc.handle(CHANNELS.inboxSend, (_e, raw): EnqueueResult => {
@@ -111,6 +114,7 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.ordersList, (_e, raw) => orders.list(OrderFilterSchema.parse(raw)));
   ipc.handle(CHANNELS.ordersForConversation, (_e, id) => orders.forConversation(Id.parse(id)));
   ipc.handle(CHANNELS.productsSearch, (_e, raw) => products.search(ProductQuery.parse(raw)));
+  ipc.handle(CHANNELS.policyLimits, (_e, platform) => ({ maxLength: loadPolicy().platforms[PlatformSchema.parse(platform)].maxLength }));
   ipc.handle(CHANNELS.devSimulateOrderUpdate, async (_e, shopId, orderId, status) => {
     const connector = host.connectorOf(Id.parse(shopId));
     if (!(connector instanceof FakeConnector)) throw new Error('simulateOrderUpdate only works for fake shops');

@@ -32,7 +32,7 @@ test('the owner pairs a phone, approves an escalation from Telegram and pauses C
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
   await expect(page.getByLabel('Tên shop')).toHaveCount(0);
   await page.getByTestId('tab-settings').click();
-  await page.getByLabel('Chế độ Claude').selectOption('auto');
+  await page.getByRole('radiogroup', { name: 'Chế độ Claude' }).getByRole('radio', { name: 'Tự động' }).click();
 
   // 2. the operator pastes the bot token; the bot comes up
   await expect(page.getByTestId('tg-status')).toContainText('Chưa cài');

@@ -93,6 +93,34 @@ describe('InboxStore queries', () => {
     expect(inbox.list({ view: 'all' }).map((i) => i.id)).toEqual([c, a]);
   });
 
+  test('counts returns totals matching list rules, ignores deleted shops, and exceeds the 200 list cap', () => {
+    expect(inbox.counts()).toEqual({ all: 0, unread: 0, needs_reply: 0, waiting_owner: 0 });
+
+    const repo = new ShopsRepo(db);
+    const other = repo.create({ platform: 'fake', displayName: 'T' }).id;
+    const a = inbox.ingestMessage(shopId, msg({ platformConversationId: 'a' })).conversationId;
+    const b = inbox.ingestMessage(other, msg({ platformConversationId: 'b' })).conversationId;
+    inbox.ingestMessage(shopId, msg({ platformConversationId: 'c' }));
+    inbox.ingestMessage(shopId, msg({ platformConversationId: 'c', sender: 'seller_human' }));
+    inbox.setState(b, 'waiting_owner');
+    inbox.markRead(a);
+
+    expect(inbox.counts()).toEqual({ all: 3, unread: 2, needs_reply: 1, waiting_owner: 1 });
+    expect(inbox.counts(shopId)).toEqual({ all: 2, unread: 1, needs_reply: 1, waiting_owner: 0 });
+    expect(inbox.counts(other)).toEqual({ all: 1, unread: 1, needs_reply: 0, waiting_owner: 1 });
+
+    repo.remove(other);
+    expect(inbox.counts()).toEqual({ all: 2, unread: 1, needs_reply: 1, waiting_owner: 0 });
+
+    db.transaction(() => {
+      for (let i = 0; i < 205; i++) {
+        inbox.ingestMessage(shopId, msg({ platformConversationId: `bulk-${i}` }));
+      }
+    })();
+    expect(inbox.list({ view: 'all' })).toHaveLength(200);
+    expect(inbox.counts().all).toBe(207);
+  });
+
   test('stats counts seller messages since the last buyer message', () => {
     const { conversationId } = inbox.ingestMessage(shopId, msg());
     const b2 = msg();

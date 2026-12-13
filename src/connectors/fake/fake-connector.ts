@@ -14,20 +14,54 @@ export class FakeConnector implements PlatformConnector {
   private readonly conversations = new Map<string, Conversation>();
   private readonly messages = new Map<string, Message[]>();
   private readonly products: Product[] = [
-    { platformProductId: 'p1', name: 'ÁO THUN BASIC', variants: [{ name: 'M', price: 129000, stock: 12 }, { name: 'L', price: 129000, stock: 0 }] },
-    { platformProductId: 'p2', name: 'QUẦN JEAN ỐNG SUÔNG', variants: [{ name: '29', price: 289000, stock: 5 }] },
-    { platformProductId: 'p3', name: 'NÓN LƯỠI TRAI', variants: [{ name: 'Đen', price: 79000, stock: 30 }] },
+    {
+      platformProductId: 'p1',
+      name: 'CHẢO CHỐNG DÍNH VÂN ĐÁ',
+      variants: [
+        { name: '24cm', price: 189000, stock: 12 },
+        { name: '26cm', price: 219000, stock: 8 },
+        { name: '28cm', price: 249000, stock: 0 },
+      ],
+    },
+    {
+      platformProductId: 'p2',
+      name: 'NỒI INOX 3 ĐÁY',
+      variants: [
+        { name: '18cm', price: 259000, stock: 10 },
+        { name: '20cm', price: 289000, stock: 6 },
+        { name: '24cm', price: 349000, stock: 4 },
+      ],
+    },
+    {
+      platformProductId: 'p3',
+      name: 'QUÁNH INOX CÓ VUNG',
+      variants: [
+        { name: '14cm', price: 149000, stock: 15 },
+        { name: '16cm', price: 169000, stock: 9 },
+      ],
+    },
+    {
+      platformProductId: 'p4',
+      name: 'BỘ NỒI INOX 5 MÓN',
+      variants: [{ name: 'Mặc định', price: 1290000, stock: 3 }],
+    },
+    {
+      platformProductId: 'p5',
+      name: 'CHẢO SÂU LÒNG CHỐNG DÍNH',
+      variants: [{ name: '30cm', price: 299000, stock: 7 }],
+    },
   ];
   private readonly orders: Order[] = [
-    fakeOrder('2781', 'buyer_1', 'shipping', 2, [{ name: 'ÁO THUN BASIC', variant: 'M', quantity: 1, price: 129000 }], 'SPX0001'),
-    fakeOrder('2779', 'buyer_1', 'completed', 9, [{ name: 'NÓN LƯỠI TRAI', variant: 'Đen', quantity: 2, price: 79000 }]),
-    fakeOrder('2790', 'buyer_2', 'return_refund', 4, [{ name: 'QUẦN JEAN ỐNG SUÔNG', variant: '29', quantity: 1, price: 289000 }]),
-    fakeOrder('2795', 'buyer_9', 'unpaid', 0.1, [{ name: 'ÁO THUN BASIC', variant: 'M', quantity: 1, price: 129000 }]),
+    fakeOrder('2781', 'buyer_1', 'shipping', 2, [{ name: 'CHẢO CHỐNG DÍNH VÂN ĐÁ', variant: '26cm', quantity: 1, price: 219000 }], 'SPX0001'),
+    fakeOrder('2779', 'buyer_1', 'completed', 9, [{ name: 'QUÁNH INOX CÓ VUNG', variant: '16cm', quantity: 2, price: 169000 }]),
+    fakeOrder('2790', 'buyer_2', 'return_refund', 4, [{ name: 'NỒI INOX 3 ĐÁY', variant: '20cm', quantity: 1, price: 289000 }]),
+    fakeOrder('2795', 'buyer_3', 'unpaid', 0.1, [{ name: 'BỘ NỒI INOX 5 MÓN', variant: 'Mặc định', quantity: 1, price: 1290000 }]),
   ];
 
   constructor() {
-    this.seedConversation('buyer_1', 'Khách Hà', 'Shop ơi áo thun còn size M không ạ?');
-    this.seedConversation('buyer_2', 'Khách Minh', 'Cảm ơn shop nhé');
+    this.seedConversation('buyer_1', 'Khách Hà', 'Chảo vân đá 28cm dùng được bếp từ không shop?');
+    this.seedConversation('buyer_2', 'Khách Minh', 'Nồi inox 3 đáy rửa máy rửa bát được không ạ');
+    this.seedConversation('buyer_3', 'Chị Lan', 'Shop ơi đơn của chị bao giờ giao vậy?');
   }
 
   async attach(ctx: ShopContext): Promise<void> {

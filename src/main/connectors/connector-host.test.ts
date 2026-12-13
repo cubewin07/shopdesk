@@ -54,8 +54,8 @@ describe('ConnectorHost', () => {
     const s = setup();
     await s.host.attach(s.shop);
     const items = s.inbox.list({ view: 'all' });
-    expect(items.map((i) => i.buyerName).sort()).toEqual(['Khách Hà', 'Khách Minh']);
-    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(2);
+    expect(items.map((i) => i.buyerName).sort()).toEqual(['Chị Lan', 'Khách Hà', 'Khách Minh']);
+    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(3);
   });
 
   test('a live buyer message is ingested and announced', async () => {
@@ -110,7 +110,7 @@ describe('ConnectorHost', () => {
     const s = setup();
     await s.host.attach(s.shop);
     expect(s.orders.list({}).map((o) => o.platformOrderId).sort()).toEqual(['2779', '2781', '2790', '2795']);
-    expect(s.products.search({ query: '' })).toHaveLength(3);
+    expect(s.products.search({ query: '' })).toHaveLength(5);
     expect(s.events.some((e) => e.type === 'orders.synced' && e.shopId === s.shop.id)).toBe(true);
   });
 

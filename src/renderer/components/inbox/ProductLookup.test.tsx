@@ -48,3 +48,18 @@ test('searches once, 200 ms after typing stops, and shows price and stock per va
   expect(text()).toContain('M · 129.000 ₫ · còn 12');
   expect(text()).toContain('L · 129.000 ₫ · hết hàng');
 });
+
+test('insert button formats product line from product row only', async () => {
+  const onInsert = vi.fn();
+  render(<ProductLookup shopId="s1" onInsert={onInsert} />);
+  fireEvent.change(screen.getByTestId('product-search'), { target: { value: 'ao thun' } });
+  await act(async () => {
+    vi.advanceTimersByTime(200);
+  });
+
+  fireEvent.click(screen.getByTestId('insert-p1-M'));
+  expect(onInsert).toHaveBeenCalledWith('ÁO THUN BASIC M: 129.000đ, còn hàng');
+
+  fireEvent.click(screen.getByTestId('insert-p1-L'));
+  expect(onInsert).toHaveBeenCalledWith('ÁO THUN BASIC L: 129.000đ, hết hàng');
+});

@@ -11,7 +11,7 @@ export interface FakeSiteResponse {
 }
 
 const HTML = 'text/html; charset=utf-8';
-const EXPORT_CSV = '﻿Mã đơn,Sản phẩm,Trạng thái\n2781,ÁO THUN BASIC (M),Đang giao\n';
+const EXPORT_CSV = '﻿Mã đơn,Sản phẩm,Trạng thái\n2781,CHẢO CHỐNG DÍNH VÂN ĐÁ (26cm),Đang giao\n';
 
 /** The fake platform's website (development and tests only). Pure: no Electron. */
 export function fakeSiteResponse(url: string): FakeSiteResponse {

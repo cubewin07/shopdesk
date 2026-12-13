@@ -1,7 +1,15 @@
 import type { OrderItem, OrderStatus } from '../../../connectors/types';
+import type { Platform } from '../../../core/domain';
 import { vi } from '../../i18n/vi';
 
-export const orderStatusLabel = vi.orderStatus;
+export const ORDER_STATUSES = Object.keys(vi.orderStatus) as OrderStatus[];
+
+const PLATFORM_STATUS: Partial<Record<Platform, Partial<Record<OrderStatus, string>>>> = vi.orders.platformStatus;
+
+/** Per-platform order status wording, falling back to the shared Vietnamese status label. */
+export function orderStatusLabel(platform: Platform, status: OrderStatus): string {
+  return PLATFORM_STATUS[platform]?.[status] ?? vi.orderStatus[status];
+}
 
 const ALERT: OrderStatus[] = ['cancel_requested', 'return_refund'];
 /** Statuses the owner must look at (the Phase 4 sensitivity gate escalates these). */

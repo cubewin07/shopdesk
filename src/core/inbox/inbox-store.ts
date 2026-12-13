@@ -155,6 +155,29 @@ export class InboxStore {
     return (this.db.prepare(sql).all(...args, filter.limit ?? 200) as ItemRow[]).map(toItem);
   }
 
+  counts(shopId?: string): Record<InboxView, number> {
+    const where = shopId ? 'WHERE c.shop_id = ?' : '';
+    const args = shopId ? [shopId] : [];
+    const row = this.db
+      .prepare(
+        `SELECT
+           COUNT(*) AS all_count,
+           COALESCE(SUM(CASE WHEN c.unread_count > 0 THEN 1 ELSE 0 END), 0) AS unread_count,
+           COALESCE(SUM(CASE WHEN c.needs_reply = 1 THEN 1 ELSE 0 END), 0) AS needs_reply_count,
+           COALESCE(SUM(CASE WHEN c.state = 'waiting_owner' THEN 1 ELSE 0 END), 0) AS waiting_owner_count
+         FROM conversations c
+         JOIN shops s ON s.id = c.shop_id AND s.deleted_at IS NULL
+         ${where}`,
+      )
+      .get(...args) as { all_count: number; unread_count: number; needs_reply_count: number; waiting_owner_count: number };
+    return {
+      all: row.all_count,
+      unread: row.unread_count,
+      needs_reply: row.needs_reply_count,
+      waiting_owner: row.waiting_owner_count,
+    };
+  }
+
   messages(conversationId: string, limit = 200): StoredMessage[] {
     const rows = this.db
       .prepare(

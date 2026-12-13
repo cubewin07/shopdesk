@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { AuditEntry, ShopDeskApi } from '../../../shared/ipc';
@@ -26,4 +26,24 @@ test('renders actors and known actions in Vietnamese, raw otherwise, with short 
   expect(screen.getByTestId('audit-2').textContent).toContain('Người vận hành');
   expect(screen.getByTestId('audit-1').textContent).toContain('something.new');
   expect(screen.getByTestId('audit-1').textContent).toContain('Hệ thống');
+});
+
+test('groups by day and filters by kind', async () => {
+  const now = Date.now();
+  const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
+  const recent = vi.fn(async (): Promise<AuditEntry[]> => [
+    { id: 13, ts: iso(60_000), actor: 'claude', action: 'outbox.sent', shopId: 's1', conversationId: 'c1', details: null },
+    { id: 12, ts: iso(120_000), actor: 'system', action: 'outbox.blocked', shopId: 's1', conversationId: 'c1', details: null },
+    { id: 11, ts: iso(26 * 3_600_000), actor: 'operator', action: 'shop.add', shopId: 's1', conversationId: null, details: null },
+  ]);
+  window.shopdesk = { audit: { recent }, onEvent: () => () => {} } as unknown as ShopDeskApi;
+  render(<ActivityView shops={[{ id: 's1', displayName: 'Shop Hà' } as Shop]} />);
+  await screen.findByTestId('audit-13');
+  expect(screen.getByText('Hôm nay')).toBeTruthy();
+  expect(screen.getByText('Hôm qua')).toBeTruthy();
+
+  fireEvent.click(screen.getByTestId('activity-filter-problem'));
+  expect(screen.getByTestId('audit-12')).toBeTruthy();
+  expect(screen.queryByTestId('audit-13')).toBeNull();
+  expect(screen.queryByTestId('audit-11')).toBeNull();
 });

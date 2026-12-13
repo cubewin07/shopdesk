@@ -3,6 +3,10 @@ import type { DutyHolder } from '../../core/duty';
 import type { AutopilotStatus } from '../../shared/ipc';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+import { Select } from './ui/Select';
+import { Switch } from './ui/Switch';
+import { useToast } from './ui/Toast';
 
 const t = vi.autopilot;
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
@@ -13,6 +17,8 @@ export function AutopilotSettings() {
   const [key, setKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const toast = useToast();
 
   const refresh = useCallback(async () => setStatus(await window.shopdesk.autopilot.status()), []);
   useEffect(() => {
@@ -29,24 +35,28 @@ export function AutopilotSettings() {
     const r = await window.shopdesk.autopilot.setKey(key.trim());
     setKey('');
     if (!r.ok) setNotice(t.keyErrors[r.error] ?? r.error);
+    else toast.show({ tone: 'success', title: t.toasts.keySaved });
     setSaving(false);
     await refresh();
   };
   const clear = async () => {
-    if (!window.confirm(t.clearConfirm)) return;
     await window.shopdesk.autopilot.clearKey();
+    toast.show({ tone: 'info', title: t.toasts.keyCleared });
     await refresh();
   };
-  const toggle = async () => {
-    await window.shopdesk.autopilot.setEnabled(!status.enabled);
+  const toggle = async (on: boolean) => {
+    await window.shopdesk.autopilot.setEnabled(on);
+    toast.show({ tone: 'success', title: on ? t.toasts.on : t.toasts.off });
     await refresh();
   };
   const setModel = async (m: string) => {
     await window.shopdesk.autopilot.setModel(m);
+    toast.show({ tone: 'success', title: t.toasts.model(t.models[m as (typeof MODELS)[number]] ?? m) });
     await refresh();
   };
-  const setDuty = async (shopId: string, holder: DutyHolder) => {
+  const setDuty = async (shopId: string, name: string, holder: DutyHolder) => {
     await window.shopdesk.autopilot.setDuty(shopId, holder);
+    toast.show({ tone: 'success', title: t.toasts.duty(name, t.holders[holder]) });
     await refresh();
   };
 
@@ -83,7 +93,7 @@ export function AutopilotSettings() {
           {saving ? t.saving : t.save}
         </button>
         {status.keyState !== 'none' && (
-          <button data-testid="ap-clear" onClick={() => void clear()} className="btn-secondary text-lacquer">
+          <button data-testid="ap-clear" onClick={() => setConfirmingClear(true)} className="btn-secondary text-lacquer">
             {t.clear}
           </button>
         )}
@@ -93,19 +103,18 @@ export function AutopilotSettings() {
           {notice}
         </p>
       )}
-      <label className="mb-3 flex items-center gap-2 text-sm">
-        <input data-testid="ap-enabled" type="checkbox" checked={status.enabled} disabled={!usable} onChange={() => void toggle()} />
-        {t.enabled}
-      </label>
+      <div className="mb-4">
+        <Switch testId="ap-enabled" checked={status.enabled} disabled={!usable} onChange={(on) => void toggle(on)} label={t.enabled} />
+      </div>
       <div className="mb-1 flex items-center gap-2 text-sm">
         <label htmlFor="ap-model">{t.model}</label>
-        <select id="ap-model" data-testid="ap-model" className="field" value={status.model} onChange={(e) => void setModel(e.target.value)}>
+        <Select id="ap-model" data-testid="ap-model" value={status.model} onChange={(e) => void setModel(e.target.value)}>
           {MODELS.map((m) => (
             <option key={m} value={m}>
               {t.models[m]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {status.model !== 'claude-opus-5-5' && (
         <p data-testid="ap-model-note" className="mb-3 text-xs text-turmeric">
@@ -127,13 +136,13 @@ export function AutopilotSettings() {
                 <label className="sr-only" htmlFor={`ap-duty-${s.id}`}>
                   {t.duty}
                 </label>
-                <select id={`ap-duty-${s.id}`} data-testid={`ap-duty-${s.id}`} className="field" value={s.holder} onChange={(e) => void setDuty(s.id, e.target.value as DutyHolder)}>
+                <Select id={`ap-duty-${s.id}`} data-testid={`ap-duty-${s.id}`} value={s.holder} onChange={(e) => void setDuty(s.id, s.name, e.target.value as DutyHolder)}>
                   {(['mcp', 'autopilot'] as const).map((h) => (
                     <option key={h} value={h}>
                       {t.holders[h]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </td>
             </tr>
           ))}
@@ -142,6 +151,17 @@ export function AutopilotSettings() {
       <p data-testid="ap-today" className="text-sm text-muted">
         {t.today(today.runs, today.sent, today.escalated, today.estimatedUsd.toFixed(2))}
       </p>
+      <ConfirmDialog
+        open={confirmingClear}
+        tone="danger"
+        title={t.clear}
+        body={t.clearConfirm}
+        confirmLabel={t.clear}
+        cancelLabel={vi.approvals.cancel}
+        confirmTestId="ap-clear-confirm"
+        onConfirm={clear}
+        onClose={() => setConfirmingClear(false)}
+      />
     </section>
   );
 }

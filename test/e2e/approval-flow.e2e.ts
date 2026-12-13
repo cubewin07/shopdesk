@@ -27,7 +27,7 @@ test('one message when the owner approves in time, and the answer shows in Lịc
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
   await expect(page.getByLabel('Tên shop')).toHaveCount(0);
   await page.getByTestId('tab-settings').click();
-  await expect(page.getByLabel('Chế độ Claude')).toHaveValue('draft_only');
+  await expect(page.getByRole('radiogroup', { name: 'Chế độ Claude' }).getByRole('radio', { name: 'Chỉ soạn nháp' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('holding-delay')).toHaveValue('10');
 
   await page.getByTestId('mcp-reveal').click();

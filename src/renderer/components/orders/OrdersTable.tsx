@@ -3,6 +3,7 @@ import type { StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { formatDateTime, formatMoney, itemLabel, orderStatusLabel, statusClass } from './format';
+import { EmptyState } from '../ui/EmptyState';
 
 /** `${shopId}|${buyerId}` → the buyer's conversation. */
 export type ConversationLinks = Map<string, { conversationId: string; buyerName: string }>;
@@ -11,15 +12,18 @@ interface Props {
   orders: StoredOrder[];
   shops: Shop[];
   links: ConversationLinks;
+  emptyText?: string;
+  selectedOrderKey?: string | null;
   onOpenConversation: (conversationId: string) => void;
+  onSelectOrder?: (order: StoredOrder) => void;
 }
 
 const th = 'border-b border-line px-3.5 py-3 text-left text-[12.5px] font-bold text-muted';
 const td = 'px-3.5 py-3 align-top';
 
-export function OrdersTable({ orders, shops, links, onOpenConversation }: Props) {
+export function OrdersTable({ orders, shops, links, emptyText, selectedOrderKey, onOpenConversation, onSelectOrder }: Props) {
   const shopById = new Map(shops.map((s) => [s.id, s]));
-  if (orders.length === 0) return <p className="p-6 text-muted">{vi.orders.empty}</p>;
+  if (orders.length === 0) return <EmptyState bare title={emptyText ?? vi.orders.empty} />;
   const c = vi.orders.columns;
   return (
     <table className="w-full border-collapse text-[14.5px]">
@@ -37,8 +41,25 @@ export function OrdersTable({ orders, shops, links, onOpenConversation }: Props)
           const shop = shopById.get(o.shopId);
           const link = o.buyerId ? links.get(`${o.shopId}|${o.buyerId}`) : undefined;
           const [first, ...rest] = o.items;
+          const key = `${o.shopId}|${o.platformOrderId}`;
+          const selected = selectedOrderKey === key;
           return (
-            <tr key={`${o.shopId}|${o.platformOrderId}`} data-testid={`order-${o.platformOrderId}`} className="border-t border-line-soft hover:bg-white">
+            <tr
+              key={key}
+              data-testid={`order-${o.platformOrderId}`}
+              tabIndex={onSelectOrder ? 0 : undefined}
+              aria-selected={selected || undefined}
+              onClick={() => onSelectOrder?.(o)}
+              onKeyDown={(e) => {
+                if (onSelectOrder && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onSelectOrder(o);
+                }
+              }}
+              className={`border-t border-line-soft transition-colors duration-150 motion-reduce:transition-none ${
+                onSelectOrder ? 'cursor-pointer' : ''
+              } ${selected ? 'bg-jade-tint/45' : 'hover:bg-white'}`}
+            >
               <td className={td}>
                 <span className="flex items-center gap-2">
                   {shop && <PlatformBadge platform={shop.platform} size="sm" />}
@@ -46,22 +67,29 @@ export function OrdersTable({ orders, shops, links, onOpenConversation }: Props)
                 </span>
               </td>
               <td className={`${td} font-mono text-[13px]`}>#{o.platformOrderId}</td>
-              <td className={td}>
+              <td className={`${td} min-w-0 [overflow-wrap:anywhere]`}>
                 {link ? (
-                  <button className="font-semibold text-jade hover:text-jade-deep hover:underline" onClick={() => onOpenConversation(link.conversationId)}>
+                  <button
+                    type="button"
+                    className="text-left font-semibold text-jade hover:text-jade-deep hover:underline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenConversation(link.conversationId);
+                    }}
+                  >
                     {link.buyerName}
                   </button>
                 ) : (
                   <span className="text-muted">{o.buyerId}</span>
                 )}
               </td>
-              <td className={td}>
+              <td className={`${td} min-w-0 [overflow-wrap:anywhere]`}>
                 {first ? itemLabel(first) : ''}
                 {rest.length > 0 && <span className="ml-1 text-xs text-muted">{vi.orders.moreItems(rest.length)}</span>}
               </td>
               <td className={`${td} font-mono text-[13.5px] whitespace-nowrap`}>{formatMoney(o.total, o.currency)}</td>
               <td className={td}>
-                <span className={`pill ${statusClass(o.status)}`}>{orderStatusLabel[o.status]}</span>
+                <span className={`pill ${statusClass(o.status)}`}>{shop ? orderStatusLabel(shop.platform, o.status) : vi.orderStatus[o.status]}</span>
               </td>
               <td className={`${td} font-mono text-[13px] whitespace-nowrap text-muted`}>{formatDateTime(o.createdAt)}</td>
             </tr>

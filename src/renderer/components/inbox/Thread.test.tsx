@@ -1,28 +1,122 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
 import type { StoredMessage } from '../../../core/inbox/inbox-store';
 import { Thread } from './Thread';
 
 afterEach(cleanup);
 
-const msg = (n: number): StoredMessage => ({
+const NOW = new Date(2026, 11, 12, 15, 0, 0).getTime();
+const localIso = (year: number, monthIndex: number, day: number, hour: number, minute: number) =>
+  new Date(year, monthIndex, day, hour, minute, 0).toISOString();
+
+const msg = (n: number, over: Partial<StoredMessage> = {}): StoredMessage => ({
   id: `id${n}`,
   platformMessageId: `m${n}`,
   sender: n % 2 ? 'buyer' : 'seller_human',
   kind: 'text',
   text: `tin ${n}`,
-  sentAt: new Date().toISOString(),
+  sentAt: localIso(2026, 11, 12, 14, n),
   origin: 'observed',
+  ...over,
 });
 
 test('auto-scroll survives a scrollIntoView that returns a promise (newer Chromium)', () => {
   Element.prototype.scrollIntoView = function () {
     return Promise.resolve() as unknown as void;
   };
-  const { rerender } = render(<Thread messages={[msg(1)]} buyerName="Khách Hà" />);
-  rerender(<Thread messages={[msg(1), msg(2)]} buyerName="Khách Hà" />);
-  rerender(<Thread messages={[msg(1), msg(2), msg(3)]} buyerName="Khách Hà" />);
+  const { rerender } = render(<Thread messages={[msg(1)]} buyerName="Khách Hà" now={NOW} />);
+  rerender(<Thread messages={[msg(1), msg(2)]} buyerName="Khách Hà" now={NOW} />);
+  rerender(<Thread messages={[msg(1), msg(2), msg(3)]} buyerName="Khách Hà" now={NOW} />);
   expect(screen.getByText('tin 3')).toBeTruthy();
   expect(screen.getByTestId('thread').querySelectorAll('[data-sender="seller_human"]').length).toBe(1);
+});
+
+test('renders day separators for older dates (dd/MM), yesterday (Hôm qua), and today (Hôm nay)', () => {
+  const messages = [
+    msg(1, { sentAt: localIso(2026, 11, 5, 9, 30), text: 'ngày 5' }),
+    msg(2, { sentAt: localIso(2026, 11, 11, 18, 0), text: 'hôm qua' }),
+    msg(3, { sentAt: localIso(2026, 11, 12, 10, 15), text: 'hôm nay' }),
+  ];
+  render(<Thread messages={messages} buyerName="Khách Hà" now={NOW} />);
+  expect(screen.getAllByTestId('day-separator').map((el) => el.textContent)).toEqual(['05/12', 'Hôm qua', 'Hôm nay']);
+});
+
+test('groups consecutive messages from the same sender within 3 minutes and splits across 4 minutes, sender changes, or day boundaries', () => {
+  const messages = [
+    msg(1, { sender: 'buyer', sentAt: localIso(2026, 11, 11, 23, 59), text: 'đêm qua' }),
+    // Same sender, only 2 min later, but crosses midnight -> must NOT group
+    msg(2, { sender: 'buyer', sentAt: localIso(2026, 11, 12, 0, 1), text: 'rạng sáng' }),
+    // Same sender, 2 min later, same day -> grouped
+    msg(3, { sender: 'buyer', sentAt: localIso(2026, 11, 12, 0, 3), text: 'thêm câu nữa' }),
+    // Same sender, 4 min after msg 3 -> new group
+    msg(4, { sender: 'buyer', sentAt: localIso(2026, 11, 12, 0, 7), text: '4 phút sau' }),
+    // Different sender 1 min later -> new group
+    msg(5, { sender: 'seller_ai', sentAt: localIso(2026, 11, 12, 0, 8), text: 'Dạ ạ' }),
+  ];
+  render(<Thread messages={messages} buyerName="Khách Hà" now={NOW} />);
+
+  const labels = screen.getAllByTestId('sender-label');
+  expect(labels).toHaveLength(4);
+
+  const thread = screen.getByTestId('thread');
+  const bubbles = [...thread.querySelectorAll('[data-sender]')];
+  expect(bubbles.map((b) => b.getAttribute('data-grouped'))).toEqual(['false', 'false', 'true', 'false', 'false']);
+});
+
+test('shows sender icons and words for Claude, Bạn, Sàn, and buyer name', () => {
+  const messages = [
+    msg(1, { sender: 'buyer', sentAt: localIso(2026, 11, 12, 10, 0), text: 'khách hỏi' }),
+    msg(2, { sender: 'seller_ai', sentAt: localIso(2026, 11, 12, 10, 1), text: 'claude đáp' }),
+    msg(3, { sender: 'seller_human', sentAt: localIso(2026, 11, 12, 10, 2), text: 'chủ shop đáp' }),
+    msg(4, { sender: 'platform_bot', sentAt: localIso(2026, 11, 12, 10, 3), text: 'tin sàn' }),
+  ];
+  render(<Thread messages={messages} buyerName="Khách Hà" now={NOW} />);
+
+  const labels = screen.getAllByTestId('sender-label');
+  expect(labels[0]!.textContent).toContain('Khách Hà');
+  expect(labels[0]!.querySelector('svg')).toBeTruthy();
+
+  expect(labels[1]!.textContent).toContain('Claude');
+  expect(labels[1]!.className).toContain('text-jade');
+  expect(labels[1]!.querySelector('svg')).toBeTruthy();
+
+  expect(labels[2]!.textContent).toContain('Bạn');
+  expect(labels[2]!.querySelector('svg')).toBeTruthy();
+
+  const bot = screen.getByTestId('thread').querySelector('[data-sender="platform_bot"]')!;
+  expect(bot.textContent).toContain('Sàn');
+  expect(bot.querySelector('svg')).toBeTruthy();
+});
+
+test('shows Tin mới ↓ pill instead of auto-scrolling when scrolled up, and scrolls on click', () => {
+  const scrollSpy = vi.fn();
+  Element.prototype.scrollIntoView = scrollSpy;
+
+  const { rerender } = render(<Thread messages={[msg(1)]} buyerName="Khách Hà" now={NOW} />);
+  expect(scrollSpy).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('new-messages-pill')).toBeNull();
+
+  // Appending while near bottom auto-scrolls and keeps pill hidden
+  rerender(<Thread messages={[msg(1), msg(2)]} buyerName="Khách Hà" now={NOW} />);
+  expect(scrollSpy).toHaveBeenCalledTimes(2);
+  expect(screen.queryByTestId('new-messages-pill')).toBeNull();
+
+  // Simulate user scrolling up
+  const thread = screen.getByTestId('thread');
+  Object.defineProperty(thread, 'scrollHeight', { value: 1000, configurable: true });
+  Object.defineProperty(thread, 'clientHeight', { value: 400, configurable: true });
+  Object.defineProperty(thread, 'scrollTop', { value: 100, writable: true, configurable: true });
+  fireEvent.scroll(thread);
+
+  // New message arrives while scrolled up -> no auto-scroll, pill appears
+  rerender(<Thread messages={[msg(1), msg(2), msg(3)]} buyerName="Khách Hà" now={NOW} />);
+  expect(scrollSpy).toHaveBeenCalledTimes(2);
+  const pill = screen.getByTestId('new-messages-pill');
+  expect(pill.textContent).toBe('Tin mới ↓');
+
+  // Clicking the pill scrolls to bottom and hides the pill
+  fireEvent.click(pill);
+  expect(scrollSpy).toHaveBeenCalledTimes(3);
+  expect(screen.queryByTestId('new-messages-pill')).toBeNull();
 });

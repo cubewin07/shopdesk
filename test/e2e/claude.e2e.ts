@@ -26,7 +26,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
   await expect(page.getByLabel('Tên shop')).toHaveCount(0);
   await page.getByTestId('tab-settings').click();
-  await page.getByLabel('Chế độ Claude').selectOption('auto');
+  await page.getByRole('radiogroup', { name: 'Chế độ Claude' }).getByRole('radio', { name: 'Tự động' }).click();
 
   // 2. the operator copies the connection command; Claude connects with its token
   await expect(page.getByTestId('mcp-status')).toContainText('Đang chạy');
@@ -42,8 +42,9 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
   // 3. a routine question is answered automatically and shows in the thread as Claude's
   await page.getByTestId('tab-inbox').click();
   await page.getByTestId('conversation-Khách Hà').click();
+  await page.getByTestId('dev-tools').locator('summary').click();
   await page.getByTestId('simulate-buyer').click();
-  await expect(page.getByTestId('thread').getByText('Shop ơi cho mình hỏi còn hàng không ạ?')).toBeVisible();
+  await expect(page.getByTestId('thread').getByText('Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?')).toBeVisible();
   const pick = async () => {
     const list = (await call('list_conversations', { filter: 'all' })) as unknown as { id: string; buyerName: string; latestMessageId: string }[];
     return list.find((c) => c.buyerName === 'Khách Hà')!;
@@ -82,6 +83,7 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
 
   // 6. the global pause stops Claude's sends
   await page.getByTestId('pause-toggle').click();
+  await page.getByTestId('confirm-pause').click();
   await expect(page.getByTestId('pause-toggle')).toContainText('Tiếp tục Claude');
   ha = await pick();
   expect(await call('send_reply', { conversation_id: ha.id, text: 'Dạ ạ', based_on_message_id: ha.latestMessageId })).toEqual({ status: 'paused' });

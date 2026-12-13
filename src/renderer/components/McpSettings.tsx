@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { McpInfo } from '../../shared/ipc';
 import { vi } from '../i18n/vi';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+import { useToast } from './ui/Toast';
 
 const t = vi.mcp;
 const MASK = '••••••••';
@@ -18,6 +20,8 @@ export function McpSettings() {
   const [info, setInfo] = useState<McpInfo | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmingRotate, setConfirmingRotate] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     void window.shopdesk.mcp.info().then(setInfo);
@@ -28,11 +32,12 @@ export function McpSettings() {
   const copy = async () => {
     await navigator.clipboard.writeText(mcpCommand(info.url, token));
     setCopied(true);
+    toast.show({ tone: 'success', title: t.copied });
   };
   const rotate = async () => {
-    if (!window.confirm(t.rotateConfirm)) return;
     setInfo(await window.shopdesk.mcp.rotateToken());
     setCopied(false);
+    toast.show({ tone: 'success', title: t.rotated });
   };
 
   return (
@@ -52,11 +57,22 @@ export function McpSettings() {
         <button data-testid="mcp-copy" onClick={() => void copy()} className="btn-secondary">
           {copied ? t.copied : t.copy}
         </button>
-        <button data-testid="mcp-rotate" onClick={() => void rotate()} className="btn-secondary text-lacquer">
+        <button data-testid="mcp-rotate" onClick={() => setConfirmingRotate(true)} className="btn-secondary text-lacquer">
           {t.rotate}
         </button>
       </div>
       <p className="text-sm text-muted">{t.dutyHelp}</p>
+      <ConfirmDialog
+        open={confirmingRotate}
+        tone="danger"
+        title={t.rotate}
+        body={t.rotateConfirm}
+        confirmLabel={t.rotate}
+        cancelLabel={vi.approvals.cancel}
+        confirmTestId="mcp-rotate-confirm"
+        onConfirm={rotate}
+        onClose={() => setConfirmingRotate(false)}
+      />
     </section>
   );
 }
