@@ -56,12 +56,16 @@ export type SapoBridgeHub = Pick<SapoHub, 'dryRun' | 'pages' | 'ingestFrames' | 
 
 export function startSapoBridge(opts: { port: number; token: string; hub: SapoBridgeHub; log?: (msg: string) => void }): Promise<SapoBridge> {
   let port = opts.port;
+  let lastExt = '';
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', `http://${HOST}`);
     if (!url.pathname.startsWith('/sapo/')) return reply(res, 404, { error: 404 });
     const host = req.headers.host ?? '';
     const origin = req.headers.origin ?? '';
-    if ((host !== `${HOST}:${port}` && host !== `localhost:${port}`) || !/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) return reply(res, 403, { error: 403 });
+    if ((host !== `${HOST}:${port}` && host !== `localhost:${port}`) || !/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) {
+      opts.log?.(`sapo bridge refused ${req.method} ${url.pathname}: not from a Chrome extension (403)`);
+      return reply(res, 403, { error: 403 });
+    }
     // Chrome checks CORS and local-network access before an extension page may call 127.0.0.1: answer
     // its preflight (it carries no key) and name the extension on every response. The key is still
     // required for every real request below.
@@ -69,13 +73,21 @@ export function startSapoBridge(opts: { port: number; token: string; hub: SapoBr
     res.setHeader('vary', 'origin');
     if (req.method === 'OPTIONS') {
       res.setHeader('access-control-allow-methods', 'GET, POST');
-      res.setHeader('access-control-allow-headers', 'authorization, content-type');
+      res.setHeader('access-control-allow-headers', 'authorization, content-type, x-shopdesk-ext');
       res.setHeader('access-control-allow-private-network', 'true');
       res.setHeader('access-control-max-age', '600');
       return reply(res, 204);
     }
     const auth = req.headers.authorization ?? '';
-    if (!auth.startsWith('Bearer ') || !sameSecret(auth.slice(7), opts.token)) return reply(res, 401, { error: 401 });
+    if (!auth.startsWith('Bearer ') || !sameSecret(auth.slice(7), opts.token)) {
+      opts.log?.(`sapo bridge refused ${req.method} ${url.pathname}: wrong key (401)`);
+      return reply(res, 401, { error: 401 });
+    }
+    const ext = String(req.headers['x-shopdesk-ext'] ?? '?').slice(0, 20);
+    if (ext !== lastExt) {
+      lastExt = ext;
+      opts.log?.(`sapo extension connected (v${ext})`);
+    }
 
     const route = `${req.method} ${url.pathname}`;
     switch (route) {

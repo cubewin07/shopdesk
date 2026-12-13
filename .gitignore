@@ -24,3 +24,4 @@ eval/autopilot/results/
 # Built stdio channel server
 dist-channel/
 dist-standalone/
+extension/local-config.json

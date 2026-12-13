@@ -75,5 +75,6 @@ test/fixtures/   sanitized platform payloads
 - Connector payload mismatch → emit `connector.error` and mark the shop `degraded`. **Never guess** field meanings.
 - UI strings are Vietnamese and live in `src/renderer/i18n/vi.ts`. Code, comments and docs are in English.
 - Customer-facing reply style (Vietnamese "Dạ … ạ", one idea per line) is defined in the handbooks, not hard-coded.
+- **Chrome extension (`extension/`):** bump `version` in `extension/manifest.json` with every change to it, so the owner can see on the options page that a reload picked up the latest.
 - Prefer small focused files. Split by responsibility.
 - Platform chat limits and banned words live in `config/policy/*.yaml`, never inline in code.

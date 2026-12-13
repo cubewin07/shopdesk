@@ -2,8 +2,9 @@
 <meta charset="utf-8" />
 <title>ShopDesk Sapo</title>
 <body style="font: 14px system-ui; max-width: 520px; margin: 24px">
-  <h2>ShopDesk Sapo</h2>
-  <p>Mở ShopDesk → Cài đặt → Hộp thư Sapo, chép Địa chỉ và Mã kết nối vào đây.</p>
+  <h2>ShopDesk Sapo <small id="version" style="color: #888"></small></h2>
+  <p id="auto" style="color: #0a7d32"></p>
+  <p>Chạy <code>scripts/sapo-claude.sh</code> là tiện ích tự nhận địa chỉ và mã. Chỉ cần điền tay khi dùng app ShopDesk.</p>
   <label>Địa chỉ<br /><input id="address" style="width: 100%" /></label><br /><br />
   <label>Mã kết nối<br /><input id="token" type="password" style="width: 100%" /></label><br /><br />
   <button id="save">Lưu</button> <button id="test">Kiểm tra kết nối</button>

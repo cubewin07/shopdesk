@@ -88,4 +88,17 @@ describe('Sapo bridge', () => {
     expect(res.headers.get('access-control-allow-origin')).toBe(EXT);
     expect((await call('/sapo/health', { token: null })).status).toBe(401);
   });
+
+  test('logs refusals and the extension version once, never the key', async () => {
+    await bridge.close();
+    const lines: string[] = [];
+    bridge = await startSapoBridge({ port: 0, token: TOKEN, hub, log: (m) => lines.push(m) });
+    await call('/sapo/health', { token: 'wrong' });
+    const ok = () =>
+      fetch(`http://127.0.0.1:${bridge.port}/sapo/health`, { headers: { authorization: `Bearer ${TOKEN}`, origin: EXT, 'x-shopdesk-ext': '0.2.0' } });
+    await ok();
+    await ok();
+    expect(lines).toEqual(['sapo bridge refused GET /sapo/health: wrong key (401)', 'sapo extension connected (v0.2.0)']);
+    expect(lines.join()).not.toContain(TOKEN);
+  });
 });

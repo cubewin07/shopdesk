@@ -57,7 +57,16 @@ function bridgeToken(): string {
   return readFileSync(file, 'utf8').trim();
 }
 
+/** Lets the unpacked extension pick up the address and key itself (git-ignored, this user only). */
+function writeExtensionConfig(): void {
+  const file = fileURLToPath(new URL('../extension/local-config.json', import.meta.url));
+  writeFileSync(file, JSON.stringify({ address: `http://127.0.0.1:${PORT}`, token: bridgeToken() }), { mode: 0o600 });
+  chmodSync(file, 0o600);
+}
+
 if (flag('--setup')) {
+  writeExtensionConfig();
+  console.log('Đã ghi địa chỉ và mã cho tiện ích (extension/local-config.json). Tải lại tiện ích trong chrome://extensions.');
   console.log('Dán vào phần Tùy chọn của tiện ích ShopDesk Sapo trong Chrome:');
   console.log(`  Địa chỉ:      http://127.0.0.1:${PORT}`);
   console.log(`  Mã kết nối:   ${bridgeToken()}`);
@@ -188,6 +197,7 @@ const router = new DetectionRouter({
   },
 });
 
+writeExtensionConfig();
 const bridge = await startSapoBridge({
   port: PORT,
   token: bridgeToken(),
