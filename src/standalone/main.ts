@@ -20,7 +20,7 @@ import { startSapoBridge } from '../main/sapo/bridge';
 import { DetectionRouter, type RouteTarget } from '../main/shopmanager/router';
 import { readShopManagerToken } from '../main/shopmanager/token';
 import { checkContent } from '../core/policy/guard';
-import { parseClaudeOutput } from './decision';
+import { parseClaudeOutput, type ClaudeRun } from './decision';
 import { handleChat } from './handle-chat';
 import { CardStore, handleOwnerUpdate, type OwnerDeps } from './owner-telegram';
 import { buildPrompt, claudeArgs, type ChatJob, type ChatPlatform } from './prompt';
@@ -94,7 +94,7 @@ const mcpConfigFor = (platform: ChatPlatform): string => {
 };
 const mcpConfig = { shopee: mcpConfigFor('shopee'), tiktok: mcpConfigFor('tiktok') };
 
-function runClaude(job: ChatJob, thread: Message[]): Promise<{ text: string; isError: boolean; costUsd?: number }> {
+function runClaude(job: ChatJob, thread: Message[]): Promise<ClaudeRun> {
   const handbooks = {
     global: readFileSync(path.join(repoRoot, 'config/handbooks/global.vi.md'), 'utf8'),
     platform: readFileSync(path.join(repoRoot, `config/handbooks/platform-${job.platform}.vi.md`), 'utf8'),

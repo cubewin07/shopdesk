@@ -147,4 +147,11 @@ describe('handleChat', () => {
     expect(d.sendCard).not.toHaveBeenCalled();
     expect(d.telegram.mock.calls[0]![0]).toContain('thẻ sản phẩm: 222');
   });
+
+  test('the log line shows cost, tokens and steps', async () => {
+    const d = deps({ answer: { action: 'skip', reason: 'x' } });
+    vi.mocked(d.runClaude).mockResolvedValueOnce({ text: JSON.stringify({ action: 'skip', reason: 'x' }), isError: false, costUsd: 0.0071, tokens: 45200, turns: 3 });
+    await handleChat(job, d);
+    expect(d.log).toHaveBeenCalledWith(expect.stringContaining('($0.007 · 45.2k token · 3 bước)'));
+  });
 });

@@ -6,6 +6,11 @@ describe('parseClaudeOutput', () => {
     const out = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'hi', total_cost_usd: 0.012 });
     expect(parseClaudeOutput(out)).toEqual({ text: 'hi', costUsd: 0.012, isError: false });
   });
+  test('adds up the tokens Claude read and wrote (cache included)', () => {
+    const usage = { input_tokens: 10, cache_creation_input_tokens: 2000, cache_read_input_tokens: 30000, output_tokens: 300 };
+    const out = JSON.stringify({ type: 'result', is_error: false, result: 'hi', total_cost_usd: 0.01, num_turns: 3, usage });
+    expect(parseClaudeOutput(out)).toMatchObject({ tokens: 32310, turns: 3 });
+  });
   test('garbage is an error, not a throw', () => {
     expect(parseClaudeOutput('not json')).toEqual({ text: '', isError: true });
   });

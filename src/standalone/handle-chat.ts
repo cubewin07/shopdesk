@@ -1,7 +1,7 @@
 import type { Message, SendResult } from '../connectors/types';
 import { checkContent } from '../core/policy/guard';
 import { checkSensitivity } from '../core/policy/sensitivity';
-import { finalAction, parseDecision } from './decision';
+import { finalAction, parseDecision, type ClaudeRun } from './decision';
 import type { ChatJob } from './prompt';
 
 export type Outcome = 'already_answered' | 'draft' | 'sent' | 'escalated' | 'send_failed' | 'skipped';
@@ -16,7 +16,7 @@ export interface HandleChatDeps {
   /** ShopManager product card (Shopee); checks the product is this shop's. Absent: no cards. */
   sendCard?(localId: string, productId: string): Promise<SendResult>;
   /** One headless Claude run with the prompt for this job. */
-  runClaude(job: ChatJob, thread: Message[]): Promise<{ text: string; isError: boolean; costUsd?: number }>;
+  runClaude(job: ChatJob, thread: Message[]): Promise<ClaudeRun>;
   /** Tells the owner. With a card, the owner can send the draft (button) or his own text (reply). */
   telegram(text: string, card?: { job: ChatJob; draft: string; productIds: string[] }): Promise<void>;
   log(msg: string): void;
@@ -52,7 +52,7 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
 
   const run = await d.runClaude(job, thread);
   const decision = run.isError ? null : parseDecision(run.text);
-  d.log(`${tag}: Claude ${decision ? decision.action : 'no answer'}${run.costUsd === undefined ? '' : ` ($${run.costUsd.toFixed(3)})`}`);
+  d.log(`${tag}: Claude ${decision ? decision.action : 'no answer'}${usageNote(run)}`);
   if (!decision) {
     await d.telegram(escalationText({ tag, buyerName: job.buyerName, buyerTexts, why: 'Claude không đọc được cuộc chat này' }), { job, draft: '', productIds: [] });
     return { outcome: 'escalated', ...base };
@@ -125,4 +125,13 @@ export function escalationText(e: { tag: string; buyerName: string; buyerTexts: 
   if (e.productIds?.length) lines.push(`+ thẻ sản phẩm: ${e.productIds.join(', ')}`);
   lines.push('', e.draft?.trim() ? '👉 Bấm "✅ Gửi gợi ý" để gửi, hoặc trả lời (reply) tin này để gửi nội dung khác.' : '👉 Trả lời (reply) tin này để gửi cho khách.');
   return lines.join('\n');
+}
+
+function usageNote(run: ClaudeRun): string {
+  const parts = [
+    run.costUsd === undefined ? null : '$' + run.costUsd.toFixed(3),
+    run.tokens === undefined ? null : `${(run.tokens / 1000).toFixed(1)}k token`,
+    run.turns === undefined ? null : `${run.turns} bước`,
+  ].filter(Boolean);
+  return parts.length ? ` (${parts.join(' · ')})` : '';
 }

@@ -15,13 +15,36 @@ export const DecisionSchema = z
   .refine((d) => d.action !== 'reply' || d.reply.trim().length > 0, 'a reply needs text');
 export type Decision = z.infer<typeof DecisionSchema>;
 
-const ClaudeResultSchema = z.object({ result: z.string().default(''), is_error: z.boolean().default(false), total_cost_usd: z.number().optional() });
+const n = z.number().default(0);
+const ClaudeResultSchema = z.object({
+  result: z.string().default(''),
+  is_error: z.boolean().default(false),
+  total_cost_usd: z.number().optional(),
+  num_turns: z.number().optional(),
+  usage: z.object({ input_tokens: n, cache_creation_input_tokens: n, cache_read_input_tokens: n, output_tokens: n }).optional(),
+});
+
+export interface ClaudeRun {
+  text: string;
+  isError: boolean;
+  costUsd?: number;
+  /** All tokens read and written over the run, cached reads included. */
+  tokens?: number;
+  turns?: number;
+}
 
 /** The final result of `claude -p --output-format json`. */
-export function parseClaudeOutput(stdout: string): { text: string; costUsd?: number; isError: boolean } {
+export function parseClaudeOutput(stdout: string): ClaudeRun {
   try {
     const r = ClaudeResultSchema.parse(JSON.parse(stdout));
-    return { text: r.result, ...(r.total_cost_usd === undefined ? {} : { costUsd: r.total_cost_usd }), isError: r.is_error };
+    const u = r.usage;
+    return {
+      text: r.result,
+      isError: r.is_error,
+      ...(r.total_cost_usd === undefined ? {} : { costUsd: r.total_cost_usd }),
+      ...(u ? { tokens: u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens + u.output_tokens } : {}),
+      ...(r.num_turns === undefined ? {} : { turns: r.num_turns }),
+    };
   } catch {
     return { text: '', isError: true };
   }
