@@ -81,4 +81,21 @@ describe('handleChat', () => {
     expect(await handleChat(job, d)).toMatchObject({ outcome: 'already_answered' });
     expect(d.runClaude).not.toHaveBeenCalled();
   });
+
+  test("an auto-reply bot repeating a message the shop already answered gets no Claude run and no reply", async () => {
+    const bot = 'Cảm ơn bạn đã quan tâm đến sản phẩm của shop. Shop sẽ phản hồi thông tin này trong giờ làm việc sớm nhất có thể.';
+    const d = deps({
+      send: true,
+      thread: [msg('s0', 'seller_human', 'Dạ shop chào ạ'), msg('b1', 'buyer', bot), msg('s1', 'seller_human', 'Dạ shop nhắn lại ạ'), msg('b2', 'buyer', ` ${bot} `)],
+    });
+    expect(await handleChat(job, d)).toMatchObject({ outcome: 'skipped', lastBuyerMessageId: 'b2' });
+    expect(d.runClaude).not.toHaveBeenCalled();
+    expect(d.sendText).not.toHaveBeenCalled();
+  });
+
+  test('a buyer repeating a question nobody answered yet still gets Claude', async () => {
+    const d = deps({ thread: [msg('b1', 'buyer', 'còn hàng không shop'), msg('b2', 'buyer', 'còn hàng không shop')] });
+    await handleChat(job, d);
+    expect(d.runClaude).toHaveBeenCalledOnce();
+  });
 });

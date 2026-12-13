@@ -41,6 +41,10 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
     .filter(Boolean);
   const tag = `${PLATFORM_NAME[job.platform]} · ${job.shopName}`;
   const base = { lastBuyerMessageId: last.platformMessageId };
+  if (isRepeatAlreadyAnswered(human)) {
+    d.log(`${tag}: khách lặp lại tin shop đã trả lời (tin tự động), bỏ qua`);
+    return { outcome: 'skipped', ...base };
+  }
 
   const run = await d.runClaude(job);
   const decision = run.isError ? null : parseDecision(run.text);
@@ -71,4 +75,17 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
     return { outcome: 'send_failed', ...base };
   }
   return { outcome: 'sent', ...base };
+}
+
+const norm = (t: string | null) => (t ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * The buyer's newest message repeats, word for word, a buyer message the shop has already answered
+ * after it: typically another shop's chat auto-reply. Nothing new to answer.
+ */
+function isRepeatAlreadyAnswered(human: Message[]): boolean {
+  const last = human.at(-1)!;
+  const text = norm(last.text);
+  if (!text) return false;
+  return human.slice(0, -1).some((m, i, all) => m.sender === 'buyer' && norm(m.text) === text && all.slice(i + 1).some((x) => x.sender !== 'buyer'));
 }
