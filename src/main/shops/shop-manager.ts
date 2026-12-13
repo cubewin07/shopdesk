@@ -20,9 +20,10 @@ export interface ShopManagerDeps {
   onShopRemoved?: (shopId: string) => Promise<void>;
 }
 
-/** Sapo shops are served by the Chrome extension: their ShopDesk workspace stays blank. */
-const SAPO_WORKSPACE = 'about:blank';
-const homeUrlFor = (shop: Shop): string => (shop.source === 'sapo' ? SAPO_WORKSPACE : connectorFor(shop.platform).urls.home);
+/** Sapo and ShopManager shops are logged in elsewhere (Chrome, ShopManager): their ShopDesk workspace stays blank. */
+const EXTERNAL_WORKSPACE = 'about:blank';
+const isExternal = (shop: Shop): boolean => shop.source === 'sapo' || shop.shopManagerId !== null;
+const homeUrlFor = (shop: Shop): string => (isExternal(shop) ? EXTERNAL_WORKSPACE : connectorFor(shop.platform).urls.home);
 
 const proxyRulesFor = (shop: Shop): string | null => (shop.proxy ? `${shop.proxy.scheme}://${shop.proxy.host}:${shop.proxy.port}` : null);
 
@@ -61,11 +62,11 @@ export class ShopManager {
     return shop;
   }
 
-  /** A Sapo page seen for the first time (the shop row already exists, in draft_only mode). */
-  async adoptSapoShop(shop: Shop): Promise<void> {
-    await this.openViews(shop, SAPO_WORKSPACE);
+  /** A Sapo page or ShopManager shop seen for the first time (the shop row already exists, in draft_only mode). */
+  async adoptExternalShop(shop: Shop): Promise<void> {
+    await this.openViews(shop, EXTERNAL_WORKSPACE);
     this.deps.bus.emit({ type: 'shop.added', shop });
-    this.deps.audit.record({ actor: 'system', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName, source: 'sapo', mode: shop.mode } });
+    this.deps.audit.record({ actor: 'system', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName, source: shop.shopManagerId ? 'shopmanager' : 'sapo', mode: shop.mode } });
     await this.ready(shop);
   }
 

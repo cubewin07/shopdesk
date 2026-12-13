@@ -130,7 +130,7 @@ app.whenReady().then(async () => {
   const products = new ProductsStore(db);
   const secrets = new SafeStorageSecretStore(db, safeStorage);
   // Sapo inbox via the Chrome extension (docs/sapo-layout.md). Dry run unless sapo.local.json says otherwise.
-  sapo = wireSapo({ userDataDir: app.getPath('userData'), secrets, repo, audit, adopt: (shop) => manager?.adoptSapoShop(shop) ?? Promise.resolve(), log: (msg, details) => log.info(details ?? {}, msg) });
+  sapo = wireSapo({ userDataDir: app.getPath('userData'), secrets, repo, audit, adopt: (shop) => manager?.adoptExternalShop(shop) ?? Promise.resolve(), log: (msg, details) => log.info(details ?? {}, msg) });
   const sapoWiring = sapo;
   const connectors = new ConnectorHost({
     repo,
