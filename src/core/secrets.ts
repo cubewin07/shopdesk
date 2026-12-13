@@ -18,6 +18,7 @@ export const secretKeys = {
   mcpToken: 'mcp-token',
   anthropicApiKey: 'anthropic-api-key',
   sapoBridgeToken: 'sapo-bridge-token',
+  shopManagerToken: 'shopmanager-token',
 } as const;
 
 /** In-memory store for tests. */
