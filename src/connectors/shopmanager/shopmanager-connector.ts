@@ -1,8 +1,8 @@
 import { NotImplementedError } from '../registry';
-import type { Conversation, ConnectorEvent, Message, PlatformConnector, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
 import type { ShopManagerClient } from './client';
-import { toConversation, toMessage } from './map';
-import { SmMessageListSchema, SmReplyResultSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
+import { toConversation, toMessage, toOrder, toProduct } from './map';
+import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
 
 export interface SmShopRef {
   platform: 'shopee' | 'tiktok';
@@ -23,6 +23,8 @@ export interface ShopManagerConnectorOptions {
 const PAGE = 20;
 const MAX_SEARCH_PAGES = 10;
 const DEFAULT_POLL_MS = 90_000;
+const HEALTH_MS = 60_000;
+const MAX_ROWS = 100;
 const SM_URL = 'about:blank';
 
 const defaultEvery = (fn: () => void, ms: number) => {
@@ -45,6 +47,7 @@ export class ShopManagerConnector implements PlatformConnector {
   private readonly seen = new Set<string>();
   private readonly known = new Set<string>();
   private baselined = false;
+  private healthy = true;
   private stops: (() => void)[] = [];
 
   constructor(
@@ -59,6 +62,7 @@ export class ShopManagerConnector implements PlatformConnector {
     this.ctx = ctx;
     const every = this.o.every ?? defaultEvery;
     this.stops.push(every(() => void this.refresh().catch((e: unknown) => this.emit({ type: 'connector.error', error: `poll: ${String(e)}` })), this.o.pollMs ?? DEFAULT_POLL_MS));
+    this.stops.push(every(() => void this.checkHealth(), HEALTH_MS));
     return Promise.resolve();
   }
 
@@ -140,16 +144,40 @@ export class ShopManagerConnector implements PlatformConnector {
     return { ok: true, platformMessageId: `sm-send:${Date.now()}` };
   }
 
-  listOrders(_opts: { since?: Date; limit?: number }): Promise<never> {
-    return Promise.reject(new NotImplementedError('shopmanager.listOrders'));
+  async listOrders(opts: { since?: Date; limit?: number }): Promise<Order[]> {
+    const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
+    if (opts.since) filter.timeOrder = { $gte: opts.since.toISOString() };
+    const r = await this.client.call(this.orderTool(), { filter, limit: Math.min(opts.limit ?? MAX_ROWS, MAX_ROWS) }, SmOrderSearchSchema);
+    return r.items.map((o) => toOrder(this.platform, o));
   }
 
-  getOrder(_platformOrderId: string): Promise<never> {
-    return Promise.reject(new NotImplementedError('shopmanager.getOrder'));
+  /** Accepts the visible order code or the platform order id. */
+  async getOrder(platformOrderId: string): Promise<Order> {
+    const r = await this.client.call(this.orderTool(), { keyword: platformOrderId, filter: { shopDoc: this.shop.smShopId }, limit: 1 }, SmOrderSearchSchema);
+    const row = r.items[0];
+    if (!row) throw new Error(`order ${platformOrderId} not found in ShopManager`);
+    return toOrder(this.platform, row);
   }
 
-  listProducts(_opts: { query?: string; limit?: number }): Promise<never> {
-    return Promise.reject(new NotImplementedError('shopmanager.listProducts'));
+  /** Shopee from ShopManager's local catalogue; TikTok has no local product search in ShopManager. */
+  async listProducts(opts: { query?: string; limit?: number }): Promise<Product[]> {
+    if (this.platform !== 'shopee') throw new NotImplementedError('shopmanager.tiktok.listProducts');
+    const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
+    if (opts.query) filter.name = { $like: `%${opts.query}%` };
+    const r = await this.client.call('sm_shopee_product_search', { filter, limit: Math.min(opts.limit ?? MAX_ROWS, MAX_ROWS) }, SmProductSearchSchema);
+    return r.items.map(toProduct);
+  }
+
+  private orderTool(): 'sm_shopee_order_search' | 'sm_tiktok_order_search' {
+    return this.platform === 'shopee' ? 'sm_shopee_order_search' : 'sm_tiktok_order_search';
+  }
+
+  /** Reports a change only: logged_out once when ShopManager stops answering, ok once when it is back. */
+  private async checkHealth(): Promise<void> {
+    const ok = await this.client.health();
+    if (ok === this.healthy) return;
+    this.healthy = ok;
+    this.emit({ type: 'session.changed', state: ok ? 'ok' : 'logged_out' });
   }
 
   /**

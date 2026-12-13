@@ -1,0 +1,79 @@
+import { describe, expect, test, vi } from 'vitest';
+import orders from '../../../test/fixtures/shopmanager/orders.json';
+import { NotImplementedError } from '../registry';
+import type { ConnectorEvent, ShopContext } from '../types';
+import type { AllowedTool, ShopManagerClient } from './client';
+import { ShopManagerConnector, type SmShopRef } from './shopmanager-connector';
+
+const SHOPEE: SmShopRef = { platform: 'shopee', smShopId: 'sm-shop-shopee-1', sellerId: '1' };
+const TIKTOK: SmShopRef = { platform: 'tiktok', smShopId: 'sm-shop-tiktok-1', sellerId: null };
+
+function setup(ref: SmShopRef, data: { orders?: unknown[]; products?: unknown[] } = {}) {
+  const calls: { tool: AllowedTool; args: Record<string, unknown> }[] = [];
+  const health = { ok: true };
+  const client = {
+    call: vi.fn(async (tool: AllowedTool, args: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => {
+      calls.push({ tool, args });
+      if (tool.endsWith('_order_search')) return schema.parse({ items: data.orders ?? [], total: (data.orders ?? []).length });
+      if (tool === 'sm_shopee_product_search') return schema.parse({ items: data.products ?? [], total: 0 });
+      return schema.parse({ items: [], total: 0 });
+    }),
+    health: vi.fn(async () => health.ok),
+  };
+  let tick: (() => void)[] = [];
+  const events: ConnectorEvent[] = [];
+  const connector = new ShopManagerConnector(client as unknown as Pick<ShopManagerClient, 'call' | 'health'>, ref, {
+    dryRun: true,
+    every: (fn) => {
+      tick.push(fn);
+      return () => (tick = tick.filter((f) => f !== fn));
+    },
+  });
+  const ctx = { shopId: 's', worker: {} as ShopContext['worker'], emit: (e: ConnectorEvent) => events.push(e) } as ShopContext;
+  const runTimers = async () => {
+    for (const f of tick) f();
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { connector, ctx, calls, health, events, runTimers };
+}
+
+describe('ShopManagerConnector orders, products, health', () => {
+  test('listOrders filters by this shop and maps status', async () => {
+    const h = setup(TIKTOK, { orders: [orders.tiktok] });
+    const since = new Date('2026-12-01T00:00:00Z');
+    const out = await h.connector.listOrders({ since, limit: 500 });
+    expect(out).toMatchObject([{ platformOrderId: '580000000000000001', status: 'to_ship' }]);
+    expect(h.calls[0]).toEqual({ tool: 'sm_tiktok_order_search', args: { filter: { shopDoc: 'sm-shop-tiktok-1', timeOrder: { $gte: since.toISOString() } }, limit: 100 } });
+  });
+
+  test('getOrder throws when no row matches', async () => {
+    const h = setup(SHOPEE);
+    await expect(h.connector.getOrder('123')).rejects.toThrow(/not found/);
+    expect(h.calls[0]?.args).toEqual({ keyword: '123', filter: { shopDoc: 'sm-shop-shopee-1' }, limit: 1 });
+  });
+
+  test('shopee listProducts passes a $like name filter', async () => {
+    const h = setup(SHOPEE, { products: [{ productId: '9', name: 'Nồi 20cm', sku: null, priceMin: 1, priceMax: 2, stock: 3 }] });
+    expect(await h.connector.listProducts({ query: 'nồi', limit: 10 })).toHaveLength(1);
+    expect(h.calls[0]).toEqual({ tool: 'sm_shopee_product_search', args: { filter: { shopDoc: 'sm-shop-shopee-1', name: { $like: '%nồi%' } }, limit: 10 } });
+  });
+
+  test('tiktok listProducts throws NotImplementedError', async () => {
+    await expect(setup(TIKTOK).connector.listProducts({})).rejects.toBeInstanceOf(NotImplementedError);
+  });
+
+  test('health failure reports logged_out once, recovery reports ok', async () => {
+    const h = setup(SHOPEE);
+    await h.connector.attach(h.ctx);
+    const sessions = () => h.events.filter((e) => e.type === 'session.changed').map((e) => e.type === 'session.changed' && e.state);
+    await h.runTimers();
+    expect(sessions()).toEqual([]); // healthy from the start: nothing to report
+    h.health.ok = false;
+    await h.runTimers();
+    await h.runTimers();
+    expect(sessions()).toEqual(['logged_out']);
+    h.health.ok = true;
+    await h.runTimers();
+    expect(sessions()).toEqual(['logged_out', 'ok']);
+  });
+});
