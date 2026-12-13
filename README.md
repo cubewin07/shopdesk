@@ -110,6 +110,22 @@ How it works:
 
 `SHOPDESK_ANTHROPIC_BASE_URL` exists only so the tests can use a fake Claude API; leave it unset.
 
+## Shopee and TikTok through ShopManager (AutoShopee)
+
+ShopDesk can use AutoShopee **Shop Manager** as its engine for Shopee and TikTok. Chats, orders, products and sends all go through Shop Manager's local MCP server. Sapo is then used **only to notice new buyer messages**. Lazada and Zalo aren't covered.
+
+1. **Keep Shop Manager open and logged in.** Its MCP server listens on `127.0.0.1:23090`.
+2. **The access key.** On first start, ShopDesk copies the ShopManager key from Claude Code's settings (`~/.claude.json`, server `shopmanager`) into its own encrypted store. The key is never shown or logged.
+3. **Shops.** Each connected Shopee and TikTok shop in Shop Manager becomes a ShopDesk shop in **Chỉ soạn nháp** mode. Its workspace stays blank, because the shop is logged in inside Shop Manager.
+4. **Detection.**
+   - With the Sapo extension installed and the Sapo inbox tab open, each new buyer message reaches ShopDesk at once. ShopDesk waits 20 s in case the buyer is still typing, then reads the conversation from Shop Manager.
+   - Shop Manager is also polled every 90 s as a backup.
+   - When Shop Manager hasn't synced a conversation yet (common for TikTok today), ShopDesk tries again after 2 and 5 minutes, then warns the owner on Telegram.
+5. **Dry run is on.** Approved replies are written to the activity log (`shopmanager.dry_run_send`) and are **not sent**. To send for real, create `shopmanager.local.json` in the app's data folder with `{ "dryRun": false }`. Optional keys:
+   - `pollMs`: 30000 to 3600000
+   - `allowShops`: Shop Manager shop ids
+   - `enabled: false`: turns the engine off
+
 ## Test
 
 ```bash
