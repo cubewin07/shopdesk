@@ -45,6 +45,8 @@ export class DetectionRouter {
   route(d: Detection): void {
     if (this.disposed) return;
     const key = `${d.platform}:${d.channelConversationId}`;
+    // Ids and text stay out of the log: the platform alone is enough to trace a live run.
+    this.o.log?.('sapo detection received', { platform: d.platform });
     this.pending.get(key)?.cancel();
     const cancel = this.timer(() => {
       this.pending.delete(key);
@@ -74,12 +76,14 @@ export class DetectionRouter {
         this.o.log?.('shopmanager detect failed', { shopId: t.shopId, error: String(e) });
       }
       if (found) {
+        this.o.log?.('sapo detection matched', { platform: d.platform, shopId: t.shopId, attempt: tryNo + 1 });
         if (d.platform === 'tiktok') this.tiktokPage.set(d.channelPageId, t.shopId);
         return;
       }
     }
     const delays = this.o.retryDelaysMs ?? RETRY_DELAYS_MS;
     const delay = delays[tryNo];
+    this.o.log?.('sapo detection not in ShopManager yet', { platform: d.platform, attempt: tryNo + 1, retryInMs: delay ?? null });
     if (delay === undefined) {
       this.o.onUnmatched(d);
       return;

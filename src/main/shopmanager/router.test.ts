@@ -109,4 +109,19 @@ describe('DetectionRouter', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(t.pokes).toEqual([]);
   });
+
+  test('logs each step so a live run can be traced: received, retry, matched', async () => {
+    const found = new Set<string>();
+    const t = target('s1', 'tiktok', null, found);
+    const log = vi.fn();
+    const r = new DetectionRouter({ targets: () => [t], onUnmatched: vi.fn(), debounceMs: 0, retryDelaysMs: [10], log });
+    r.route(det({ platform: 'tiktok', channelPageId: 'p9', channelConversationId: 'c7' }));
+    await vi.advanceTimersByTimeAsync(1);
+    await flush();
+    found.add('c7');
+    await vi.advanceTimersByTimeAsync(10);
+    await flush();
+    expect(log.mock.calls.map((c) => c[0])).toEqual(['sapo detection received', 'sapo detection not in ShopManager yet', 'sapo detection matched']);
+    expect(log.mock.calls[2]![1]).toEqual({ platform: 'tiktok', shopId: 's1', attempt: 2 });
+  });
 });
