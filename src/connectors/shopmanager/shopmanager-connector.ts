@@ -164,8 +164,15 @@ export class ShopManagerConnector implements PlatformConnector {
     if (this.platform !== 'shopee') throw new NotImplementedError('shopmanager.tiktok.listProducts');
     const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
     if (opts.query) filter.name = { $like: `%${opts.query}%` };
-    const r = await this.client.call('sm_shopee_product_search', { filter, limit: Math.min(opts.limit ?? MAX_ROWS, MAX_ROWS) }, SmProductSearchSchema);
-    return r.items.map(toProduct);
+    // ShopManager returns at most 100 rows a call; page so the host's "complete listing" check holds.
+    const want = opts.limit ?? MAX_ROWS;
+    const out: Product[] = [];
+    for (let skip = 0; out.length < want; skip += MAX_ROWS) {
+      const r = await this.client.call('sm_shopee_product_search', { filter, limit: Math.min(MAX_ROWS, want - out.length), skip }, SmProductSearchSchema);
+      out.push(...r.items.map(toProduct));
+      if (r.items.length < MAX_ROWS) break;
+    }
+    return out;
   }
 
   private orderTool(): 'sm_shopee_order_search' | 'sm_tiktok_order_search' {

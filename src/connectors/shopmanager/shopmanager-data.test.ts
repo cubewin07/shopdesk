@@ -55,7 +55,7 @@ describe('ShopManagerConnector orders, products, health', () => {
   test('shopee listProducts passes a $like name filter', async () => {
     const h = setup(SHOPEE, { products: [{ productId: '9', name: 'Nồi 20cm', sku: null, priceMin: 1, priceMax: 2, stock: 3 }] });
     expect(await h.connector.listProducts({ query: 'nồi', limit: 10 })).toHaveLength(1);
-    expect(h.calls[0]).toEqual({ tool: 'sm_shopee_product_search', args: { filter: { shopDoc: 'sm-shop-shopee-1', name: { $like: '%nồi%' } }, limit: 10 } });
+    expect(h.calls[0]).toEqual({ tool: 'sm_shopee_product_search', args: { filter: { shopDoc: 'sm-shop-shopee-1', name: { $like: '%nồi%' } }, limit: 10, skip: 0 } });
   });
 
   test('tiktok listProducts throws NotImplementedError', async () => {
@@ -75,5 +75,21 @@ describe('ShopManagerConnector orders, products, health', () => {
     h.health.ok = true;
     await h.runTimers();
     expect(sessions()).toEqual(['logged_out', 'ok']);
+  });
+
+  test('listProducts pages past 100 so a full listing is complete', async () => {
+    const many = Array.from({ length: 230 }, (_, i) => ({ productId: String(i), name: `P${i}`, sku: null, priceMin: 1, priceMax: 1, stock: 1 }));
+    const calls: Record<string, unknown>[] = [];
+    const client = {
+      call: vi.fn(async (_t: AllowedTool, args: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => {
+        calls.push(args);
+        const skip = (args.skip as number | undefined) ?? 0;
+        return schema.parse({ items: many.slice(skip, skip + (args.limit as number)), total: many.length });
+      }),
+      health: vi.fn(async () => true),
+    };
+    const c = new ShopManagerConnector(client as unknown as Pick<ShopManagerClient, 'call' | 'health'>, SHOPEE, { dryRun: true });
+    expect(await c.listProducts({ limit: 500 })).toHaveLength(230);
+    expect(calls.map((a) => a.skip)).toEqual([0, 100, 200]);
   });
 });
