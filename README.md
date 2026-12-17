@@ -140,6 +140,7 @@ How it works:
 - **Safety.** ShopDesk's sensitivity gate and content guard check every reply. They can only turn a reply into an escalation.
 - **Sending.** By default nothing is sent to buyers: replies arrive on Telegram as **NHÁP**. With `--send`, routine replies are sent through Shop Manager, and Telegram only gets 🔔 **CẦN ANH XỬ LÝ** for chats that are sensitive or that Claude couldn't decide: who, what the buyer wrote, why, and a suggested reply. Before sending, Shop Manager re-reads the chat, and the reply is dropped if the shop already answered or the buyer wrote again.
 - **Telegram** goes through ShopDesk's own bot. `scripts/shopdesk-telegram-send.cjs` runs under ShopDesk's Electron to unlock the bot key from ShopDesk's store, so the key is never copied out. The ShopDesk app doesn't need to be open.
+- **When AutoShopee changes its key.** The runner sends one Telegram message and opens a window on this Mac. Copy the key (or the whole `claude mcp add …` command) in Shop Manager → Menu chức năng → AI → MCP Server, then click **Đã copy**. The runner tests the key, saves it to `~/.claude.json`, empties the clipboard and carries on, without a restart. **Để sau** asks again in 30 minutes. To do it yourself at any time: `scripts/sapo-claude.sh --key`. The key is never logged or sent to Telegram.
 - **Log.** Shown in the terminal and kept in `~/.config/shopdesk-sapo-claude/run.log`. It has no buyer text.
 
 ## Test
