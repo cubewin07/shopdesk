@@ -36,7 +36,7 @@ How it should work: ShopManagerClient (src/connectors/shopmanager/client.ts) get
 You are in a separate copy of the code. You cannot reach AutoShopee, the network or any file that holds a key, and you don't need to: work from the code and its tests. Don't look for ways around a refused command.
 
 1. Find the cause. If it isn't in this code (Shop Manager closed, a wrong key copied), change nothing and say so.
-2. Otherwise write a test that fails because of it, fix it, and run \`npm test -- --configLoader runner src/standalone src/connectors/shopmanager\`, \`npm run lint\` and \`npm run typecheck\`. Compare failures with what was there before your change. Tests that open a local port (key-mac, client) can't run here; say so instead of counting them as passed.
+2. Otherwise write a test that fails because of it, fix it, and run \`npm test -- --configLoader runner src/standalone src/connectors/shopmanager\`, \`npm run lint\` and \`npm run typecheck\`. Compare failures with what was there before your change. Tests that open a local port (key-mac.test.ts) can't run here; say so instead of counting them as passed.
 3. Commit (conventional message, small change). Never weaken the checks on messages to buyers, and never log or print a key.
 
 End with a report for the shop owner in simple Vietnamese, at most 8 short lines: the cause, what you changed, what the tests showed, and what the owner should do now.
