@@ -44,6 +44,7 @@ describe('KeyRecovery', () => {
       log: vi.fn((_text: string) => {}),
       wait: vi.fn(async () => {}),
       now: () => now,
+      broken: vi.fn((_reason: string) => {}),
     };
     Object.assign(d, over);
     return { d, r: new KeyRecovery(d), advance: (ms: number) => (now += ms) };
@@ -106,5 +107,50 @@ describe('KeyRecovery', () => {
     await r.rejected();
     expect(d.ask.mock.calls[1]![0]).toContain('Chưa lưu được');
     expect(JSON.stringify([d.log.mock.calls, d.tell.mock.calls, d.ask.mock.calls])).not.toContain(KEY);
+  });
+
+  describe('when the recovery itself does not work, it is reported once per outage', () => {
+    test('the key is refused three times', async () => {
+      const { d, r } = setup();
+      d.verify.mockResolvedValueOnce('rejected').mockResolvedValueOnce('rejected').mockResolvedValueOnce('rejected').mockResolvedValueOnce('rejected');
+      await r.rejected();
+      expect(d.broken).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('refused 3 times'));
+    });
+    test('the config cannot be saved', async () => {
+      const { d, r } = setup({ save: vi.fn(() => { throw new Error(`no ${KEY}`); }) });
+      d.ask.mockResolvedValueOnce('copied').mockResolvedValueOnce('later');
+      await r.rejected();
+      expect(d.broken).toHaveBeenCalledOnce();
+      expect(JSON.stringify(d.broken.mock.calls)).not.toContain(KEY);
+    });
+    test('the window keeps closing by itself', async () => {
+      const { d, r } = setup();
+      d.ask.mockResolvedValue('closed');
+      for (let i = 0; i < 4; i++) await r.rejected();
+      expect(d.broken).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('window'));
+    });
+    test('a tested and saved key is still refused two minutes later', async () => {
+      const { d, r, advance } = setup();
+      await r.rejected();
+      await r.rejected();
+      expect(d.ask).toHaveBeenCalledOnce();
+      expect(d.broken).not.toHaveBeenCalled();
+      advance(121_000);
+      await r.rejected();
+      expect(d.broken).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('saved'));
+    });
+    test('an unexpected error is reported instead of crashing the runner', async () => {
+      const { d, r } = setup();
+      d.readClipboard.mockRejectedValueOnce(new TypeError(`boom ${KEY}`));
+      await expect(r.rejected()).resolves.toBeUndefined();
+      expect(d.broken).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('TypeError'));
+      expect(JSON.stringify(d.broken.mock.calls)).not.toContain(KEY);
+    });
+    test('an owner who is away or says later is not a fault', async () => {
+      const { d, r, advance } = setup();
+      d.ask.mockResolvedValueOnce('timeout').mockResolvedValueOnce('later').mockResolvedValueOnce('timeout');
+      for (let i = 0; i < 3; i++) { await r.rejected(); advance(31 * 60_000); }
+      expect(d.broken).not.toHaveBeenCalled();
+    });
   });
 });

@@ -41,11 +41,16 @@ export interface KeyRecoveryDeps {
   log(text: string): void;
   wait(ms: number): Promise<void>;
   now(): number;
+  /** The recovery itself isn't working (not just an owner who is away). At most once per outage; never has the key. */
+  broken(reason: string): void;
 }
 
 const SNOOZE_MS = 30 * 60_000;
 const RESTART_TRIES = 24;
 const RESTART_WAIT_MS = 5_000;
+/** Every shop polls at least this often, so a saved key has been used by then. */
+const SAVED_GRACE_MS = 120_000;
+const MAX_FAILS = 3;
 
 /**
  * AutoShopee refused its key: tell the owner once, ask for the new one on this Mac, check it, save it.
@@ -57,6 +62,10 @@ export class KeyRecovery {
   active = false;
   private asking = false;
   private askAgainAt = 0;
+  private savedAt: number | null = null;
+  private refusals = 0;
+  private closed = 0;
+  private reported = false;
 
   constructor(private readonly d: KeyRecoveryDeps) {}
 
@@ -69,9 +78,17 @@ export class KeyRecovery {
       );
     }
     if (this.asking || this.d.now() < this.askAgainAt) return;
+    if (this.savedAt !== null) {
+      if (this.d.now() - this.savedAt < SAVED_GRACE_MS) return; // calls already under way used the old key
+      this.savedAt = null;
+      this.report('the new key passed its test and was saved, but calls are still refused');
+    }
     this.asking = true;
     try {
       await this.askUntilSaved();
+    } catch (e) {
+      // The message could hold the key, so only the kind of error is kept.
+      this.report(`unexpected ${e instanceof Error ? e.name : 'error'} while asking for the key`);
     } finally {
       this.asking = false;
     }
@@ -82,15 +99,28 @@ export class KeyRecovery {
     if (!this.active) return;
     this.active = false;
     this.askAgainAt = 0;
+    this.savedAt = null;
+    this.refusals = 0;
+    this.closed = 0;
+    this.reported = false;
     this.d.closeAsk();
     this.d.log('AutoShopee nhận mã: chạy lại bình thường');
     void this.d.tell('✅ Bot đã kết nối lại AutoShopee và đang xử lý tin khách bị lỡ.');
+  }
+
+  private report(reason: string): void {
+    if (this.reported) return;
+    this.reported = true;
+    this.d.log(`lấy mã mới bị lỗi: ${reason}`);
+    this.d.broken(reason);
   }
 
   private async askUntilSaved(): Promise<void> {
     let problem: string | undefined;
     while (this.active) {
       const answer = await this.d.ask(problem);
+      if (answer !== 'closed') this.closed = 0;
+      else if (this.active && ++this.closed >= MAX_FAILS) this.report(`the window closed by itself ${MAX_FAILS} times (osascript failed?)`);
       if (answer === 'later') this.askAgainAt = this.d.now() + SNOOZE_MS;
       if (answer !== 'copied') return; // timeout or closed: the next refused call asks again
       const key = extractKey(await this.d.readClipboard());
@@ -104,6 +134,7 @@ export class KeyRecovery {
         state = await this.d.verify(key);
       }
       if (state !== 'ok') {
+        if (state === 'rejected' && ++this.refusals >= MAX_FAILS) this.report(`the copied key was refused ${MAX_FAILS} times`);
         problem = state === 'rejected' ? 'Shop Manager không nhận mã này. Anh copy lại mã mới nhất nhé.' : 'Chưa kết nối được Shop Manager. Anh mở app rồi thử lại nhé.';
         continue;
       }
@@ -112,8 +143,10 @@ export class KeyRecovery {
       } catch {
         problem = 'Chưa lưu được mã vào cấu hình Claude. Anh thử lại nhé.';
         this.d.log('không lưu được mã mới vào ~/.claude.json');
+        this.report('the new key passed its test but could not be saved to ~/.claude.json');
         continue;
       }
+      this.savedAt = this.d.now();
       await this.d.clearClipboard(key);
       this.d.log('đã lưu mã AutoShopee mới');
       return;

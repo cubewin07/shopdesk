@@ -56,6 +56,7 @@ test('AutoShopee changes its key while the runner works: one click later the sam
     log: () => {},
     wait: async () => {},
     now: () => Date.now(),
+    broken: () => {},
   });
   const client = new ShopManagerClient({ url, token: OLD, reloadToken: () => readShopManagerToken(home), onAuth: (ok) => (ok ? recovery.accepted() : void (asked = recovery.rejected())) });
   const poll = () => client.call('sm_system_health', {}, z.object({ ok: z.boolean() }));
