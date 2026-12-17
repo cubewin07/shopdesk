@@ -5,7 +5,8 @@ export interface RouteTarget {
   platform: 'shopee' | 'tiktok';
   /** Platform shop id (Shopee sellerId); null when ShopManager hides it (TikTok). */
   sellerId: string | null;
-  connector: { detect(platformConversationId: string): Promise<boolean> };
+  /** since: when the buyer wrote; false also when the chat is there but that message isn't yet. */
+  connector: { detect(platformConversationId: string, since?: string): Promise<boolean> };
 }
 
 export interface DetectionRouterOptions {
@@ -15,6 +16,10 @@ export interface DetectionRouterOptions {
   debounceMs?: number;
   /** Delays between tries when ShopManager doesn't have the conversation yet. */
   retryDelaysMs?: number[];
+  /** The same for TikTok only. */
+  tiktokRetryDelaysMs?: number[];
+  /** Sapo TikTok page id → shopId, learned from matches; pass a stored one to keep it over restarts. */
+  tiktokPages?: Map<string, string>;
   setTimer?: (fn: () => void, ms: number) => () => void;
   log?: (msg: string, details?: unknown) => void;
 }
@@ -34,12 +39,13 @@ const defaultTimer = (fn: () => void, ms: number) => {
  */
 export class DetectionRouter {
   private readonly pending = new Map<string, { d: Detection; cancel: () => void }>();
-  private readonly tiktokPage = new Map<string, string>();
+  private readonly tiktokPage: Map<string, string>;
   private readonly timer: (fn: () => void, ms: number) => () => void;
   private disposed = false;
 
   constructor(private readonly o: DetectionRouterOptions) {
     this.timer = o.setTimer ?? defaultTimer;
+    this.tiktokPage = o.tiktokPages ?? new Map();
   }
 
   route(d: Detection): void {
@@ -71,7 +77,7 @@ export class DetectionRouter {
     for (const t of candidates) {
       let found = false;
       try {
-        found = await t.connector.detect(d.channelConversationId);
+        found = await t.connector.detect(d.channelConversationId, d.at);
       } catch (e) {
         this.o.log?.('shopmanager detect failed', { shopId: t.shopId, error: String(e) });
       }
@@ -81,7 +87,7 @@ export class DetectionRouter {
         return;
       }
     }
-    const delays = this.o.retryDelaysMs ?? RETRY_DELAYS_MS;
+    const delays = (d.platform === 'tiktok' ? this.o.tiktokRetryDelaysMs : undefined) ?? this.o.retryDelaysMs ?? RETRY_DELAYS_MS;
     const delay = delays[tryNo];
     this.o.log?.('sapo detection not in ShopManager yet', { platform: d.platform, conversationId: d.channelConversationId, attempt: tryNo + 1, retryInMs: delay ?? null });
     if (delay === undefined) {

@@ -262,4 +262,12 @@ describe('ShopManagerConnector', () => {
     expect(await h.connector.detect('7700000000000000001')).toBe(true);
     expect(c.calls.find((x) => x.tool === 'sm_chat_unread_list')?.args).toEqual({ shopIds: ['sm-shop-tiktok-1'] });
   });
+
+  test('a TikTok chat ShopManager has, but without the message Sapo saw, is not a match', async () => {
+    const c = fakeClient({ search: tiktokSearch, messages: { 'loc-tt-1': [buyer('t1', '2026-12-13T06:43:00Z', 'shop ơi')] } });
+    const h = harness(c, TIKTOK);
+    await h.connector.attach(h.ctx);
+    expect(await h.connector.detect('7700000000000000001', '2026-12-13T06:43:30Z')).toBe(true);
+    expect(await h.connector.detect('7700000000000000001', '2026-12-13T09:00:00Z')).toBe(false);
+  });
 });

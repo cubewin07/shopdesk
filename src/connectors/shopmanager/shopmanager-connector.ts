@@ -24,6 +24,8 @@ const PAGE = 20;
 const MAX_SEARCH_PAGES = 10;
 const DEFAULT_POLL_MS = 90_000;
 const HEALTH_MS = 60_000;
+/** Sapo and ShopManager may stamp the same message a little apart. */
+const CLOCK_SLACK_MS = 60_000;
 const MAX_ROWS = 100;
 /** ShopManager shows at most 20 product rows per call, whatever the limit. */
 const PRODUCT_PAGE = 20;
@@ -109,8 +111,12 @@ export class ShopManagerConnector implements PlatformConnector {
     }
   }
 
-  /** Sapo saw a buyer message in this platform conversation: read it from ShopManager. */
-  async detect(platformConversationId: string): Promise<boolean> {
+  /**
+   * Sapo saw a buyer message in this platform conversation: read it from ShopManager. With `since`
+   * (TikTok), false when ShopManager has the chat but nothing as new as that message: it stops
+   * updating open TikTok chats, so finding the row alone doesn't mean the buyer was read.
+   */
+  async detect(platformConversationId: string, since?: string): Promise<boolean> {
     let localId = await this.findByPlatformConversationId(platformConversationId);
     if (!localId) {
       // A brand-new chat is not in ShopManager's list until it fetches unread chats from the platform.
@@ -124,7 +130,9 @@ export class ShopManagerConnector implements PlatformConnector {
       if ((await this.readThread(localId, 1)).length === 0) return false;
     }
     await this.emitNew(localId);
-    return true;
+    if (this.platform !== 'tiktok' || !since) return true;
+    const newest = Math.max(...(await this.readThread(localId, PAGE)).map((m) => Date.parse(m.sentAt)));
+    return newest >= Date.parse(since) - CLOCK_SLACK_MS;
   }
 
   /** A conversation's row by local id, searching ShopManager when it is not loaded yet (after a restart). */
