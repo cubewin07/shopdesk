@@ -24,6 +24,8 @@ import { parseClaudeOutput, type ClaudeRun } from './decision';
 import { handleChat } from './handle-chat';
 import { askForKey, clearClipboard, readClipboard, saveKey } from './key-mac';
 import { KeyRecovery } from './key-update';
+import { Repair, runRepairClaude } from './repair';
+import { MissedChats } from './missed-chats';
 import { CardStore, handleOwnerUpdate, type OwnerDeps } from './owner-telegram';
 import { buildPrompt, claudeArgs, type ChatJob, type ChatPlatform } from './prompt';
 import { TelegramLink } from './telegram-link';
@@ -87,6 +89,17 @@ async function verifyKey(key: string): Promise<'ok' | 'rejected' | 'unreachable'
   return ok ? 'ok' : refused ? 'rejected' : 'unreachable';
 }
 const askWindow = askForKey();
+/** Opus looks for the fault when getting a new key doesn't work; it only ever proposes a branch. */
+const repair = new Repair({
+  repoRoot,
+  workDir: path.join(configDir, 'repair'),
+  runClaude: (cwd, text) => runRepairClaude(homedir(), cwd, text),
+  tell: (text) => telegram(text),
+  log,
+  recentLog: () => readFileSync(path.join(configDir, 'run.log'), 'utf8').split('\n').slice(-60).join('\n'),
+  secret: () => readShopManagerToken(homedir()),
+  now: () => Date.now(),
+});
 const keyRecovery = new KeyRecovery({
   ask: askWindow.ask,
   closeAsk: askWindow.close,
@@ -98,6 +111,7 @@ const keyRecovery = new KeyRecovery({
   log,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
   now: () => Date.now(),
+  broken: (reason) => void (flag('--key') ? undefined : repair.start(reason)),
 });
 
 // --key: put in a new key now, with the same window; a runner already working picks it up by itself.
@@ -279,12 +293,25 @@ for (const s of sellers) {
   targets.push({ shopId: s.id, platform: s.platform, sellerId, connector });
 }
 
+// Which shop a Sapo TikTok page is, learned from matches; kept on disk to name the shop in alerts.
+const pagesFile = path.join(configDir, 'tiktok-pages.json');
+const tiktokPages = new Map<string, string>(existsSync(pagesFile) ? Object.entries(JSON.parse(readFileSync(pagesFile, 'utf8')) as Record<string, string>) : []);
+const missedChats = new MissedChats({
+  tell: (text) => telegram(text),
+  shopName: (page) => sellers.find((s) => s.id === tiktokPages.get(page))?.name,
+  now: () => Date.now(),
+});
+
 const router = new DetectionRouter({
   targets: () => targets,
+  tiktokPages,
+  // AutoShopee often never gets an open TikTok chat: tell the owner after about a minute.
+  tiktokRetryDelaysMs: [40_000],
   log: (msg, details) => log(`${msg} ${details ? JSON.stringify(details) : ''}`),
   onUnmatched: (d) => {
-    // Log only: the 90 s ShopManager poll still picks the chat up once AutoShopee has synced it.
+    // The 90 s ShopManager poll still picks the chat up once AutoShopee has synced it.
     log(`sapo: ${d.platform} chat ${d.channelConversationId} không tìm thấy trong AutoShopee (sẽ bắt lại ở lượt quét 90 giây)`);
+    missedChats.missed(d);
   },
 });
 
@@ -320,7 +347,11 @@ const bridge = await startSapoBridge({
     ingestFrames(frames) {
       for (const raw of frames) {
         try {
-          for (const e of parseSapoFrame(raw)) if (e.type === 'inbox') for (const d of toDetections(e)) router.route(d);
+          for (const e of parseSapoFrame(raw)) {
+            if (e.type !== 'inbox') continue;
+            if (e.platform === 'tiktok' && e.channelConversationId && e.messages.some((m) => m.sender !== 'buyer')) missedChats.shopAnswered(e.channelConversationId);
+            for (const d of toDetections(e)) router.route(d);
+          }
         } catch (e) {
           log(`sapo frame bỏ qua: ${e instanceof SapoPayloadError ? e.message : String(e)}`);
         }
@@ -369,6 +400,7 @@ log(`sẵn sàng: ${sellers.map((s) => s.name).join(', ')} | Sapo: cổng ${brid
 
 const stop = async () => {
   log('dừng');
+  writeFileSync(pagesFile, JSON.stringify(Object.fromEntries(tiktokPages)), { mode: 0o600 });
   router.dispose();
   for (const c of connectors) await c.detach();
   await bridge.close();
