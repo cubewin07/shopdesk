@@ -37,7 +37,7 @@ You are in a separate copy of the code. You cannot reach AutoShopee, the network
 
 1. Find the cause. If it isn't in this code (Shop Manager closed, a wrong key copied), change nothing and say so.
 2. Otherwise write a test that fails because of it, fix it, and run \`npm test -- --configLoader runner src/standalone src/connectors/shopmanager\`, \`npm run lint\` and \`npm run typecheck\`. Compare failures with what was there before your change. Tests that open a local port (key-mac.test.ts) can't run here; say so instead of counting them as passed.
-3. Commit (conventional message, small change). Never weaken the checks on messages to buyers, and never log or print a key.
+3. Commit only files under src/ (conventional message, small change; the repo is public). Don't push: the runner does that. Never weaken the checks on messages to buyers, and never log or print a key.
 
 End with a report for the shop owner in simple Vietnamese, at most 8 short lines: the cause, what you changed, what the tests showed, and what the owner should do now.
 
@@ -75,7 +75,7 @@ export interface RepairDeps {
   now(): number;
 }
 
-/** Key recovery failed: an Opus session looks for the fault in a copy of the code. Its fix comes back as a local branch for a person to review; nothing is deployed or pushed. */
+/** Key recovery failed: an Opus session looks for the fault in a copy of the code. Its fix comes back as a branch of its own, pushed to GitHub when it passes `blocked`, for a person to review; nothing is deployed or merged. */
 export class Repair {
   private lastAt: number | null = null;
   constructor(private readonly d: RepairDeps) {}
@@ -93,10 +93,11 @@ export class Repair {
       const r = await this.d.runClaude(copy, this.scrub(prompt(reason, this.d.recentLog())));
       const commits = Number(await this.git(copy, 'rev-list', '--count', `${base}..HEAD`));
       if (commits > 0) await this.git(this.d.repoRoot, 'fetch', '--quiet', '--no-tags', copy, `HEAD:refs/heads/${branch}`);
+      const pushed = commits > 0 && !r.isError ? await this.push(copy, base, branch) : false;
       const report = this.scrub(r.text).trim().slice(0, MAX_REPORT) || '(không có báo cáo)';
       this.d.log(`phiên Opus xong: ${r.isError ? 'lỗi, ' : ''}${commits} commit${commits ? ` ở nhánh ${branch}` : ''}`);
       const head = r.isError ? '⚠️ CLAUDE OPUS CHƯA LÀM XONG' : commits ? '🛠 CLAUDE OPUS ĐÃ VIẾT BẢN SỬA' : '🛠 CLAUDE OPUS ĐÃ KIỂM TRA, KHÔNG SỬA CODE';
-      await this.d.tell(`${head}\n\n${report}${commits ? `\n\nNhánh: ${branch} (trên máy Mac, chưa chạy, cần xem lại trước khi dùng)` : ''}`);
+      await this.d.tell(`${head}\n\n${report}${commits ? `\n\nNhánh: ${branch}\n${pushed ? 'Đã đẩy lên GitHub' : 'CHƯA đẩy lên GitHub, chỉ có trên máy Mac'}. Bản sửa chưa chạy, cần xem lại trước khi dùng.` : ''}`);
     } catch (e) {
       const why = this.scrub(e instanceof Error ? e.message : String(e)).slice(0, 200);
       this.d.log(`phiên Opus lỗi: ${why}`);
@@ -120,8 +121,33 @@ export class Repair {
     return this.git(copy, 'rev-parse', 'HEAD');
   }
 
+  /** The runner pushes, not Opus, and only to the repair's own branch. The repo is public. */
+  private async push(copy: string, base: string, branch: string): Promise<boolean> {
+    const why = await this.blocked(copy, base);
+    if (why) {
+      this.d.log(`không đẩy bản sửa lên GitHub: ${why}`);
+      return false;
+    }
+    try {
+      await this.git(this.d.repoRoot, 'push', '--quiet', 'origin', `refs/heads/${branch}:refs/heads/${branch}`);
+      return true;
+    } catch {
+      this.d.log('không đẩy được bản sửa lên GitHub');
+      return false;
+    }
+  }
+
+  /** Why these commits must stay on this Mac; looks at every commit, not just the end result. */
+  private async blocked(copy: string, base: string): Promise<string | null> {
+    const files = (await this.git(copy, 'log', '--format=', '--name-only', '--no-renames', '-z', `${base}..HEAD`)).split('\0').map((f) => f.trim()).filter(Boolean);
+    if (files.some((f) => !f.startsWith('src/'))) return 'có file ngoài src/';
+    const key = this.d.secret();
+    if (!key) return 'không đọc được mã để kiểm tra';
+    return (await this.git(copy, 'log', '-p', '--text', '--format=%B', `${base}..HEAD`)).includes(key) ? 'có mã AutoShopee trong bản sửa' : null;
+  }
+
   private async git(cwd: string, ...args: string[]): Promise<string> {
-    return (await exec('git', args, { cwd })).stdout.trim();
+    return (await exec('git', args, { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
   }
 
   private scrub(text: string): string {

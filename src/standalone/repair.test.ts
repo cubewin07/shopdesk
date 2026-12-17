@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -17,8 +17,18 @@ beforeEach(() => {
   writeFileSync(path.join(repo, 'a.txt'), 'one\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'one');
+  execFileSync('git', ['init', '-q', '--bare', path.join(dir, 'github')]);
+  git(repo, 'remote', 'add', 'origin', path.join(dir, 'github'));
 });
+const onGithub = () => git(path.join(dir, 'github'), 'branch', '--list').trim();
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const commitIn = (cwd: string, file: string, text: string) => {
+  mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+  writeFileSync(path.join(cwd, file), text);
+  git(cwd, 'add', '.');
+  git(cwd, 'commit', '-qm', 'fix: it');
+};
 
 function setup(over: Partial<RepairDeps> = {}) {
   let now = 1_000_000;
@@ -26,8 +36,7 @@ function setup(over: Partial<RepairDeps> = {}) {
     repoRoot: repo,
     workDir: path.join(dir, 'work'),
     runClaude: vi.fn(async (cwd: string, _prompt: string) => {
-      writeFileSync(path.join(cwd, 'a.txt'), 'fixed\n');
-      git(cwd, 'commit', '-qam', 'fix: it');
+      commitIn(cwd, 'src/a.ts', 'fixed\n');
       return { text: 'Đã sửa lỗi.', isError: false };
     }),
     tell: vi.fn(async (_t: string) => {}),
@@ -51,6 +60,35 @@ describe('Repair', () => {
     expect(git(repo, 'show', 'HEAD:a.txt')).toBe('one');
     expect(d.runClaude.mock.calls[0]![1]).toContain('config not saved');
     expect(d.tell.mock.calls.at(-1)![0]).toContain(branch);
+  });
+
+  test('the fix is pushed to its own branch on GitHub and nothing else is', async () => {
+    const { d, r } = setup();
+    await r.start('x');
+    expect(onGithub()).toMatch(/^autofix\/key-\S+$/);
+    expect(d.tell.mock.calls.at(-1)![0]).toContain('Đã đẩy lên GitHub');
+  });
+
+  test.each([
+    ['holds the key, even in a commit that a later one undoes', (cwd: string) => (commitIn(cwd, 'src/a.ts', 'secret-key-1234567890'), commitIn(cwd, 'src/a.ts', 'clean'))],
+    ['touches files outside src', (cwd: string) => commitIn(cwd, '.github/workflows/x.yml', 'on: push')],
+  ])('a fix that %s stays on this Mac', async (_name, work) => {
+    const { d, r } = setup({ runClaude: vi.fn(async (cwd: string, _p: string) => (work(cwd), { text: 'Xong.', isError: false })) });
+    await r.start('x');
+    expect(onGithub()).toBe('');
+    expect(git(repo, 'branch', '--list', 'autofix/*')).not.toBe('');
+    expect(d.tell.mock.calls.at(-1)![0]).toContain('CHƯA đẩy lên GitHub');
+  });
+
+  test('an unfinished run is not pushed; a failed push still reports the local branch', async () => {
+    const a = setup({ runClaude: vi.fn(async (cwd: string, _p: string) => (commitIn(cwd, 'src/a.ts', 'half'), { text: '', isError: true })) });
+    await a.r.start('x');
+    expect(onGithub()).toBe('');
+    git(repo, 'branch', '-D', git(repo, 'branch', '--list', 'autofix/*').trim());
+    git(repo, 'remote', 'set-url', 'origin', path.join(dir, 'missing'));
+    const b = setup();
+    await b.r.start('x');
+    expect(b.d.tell.mock.calls.at(-1)![0]).toMatch(/autofix\/key-[\s\S]*CHƯA đẩy lên GitHub/);
   });
 
   test('no commit: says so, with the diagnosis, and leaves no branch', async () => {
