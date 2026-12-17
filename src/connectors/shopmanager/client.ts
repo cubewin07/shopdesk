@@ -38,6 +38,8 @@ export interface ShopManagerClientOptions {
   token: string;
   /** Reads the current key again after a 401: AutoShopee replaces its key, e.g. on re-login. */
   reloadToken?: () => string | null;
+  /** false for every call refused for its key (after a reload); true once when calls work again. */
+  onAuth?: (ok: boolean) => void;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
@@ -64,6 +66,7 @@ export class ShopManagerClient {
   private token: string;
   /** Goes up with each new key, so calls that failed together on the old one all retry. */
   private tokenVersion = 0;
+  private refused = false;
 
   constructor(private readonly o: ShopManagerClientOptions) {
     this.token = o.token;
@@ -93,6 +96,23 @@ export class ShopManagerClient {
    * which enforces its own, smaller tool list before anything reaches this method.
    */
   async request(method: 'tools/list' | 'tools/call', params: Record<string, unknown> = {}): Promise<unknown> {
+    try {
+      const result = await this.requestOnce(method, params);
+      if (this.refused) {
+        this.refused = false;
+        this.o.onAuth?.(true);
+      }
+      return result;
+    } catch (e) {
+      if (e instanceof ShopManagerError && e.code === 'unauthorized') {
+        this.refused = true;
+        this.o.onAuth?.(false);
+      }
+      throw e;
+    }
+  }
+
+  private async requestOnce(method: string, params: Record<string, unknown>): Promise<unknown> {
     const version = this.tokenVersion;
     try {
       await this.ensureSession();

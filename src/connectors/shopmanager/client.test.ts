@@ -79,6 +79,20 @@ describe('ShopManagerClient', () => {
       await expect(c.request('tools/list')).resolves.toBeDefined();
     });
 
+    test('onAuth hears every refused call, and the first one that works; a key fixed by the reload is not a refusal', async () => {
+      const s = server();
+      let key = 'old-key';
+      const heard: boolean[] = [];
+      const c = new ShopManagerClient({ url: URL, token: 'old-key', reloadToken: () => key, onAuth: (ok) => heard.push(ok), fetch: s.fetchFn });
+      expect(await c.health()).toBe(false);
+      await expect(c.call('sm_shopee_chat_search', {}, Any)).rejects.toThrow();
+      expect(heard).toEqual([false, false]);
+      key = 'new-key';
+      await c.call('sm_shopee_chat_search', {}, Any);
+      await c.call('sm_shopee_chat_search', {}, Any);
+      expect(heard).toEqual([false, false, true]);
+    });
+
     test('an unchanged or missing key still fails as unauthorized, without a retry', async () => {
       for (const key of ['old-key', null]) {
         const s = server();
