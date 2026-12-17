@@ -36,6 +36,10 @@ export class ShopManagerError extends Error {
 export interface ShopManagerClientOptions {
   url: string;
   token: string;
+  /** Reads the current key again after a 401: AutoShopee replaces its key, e.g. on re-login. */
+  reloadToken?: () => string | null;
+  /** false for every call refused for its key (after a reload); true once when calls work again. */
+  onAuth?: (ok: boolean) => void;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
@@ -59,22 +63,19 @@ export class ShopManagerClient {
   private nextId = 1;
   private readonly fetchFn: typeof fetch;
 
+  private token: string;
+  /** Goes up with each new key, so calls that failed together on the old one all retry. */
+  private tokenVersion = 0;
+  private refused = false;
+
   constructor(private readonly o: ShopManagerClientOptions) {
+    this.token = o.token;
     this.fetchFn = o.fetch ?? fetch;
   }
 
   async call<T>(tool: AllowedTool, args: Record<string, unknown>, schema: z.ZodType<T>): Promise<T> {
     if (!(ALLOWED_TOOLS as readonly string[]).includes(tool)) throw new ShopManagerError('tool_not_allowed', `tool not allowed: ${String(tool)}`);
-    let result: unknown;
-    try {
-      await this.ensureSession();
-      result = await this.rpc('tools/call', { name: tool, arguments: args });
-    } catch (e) {
-      if (!(e instanceof SessionLost)) throw e;
-      this.session = null;
-      await this.ensureSession();
-      result = await this.rpc('tools/call', { name: tool, arguments: args });
-    }
+    const result = await this.request('tools/call', { name: tool, arguments: args });
     const r = ToolResult.safeParse(result);
     if (!r.success) throw new ShopManagerError('bad_response', `${tool}: unexpected result shape`);
     const text = r.data.content.find((c) => c.type === 'text')?.text ?? '';
@@ -96,14 +97,43 @@ export class ShopManagerClient {
    */
   async request(method: 'tools/list' | 'tools/call', params: Record<string, unknown> = {}): Promise<unknown> {
     try {
+      const result = await this.requestOnce(method, params);
+      if (this.refused) {
+        this.refused = false;
+        this.o.onAuth?.(true);
+      }
+      return result;
+    } catch (e) {
+      if (e instanceof ShopManagerError && e.code === 'unauthorized') {
+        this.refused = true;
+        this.o.onAuth?.(false);
+      }
+      throw e;
+    }
+  }
+
+  private async requestOnce(method: string, params: Record<string, unknown>): Promise<unknown> {
+    const version = this.tokenVersion;
+    try {
       await this.ensureSession();
       return await this.rpc(method, params);
     } catch (e) {
-      if (!(e instanceof SessionLost)) throw e;
-      this.session = null;
+      // Both mean ShopManager refused the call before running it, so a retry cannot send twice.
+      if (e instanceof SessionLost) this.session = null;
+      else if (!(e instanceof ShopManagerError && e.code === 'unauthorized' && this.hasNewToken(version))) throw e;
       await this.ensureSession();
       return this.rpc(method, params);
     }
+  }
+
+  private hasNewToken(failedVersion: number): boolean {
+    if (this.tokenVersion !== failedVersion) return true; // another call already picked it up
+    const fresh = this.o.reloadToken?.();
+    if (!fresh || fresh === this.token) return false;
+    this.token = fresh;
+    this.tokenVersion++;
+    this.session = null;
+    return true;
   }
 
   async health(): Promise<boolean> {
@@ -146,7 +176,7 @@ export class ShopManagerClient {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
-      Authorization: `Bearer ${this.o.token}`,
+      Authorization: `Bearer ${this.token}`,
     };
     if (this.session && this.session !== 'none') headers['Mcp-Session-Id'] = this.session;
     let res: Response;
@@ -162,7 +192,7 @@ export class ShopManagerClient {
   }
 
   private scrub(text: string): string {
-    return text.split(this.o.token).join('<token>');
+    return text.split(this.token).join('<token>');
   }
 }
 

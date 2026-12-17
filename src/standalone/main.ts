@@ -22,6 +22,10 @@ import { readShopManagerToken } from '../main/shopmanager/token';
 import { checkContent } from '../core/policy/guard';
 import { parseClaudeOutput, type ClaudeRun } from './decision';
 import { handleChat } from './handle-chat';
+import { askForKey, clearClipboard, readClipboard, saveKey } from './key-mac';
+import { KeyRecovery } from './key-update';
+import { Repair, runRepairClaude } from './repair';
+import { MissedChats } from './missed-chats';
 import { CardStore, handleOwnerUpdate, type OwnerDeps } from './owner-telegram';
 import { buildPrompt, claudeArgs, type ChatJob, type ChatPlatform } from './prompt';
 import { TelegramLink } from './telegram-link';
@@ -78,11 +82,48 @@ if (flag('--setup')) {
   process.exit(0);
 }
 
-const smToken = readShopManagerToken(homedir());
-if (!smToken) {
-  console.error('Không tìm thấy mã AutoShopee ShopManager trong ~/.claude.json (server "shopmanager").');
-  process.exit(1);
+/** Whether ShopManager takes this key; only ever sent to ShopManager on this Mac. */
+async function verifyKey(key: string): Promise<'ok' | 'rejected' | 'unreachable'> {
+  let refused = false;
+  const ok = await new ShopManagerClient({ url: SM_URL, token: key, timeoutMs: 10_000, onAuth: (a) => (refused = !a) }).health();
+  return ok ? 'ok' : refused ? 'rejected' : 'unreachable';
 }
+const askWindow = askForKey();
+/** Opus looks for the fault when getting a new key doesn't work; it only ever proposes a branch. */
+const repair = new Repair({
+  repoRoot,
+  workDir: path.join(configDir, 'repair'),
+  runClaude: (cwd, text) => runRepairClaude(homedir(), cwd, text),
+  tell: (text) => telegram(text),
+  log,
+  recentLog: () => readFileSync(path.join(configDir, 'run.log'), 'utf8').split('\n').slice(-60).join('\n'),
+  secret: () => readShopManagerToken(homedir()),
+  now: () => Date.now(),
+});
+const keyRecovery = new KeyRecovery({
+  ask: askWindow.ask,
+  closeAsk: askWindow.close,
+  readClipboard,
+  clearClipboard,
+  verify: verifyKey,
+  save: (key) => saveKey(path.join(homedir(), '.claude.json'), SM_URL, key),
+  tell: (text) => (flag('--key') ? Promise.resolve() : telegram(text)),
+  log,
+  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+  now: () => Date.now(),
+  broken: (reason) => void (flag('--key') ? undefined : repair.start(reason)),
+});
+
+// --key: put in a new key now, with the same window; a runner already working picks it up by itself.
+if (flag('--key')) {
+  await keyRecovery.rejected();
+  const key = readShopManagerToken(homedir());
+  const ok = key !== null && (await verifyKey(key)) === 'ok';
+  console.log(ok ? 'AutoShopee nhận mã đang lưu.' : 'AutoShopee chưa nhận mã đang lưu.');
+  process.exit(ok ? 0 : 1);
+}
+
+const smToken = readShopManagerToken(homedir()) ?? '';
 // Claude gets ShopManager through the read-only proxy (dist-standalone/sm-proxy.mjs), which shows it
 // only its few read tools instead of ShopManager's ~300 (~100k tokens a step). One config per platform;
 // the token stays in the environment, never on disk here.
@@ -102,7 +143,7 @@ function runClaude(job: ChatJob, thread: Message[]): Promise<ClaudeRun> {
   return new Promise((resolve) => {
     const child = spawn('claude', claudeArgs({ model: MODEL, mcpConfigPath: mcpConfig[job.platform], platform: job.platform }), {
       cwd: path.join(configDir, 'claude-cwd'),
-      env: { ...process.env, SHOPMANAGER_TOKEN: smToken ?? '' },
+      env: { ...process.env, SHOPMANAGER_TOKEN: readShopManagerToken(homedir()) ?? smToken },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let out = '';
@@ -170,8 +211,13 @@ async function telegram(text: string, card?: { job: ChatJob; draft: string; prod
   }
 }
 
-const client = new ShopManagerClient({ url: SM_URL, token: smToken });
-if (!(await client.health())) {
+const client = new ShopManagerClient({ url: SM_URL, token: smToken, reloadToken: () => readShopManagerToken(homedir()), onAuth: (ok) => (ok ? keyRecovery.accepted() : void keyRecovery.rejected()) });
+let healthy = await client.health();
+while (!healthy && keyRecovery.active) {
+  await new Promise((r) => setTimeout(r, 5_000));
+  healthy = await client.health();
+}
+if (!healthy) {
   console.error('AutoShopee ShopManager chưa mở hoặc chưa đăng nhập (127.0.0.1:23090). Mở app rồi chạy lại.');
   process.exit(1);
 }
@@ -219,6 +265,14 @@ async function drain(): Promise<void> {
 }
 
 const noPage: PageHandle = { executeJavaScript: () => Promise.reject(new Error('no page')), url: () => 'about:blank', loadURL: () => Promise.resolve() };
+/** Every shop reports the same outage: one message, and none when it is the key (that has its own). */
+let downToldAt = 0;
+function tellDown(): void {
+  if (keyRecovery.active || Date.now() - downToldAt < 10 * 60_000) return;
+  downToldAt = Date.now();
+  void telegram('⚠️ AUTOSHOPEE KHÔNG PHẢN HỒI\nTin khách Shopee/TikTok sẽ chưa được trả lời.\n\n👉 Mở lại app Shop Manager và đăng nhập.');
+}
+
 const targets: RouteTarget[] = [];
 const connectors: ShopManagerConnector[] = [];
 for (const s of sellers) {
@@ -232,19 +286,32 @@ for (const s of sellers) {
       queued.set(job.localId, { job, connector });
       void drain();
     } else if (e.type === 'connector.error') log(`${s.name}: ${e.error}`);
-    else if (e.type === 'session.changed' && e.state !== 'ok') void telegram('⚠️ AUTOSHOPEE KHÔNG PHẢN HỒI\nTin khách Shopee/TikTok sẽ chưa được trả lời.\n\n👉 Mở lại app Shop Manager và đăng nhập.');
+    else if (e.type === 'session.changed' && e.state !== 'ok') tellDown();
   };
   await connector.attach({ shopId: s.id, worker: noPage, emit });
   connectors.push(connector);
   targets.push({ shopId: s.id, platform: s.platform, sellerId, connector });
 }
 
+// Which shop a Sapo TikTok page is, learned from matches; kept on disk to name the shop in alerts.
+const pagesFile = path.join(configDir, 'tiktok-pages.json');
+const tiktokPages = new Map<string, string>(existsSync(pagesFile) ? Object.entries(JSON.parse(readFileSync(pagesFile, 'utf8')) as Record<string, string>) : []);
+const missedChats = new MissedChats({
+  tell: (text) => telegram(text),
+  shopName: (page) => sellers.find((s) => s.id === tiktokPages.get(page))?.name,
+  now: () => Date.now(),
+});
+
 const router = new DetectionRouter({
   targets: () => targets,
+  tiktokPages,
+  // AutoShopee often never gets an open TikTok chat: tell the owner after about a minute.
+  tiktokRetryDelaysMs: [40_000],
   log: (msg, details) => log(`${msg} ${details ? JSON.stringify(details) : ''}`),
   onUnmatched: (d) => {
-    // Log only: the 90 s ShopManager poll still picks the chat up once AutoShopee has synced it.
+    // The 90 s ShopManager poll still picks the chat up once AutoShopee has synced it.
     log(`sapo: ${d.platform} chat ${d.channelConversationId} không tìm thấy trong AutoShopee (sẽ bắt lại ở lượt quét 90 giây)`);
+    missedChats.missed(d);
   },
 });
 
@@ -280,7 +347,11 @@ const bridge = await startSapoBridge({
     ingestFrames(frames) {
       for (const raw of frames) {
         try {
-          for (const e of parseSapoFrame(raw)) if (e.type === 'inbox') for (const d of toDetections(e)) router.route(d);
+          for (const e of parseSapoFrame(raw)) {
+            if (e.type !== 'inbox') continue;
+            if (e.platform === 'tiktok' && e.channelConversationId && e.messages.some((m) => m.sender !== 'buyer')) missedChats.shopAnswered(e.channelConversationId);
+            for (const d of toDetections(e)) router.route(d);
+          }
         } catch (e) {
           log(`sapo frame bỏ qua: ${e instanceof SapoPayloadError ? e.message : String(e)}`);
         }
@@ -329,10 +400,12 @@ log(`sẵn sàng: ${sellers.map((s) => s.name).join(', ')} | Sapo: cổng ${brid
 
 const stop = async () => {
   log('dừng');
+  writeFileSync(pagesFile, JSON.stringify(Object.fromEntries(tiktokPages)), { mode: 0o600 });
   router.dispose();
   for (const c of connectors) await c.detach();
   await bridge.close();
   telegramLink?.stop();
+  askWindow.close();
   process.exit(0);
 };
 process.on('SIGINT', () => void stop());
