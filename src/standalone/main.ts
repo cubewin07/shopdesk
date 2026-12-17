@@ -102,7 +102,7 @@ function runClaude(job: ChatJob, thread: Message[]): Promise<ClaudeRun> {
   return new Promise((resolve) => {
     const child = spawn('claude', claudeArgs({ model: MODEL, mcpConfigPath: mcpConfig[job.platform], platform: job.platform }), {
       cwd: path.join(configDir, 'claude-cwd'),
-      env: { ...process.env, SHOPMANAGER_TOKEN: smToken ?? '' },
+      env: { ...process.env, SHOPMANAGER_TOKEN: readShopManagerToken(homedir()) ?? smToken ?? '' },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let out = '';
@@ -170,7 +170,7 @@ async function telegram(text: string, card?: { job: ChatJob; draft: string; prod
   }
 }
 
-const client = new ShopManagerClient({ url: SM_URL, token: smToken });
+const client = new ShopManagerClient({ url: SM_URL, token: smToken, reloadToken: () => readShopManagerToken(homedir()) });
 if (!(await client.health())) {
   console.error('AutoShopee ShopManager chưa mở hoặc chưa đăng nhập (127.0.0.1:23090). Mở app rồi chạy lại.');
   process.exit(1);

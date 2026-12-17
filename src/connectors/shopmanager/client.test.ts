@@ -57,6 +57,38 @@ describe('ShopManagerClient', () => {
     expect(s.calls.filter((x) => x.method === 'initialize')).toHaveLength(2);
   });
 
+  describe('a key changed while running (AutoShopee re-login)', () => {
+    /** Accepts only the new key. */
+    const server = () => {
+      const calls: string[] = [];
+      const fetchFn = (async (_u: unknown, i?: RequestInit) => {
+        const { method } = JSON.parse(String(i?.body)) as { method: string };
+        calls.push(method);
+        if (new Headers(i?.headers).get('authorization') !== 'Bearer new-key') return new Response('', { status: 401 });
+        const r = method === 'initialize' ? init() : method === 'notifications/initialized' ? ack() : { body: toolText({ items: [] }) };
+        return new Response(r.body, { status: 'status' in r ? r.status! : 200, headers: r.headers ?? {} });
+      }) as unknown as typeof fetch;
+      return { calls, fetchFn };
+    };
+
+    test('the key is read again and the call retried, also for calls made at the same time', async () => {
+      const s = server();
+      const c = new ShopManagerClient({ url: URL, token: 'old-key', reloadToken: () => 'new-key', fetch: s.fetchFn });
+      const search = () => c.call('sm_shopee_chat_search', {}, Any);
+      expect(await Promise.all([search(), search()])).toEqual([{ items: [] }, { items: [] }]);
+      await expect(c.request('tools/list')).resolves.toBeDefined();
+    });
+
+    test('an unchanged or missing key still fails as unauthorized, without a retry', async () => {
+      for (const key of ['old-key', null]) {
+        const s = server();
+        const c = new ShopManagerClient({ url: URL, token: 'old-key', reloadToken: () => key, fetch: s.fetchFn });
+        await expect(c.call('sm_shopee_chat_search', {}, Any)).rejects.toMatchObject({ code: 'unauthorized' });
+        expect(s.calls).toEqual(['initialize']);
+      }
+    });
+  });
+
   test('401 throws ShopManagerError code unauthorized', async () => {
     const s = fakeServer(() => ({ status: 401, body: '{"msg":"MCP_AUTH_TOKEN_REQUIRED"}' }));
     const c = new ShopManagerClient({ url: URL, token: TOKEN, fetch: s.fetchFn });
