@@ -1,6 +1,7 @@
-import type { Shop, ShopStatus } from '../../core/domain';
+import type { Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
+import { displayStatus, type DisplayStatus } from './shop-display';
 import { Tooltip } from './ui/Tooltip';
 
 interface Props {
@@ -22,7 +23,7 @@ function WarnIcon() {
   );
 }
 
-function statusDotClass(status: ShopStatus, active: boolean): string {
+function statusDotClass(status: DisplayStatus, active: boolean): string {
   if (status === 'active') return 'bg-jade';
   if (status === 'needs_login') return active ? 'bg-turmeric' : 'bg-turmeric-bright';
   if (status === 'degraded') return 'bg-lacquer';
@@ -47,11 +48,12 @@ export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: 
       <ul className="mt-5 flex flex-1 flex-col gap-1 overflow-y-auto">
         {shops.map((s) => {
           const on = activeShopId === s.id;
-          const warn = s.status === 'needs_login' || s.status === 'degraded';
+          const shown = displayStatus(s);
+          const warn = shown === 'needs_login' || shown === 'degraded';
           const count = unread[s.id] ?? 0;
-          const sub = warn ? vi.status[s.status] : vi.mode[s.mode];
+          const sub = warn || shown === 'web_only' ? vi.status[shown] : vi.mode[s.mode];
           const subColor = warn ? (on ? 'text-turmeric' : 'text-turmeric-bright') : on ? 'text-muted' : 'text-rail-muted';
-          const tooltipText = `${vi.platform[s.platform]} · ${vi.mode[s.mode]} · ${vi.status[s.status]}`;
+          const tooltipText = `${vi.platform[s.platform]} · ${vi.mode[s.mode]} · ${vi.status[shown]}`;
           return (
             <li key={s.id}>
               <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={tooltipText}>
@@ -75,11 +77,11 @@ export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: 
                     <PlatformBadge platform={s.platform} />
                     <span
                       data-testid={`shop-status-dot-${s.displayName}`}
-                      data-status={s.status}
+                      data-status={shown}
                       aria-hidden="true"
                       className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ${
                         on ? 'ring-paper' : 'ring-ink'
-                      } ${statusDotClass(s.status, on)}`}
+                      } ${statusDotClass(shown, on)}`}
                     />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">

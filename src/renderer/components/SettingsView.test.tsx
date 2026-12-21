@@ -8,7 +8,7 @@ import { ToastProvider } from './ui/Toast';
 
 afterEach(cleanup);
 
-const shop = { id: 's1', displayName: 'Gia Dụng Minh Phát', platform: 'shopee', mode: 'draft_only', status: 'active' } as Shop;
+const shop = { id: 's1', displayName: 'Gia Dụng Minh Phát', platform: 'fake', mode: 'draft_only', status: 'active' } as Shop;
 
 test("each shop's Claude mode is a segmented control with a hint for the chosen mode", () => {
   const onSetMode = vi.fn();
@@ -24,6 +24,21 @@ test("each shop's Claude mode is a segmented control with a hint for the chosen 
   fireEvent.click(within(group).getByRole('radio', { name: 'Tự động' }));
   expect(onSetMode).toHaveBeenCalledWith('s1', 'auto');
   expect(screen.getByRole('status').textContent).toContain('Gia Dụng Minh Phát');
+});
+
+test('a web-only shop shows "Chỉ xem web" and Tự động cannot be chosen', () => {
+  const onSetMode = vi.fn();
+  render(
+    <ToastProvider>
+      <ShopsSection shops={[{ ...shop, platform: 'shopee' }]} onSetMode={onSetMode} onRemove={() => {}} />
+    </ToastProvider>,
+  );
+  expect(screen.getByTestId('shop-status-s1').textContent).toBe('Chỉ xem web');
+  const auto = within(screen.getByRole('radiogroup', { name: 'Chế độ Claude' })).getByRole('radio', { name: 'Tự động' }) as HTMLButtonElement;
+  expect(auto.disabled).toBe(true);
+  fireEvent.click(auto);
+  expect(onSetMode).not.toHaveBeenCalled();
+  expect(screen.getByText(/chưa đọc được tin/)).toBeTruthy();
 });
 
 test('the section menu highlights the section in view', () => {

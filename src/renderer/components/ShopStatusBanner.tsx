@@ -1,11 +1,19 @@
 import type { Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
+import { displayStatus } from './shop-display';
 
 /**
  * Warning above the open shop's Seller Center when it is logged out or failing. It sits outside
  * the content area because the shop's native view draws over everything in it.
  */
 export function ShopStatusBanner({ shop }: { shop: Shop | undefined }) {
+  if (shop && displayStatus(shop) === 'web_only') {
+    return (
+      <p role="note" data-testid="shop-web-only-note" className="mx-4 mt-2 shrink-0 rounded-lg border border-line-soft bg-sheet px-3 py-1.5 text-[13px] text-muted">
+        {vi.shopBanner.webOnly}
+      </p>
+    );
+  }
   if (!shop || (shop.status !== 'needs_login' && shop.status !== 'degraded')) return null;
   const t = shop.status === 'needs_login' ? vi.shopBanner.needsLogin : vi.shopBanner.degraded;
   return (

@@ -4,6 +4,7 @@ export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
   hint?: string;
+  disabled?: boolean;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -29,7 +30,7 @@ export function SegmentedControl<T extends string>({
 
   function selectIndex(idx: number) {
     const option = options[idx];
-    if (!option || disabled) return;
+    if (!option || disabled || option.disabled) return;
     onChange(option.value);
     btnRefs.current[idx]?.focus();
   }
@@ -71,8 +72,8 @@ export function SegmentedControl<T extends string>({
               role="radio"
               aria-checked={active}
               tabIndex={active ? 0 : -1}
-              disabled={disabled}
-              onClick={() => !disabled && onChange(opt.value)}
+              disabled={disabled || opt.disabled}
+              onClick={() => !disabled && !opt.disabled && onChange(opt.value)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={`min-h-8 rounded-[7px] px-3 py-1 text-[13.5px] font-semibold transition-all duration-[var(--dur-fast)] ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-45 ${
                 active

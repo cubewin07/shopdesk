@@ -6,7 +6,7 @@ import { ShopStatusBanner } from './ShopStatusBanner';
 
 const shop: Shop = {
   id: 's1',
-  platform: 'lazada',
+  platform: 'fake',
   displayName: 'Mộc Store',
   partition: 'persist:shop-s1',
   proxy: null,
@@ -27,4 +27,10 @@ test('says nothing while the shop is fine', () => {
 test('asks for a new login when the shop is logged out', () => {
   render(<ShopStatusBanner shop={{ ...shop, status: 'needs_login' }} />);
   expect(screen.getByTestId('shop-status-banner').textContent).toContain('Mộc Store cần đăng nhập lại');
+});
+
+test('a web-only shop gets a quiet note that its chats are not read yet', () => {
+  render(<ShopStatusBanner shop={{ ...shop, platform: 'shopee' }} />);
+  expect(screen.queryByTestId('shop-status-banner')).toBeNull();
+  expect(screen.getByTestId('shop-web-only-note').textContent).toContain('chưa đọc tin');
 });

@@ -43,7 +43,7 @@
 
 - [x] `core/domain.ts`: `hasDataConnector(platform)`, true only for `fake` for now; Phase 7 adds `shopee`. The registry uses it to pick the stub. Test.
 - [x] `ShopManager.setMode` rejects `auto` for a web-only shop (`web_only`). `get_overview` adds `dataAccess: 'connected' | 'web_only'` per shop, and the tool description tells Claude that web-only shops have no data. Tests.
-- [ ] UI: rail and Settings show "Chỉ xem web" with a grey dot; the Tự động segment is disabled with a tooltip; the shop view shows a one-line banner saying ShopDesk doesn't read this shop's chats yet. Tests.
+- [x] UI: rail and Settings show "Chỉ xem web" with a grey dot; the Tự động segment is disabled with a tooltip; the shop view shows a one-line banner saying ShopDesk doesn't read this shop's chats yet. Tests.
 - [ ] Commit per step.
 
 ### Task 4: Small UI and log fixes

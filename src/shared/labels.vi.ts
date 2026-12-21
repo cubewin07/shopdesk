@@ -30,6 +30,9 @@ export const shopStatus = {
   paused: 'Tạm dừng',
 } satisfies Record<ShopStatus, string>;
 
+/** A shop whose platform has no data connector yet: the seller site works, nothing is read. */
+export const webOnlyLabel = 'Chỉ xem web';
+
 export const orderStatus = {
   unpaid: 'Chờ thanh toán',
   to_ship: 'Chờ lấy hàng',

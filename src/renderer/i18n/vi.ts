@@ -2,7 +2,7 @@ import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { GuardReason } from '../../core/policy/guard';
 
-import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStatus } from '../../shared/labels.vi';
+import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
 
 /** All UI strings (Vietnamese). */
 export const vi = {
@@ -28,6 +28,7 @@ export const vi = {
       title: (name: string) => `Kết nối với ${name} đang có lỗi`,
       body: 'Thử tải lại trang. Nếu vẫn lỗi, hãy đăng nhập lại.',
     },
+    webOnly: 'ShopDesk chưa đọc tin của shop này — tin khách chưa vào Hộp thư và Claude chưa trả lời. Bạn vẫn dùng trang bán hàng bên dưới như bình thường.',
   },
   rail: {
     label: 'Danh sách shop',
@@ -522,11 +523,12 @@ export const vi = {
       off: 'Claude không trả lời khách của shop này.',
     },
     modeChanged: (shop: string, mode: string) => `${shop}: chuyển sang ${mode}`,
+    webOnlyHint: 'ShopDesk chưa đọc được tin của sàn này, nên chưa bật được Tự động. Bạn vẫn trả lời khách trên trang bán hàng của shop.',
     navLabel: 'Mục cài đặt',
     nav: { shops: 'Shop', approvals: 'Duyệt tin', autopilot: 'Claude tự động', telegram: 'Telegram', mcp: 'Kết nối Claude' },
   },
   platform: platformName,
   platformBadge,
   mode: shopMode,
-  status: shopStatus,
+  status: { ...shopStatus, web_only: webOnlyLabel },
 } as const;

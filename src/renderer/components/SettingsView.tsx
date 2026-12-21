@@ -5,6 +5,7 @@ import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
 import { PlatformBadge } from './PlatformBadge';
+import { displayStatus } from './shop-display';
 import { TelegramSettings } from './TelegramSettings';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { useToast } from './ui/Toast';
@@ -28,7 +29,7 @@ const MODES = ['auto', 'draft_only', 'off'] as const;
 export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
   const t = vi.settings;
   const toast = useToast();
-  const modeOptions = MODES.map((m) => ({ value: m, label: vi.mode[m], hint: t.modeHints[m] }));
+  const modeOptions = (webOnly: boolean) => MODES.map((m) => ({ value: m, label: vi.mode[m], hint: t.modeHints[m], disabled: webOnly && m === 'auto' }));
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -39,7 +40,10 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
         <p className="card p-6 text-muted">{vi.noShops}</p>
       ) : (
         <ul className="card overflow-hidden">
-          {shops.map((s) => (
+          {shops.map((s) => {
+            const shown = displayStatus(s);
+            const webOnly = shown === 'web_only';
+            return (
             <li key={s.id} className="flex flex-col gap-3 border-b border-line-soft px-[18px] py-4 last:border-b-0">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <div className="flex min-w-[220px] flex-1 items-center gap-3">
@@ -49,7 +53,12 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
                     <span className="text-[13px] text-muted">{vi.platform[s.platform]}</span>
                   </span>
                 </div>
-                <span className={`text-[13.5px] font-semibold ${s.status === 'active' ? 'text-jade-deep' : s.status === 'paused' ? 'text-muted' : 'text-turmeric'}`}>{vi.status[s.status]}</span>
+                <span
+                  data-testid={`shop-status-${s.id}`}
+                  className={`text-[13.5px] font-semibold ${shown === 'active' ? 'text-jade-deep' : shown === 'paused' || webOnly ? 'text-muted' : 'text-turmeric'}`}
+                >
+                  {vi.status[shown]}
+                </span>
                 <button data-testid={`remove-${s.displayName}`} className="btn-quiet-danger" onClick={() => onRemove(s)}>
                   {vi.removeShop.button}
                 </button>
@@ -58,15 +67,17 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
                 testId={`mode-${s.id}`}
                 ariaLabel={t.mode}
                 value={s.mode}
-                options={modeOptions}
+                options={modeOptions(webOnly)}
                 onChange={(mode: ShopMode) => {
                   if (mode === s.mode) return;
                   onSetMode(s.id, mode);
                   toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.mode[mode]) });
                 }}
               />
+              {webOnly && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.webOnlyHint}</p>}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

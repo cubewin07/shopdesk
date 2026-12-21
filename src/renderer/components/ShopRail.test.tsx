@@ -6,7 +6,7 @@ import { ShopRail } from './ShopRail';
 
 const base: Shop = {
   id: 's1',
-  platform: 'shopee',
+  platform: 'fake',
   displayName: 'Áo Len Mộc',
   partition: 'persist:shop-s1',
   proxy: null,
@@ -73,7 +73,7 @@ describe('ShopRail', () => {
 
     fireEvent.mouseEnter(item);
     const tip = screen.getByRole('tooltip');
-    expect(tip.textContent).toContain('Shopee');
+    expect(tip.textContent).toContain('Thử nghiệm');
     expect(tip.textContent).toContain('Tự động');
     expect(tip.textContent).toContain('Đang hoạt động');
     // the shop's native view covers everything right of the 232px rail: the tooltip must fit inside it
@@ -81,6 +81,21 @@ describe('ShopRail', () => {
 
     fireEvent.mouseLeave(item);
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  test('a shop without a data connector says "Chỉ xem web" with a grey dot', () => {
+    render(<ShopRail shops={[{ ...base, platform: 'shopee', mode: 'draft_only' }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    const item = screen.getByTestId('shop-item-Áo Len Mộc');
+    expect(item.textContent).toContain('Chỉ xem web');
+    expect(item.textContent).not.toContain('Chỉ soạn nháp');
+    const dot = screen.getByTestId('shop-status-dot-Áo Len Mộc');
+    expect(dot.getAttribute('data-status')).toBe('web_only');
+    expect(dot.className).toContain('bg-rail-muted');
+  });
+
+  test('a web-only shop that needs login still says so', () => {
+    render(<ShopRail shops={[{ ...base, platform: 'shopee', status: 'needs_login' }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    expect(screen.getByTestId('shop-item-Áo Len Mộc').textContent).toContain('Cần đăng nhập');
   });
 
   test('add-shop is a button that invokes onAdd', () => {
