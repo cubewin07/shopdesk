@@ -65,5 +65,7 @@
 
 ### Task 6: Verify
 
-- [ ] `pnpm lint && pnpm typecheck && pnpm test` and `pnpm e2e` green.
-- [ ] In the running app: Telegram status, "Chỉ xem web" on Kimcook/TikTok, simulate buyer works after a restart, fake non-buyer and locked chats behave as decided.
+- [x] `pnpm lint && pnpm typecheck && pnpm test` and `pnpm e2e` green.
+- [x] In the running app: Telegram status, "Chỉ xem web" on Kimcook/TikTok, simulate buyer works after a restart, fake non-buyer and locked chats behave as decided.
+  - Telegram shows the error and retries every minute, but each retry gets 409 again: another computer or service polls the same bot token. Not a ShopDesk bug; the owner has to stop the other poller or issue a new token.
+  - Found: a send to a locked chat is retried 3 times, then fails with nothing in the thread (the typed text disappears); Nhật ký shows "Hệ thống · send_failed" without the cause. Spec §6.4 step 5 doesn't say what the thread shows. Follow-up.
