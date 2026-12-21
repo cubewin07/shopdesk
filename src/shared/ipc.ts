@@ -54,6 +54,7 @@ export const CHANNELS = {
   claudeSetPaused: 'claude:setPaused',
   mcpInfo: 'mcp:info',
   sapoInfo: 'sapo:info',
+  shopManagerStatus: 'shopmanager:status',
   mcpRotateToken: 'mcp:rotateToken',
   telegramStatus: 'telegram:status',
   telegramSetToken: 'telegram:setToken',
@@ -137,6 +138,18 @@ export interface SapoInfo {
   token: string;
 }
 
+/** AutoShopee ShopManager, the engine for Shopee and TikTok chats. */
+export interface ShopManagerStatus {
+  enabled: boolean;
+  hasToken: boolean;
+  /** true: approved replies are recorded, never sent to buyers (the shadow week). */
+  dryRun: boolean;
+  /** ShopManager answered a health check just now. */
+  connected: boolean;
+  /** ShopDesk shops served by ShopManager. */
+  shops: number;
+}
+
 export interface McpInfo {
   running: boolean;
   port: number;
@@ -211,6 +224,9 @@ export interface ShopDeskApi {
   };
   sapo: {
     info(): Promise<SapoInfo>;
+  };
+  shopManager: {
+    status(): Promise<ShopManagerStatus>;
   };
   mcp: {
     info(): Promise<McpInfo>;

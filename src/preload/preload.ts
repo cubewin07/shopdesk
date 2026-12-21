@@ -61,6 +61,9 @@ const api: ShopDeskApi = {
   sapo: {
     info: () => ipcRenderer.invoke(CHANNELS.sapoInfo),
   },
+  shopManager: {
+    status: () => ipcRenderer.invoke(CHANNELS.shopManagerStatus),
+  },
   mcp: {
     info: () => ipcRenderer.invoke(CHANNELS.mcpInfo),
     rotateToken: () => ipcRenderer.invoke(CHANNELS.mcpRotateToken),

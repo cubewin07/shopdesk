@@ -80,6 +80,21 @@ describe('wireShopManager', () => {
     expect(h.audit.recent(5).map((e) => e.action)).toContain('shopmanager.no_token');
   });
 
+  test('status reports dry run, the shops served and whether ShopManager answers', async () => {
+    const h = setup();
+    await h.w.start();
+    expect(await h.w.status()).toEqual({ enabled: true, hasToken: true, dryRun: true, connected: true, shops: 2 });
+    h.client.health.mockResolvedValueOnce(false);
+    expect((await h.w.status()).connected).toBe(false);
+  });
+
+  test('status without a token says so and never calls ShopManager', async () => {
+    const h = setup({ token: false });
+    await h.w.start();
+    expect(await h.w.status()).toEqual({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0 });
+    expect(h.client.health).not.toHaveBeenCalled();
+  });
+
   test('a detection nobody can find is audited and alerted', async () => {
     const h = setup();
     await h.w.start();

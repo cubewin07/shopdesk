@@ -20,8 +20,18 @@ export interface ShopManagerWiring {
   connectorFor(shop: Shop): PlatformConnector | null;
   /** A Sapo detection: debounced, then read from ShopManager by the shop that owns it. */
   route(d: Detection): void;
+  /** What the Settings page shows: is the engine on, dry run, and does ShopManager answer right now. */
+  status(): Promise<ShopManagerStatus>;
   start(): Promise<void>;
   stop(): Promise<void>;
+}
+
+export interface ShopManagerStatus {
+  enabled: boolean;
+  hasToken: boolean;
+  dryRun: boolean;
+  connected: boolean;
+  shops: number;
 }
 
 const PLATFORM_NAME = { shopee: 'Shopee', tiktok: 'TikTok' } as const;
@@ -81,6 +91,10 @@ export function wireShopManager(d: {
       return connector;
     },
     route: (det) => router.route(det),
+    async status() {
+      const connected = client ? await client.health().catch(() => false) : false;
+      return { enabled: config.enabled, hasToken: client !== null, dryRun: config.dryRun, connected, shops: d.repo.list().filter((s) => s.shopManagerId !== null).length };
+    },
     async start() {
       if (!config.enabled) return;
       if (!client) {
