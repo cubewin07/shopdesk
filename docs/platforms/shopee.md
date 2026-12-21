@@ -100,6 +100,17 @@ Locked and non-buyer conversations: Kimcook's list labels some chats "Đã bị 
 - **Without the debugger it works:** with ShopDesk in normal mode, the "cubewin" chat opened with no prompt, and a reply typed in Seller Center's chat panel was delivered to the buyer account.
 - **The shop's own replies are pushed back** through the chat worker within seconds (`send_by_yourself: true`), with Shopee's message ID. ShopDesk's Phase 9 listener stored it as `seller_human`. This is how ShopDesk sees the owner answering from the phone or Seller Center, and it's the natural **send confirmation**: after sending, wait for the pushed copy of our own message.
 
+### The send request (captured in-page, 2026-12-21)
+
+Captured by the dev-only in-page chat probe (`SHOPDESK_CHAT_PROBE`, shapes only, no debugger) while a reply was sent to our buyer account from Seller Center's chat panel:
+
+- `POST /webchat/api/v1.2/mini/messages`, query `_uid, _v, csrf_token, SPC_CDS_CHAT, x-shop-region, _api_source, uuid`.
+- Headers: `Authorization`, `x-shop-region`, **`af-ac-enc-dat`, `x-sz-sdk-version`, `x-sap-ri`, `x-sap-sec`, `af-ac-enc-sz-token`**.
+- Body: `request_id, to_id, type:"text", content{text, uid}, shop_id, chat_send_option{force_send_cancel_order_warning, comply_cancel_order_warning}, source_content{}, entry_point, choice_info{real_shop_id}, biz_id, conversation_id, source:"minichat", re_policy{dfp_access_f}`.
+- Response 200: `id, request_id, to_id, type, content{text, vid}, conversation_id, created_timestamp, created_at, source_content, source_type, message_option, to_id_status, msg_tag{…}, waring_tip_types` (fixture: `test/fixtures/shopee/send-response.json`).
+
+**So sending is signed** with Shopee's anti-bot headers and a device fingerprint, like the order list. Shopee's chat module adds these through its own signing fetcher. ShopDesk never forges them. Reading calls (`conversations`, `conversations/<id>/messages`, `conversation/open`, `user/sync`) are **not** signed; only `messages`, `chat_preview/detail` and `conversation/top_banner` are.
+
 ## Open questions
 
 - Q4: conversation list and history calls (from the in-page side, Phase 9 spike).
