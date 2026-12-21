@@ -87,7 +87,7 @@ export class InboxStore {
     this.db.prepare('UPDATE conversations SET buyer_id = ?, buyer_name = ? WHERE id = ?').run(c.buyerId, c.buyerName, id);
     if (c.counterpart === 'non_buyer') {
       // Never answered by Claude, never waiting for a reply (decision 2026-12-21).
-      this.db.prepare("UPDATE conversations SET counterpart = 'non_buyer', state = 'handled' WHERE id = ?").run(id);
+      this.db.prepare("UPDATE conversations SET counterpart = 'non_buyer', state = 'handled', unread_count = 0 WHERE id = ?").run(id);
       this.recompute(id);
     }
     return id;
@@ -107,7 +107,9 @@ export class InboxStore {
         if (m.sender === 'buyer') {
           // A buyer writing again after "no reply needed" needs an answer again (Review Focus 2).
           this.db
-            .prepare("UPDATE conversations SET unread_count = unread_count + 1, state = CASE WHEN state = 'handled' AND counterpart = 'buyer' THEN 'open' ELSE state END WHERE id = ?")
+            .prepare(
+              "UPDATE conversations SET unread_count = CASE WHEN counterpart = 'buyer' THEN unread_count + 1 ELSE 0 END, state = CASE WHEN state = 'handled' AND counterpart = 'buyer' THEN 'open' ELSE state END WHERE id = ?",
+            )
             .run(conversationId);
         }
         this.recompute(conversationId);

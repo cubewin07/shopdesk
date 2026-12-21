@@ -142,9 +142,10 @@ describe('inbox and outbox ipc', () => {
 
   test('inbox:counts returns SQL counts and validates optional shopId', async () => {
     const { shopId, item } = await fakeShopConversation();
-    expect(await ipc.invoke(CHANNELS.inboxCounts)).toEqual({ all: 3, unread: 3, needs_reply: 3, waiting_owner: 0 });
+    // 6 seeded chats; the other shop's ad is neither unread nor waiting for a reply
+    expect(await ipc.invoke(CHANNELS.inboxCounts)).toEqual({ all: 6, unread: 5, needs_reply: 5, waiting_owner: 0 });
     await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
-    expect(await ipc.invoke(CHANNELS.inboxCounts, shopId)).toEqual({ all: 2 + 1, unread: 2, needs_reply: 3, waiting_owner: 0 });
+    expect(await ipc.invoke(CHANNELS.inboxCounts, shopId)).toEqual({ all: 6, unread: 4, needs_reply: 5, waiting_owner: 0 });
     await expect(ipc.invoke(CHANNELS.inboxCounts, 42)).rejects.toThrow();
     await expect(ipc.invoke(CHANNELS.inboxCounts, '')).rejects.toThrow();
   });

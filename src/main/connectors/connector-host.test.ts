@@ -54,8 +54,9 @@ describe('ConnectorHost', () => {
     const s = setup();
     await s.host.attach(s.shop);
     const items = s.inbox.list({ view: 'all' });
-    expect(items.map((i) => i.buyerName).sort()).toEqual(['Chị Lan', 'Khách Hà', 'Khách Minh']);
-    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(3);
+    expect(items.map((i) => i.buyerName).sort()).toEqual(['Anh Tuấn', 'Chị Lan', 'Gia Dụng Official Store', 'Khách Hà', 'Khách Minh', 'nguyenvan_k92']);
+    expect(items.find((i) => i.buyerName === 'Gia Dụng Official Store')).toMatchObject({ counterpart: 'non_buyer', needsReply: false });
+    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
   });
 
   test('a live buyer message is ingested and announced', async () => {

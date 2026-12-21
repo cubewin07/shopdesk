@@ -206,8 +206,9 @@ describe('non-buyer conversations', () => {
     const id = inbox.ingestConversation(shopId, promo);
     inbox.ingestMessage(shopId, msg({ platformConversationId: 'c9', text: 'Giảm 50% hôm nay!' }));
     inbox.ingestMessage(shopId, msg({ platformConversationId: 'c9', text: 'Còn 2 giờ nữa!' }));
-    expect(inbox.get(id)).toMatchObject({ counterpart: 'non_buyer', state: 'handled', needsReply: false });
+    expect(inbox.get(id)).toMatchObject({ counterpart: 'non_buyer', state: 'handled', needsReply: false, unreadCount: 0 });
     expect(inbox.list({ view: 'needs_reply' })).toEqual([]);
+    expect(inbox.list({ view: 'unread' })).toEqual([]);
     expect(inbox.list({ view: 'all' }).map((c) => c.id)).toContain(id);
   });
 

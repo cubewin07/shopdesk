@@ -1,4 +1,10 @@
-import type { Conversation, Message, Order, OrderStatus, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, Counterpart, Message, MessageKind, Order, OrderStatus, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+
+interface SeedMessage {
+  kind: MessageKind;
+  text: string | null;
+  payload?: unknown;
+}
 import { FAKE_SELLER_ORIGIN } from './fake-origin';
 
 /**
@@ -17,6 +23,8 @@ export class FakeConnector implements PlatformConnector {
    */
   private readonly launch = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   private readonly conversations = new Map<string, Conversation>();
+  /** Conversations the platform no longer lets the shop write to (Shopee shows "Đã bị khóa"). */
+  private readonly locked = new Set<string>();
   private readonly messages = new Map<string, Message[]>();
   private readonly products: Product[] = [
     {
@@ -67,6 +75,21 @@ export class FakeConnector implements PlatformConnector {
     this.seedConversation('buyer_1', 'Khách Hà', 'Chảo vân đá 28cm dùng được bếp từ không shop?');
     this.seedConversation('buyer_2', 'Khách Minh', 'Nồi inox 3 đáy rửa máy rửa bát được không ạ');
     this.seedConversation('buyer_3', 'Chị Lan', 'Shop ơi đơn của chị bao giờ giao vậy?');
+    // What real inboxes also hold (seen on the owner's Shopee shop, 2026-12-21):
+    // a product card before the question, a usernamed buyer with a photo and an order card in a
+    // chat the platform has locked, and another shop's ad that is not a buyer at all.
+    this.seedConversation('buyer_4', 'Anh Tuấn', [
+      { kind: 'product_card', text: 'CHẢO CHỐNG DÍNH VÂN ĐÁ', payload: { productId: 'p1' } },
+      { kind: 'text', text: 'Mẫu này còn size 26 không shop?' },
+    ]);
+    this.seedConversation('buyer_6', 'nguyenvan_k92', [
+      { kind: 'order_card', text: 'Đơn #2790', payload: { orderId: '2790' } },
+      { kind: 'image', text: null, payload: { url: 'fake-seller://images/noi-mop.jpg' } },
+      { kind: 'text', text: 'Nồi bị móp shop ơi' },
+      { kind: 'sticker', text: null, payload: { id: 'sad' } },
+    ]);
+    this.locked.add('conv-buyer_6');
+    this.seedConversation('shop_promo', 'Gia Dụng Official Store', 'Chào shop, bên em có gói quảng cáo giảm 50% phí tháng này, shop quan tâm không ạ?', 'non_buyer');
   }
 
   async attach(ctx: ShopContext): Promise<void> {
@@ -101,6 +124,7 @@ export class FakeConnector implements PlatformConnector {
   async sendText(conversationId: string, text: string): Promise<SendResult> {
     const conv = this.conversations.get(conversationId);
     if (!conv) return { ok: false, error: `unknown conversation ${conversationId}` };
+    if (this.locked.has(conversationId)) return { ok: false, error: 'conversation_locked' };
     const msg = this.push(conversationId, 'seller_human', text);
     this.ctx?.emit({ type: 'message.sent', message: msg });
     return { ok: true, platformMessageId: msg.platformMessageId };
@@ -143,7 +167,7 @@ export class FakeConnector implements PlatformConnector {
     this.ctx?.emit({ type: 'message.received', message: msg });
   }
 
-  private seedConversation(buyerId: string, buyerName: string, firstMessage: string | null): string {
+  private seedConversation(buyerId: string, buyerName: string, messages: string | SeedMessage[] | null, counterpart?: Counterpart): string {
     const id = `conv-${buyerId}`;
     this.conversations.set(id, {
       platformConversationId: id,
@@ -152,20 +176,29 @@ export class FakeConnector implements PlatformConnector {
       lastMessageAt: new Date().toISOString(),
       lastMessageFrom: 'buyer',
       unreadCount: 0,
+      ...(counterpart ? { counterpart } : {}),
     });
     this.messages.set(id, []);
+    const seeds: SeedMessage[] = typeof messages === 'string' ? [{ kind: 'text', text: messages }] : (messages ?? []);
     // Seeds keep the same id on every launch, so a restart re-ingests nothing.
-    if (firstMessage) this.push(id, 'buyer', firstMessage, `seed-${buyerId}-1`);
+    seeds.forEach((m, i) => this.push(id, 'buyer', m.text, `seed-${buyerId}-${i + 1}`, m));
     return id;
   }
 
-  private push(conversationId: string, sender: Message['sender'], text: string, platformMessageId = `m-${this.launch}-${++this.seq}`): Message {
+  private push(
+    conversationId: string,
+    sender: Message['sender'],
+    text: string | null,
+    platformMessageId = `m-${this.launch}-${++this.seq}`,
+    seed?: SeedMessage,
+  ): Message {
     const msg: Message = {
       platformMessageId,
       platformConversationId: conversationId,
       sender,
-      kind: 'text',
+      kind: seed?.kind ?? 'text',
       text,
+      ...(seed?.payload === undefined ? {} : { payload: seed.payload }),
       sentAt: new Date().toISOString(),
     };
     this.messages.get(conversationId)!.push(msg);

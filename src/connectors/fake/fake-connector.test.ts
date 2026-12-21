@@ -15,10 +15,10 @@ runConnectorContract('fake', async () => {
   return { connector, ctx, events, simulateBuyerMessage: (text) => connector.simulateBuyerMessage(text) };
 });
 
-test('fake connector is seeded with 3 cookware conversations and 5 cookware products', async () => {
+test('fake connector is seeded with cookware conversations and 5 cookware products', async () => {
   const c = new FakeConnector();
   const conversations = await c.listConversations({});
-  expect(conversations).toHaveLength(3);
+  expect(conversations).toHaveLength(6);
   expect(conversations.map((conv) => [conv.platformConversationId, conv.buyerName])).toEqual(
     expect.arrayContaining([
       ['conv-buyer_1', 'Khách Hà'],
@@ -118,4 +118,19 @@ test('messages and conversations created at runtime never reuse an id from an ea
   expect(idA).not.toBe(idB);
   const newConv = async (c: FakeConnector) => (await c.listConversations({})).map((x) => x.platformConversationId).filter((id) => !id.match(/^conv-buyer_[123]$/));
   expect(await newConv(a)).not.toEqual(await newConv(b));
+});
+
+test('like a real inbox, the fake has a non-buyer chat, a locked chat and non-text messages', async () => {
+  const c = new FakeConnector();
+  const conversations = await c.listConversations({});
+  const promo = conversations.find((x) => x.counterpart === 'non_buyer');
+  expect(promo?.buyerName).toBe('Gia Dụng Official Store');
+  expect(conversations.filter((x) => x.counterpart !== 'non_buyer').every((x) => x.counterpart === undefined || x.counterpart === 'buyer')).toBe(true);
+
+  const kinds = new Set<string>();
+  for (const conv of conversations) for (const m of await c.getMessages(conv.platformConversationId)) kinds.add(m.kind);
+  expect([...kinds].sort()).toEqual(['image', 'order_card', 'product_card', 'sticker', 'text']);
+
+  expect(await c.sendText('conv-buyer_6', 'Dạ em xem ngay ạ')).toEqual({ ok: false, error: 'conversation_locked' });
+  expect(await c.sendText('conv-buyer_4', 'Dạ còn ạ')).toMatchObject({ ok: true });
 });
