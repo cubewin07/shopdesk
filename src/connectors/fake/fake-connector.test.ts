@@ -97,3 +97,25 @@ test('simulateOrderUpdate changes the status and emits one order.updated', async
   expect(updates[0]).toMatchObject({ order: { platformOrderId: '2781', status: 'delivered', platformStatus: 'delivered' } });
   expect((await c.listOrders({ since: before })).map((o) => o.platformOrderId)).toEqual(['2781']);
 });
+
+test('seeded messages keep the same ids across launches, so a restart re-ingests nothing', async () => {
+  const ids = async (c: FakeConnector) => (await c.getMessages('conv-buyer_1')).map((m) => m.platformMessageId);
+  expect(await ids(new FakeConnector())).toEqual(await ids(new FakeConnector()));
+});
+
+test('messages and conversations created at runtime never reuse an id from an earlier launch', async () => {
+  const a = new FakeConnector();
+  const b = new FakeConnector();
+  const seeded = new Set((await a.getMessages('conv-buyer_1')).map((m) => m.platformMessageId));
+  await a.simulateBuyerMessage('một', 'conv-buyer_1');
+  await b.simulateBuyerMessage('hai', 'conv-buyer_1');
+  await a.simulateBuyerMessage('khách mới');
+  await b.simulateBuyerMessage('khách mới');
+  const fresh = async (c: FakeConnector) => (await c.getMessages('conv-buyer_1')).map((m) => m.platformMessageId).filter((id) => !seeded.has(id));
+  const [idA] = await fresh(a);
+  const [idB] = await fresh(b);
+  expect(idA).toBeDefined();
+  expect(idA).not.toBe(idB);
+  const newConv = async (c: FakeConnector) => (await c.listConversations({})).map((x) => x.platformConversationId).filter((id) => !id.match(/^conv-buyer_[123]$/));
+  expect(await newConv(a)).not.toEqual(await newConv(b));
+});

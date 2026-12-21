@@ -34,7 +34,7 @@
 
 **Files:** `src/connectors/fake/fake-connector.ts`, its test.
 
-- [ ] Seeded messages get IDs derived from the seed (`seed-<buyer>-<n>`), the same on every launch, so a restart re-ingests nothing. Messages created at runtime (simulated buyers, sends) get IDs unique across launches (`m-<launch id>-<n>`). Test: two connector instances never share a runtime ID, and their seed IDs are equal.
+- [x] Seeded messages get IDs derived from the seed (`seed-<buyer>-<n>`), the same on every launch, so a restart re-ingests nothing. Messages created at runtime (simulated buyers, sends) get IDs unique across launches (`m-<launch id>-<n>`). Test: two connector instances never share a runtime ID, and their seed IDs are equal.
 - [ ] Commit.
 
 ### Task 3: "Chỉ xem web" for shops without a data connector

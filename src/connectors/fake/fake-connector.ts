@@ -11,6 +11,11 @@ export class FakeConnector implements PlatformConnector {
 
   private ctx: ShopContext | null = null;
   private seq = 0;
+  /**
+   * Different on every launch. Real platforms never reuse a message id, and the store
+   * dedupes on it, so runtime ids must not repeat ones saved by an earlier launch.
+   */
+  private readonly launch = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   private readonly conversations = new Map<string, Conversation>();
   private readonly messages = new Map<string, Message[]>();
   private readonly products: Product[] = [
@@ -133,7 +138,7 @@ export class FakeConnector implements PlatformConnector {
 
   /** Test/demo helper: a buyer writes to the shop (new conversation unless one is given). */
   async simulateBuyerMessage(text: string, conversationId?: string): Promise<void> {
-    const id = conversationId ?? this.seedConversation(`buyer_${++this.seq + 100}`, `Khách ${this.seq}`, null);
+    const id = conversationId ?? this.seedConversation(`buyer_${this.launch}_${++this.seq}`, `Khách ${this.seq}`, null);
     const msg = this.push(id, 'buyer', text);
     this.ctx?.emit({ type: 'message.received', message: msg });
   }
@@ -149,13 +154,14 @@ export class FakeConnector implements PlatformConnector {
       unreadCount: 0,
     });
     this.messages.set(id, []);
-    if (firstMessage) this.push(id, 'buyer', firstMessage);
+    // Seeds keep the same id on every launch, so a restart re-ingests nothing.
+    if (firstMessage) this.push(id, 'buyer', firstMessage, `seed-${buyerId}-1`);
     return id;
   }
 
-  private push(conversationId: string, sender: Message['sender'], text: string): Message {
+  private push(conversationId: string, sender: Message['sender'], text: string, platformMessageId = `m-${this.launch}-${++this.seq}`): Message {
     const msg: Message = {
-      platformMessageId: `m-${++this.seq}`,
+      platformMessageId,
       platformConversationId: conversationId,
       sender,
       kind: 'text',
