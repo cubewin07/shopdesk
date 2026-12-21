@@ -4,6 +4,8 @@ import type { Shop } from '../../../core/domain';
 import type { OrderFilter } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { useOrders } from '../../state/useOrders';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { Select } from '../ui/Select';
 import { normalizeVi } from '../../text/normalize';
 import { isAlertStatus, ORDER_STATUSES, orderStatusLabel } from './format';
 import { OrderDrawer } from './OrderDrawer';
@@ -22,6 +24,17 @@ const localDayEnd = (d: string) => {
   return new Date(y, m - 1, day, 23, 59, 59, 999).toISOString();
 };
 
+type Period = 'all' | 'today' | '7d' | '30d' | 'custom';
+/** How many calendar days each preset covers, today included. */
+const PERIOD_DAYS = { today: 1, '7d': 7, '30d': 30 } as const;
+const PERIOD_OPTIONS = (['all', 'today', '7d', '30d', 'custom'] as const).map((value) => ({ value, label: vi.orders.periods[value] }));
+
+/** Local midnight, n days back. Stable within a day, so the orders are not reloaded on every render. */
+const daysAgoStart = (n: number) => {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n).toISOString();
+};
+
 const CHIP_TRANSITION = 'transition-colors duration-150 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none';
 
 export function OrdersView({
@@ -36,6 +49,7 @@ export function OrdersView({
   const [shopId, setShopId] = useState('');
   const [status, setStatus] = useState<OrderStatus | ''>('');
   const [search, setSearch] = useState('');
+  const [period, setPeriod] = useState<Period>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [selectedOrderKey, setSelectedOrderKey] = useState<string | null>(null);
@@ -43,8 +57,9 @@ export function OrdersView({
   const filter: OrderFilter = {
     limit: ORDERS_PAGE_LIMIT,
     ...(shopId && { shopId }),
-    ...(from && { from: localDayStart(from) }),
-    ...(to && { to: localDayEnd(to) }),
+    ...(period === 'custom' && from && { from: localDayStart(from) }),
+    ...(period === 'custom' && to && { to: localDayEnd(to) }),
+    ...(period in PERIOD_DAYS && { from: daysAgoStart(PERIOD_DAYS[period as keyof typeof PERIOD_DAYS] - 1) }),
   };
   const orders = useOrders(filter);
 
@@ -84,7 +99,7 @@ export function OrdersView({
     [statusCounts, status],
   );
 
-  const hasFilters = Boolean(shopId || status || search.trim() || from || to);
+  const hasFilters = Boolean(shopId || status || search.trim() || period !== 'all');
 
   const selectedOrder = useMemo(
     () => (selectedOrderKey ? orders.find((o) => `${o.shopId}|${o.platformOrderId}` === selectedOrderKey) ?? null : null),
@@ -118,51 +133,34 @@ export function OrdersView({
               className="field w-full pl-9"
             />
           </div>
-          <select aria-label={vi.orders.filterShop} value={shopId} onChange={(e) => setShopId(e.target.value)} className="field">
+          <Select aria-label={vi.orders.filterShop} value={shopId} onChange={(e) => setShopId(e.target.value)}>
             <option value="">{vi.orders.allShops}</option>
             {shops.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.displayName}
               </option>
             ))}
-          </select>
-          <div className="flex flex-wrap items-center gap-1.5 rounded-[10px] border border-control bg-white px-2.5 py-1 transition-colors duration-150 focus-within:border-jade motion-reduce:transition-none">
-            <label className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
-              <span>{vi.orders.from}</span>
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                className="min-h-8 rounded-md border border-transparent bg-paper/60 px-2 text-[13.5px] font-medium text-ink focus:border-jade focus:bg-white focus:outline-none"
-              />
-            </label>
-            <span aria-hidden="true" className="text-xs text-muted">
-              →
-            </span>
-            <label className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
-              <span>{vi.orders.to}</span>
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="min-h-8 rounded-md border border-transparent bg-paper/60 px-2 text-[13.5px] font-medium text-ink focus:border-jade focus:bg-white focus:outline-none"
-              />
-            </label>
-            {(from || to) && (
-              <button
-                type="button"
-                data-testid="orders-clear-dates"
-                onClick={() => {
-                  setFrom('');
-                  setTo('');
-                }}
-                className={`rounded-md px-2 py-1 text-xs font-semibold text-muted hover:bg-paper hover:text-ink ${CHIP_TRANSITION}`}
-              >
-                {vi.orders.clearDates}
-              </button>
-            )}
-          </div>
+          </Select>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SegmentedControl testId="orders-period" ariaLabel={vi.orders.filterPeriod} value={period} options={PERIOD_OPTIONS} onChange={setPeriod} />
+        {period === 'custom' && (
+          <div className="flex flex-wrap items-center gap-3">
+            {(
+              [
+                [vi.orders.from, from, setFrom],
+                [vi.orders.to, to, setTo],
+              ] as const
+            ).map(([label, value, set]) => (
+              <label key={label} className="flex items-center gap-2 text-[13.5px] font-semibold text-muted">
+                {label}
+                <input type="date" value={value} onChange={(e) => set(e.target.value)} className="field text-sm font-medium" />
+              </label>
+            ))}
+          </div>
+        )}
       </div>
 
       <div role="group" aria-label={vi.orders.filterStatus} className="flex flex-wrap items-center gap-2">
@@ -214,7 +212,7 @@ export function OrdersView({
           {vi.orders.truncated(ORDERS_PAGE_LIMIT)}
         </p>
       )}
-      <div className="card min-h-0 flex-1 overflow-auto">
+      <div className="card min-h-0 overflow-auto">
         <OrdersTable
           orders={visibleOrders}
           shops={shops}
