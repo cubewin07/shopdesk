@@ -148,6 +148,8 @@ export interface ShopManagerStatus {
   connected: boolean;
   /** ShopDesk shops served by ShopManager. */
   shops: number;
+  /** Of those, the shops in Tự động. None with dry run off: approve-all (rollout step 3). */
+  autoShops: number;
 }
 
 export interface McpInfo {

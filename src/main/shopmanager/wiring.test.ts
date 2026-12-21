@@ -90,7 +90,10 @@ describe('wireShopManager', () => {
   test('status reports dry run, the shops served and whether ShopManager answers', async () => {
     const h = setup();
     await h.w.start();
-    expect(await h.w.status()).toEqual({ enabled: true, hasToken: true, dryRun: true, connected: true, shops: 2 });
+    expect(await h.w.status()).toEqual({ enabled: true, hasToken: true, dryRun: true, connected: true, shops: 2, autoShops: 0 });
+    const [first] = h.repo.list();
+    h.repo.update(first!.id, { mode: 'auto' });
+    expect((await h.w.status()).autoShops).toBe(1);
     h.client.health.mockResolvedValueOnce(false);
     expect((await h.w.status()).connected).toBe(false);
   });
@@ -98,7 +101,7 @@ describe('wireShopManager', () => {
   test('status without a token says so and never calls ShopManager', async () => {
     const h = setup({ token: false });
     await h.w.start();
-    expect(await h.w.status()).toEqual({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0 });
+    expect(await h.w.status()).toEqual({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 });
     expect(h.client.health).not.toHaveBeenCalled();
   });
 

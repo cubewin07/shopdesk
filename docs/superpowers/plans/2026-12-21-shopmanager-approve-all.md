@@ -40,12 +40,12 @@ Today a ShopManager timeout throws `unreachable`, and the processor retries thre
 
 ## Task 2: Settings says approve-all plainly
 
-- [ ] `ShopManagerStatus` gets `autoShops` (ShopManager shops in Tự động). With dry run off, the status line reads:
+- [x] `ShopManagerStatus` gets `autoShops` (ShopManager shops in Tự động). With dry run off, the status line reads:
   - with no shop in auto: "Duyệt hết — chỉ gửi khi bạn bấm Gửi hoặc tự trả lời"
   - otherwise: "Đang gửi thật — N shop Tự động"
 
   Tests.
-- [ ] Commit.
+- [x] Commit.
 
 ## Task 3: the digest during approve-all
 

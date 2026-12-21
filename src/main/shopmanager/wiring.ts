@@ -33,6 +33,8 @@ export interface ShopManagerStatus {
   dryRun: boolean;
   connected: boolean;
   shops: number;
+  /** ShopManager shops in Tự động: with dry run off and none in auto, it is approve-all. */
+  autoShops: number;
 }
 
 const SHADOW_SEEN = 'shopmanager.shadowSeen';
@@ -115,7 +117,8 @@ export function wireShopManager(d: {
     route: (det) => router.route(det),
     async status() {
       const connected = client ? await client.health().catch(() => false) : false;
-      return { enabled: config.enabled, hasToken: client !== null, dryRun: config.dryRun, connected, shops: d.repo.list().filter((s) => s.shopManagerId !== null).length };
+      const shops = d.repo.list().filter((s) => s.shopManagerId !== null);
+      return { enabled: config.enabled, hasToken: client !== null, dryRun: config.dryRun, connected, shops: shops.length, autoShops: shops.filter((s) => s.mode === 'auto').length };
     },
     async start() {
       if (!config.enabled) return;

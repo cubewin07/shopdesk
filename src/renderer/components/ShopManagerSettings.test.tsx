@@ -6,7 +6,7 @@ import { ShopManagerSettings } from './ShopManagerSettings';
 
 afterEach(cleanup);
 
-const base: ShopManagerStatus = { enabled: true, hasToken: true, dryRun: true, connected: true, shops: 2 };
+const base: ShopManagerStatus = { enabled: true, hasToken: true, dryRun: true, connected: true, shops: 2, autoShops: 0 };
 
 async function statusFor(s: Partial<ShopManagerStatus>) {
   window.shopdesk = { shopManager: { status: vi.fn(async () => ({ ...base, ...s })) } } as unknown as ShopDeskApi;
@@ -24,7 +24,8 @@ test.each([
   [{ enabled: false }, 'Đang tắt'],
   [{ hasToken: false, connected: false, shops: 0 }, 'Chưa có mã kết nối'],
   [{ connected: false }, 'Không kết nối được'],
-  [{ dryRun: false }, 'Đang gửi thật'],
+  [{ dryRun: false }, 'Duyệt hết — chỉ gửi khi bạn bấm Gửi hoặc tự trả lời'],
+  [{ dryRun: false, autoShops: 1 }, 'Đang gửi thật — 1 shop Tự động'],
 ])('%o reads "%s"', async (s, text) => {
   expect(await statusFor(s)).toContain(text);
 });

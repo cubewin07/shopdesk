@@ -8,7 +8,8 @@ function statusLine(s: ShopManagerStatus): { text: string; ok: boolean } {
   if (!s.enabled) return { text: t.off, ok: false };
   if (!s.hasToken) return { text: t.noToken, ok: false };
   if (!s.connected) return { text: t.unreachable, ok: false };
-  return s.dryRun ? { text: t.dryRun, ok: true } : { text: t.live, ok: false };
+  if (s.dryRun) return { text: t.dryRun, ok: true };
+  return s.autoShops === 0 ? { text: t.approveAll, ok: true } : { text: t.live(s.autoShops), ok: false };
 }
 
 /** Settings → AutoShopee ShopManager: is the Shopee/TikTok engine reachable, and does anything reach buyers yet. */
