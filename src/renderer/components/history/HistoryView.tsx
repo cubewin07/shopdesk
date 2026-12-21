@@ -95,7 +95,7 @@ function AnswerRow({
           </span>
           <span className={`text-xs ${a.status === 'failed' ? 'font-semibold text-lacquer' : 'text-muted'}`}>{t.status[a.status]}</span>
           <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-muted">
-            <span className="font-mono">{formatDateTime(a.createdAt)}</span>
+            <span className="tabular-nums">{formatDateTime(a.createdAt)}</span>
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"

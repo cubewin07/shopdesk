@@ -136,7 +136,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
                   <div className="mb-0.5 inline-flex items-center gap-1 font-semibold">
                     <SenderIcon sender={m.sender} />
                     <span>{vi.inbox.sender[m.sender]}</span>
-                    <span className="font-mono font-normal">· {time(m.sentAt)}</span>
+                    <span className="font-normal tabular-nums">· {time(m.sentAt)}</span>
                   </div>
                   <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{body}</div>
                 </div>
@@ -150,7 +150,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
                     <span data-testid="sender-label" className={`inline-flex items-center gap-1 text-xs font-semibold ${ai ? 'text-jade' : 'text-muted'}`}>
                       <SenderIcon sender={m.sender} />
                       <span>{m.sender === 'buyer' ? buyerName : vi.inbox.sender[m.sender]}</span>
-                      <span className="font-mono font-normal">· {time(m.sentAt)}</span>
+                      <span className="font-normal tabular-nums">· {time(m.sentAt)}</span>
                     </span>
                   )}
                   <div title={time(m.sentAt)} className={`max-w-full px-3.5 py-2.5 leading-normal whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>

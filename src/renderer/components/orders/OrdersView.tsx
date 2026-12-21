@@ -178,7 +178,7 @@ export function OrdersView({
           }`}
         >
           <span>{vi.orders.allChip}</span>
-          <span className={`font-mono text-[11.5px] ${status === '' ? 'text-white/80' : 'text-muted'}`}>{searchedOrders.length}</span>
+          <span className={`text-[12px] tabular-nums ${status === '' ? 'text-white/80' : 'text-muted'}`}>{searchedOrders.length}</span>
         </button>
         {visibleStatuses.map((s) => {
           const count = statusCounts.get(s) ?? 0;
@@ -203,7 +203,7 @@ export function OrdersView({
               }`}
             >
               <span>{label}</span>
-              <span className={`font-mono text-[11.5px] ${active ? 'text-white/80' : alert ? 'text-lacquer/80' : 'text-muted'}`}>{count}</span>
+              <span className={`text-[12px] tabular-nums ${active ? 'text-white/80' : alert ? 'text-lacquer/80' : 'text-muted'}`}>{count}</span>
             </button>
           );
         })}

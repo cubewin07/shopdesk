@@ -78,7 +78,7 @@ export function BuyerOrders({
               <div className="min-w-0 [overflow-wrap:anywhere]">
                 {o.items[0] ? itemLabel(o.items[0]) : ''}
               </div>
-              <div className="font-mono text-[12.5px]">
+              <div className="font-semibold tabular-nums">
                 {formatMoney(o.total, o.currency)}
               </div>
               {o.trackingNo && (

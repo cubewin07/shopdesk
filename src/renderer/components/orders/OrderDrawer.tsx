@@ -95,7 +95,7 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
         </div>
         <div className="flex items-start justify-between gap-4">
           <dt className="shrink-0 text-muted">{t.date}</dt>
-          <dd className="font-mono text-[13px] text-ink">{formatDateTime(order.createdAt)}</dd>
+          <dd className="text-sm text-ink tabular-nums">{formatDateTime(order.createdAt)}</dd>
         </div>
         <div className="flex items-center justify-between gap-3">
           <dt className="shrink-0 text-muted">{t.tracking}</dt>
@@ -130,7 +130,7 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
                   {item.variant ? `${item.variant} × ${item.quantity}` : `× ${item.quantity}`} · {formatMoney(item.price, order.currency)}
                 </p>
               </div>
-              <span className="shrink-0 font-mono text-[13px] font-semibold text-ink">
+              <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">
                 {formatMoney(item.price * item.quantity, order.currency)}
               </span>
             </li>
@@ -138,7 +138,7 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
         </ul>
         <div className="flex items-center justify-between rounded-xl border border-line bg-paper/70 px-4 py-3">
           <span className="text-sm font-semibold text-muted">{t.total}</span>
-          <span className="font-mono text-base font-bold text-ink">{formatMoney(order.total, order.currency)}</span>
+          <span className="text-base font-bold text-ink tabular-nums">{formatMoney(order.total, order.currency)}</span>
         </div>
       </section>
     </div>

@@ -90,7 +90,7 @@ function EscalationCard({
                     >
                       <span className="font-mono text-[12.5px]">#{o.platformOrderId}</span>
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o.items}</span>
-                      <span className="shrink-0 font-mono text-[12.5px]">{formatMoney(o.total, 'VND')}</span>
+                      <span className="shrink-0 font-semibold tabular-nums">{formatMoney(o.total, 'VND')}</span>
                       <span className={`pill shrink-0 ${statusClass(o.status)}`}>{vi.orderStatus[o.status]}</span>
                     </div>
                   ))}

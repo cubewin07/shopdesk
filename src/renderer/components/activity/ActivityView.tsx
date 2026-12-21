@@ -124,7 +124,7 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
                           {details && <span className="min-w-0 truncate">· {details}</span>}
                         </span>
                       </div>
-                      <time dateTime={e.ts} title={formatDateTime(e.ts)} className="shrink-0 font-mono text-[12.5px] text-muted">
+                      <time dateTime={e.ts} title={formatDateTime(e.ts)} className="shrink-0 text-[13px] text-muted tabular-nums">
                         {timeOfDay(e.ts)}
                       </time>
                     </li>

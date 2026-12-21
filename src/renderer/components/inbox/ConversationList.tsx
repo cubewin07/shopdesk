@@ -181,7 +181,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
               >
                 <span className="flex min-w-0 items-baseline justify-between gap-2">
                   <span className="min-w-0 truncate text-[15px] font-semibold">{it.buyerName}</span>
-                  <span className="shrink-0 font-mono text-xs text-muted">{relativeTime(it.lastMessageAt, effectiveNow)}</span>
+                  <span className="shrink-0 text-xs text-muted tabular-nums">{relativeTime(it.lastMessageAt, effectiveNow)}</span>
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted">
                   {shop && <PlatformBadge platform={shop.platform} size="xs" />}

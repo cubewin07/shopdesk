@@ -127,7 +127,7 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, r
         {showCounter && (
           <span
             data-testid="composer-counter"
-            className={`shrink-0 font-mono text-xs ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}
+            className={`shrink-0 text-xs tabular-nums ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}
           >
             {charCount}/{limit}
           </span>

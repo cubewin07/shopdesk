@@ -87,11 +87,11 @@ export function OrdersTable({ orders, shops, links, emptyText, selectedOrderKey,
                 {first ? itemLabel(first) : ''}
                 {rest.length > 0 && <span className="ml-1 text-xs text-muted">{vi.orders.moreItems(rest.length)}</span>}
               </td>
-              <td className={`${td} font-mono text-[13.5px] whitespace-nowrap`}>{formatMoney(o.total, o.currency)}</td>
+              <td className={`${td} font-semibold whitespace-nowrap tabular-nums`}>{formatMoney(o.total, o.currency)}</td>
               <td className={td}>
                 <span className={`pill ${statusClass(o.status)}`}>{shop ? orderStatusLabel(shop.platform, o.status) : vi.orderStatus[o.status]}</span>
               </td>
-              <td className={`${td} font-mono text-[13px] whitespace-nowrap text-muted`}>{formatDateTime(o.createdAt)}</td>
+              <td className={`${td} text-[13.5px] whitespace-nowrap text-muted tabular-nums`}>{formatDateTime(o.createdAt)}</td>
             </tr>
           );
         })}
