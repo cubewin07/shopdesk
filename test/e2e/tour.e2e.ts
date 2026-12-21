@@ -65,8 +65,16 @@ test('visual tour of every page', async () => {
   await shot('07b-inbox-inline-draft-edited');
   await page.getByTestId('inline-draft').getByTestId('esc-revert').click();
 
-  await page.setViewportSize({ width: 1100, height: 720 });
+  // The smallest window, with the widest tab bar: a badge, and Claude paused.
+  await page.setViewportSize({ width: 1040, height: 640 });
+  await page.evaluate(() => window.shopdesk.claude.setPaused(true));
+  await expect(page.getByTestId('pause-toggle')).toContainText('Tiếp tục');
+  const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+  const [settings, palette, pause] = [await box('tab-settings'), await box('open-command-palette'), await box('pause-toggle')];
+  expect(settings.x + settings.width).toBeLessThanOrEqual(palette.x);
+  expect(pause.x + pause.width).toBeLessThanOrEqual(1040);
   await shot('07c-inbox-narrow');
+  await page.evaluate(() => window.shopdesk.claude.setPaused(false));
   await page.getByTestId('toggle-buyer-panel').click();
   await shot('07d-inbox-narrow-panel');
   await page.setViewportSize({ width: 1440, height: 900 });

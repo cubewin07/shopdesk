@@ -414,7 +414,7 @@ The UI is in Vietnamese, with the layout inspired by AutoShopee:
 ```
 
 - **Shop rail:** platform colour or icon, name, unread badge, status (⚠ needs login), and mode. Clicking a shop opens its **workspace view** (the real Seller Center) in the main area.
-- **Hộp thư (Inbox):** a three-pane unified inbox. Messages show who sent them: 🤖 Claude, 👤 human, platform bot.
+- **Hộp thư (Inbox):** a three-pane unified inbox. Messages show who sent them: 🤖 Claude, 👤 human, platform bot. The app opens here. With no conversation open it lists who to answer next: drafts to approve, then buyers of the last 24 hours with the longest wait first, then older chats, newest first. **Khách tiếp theo** (⌘J) walks down that list.
 - **Đơn hàng (Orders):** a cross-shop table with filters by shop, status and date.
 - **Cần duyệt (Approvals):** pending escalations, oldest first, with the same four actions as Telegram. Each card shows the reason in plain words, the buyer's messages, linked orders, the editable draft, and a countdown to the holding message.
 - **Lịch sử trả lời (Answer history):** every answer Claude got to a buyer, newest first, with how it went out: sent directly (**Tự động**), owner approved the draft (**Bố duyệt**), owner edited it (**Bố sửa**), or Claude followed the owner's instruction (**Theo lời bố**). Holding messages and replies the operator types in the inbox are not answers. Filters by shop, kind and period; a row opens its conversation. **Chưa đúng** lets the owner type the right answer, which becomes a handbook proposal for that shop. Nothing is sent to the buyer from this page.
