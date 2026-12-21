@@ -8,7 +8,11 @@ export function displayStatus(shop: Pick<Shop, 'platform' | 'status' | 'source' 
   return hasDataConnector(shop) ? 'active' : 'web_only';
 }
 
-/** The shadow week: ShopManager reads this shop's chats, but replies are only recorded (dry run). */
-export function inShadowWeek(shop: Pick<Shop, 'shopManagerId'>, shopManagerDryRun: boolean): boolean {
-  return shopManagerDryRun && Boolean(shop.shopManagerId);
+/**
+ * Chạy thử: ShopDesk reads this shop's chats, but its replies are only recorded. Either the shop's own
+ * stage (phase 7), or a ShopManager shop while ShopManager itself is in dry run.
+ */
+export function inShadowWeek(shop: Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId' | 'dryRun'>, shopManagerDryRun: boolean): boolean {
+  if (!hasDataConnector(shop)) return false;
+  return Boolean(shop.dryRun) || (shopManagerDryRun && Boolean(shop.shopManagerId));
 }

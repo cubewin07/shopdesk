@@ -63,8 +63,8 @@ Rules:
 
 ## Task 5: the shadow notes follow the shop's stage
 
-- [ ] `inShadowWeek(shop, smDryRun)` becomes true for `shop.dryRun`, or for a ShopManager shop while ShopManager dry-runs. The shop page note and the reply-box note use it. Tests.
-- [ ] Commit.
+- [x] `inShadowWeek(shop, smDryRun)` becomes true for `shop.dryRun`, or for a ShopManager shop while ShopManager dry-runs. The shop page note and the reply-box note use it. Tests. A web-only shop keeps its web-only note instead.
+- [x] Commit.
 
 ## Task 6: one evening digest across stages
 

@@ -47,3 +47,12 @@ test('shadow week: a ShopManager shop says replies are recorded, not sent; other
   rerender(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', shopManagerId: 'sm-1' }} shopManagerDryRun={false} />);
   expect(screen.queryByTestId('shop-dry-run-note')).toBeNull();
 });
+
+test('a connected shop in Chạy thử says replies are recorded, not sent; a web-only one keeps its web-only note', () => {
+  const { rerender } = render(<ShopStatusBanner shop={{ ...shop, dryRun: true }} />);
+  expect(screen.getByTestId('shop-dry-run-note').textContent).toContain('chưa gửi cho khách');
+  expect(screen.getByTestId('shop-dry-run-note').textContent).not.toContain('ShopManager');
+  rerender(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', dryRun: true }} />);
+  expect(screen.queryByTestId('shop-dry-run-note')).toBeNull();
+  expect(screen.getByTestId('shop-web-only-note')).toBeTruthy();
+});

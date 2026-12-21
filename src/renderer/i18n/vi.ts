@@ -20,7 +20,7 @@ export const vi = {
   noShops: 'Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.',
   pickShop: 'Chọn một shop bên trái để mở Kênh Người Bán.',
   shopBanner: {
-    dryRun: 'Chạy thử: ShopDesk đọc chat shop này qua ShopManager. Tin trả lời chỉ được ghi lại, chưa gửi cho khách.',
+    dryRun: 'Chạy thử: ShopDesk đọc chat của shop này, nhưng tin trả lời chỉ được ghi lại, chưa gửi cho khách.',
     needsLogin: {
       title: (name: string) => `${name} cần đăng nhập lại`,
       body: 'Đăng nhập ở trang bên dưới, kể cả mã OTP. Claude không trả lời được khách của shop này cho tới khi bạn đăng nhập.',
