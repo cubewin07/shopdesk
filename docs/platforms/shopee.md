@@ -2,7 +2,7 @@
 
 Phase 8 (`docs/superpowers/plans/2026-12-21-phase-8-shopee-recon.md`). These notes come from recordings of Kimcook's own logged-in ShopDesk views made by the dev-only recorder (`src/main/recon/`). They give **field names and meanings only**, never real values. Raw captures stay in the git-ignored `spikes/shopee-recon/captures/`.
 
-Status: Q1, Q2, Q3 and Q5 answered from messages sent by our own buyer account to Kimcook on 2026-12-21. Q4 (history calls), Q6, Q7 (send request), Q8 detail and Q9 remain open; see **Open questions**. Kimcook is in **holiday mode** ("On Vacation") and has **no orders**.
+Status: Q1, Q2, Q3 and Q5 answered from messages sent by our own buyer account to Kimcook on 2026-12-21. Q4 and Q11 (list and history) answered on 2026-12-22. Q6, Q7 (send request), Q8 detail and Q9 remain open; see **Open questions**. Kimcook is in **holiday mode** ("On Vacation") and has **no orders**.
 
 ## Hosts
 
@@ -141,16 +141,48 @@ Checked on Kimcook in Duyệt hết, to our own buyer account only:
   between, the buyer's message was still the latest with no draft pending, so the template layer drafted the
   same answer again (and Claude could have been woken). Templates and the feed now skip a conversation while
   a reply to it is still in the outbox.
-- After a restart, ShopDesk only knows chats seen since connecting: replying to an older chat fails with
-  `chat_not_found` until the buyer writes again (backfill is an open question below).
+- After a restart, ShopDesk only knew chats seen since connecting: replying to an older chat failed with
+  `chat_not_found` until the buyer wrote again. Fixed on 2026-12-22 (see Q4 / Q11).
+
+## Q4 / Q11: Conversation list and history (2026-12-22)
+
+Recorded in-page (no debugger) while opening only the cubewin chat; values never recorded, only shapes
+and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <token>` and
+`x-shop-region`, unlike sends and the order list.
+
+- **Session:** Seller Center's chat keeps `{ token, user: { uid, type } }` in `localStorage['mini-session']`
+  (written by its own `POST /webchat/api/coreapi/v1.2/mini/login/sc`). Every chat call adds `_uid`,
+  `csrf_token` (cookie `CTOKEN`), `SPC_CDS_CHAT` (cookie), `x-shop-region=VN`, `_api_source=sc`.
+  ShopDesk reads these inside the page (`chat-api.ts`) and never returns them; it never logs the chat in.
+- **List:** `POST /webchat/api/v1.2/mini/conversations`, body
+  `{ next_timestamp_nano: '', direction: 'older', biz_id: 0, on_message_received: true }`. Answer: an
+  array (`id, to_id, to_name, to_shop_id, shop_id, unread_count, latest_message_from_id,
+  last_message_time_nano, next_timestamp_nano, official_chat, …`). Kimcook's first page had 20.
+- **History:** `GET /webchat/api/v1.2/mini/conversations/<id>/messages?shop_id&offset=0&limit=20&direction=older&biz_id=0&on_message_received=true`.
+  Answer: an array of messages, newest first, with no `send_by_yourself`.
+- **Who sent it:** Shopee's chat code counts a message as the shop's when `to_shop_id` differs from the
+  conversation's shop (ours). A message's own `shop_id` is **not** reliable for this: on Kimcook, a check
+  that required it to equal our shop failed on real history.
+- **Never called by ShopDesk:** `conversation/open`, `conversation/enter`, `conversation/exit`, `read`,
+  `login` (they change state on Shopee). `chat-api.ts` refuses those paths.
+- **Real check (2026-12-22):** after a restart, ShopDesk listed 20 Kimcook conversations and stored 101
+  history messages. The cubewin chat gained the 4 messages ShopDesk had never seen (test 1, test 2,
+  product card, sticker), all as the buyer; the shop's replies as the shop's.
+- **Not known yet:** `offset` paging past 20 messages and `next_timestamp_nano` paging past the first page;
+  how a Shopee holiday auto-reply looks in history (only `faq_info.is_faq_reply` /
+  `msg_tag.is_chatbot_session` mark the bot today); whether `to_shop_id` on a listed conversation reliably
+  tells another shop from a buyer (see below).
+- **Other shops in the list:** Kimcook's list includes other brands' shops (promotions). The connector
+  doesn't mark any chat `non_buyer` yet, so they count as buyers waiting for a reply (also true for live
+  pushes). Backfilled chats never wake Claude (only live messages do).
 
 ## Open questions
 
-- Q4: conversation list and history calls (from the in-page side, Phase 9 spike).
+- Q4: answered (see Q4 / Q11).
 - Q6: does a reply sent from the Seller phone app arrive as `send_by_yourself: true`?
 - Q7: answered (signed; replies are typed into the chat box, see Phase 10 findings).
-- Q11: backfill of conversations from before ShopDesk connected (the unsigned `conversations` and
-  `conversations/<id>/messages` calls), so older chats can be answered after a restart.
+- Q11: answered for the first page of chats and 20 messages each (see Q4 / Q11); deeper paging open.
+- Q13: which platform field marks a chat with another shop or a Shopee account (`non_buyer`).
 - Q12: multi-line replies through the chat box (Enter sends; a line break needs Shift+Enter, untested).
 - Q8: order details (the list is signed; see Phase 9 findings). Q9: answered.
 - Q10: limits and warnings.

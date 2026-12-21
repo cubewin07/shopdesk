@@ -27,15 +27,15 @@ they carry no anti-bot signature, only the chat login token Seller Center keeps 
 
 ## Tasks
 
-- [ ] **1. In-page chat fetch** (`src/connectors/shopee/chat-api.ts`): one self-contained script that
+- [x] **1. In-page chat fetch** (`src/connectors/shopee/chat-api.ts`): one self-contained script that
   reads the token and session values inside the page and returns only `{ status, json }` or
   `{ error }`. Paths limited to `/webchat/api/v1.2/mini/...`. No session in the page → `no_chat_session`,
   never a login. Tests: token and cookies never come back; bad paths refused; missing session reported.
-- [ ] **2. Mappers** (`src/connectors/shopee/history.ts`) with sanitized fixtures
+- [x] **2. Mappers** (`src/connectors/shopee/history.ts`) with sanitized fixtures
   (`test/fixtures/shopee/conversation-list.json`, `history.json`): conversation list → `Conversation`,
   history → `Message` (buyer / seller / Shopee bot by the rule above). Anything missing a field we rely
   on → mismatch, never a guess.
-- [ ] **3. Wire into `ShopeeConnector`:** `listConversations` asks Shopee (one page, own shop only) and
+- [x] **3. Wire into `ShopeeConnector`:** `listConversations` asks Shopee (one page, own shop only) and
   merges with what pushes delivered; `getMessages` asks for one page of history (≤ 20), paced, and
   merges by message ID. A mismatch emits `connector.error`; a missing chat session or network failure
   falls back to what pushes delivered and logs once. Fetched conversations are remembered, so
