@@ -1,4 +1,5 @@
 import { escalationCategories, escalationReasons } from '../../../shared/labels.vi';
+import { vi } from '../../i18n/vi';
 
 export type ActivityKind = 'sent' | 'escalated' | 'problem' | 'settings' | 'other';
 
@@ -33,6 +34,10 @@ function detailPart(key: string, value: unknown): string {
       .split(',')
       .map((r) => escalationReasons[r.trim()] ?? r.trim())
       .join(', ');
+  if (key === 'reasons' && Array.isArray(value)) {
+    const guard: Record<string, string> = vi.inbox.reasons;
+    return value.map((r) => guard[String(r)] ?? String(r)).join(', ');
+  }
   return `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`;
 }
 

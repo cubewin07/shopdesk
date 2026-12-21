@@ -43,6 +43,18 @@ describe('Outbox.enqueue', () => {
     expect(f.outbox.next(f.shop.id)).toMatchObject({ text: 'Dạ còn ạ', status: 'queued' });
   });
 
+  test('the audit log names who sent: operator in the app, Claude, the owner on Telegram', () => {
+    const f = outboxFixture();
+    const at = f.first.platformMessageId;
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'human_app', basedOnMessageId: at });
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.enqueue', actor: 'operator' });
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'gọi 0901234567', origin: 'owner_telegram', basedOnMessageId: at });
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.blocked', actor: 'owner' });
+    const id = f.outbox.next(f.shop.id)!.id;
+    f.outbox.markSent(id, 'p-1');
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.sent', actor: 'operator' });
+  });
+
   test('a phone number is blocked and stored as blocked', () => {
     const f = outboxFixture();
     const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'gọi 0901234567', origin: 'human_app', basedOnMessageId: f.first.platformMessageId });

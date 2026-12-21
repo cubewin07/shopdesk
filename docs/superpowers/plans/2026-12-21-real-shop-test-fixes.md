@@ -48,8 +48,8 @@
 
 ### Task 4: Small UI and log fixes
 
-- [ ] Composer: a guard error clears when the conversation changes or a new buyer message arrives. Test.
-- [ ] Nhật ký: guard reasons in Vietnamese; manual sends from the inbox are recorded as `operator`. Tests.
+- [x] Composer: a guard error clears when the conversation changes or a new buyer message arrives. Test.
+- [x] Nhật ký: guard reasons in Vietnamese; manual sends from the inbox are recorded as `operator`. Tests.
 - [ ] Settings section menu highlights the section actually in view. Test.
 - [ ] Delete `src/telegram/zz-debug.test.ts`.
 - [ ] Commit per step.

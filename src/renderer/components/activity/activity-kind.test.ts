@@ -24,3 +24,7 @@ test('escalation details read in plain Vietnamese', () => {
     'Đổi trả/Hoàn tiền · Shop đang ở chế độ chỉ soạn nháp, Khách nhắc chủ đề nhạy cảm',
   );
 });
+
+test('guard reasons read in plain Vietnamese', () => {
+  expect(shortDetails({ origin: 'human_app', reasons: ['phone', 'reply_window'] })).toBe('Có số điện thoại, Đã quá thời hạn trả lời tin này');
+});
