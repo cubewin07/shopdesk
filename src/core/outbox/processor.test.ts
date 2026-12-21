@@ -81,6 +81,18 @@ describe('OutboxProcessor', () => {
     expect(s.events).toContainEqual(expect.objectContaining({ type: 'outbox.failed', reason: 'conversation_locked' }));
   });
 
+  test.each(['verification_required', 'chat_not_found', 'wrong_chat', 'text_mismatch', 'layout_changed', 'logged_out'])(
+    'a chat-box refusal (%s) fails at once with that cause, without retrying',
+    async (error) => {
+      const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error }));
+      const s = setup(send);
+      s.enqueue('Dạ ạ');
+      await s.processor.kick(s.shop.id);
+      expect(send).toHaveBeenCalledOnce();
+      expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error });
+    },
+  );
+
   test('a shop in Chạy thử never reaches the connector: the reply is recorded as dry_run after pacing', async () => {
     const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
     const s = setup(send, undefined, true);

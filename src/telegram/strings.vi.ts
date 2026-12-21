@@ -105,7 +105,16 @@ export const tg = {
     connector: (shop: string) => `⚠️ ${shop} đang lỗi kết nối`,
     sendFailed: (buyer: string, shop: string, cause?: string) => `❗ Gửi tin cho ${buyer} (${shop}) thất bại${cause ? `: ${cause}` : ''}`,
     /** Failure causes the owner has to act on; others keep the short alert. */
-    sendFailedCause: { unconfirmed: 'chưa chắc đã gửi — xem trên sàn trước khi gửi lại', conversation_locked: 'sàn đã khóa cuộc trò chuyện này' } as Record<string, string>,
+    sendFailedCause: {
+      unconfirmed: 'chưa chắc đã gửi — xem trên sàn trước khi gửi lại',
+      conversation_locked: 'sàn đã khóa cuộc trò chuyện này',
+      verification_required: 'Shopee yêu cầu xác minh — mở shop, xác minh rồi gửi lại',
+      chat_not_found: 'không tìm thấy cuộc trò chuyện trên Shopee',
+      wrong_chat: 'Shopee mở nhầm cuộc trò chuyện, chưa gửi',
+      text_mismatch: 'gõ tin vào Shopee không khớp, chưa gửi',
+      layout_changed: 'trang chat Shopee đã thay đổi, chưa gửi',
+      logged_out: 'shop chưa đăng nhập',
+    } as Record<string, string>,
     dryRunRecorded: (buyer: string, shop: string) => `🧪 Chạy thử: tin cho ${buyer} (${shop}) đã được ghi lại, chưa gửi cho khách`,
     dutyStopped: (minutes: number) => `😴 Claude đã ngừng trực hơn ${minutes} phút — mở Claude Code và chạy /mcp__shopdesk__on_duty`,
     dutyBack: '✅ Claude đã trực lại',

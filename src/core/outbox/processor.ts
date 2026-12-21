@@ -26,7 +26,13 @@ const MAX_TYPING_MS = 6000;
  * week (a ShopManager or Sapo engine in dry run; a shop in Chạy thử never gets this far): the reply is recorded and never sent. `unconfirmed`: it may
  * have reached the buyer, so a retry could send it twice.
  */
-const PERMANENT_ERRORS = new Set(['conversation_locked', 'dry_run', 'unconfirmed']);
+/**
+ * Chat-box refusals (Shopee, Phase 10) happen before anything is sent; retrying in seconds would fail
+ * the same way, so the owner sees the real cause and can press Thử lại. A verification prompt must
+ * never be retried automatically.
+ */
+const CHAT_BOX_ERRORS = ['verification_required', 'chat_not_found', 'wrong_chat', 'text_mismatch', 'layout_changed', 'logged_out'];
+const PERMANENT_ERRORS = new Set(['conversation_locked', 'dry_run', 'unconfirmed', ...CHAT_BOX_ERRORS]);
 const BACKOFF_MS = 2000;
 
 /** Delivers queued replies one at a time per shop, paced like a human (spec §6.4 steps 3–5). */
