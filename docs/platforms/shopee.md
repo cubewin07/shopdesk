@@ -92,6 +92,12 @@ Locked and non-buyer conversations: Kimcook's list labels some chats "Đã bị 
 - **Session:** a logged-out session's API calls redirect off-origin. ShopDesk's in-page fetch uses `redirect: 'manual'` and treats that as logged out. The old "test" shop shows as needs login.
 - **Live reading works:** a buyer-account message reached ShopDesk's inbox within seconds, with no DevTools, no synthetic input, and no verification prompt.
 
+## Phase 10 findings (2026-12-21)
+
+- **Sending is plain chat HTTP, not signed.** Shopee's public chat SDK sends through `/webchat/api/v1.2/…` with `Authorization: Bearer <chat session token>` (kept in the page's `mini-session` storage), the `x-shop-region` header, and `csrf_token` / `SPC_CDS_CHAT` / `_uid` / `_v` / `_api_source=sc` query parameters. There are no `x-sap-*` signatures. A `90309999` error means Shopee wants a captcha ("need captcha"). The same API serves the conversation list and history.
+- **The verification prompt follows the debugger, not the input method.** Opening the "cubewin" chat with *real* OS mouse clicks still showed "Please Try Again Later – Verification can't be completed" while the recorder had a DevTools debugger attached to Kimcook's page. The Phase 8 prompt also happened with the debugger attached. **Recording with a debugger attached is unusable for chat.** Recon of sending has to observe from inside the page (as the Phase 9 tap does) or from the pushed copy of the shop's own message.
+- The owner's own hand-sent reply did not get through while the recorder was attached (nothing reached the buyer; nothing was pushed).
+
 ## Open questions
 
 - Q4: conversation list and history calls (from the in-page side, Phase 9 spike).
