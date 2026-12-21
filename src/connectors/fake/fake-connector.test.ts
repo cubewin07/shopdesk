@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { runConnectorContract } from '../contract';
 import { connectorFor, NotImplementedError } from '../registry';
 import type { ConnectorEvent } from '../types';
+import { ShopeeConnector } from '../shopee/shopee-connector';
 import { FakeConnector } from './fake-connector';
 
 runConnectorContract('fake', async () => {
@@ -57,12 +58,13 @@ test('fake connector is seeded with cookware conversations and 5 cookware produc
   expect(products[4]!.variants.map((v) => [v.name, v.price])).toEqual([['30cm', 299000]]);
 });
 
-test('registry returns real-platform stubs with real login urls that throw NotImplementedError', async () => {
-  const shopee = connectorFor('shopee');
-  expect(shopee.urls.login).toBe('https://banhang.shopee.vn/');
-  expect(connectorFor('tiktok').urls.login).toBe('https://seller-vn.tiktok.com/');
+test('registry: Shopee gets its own connector; TikTok and Lazada are stubs with real login urls', async () => {
+  expect(connectorFor('shopee')).toBeInstanceOf(ShopeeConnector);
+  expect(connectorFor('shopee').urls.login).toBe('https://banhang.shopee.vn/');
+  const tiktok = connectorFor('tiktok');
+  expect(tiktok.urls.login).toBe('https://seller-vn.tiktok.com/');
   expect(connectorFor('lazada').urls.login).toBe('https://sellercenter.lazada.vn/');
-  await expect(shopee.listConversations({})).rejects.toThrow(NotImplementedError);
+  await expect(tiktok.listConversations({})).rejects.toThrow(NotImplementedError);
 });
 
 test('registry returns a fake connector for the fake platform', () => {

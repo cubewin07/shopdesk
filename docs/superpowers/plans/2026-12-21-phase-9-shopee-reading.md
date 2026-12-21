@@ -72,10 +72,10 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 - [x] Tests for both paths, checking the log has keys only.
 
 ### Task 7: Register the connector, can't send yet
-- [ ] `connectorFor('shopee')` returns `ShopeeConnector`. Its `urls.home` is `https://banhang.shopee.vn/` (the worker view loads it, which loads the chat SDK). `sendText` returns `{ok: false, error: 'not_supported_yet'}`.
-- [ ] `hasDataConnector` is true for native Shopee shops. A new `canSend(shop)` is false for native Shopee shops. `setStage` and the Settings stage buttons allow only Chạy thử/Tắt when `!canSend`, with the hint "Shopee: ShopDesk đang đọc tin, chưa gửi — chỉ Chạy thử." The outbox already blocks sends for dry-run shops.
-- [ ] The "Chỉ xem web" badge goes away for native Shopee shops; the stage badge shows instead.
-- [ ] Tests: domain, setStage, Settings rendering.
+- [x] `connectorFor('shopee')` returns `ShopeeConnector`. Its `urls.home` is `https://banhang.shopee.vn/` (the worker view loads it, which loads the chat SDK). `sendText` returns `{ok: false, error: 'not_supported_yet'}`.
+- [x] `hasDataConnector` is true for native Shopee shops. A new `canSend(shop)` is false for native Shopee shops. `setStage` and the Settings stage buttons allow only Chạy thử/Tắt when `!canSend`, with the hint "Shopee: ShopDesk đang đọc tin, chưa gửi — chỉ Chạy thử." The outbox already blocks sends for dry-run shops.
+- [x] The "Chỉ xem web" badge goes away for native Shopee shops; the stage badge shows instead.
+- [x] Tests: domain, setStage, Settings rendering.
 
 ### Task 8: Real check on Kimcook (buyer account only)
 - [ ] Restart ShopDesk normally (no recon). Kimcook in Chạy thử.

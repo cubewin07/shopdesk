@@ -130,10 +130,10 @@ describe('ConnectorHost', () => {
   });
 
   test('attaching a stub platform shop does not throw', async () => {
-    const s = setup('shopee');
+    const s = setup('tiktok');
     await expect(s.host.attach(s.shop)).resolves.toBeUndefined();
     expect(s.orders.list({})).toEqual([]);
-    expect(s.host.connectorOf(s.shop.id)?.platform).toBe('shopee');
+    expect(s.host.connectorOf(s.shop.id)?.platform).toBe('tiktok');
   });
 
   test('products are re-synced on a timer, and products gone from the shop are dropped', async () => {
@@ -159,7 +159,7 @@ describe('ConnectorHost', () => {
 
   test('a stub platform schedules no product re-sync', async () => {
     const timers: unknown[] = [];
-    const s = setup('shopee', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
+    const s = setup('tiktok', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
     await s.host.attach(s.shop);
     expect(timers).toEqual([]);
   });

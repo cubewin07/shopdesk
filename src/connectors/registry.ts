@@ -1,5 +1,6 @@
 import type { Platform } from '../core/domain';
 import { FakeConnector } from './fake/fake-connector';
+import { ShopeeConnector } from './shopee/shopee-connector';
 import type { PlatformConnector } from './types';
 
 export class NotImplementedError extends Error {
@@ -23,7 +24,7 @@ const REAL_URLS: Record<Exclude<Platform, 'fake'>, string> = {
   lazada: 'https://sellercenter.lazada.vn/',
 };
 
-/** Real platforms only load their seller site for now; data access arrives in Phases 7–9. */
+/** TikTok and Lazada only load their seller site for now (Shopee: phase 9, TikTok: phase 11). */
 function stubConnector(platform: Exclude<Platform, 'fake'>): PlatformConnector {
   const url = REAL_URLS[platform];
   const notYet = (op: string) => () => Promise.reject(new NotImplementedError(`${platform}.${op}`));
@@ -43,7 +44,8 @@ function stubConnector(platform: Exclude<Platform, 'fake'>): PlatformConnector {
   };
 }
 
-export function connectorFor(platform: Platform): PlatformConnector {
+export function connectorFor(platform: Platform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void } = {}): PlatformConnector {
   if (platform === 'fake') return new FakeConnector();
+  if (platform === 'shopee') return new ShopeeConnector({ log: opts.log });
   return stubConnector(platform);
 }
