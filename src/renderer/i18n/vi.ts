@@ -105,6 +105,7 @@ export const vi = {
     unsent: {
       sending: 'Đang gửi…',
       failed: (cause: string) => `Chưa gửi được: ${cause}`,
+      dryRun: 'Chạy thử: chưa gửi cho khách',
       retry: 'Thử lại',
       dismiss: 'Bỏ',
       causes: {
@@ -113,6 +114,7 @@ export const vi = {
         interrupted: 'ShopDesk tắt giữa chừng, khách có thể đã nhận, xem trên sàn trước khi gửi lại',
         shop_removed: 'shop đã bị xóa khỏi ShopDesk',
         send_failed: 'sàn không nhận tin',
+        dry_run: 'chạy thử, chưa gửi cho khách',
       } as Record<string, string>,
       unknownCause: 'sàn không nhận tin',
     },

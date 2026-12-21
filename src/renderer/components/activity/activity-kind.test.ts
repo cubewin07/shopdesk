@@ -33,3 +33,7 @@ test('a failed send names its cause in plain Vietnamese', () => {
   expect(shortDetails({ outboxId: '11346e72-4852-4ef4-b78d-9022333e254c', cause: 'conversation_locked' })).toBe('sàn đã khóa cuộc trò chuyện này');
   expect(shortDetails({ cause: 'weird_code' })).toBe('sàn không nhận tin');
 });
+
+test('a shadow-week dry run reads as recorded, not sent', () => {
+  expect(shortDetails({ cause: 'dry_run' })).toBe('chạy thử, chưa gửi cho khách');
+});

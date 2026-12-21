@@ -47,3 +47,15 @@ test("Claude's undelivered reply is labelled Claude; an unknown cause still read
   expect(screen.getByTestId('unsent-o1').textContent).toContain('Claude');
   expect(screen.getByTestId('unsent-o1').textContent).toContain('Chưa gửi được: sàn không nhận tin');
 });
+
+test('shadow week: a dry-run reply is grey, says it was not sent, and can only be put aside', () => {
+  const onDismiss = vi.fn();
+  render(<UnsentMessages items={[unsent({ status: 'failed', error: 'dry_run' })]} onRetry={vi.fn()} onDismiss={onDismiss} />);
+  const bubble = screen.getByTestId('unsent-o1');
+  expect(bubble.getAttribute('data-status')).toBe('dry_run');
+  expect(bubble.textContent).toContain('Chạy thử: chưa gửi cho khách');
+  expect(bubble.textContent).not.toContain('Chưa gửi được');
+  expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ' }));
+  expect(onDismiss).toHaveBeenCalled();
+});

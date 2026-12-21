@@ -32,7 +32,9 @@ function Unsent({ item, onRetry, onDismiss }: { item: UnsentMessage; onRetry: Pr
   const t = vi.inbox.unsent;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const failed = item.status === 'failed';
+  // Shadow week: recorded instead of sent. Not a failure, and retrying would only record it again.
+  const dryRun = item.status === 'failed' && item.error === 'dry_run';
+  const failed = item.status === 'failed' && !dryRun;
   const ai = item.origin === 'ai_auto' || item.origin === 'ai_after_instruction';
 
   const retry = async () => {
@@ -47,16 +49,23 @@ function Unsent({ item, onRetry, onDismiss }: { item: UnsentMessage; onRetry: Pr
   };
 
   return (
-    <div data-testid={`unsent-${item.id}`} data-status={item.status} className="mt-3 flex max-w-[68%] min-w-0 flex-col items-end gap-1 self-end">
+    <div data-testid={`unsent-${item.id}`} data-status={dryRun ? 'dry_run' : item.status} className="mt-3 flex max-w-[68%] min-w-0 flex-col items-end gap-1 self-end">
       <span className={`text-xs font-semibold ${ai ? 'text-jade' : 'text-muted'}`}>{ai ? vi.inbox.sender.seller_ai : vi.inbox.sender.seller_human}</span>
       <div
         className={`max-w-full rounded-[14px_14px_4px_14px] px-3.5 py-2.5 leading-normal whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${
-          failed ? 'border border-lacquer bg-white text-ink' : 'bg-paper text-quiet'
+          failed ? 'border border-lacquer bg-white text-ink' : dryRun ? 'border border-dashed border-control bg-paper text-quiet' : 'bg-paper text-quiet'
         }`}
       >
         {item.text}
       </div>
-      {failed ? (
+      {dryRun ? (
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs">
+          <span className="font-semibold text-muted">{t.dryRun}</span>
+          <button type="button" onClick={() => onDismiss(item)} className="text-muted underline-offset-2 hover:underline">
+            {t.dismiss}
+          </button>
+        </div>
+      ) : failed ? (
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs">
           <span role="alert" className="font-semibold text-lacquer">
             {t.failed(failureCause(item.error))}

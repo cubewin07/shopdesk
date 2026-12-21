@@ -24,8 +24,8 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
 
 - [x] The processor treats `dry_run` as permanent. It fails at once with cause `dry_run`, after one attempt. Tests.
 - [x] Notifier: there is no "send failed" alert for `dry_run`. When the owner approved from Telegram (`owner_telegram`), the owner gets one "🧪 Chạy thử: …" note saying the reply was recorded and not sent. Tests.
-- [ ] Chat: an unsent `dry_run` reply is grey and labelled "Chạy thử: chưa gửi cho khách". It has **Bỏ** only (a retry would only be recorded again). Nhật ký names the cause the same way. Tests.
-- [ ] Commit per step.
+- [x] Chat: an unsent `dry_run` reply is grey and labelled "Chạy thử: chưa gửi cho khách". It has **Bỏ** only (a retry would only be recorded again). Nhật ký names the cause the same way. Tests.
+- [x] Commit per step.
 
 ## Task 2: the app shows the engine's state
 
