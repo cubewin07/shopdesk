@@ -5,6 +5,7 @@ import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
 import { SapoSettings } from './SapoSettings';
+import { ShopManagerSettings } from './ShopManagerSettings';
 import { PlatformBadge } from './PlatformBadge';
 import { displayStatus } from './shop-display';
 import { TelegramSettings } from './TelegramSettings';
@@ -23,6 +24,7 @@ const SECTIONS = [
   { id: 'settings-autopilot', label: vi.settings.nav.autopilot },
   { id: 'settings-telegram', label: vi.settings.nav.telegram },
   { id: 'settings-mcp', label: vi.settings.nav.mcp },
+  { id: 'settings-shopmanager', label: vi.settings.nav.shopManager },
 ];
 
 const MODES = ['auto', 'draft_only', 'off'] as const;
@@ -165,6 +167,9 @@ export function SettingsView(props: Props) {
         </div>
         <div id="settings-mcp" className="scroll-mt-6">
           <McpSettings />
+        </div>
+        <div id="settings-shopmanager" className="scroll-mt-6">
+          <ShopManagerSettings />
         </div>
         <div id="settings-sapo" className="scroll-mt-6">
           <SapoSettings />

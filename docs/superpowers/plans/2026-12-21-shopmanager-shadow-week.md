@@ -30,7 +30,7 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
 ## Task 2: the app shows the engine's state
 
 - [x] `ShopManagerWiring.status()` returns `{ enabled, hasToken, dryRun, connected, shops }`. `connected` comes from a live `health()` call (false when it fails). IPC `shopmanager:status` and preload. Tests.
-- [ ] A Settings section "AutoShopee ShopManager" shows one status line:
+- [x] A Settings section "AutoShopee ShopManager" shows one status line:
   - Tắt
   - Chưa có mã kết nối
   - Không kết nối được
