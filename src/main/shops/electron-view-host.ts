@@ -44,6 +44,8 @@ export class ElectronViewHost implements ViewHost {
     private readonly opts: {
       onNavState?: (s: NavState) => void;
       downloads?: { dir: string; registry: DownloadRegistry; onDone: (e: Extract<AppEvent, { type: 'download.done' }>) => void };
+      /** Every page a shop opens: its workspace, its worker and each pop-up (the dev-only recon recorder). */
+      onShopWebContents?: (shop: Shop, wc: WebContents, label: string) => void;
     } = {},
   ) {}
 
@@ -78,6 +80,8 @@ export class ElectronViewHost implements ViewHost {
     const popups = new Set<BrowserWindow>();
     this.partitionByWebContents.set(workspace.webContents.id, shop.partition);
     this.partitionByWebContents.set(worker.webContents.id, shop.partition);
+    this.opts.onShopWebContents?.(shop, workspace.webContents, 'workspace');
+    this.opts.onShopWebContents?.(shop, worker.webContents, 'worker');
     this.handlePopups(shop, ses, workspace.webContents, 'workspace', popups);
     this.handlePopups(shop, ses, worker.webContents, 'worker', popups);
     workspace.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
@@ -125,6 +129,7 @@ export class ElectronViewHost implements ViewHost {
       const id = win.webContents.id;
       popups.add(win);
       this.partitionByWebContents.set(id, shop.partition);
+      this.opts.onShopWebContents?.(shop, win.webContents, `popup-${id}`);
       win.setTitle(shop.displayName);
       win.webContents.on('page-title-updated', (e, title) => {
         e.preventDefault();

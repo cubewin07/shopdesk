@@ -27,11 +27,11 @@
 
 ## Task 2: Recorder wiring (dev only)
 
-- [ ] `src/main/recon/recorder.ts`: attaches `webContents.debugger` to a shop's workspace, worker and pop-up windows and appends JSONL lines (`http`, `ws_open`, `ws_recv`, `ws_send`, `ws_close`, `nav`) using Task 1's helpers.
-- [ ] `ElectronViewHost` gains an `onShopWebContents(shop, wc, label)` hook, called for the workspace, the worker and every pop-up.
-- [ ] `main.ts` turns the recorder on only when the app is **not packaged** and `SHOPDESK_RECON_DIR` is set; `SHOPDESK_RECON_SHOP` limits it to one shop by display name. The log says where it records.
-- [ ] `spikes/shopee-recon/analyze.js` keeps working on the new files (same line shape).
-- [ ] Commit.
+- [x] `src/main/recon/recorder.ts`: attaches `webContents.debugger` to a shop's workspace, worker and pop-up windows and appends JSONL lines (`http`, `ws_open`, `ws_recv`, `ws_send`, `ws_close`, `nav`) using Task 1's helpers.
+- [x] `ElectronViewHost` gains an `onShopWebContents(shop, wc, label)` hook, called for the workspace, the worker and every pop-up.
+- [x] `main.ts` turns the recorder on only when the app is **not packaged** and `SHOPDESK_RECON_DIR` is set; `SHOPDESK_RECON_SHOP` limits it to one shop by display name. The log says where it records.
+- [x] `spikes/shopee-recon/analyze.js` keeps working on the new files (same line shape).
+- [x] Commit.
 
 ## Task 3: Record Kimcook with the owner (Q1–Q6, Q8–Q10)
 
