@@ -125,7 +125,7 @@ function ToastItem({
 
   const containerClass =
     variant === 'floating'
-      ? `pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-pop animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
+      ? `pointer-events-auto flex flex-wrap items-start gap-x-2 gap-y-1.5 rounded-xl border py-2.5 pr-2 pl-3 shadow-pop animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
       : `pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 rounded-[9px] border px-2.5 text-[13px] shadow-raise animate-[toast-slide-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`;
 
   return (
@@ -167,7 +167,7 @@ function ToastItem({
             toast.action!.onClick();
             onDismiss(toast.id);
           }}
-          className="shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-bold text-jade transition-colors hover:bg-jade-tint hover:text-jade-deep"
+          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-bold text-jade transition-colors hover:bg-jade-tint hover:text-jade-deep ${variant === 'floating' ? 'order-last ml-[18px]' : ''}`}
         >
           {toast.action.label}
         </button>
@@ -226,9 +226,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {children}
         {stripCount === 0 && toasts.length > 0 && (
           <div
-            /* Bottom-left, over the shop rail: bottom-right covers the composer's send button, top-right covers page actions. */
+            /* Inside the 232px shop rail, above "+ Thêm shop": it covers no control and no conversation. */
             data-testid="toast-viewport"
-            className="pointer-events-none fixed bottom-4 left-3 z-40 flex w-[340px] max-w-[calc(100vw-2.5rem)] flex-col gap-2.5"
+            className="pointer-events-none fixed bottom-[72px] left-3 z-40 flex w-[208px] flex-col gap-2"
           >
             {toasts.map((toast) => (
               <ToastItem key={toast.id} toast={toast} variant="floating" onDismiss={dismiss} />
