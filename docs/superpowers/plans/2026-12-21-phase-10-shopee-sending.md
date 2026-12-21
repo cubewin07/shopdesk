@@ -6,7 +6,7 @@
 
 ## What we know (docs/platforms/shopee.md → Phase 10 findings)
 
-- Sending is chat HTTP under `/webchat/api/v1.2/…`. It uses the chat session's bearer token from the page's `mini-session` storage plus `csrf_token` / `SPC_CDS_CHAT` query values, and carries no anti-bot signatures. A `90309999` error means Shopee wants a captcha.
+- Sending is chat HTTP under `/webchat/api/v1.2/…`. Task 2 showed it is **signed** (anti-bot headers and a device fingerprint), so ShopDesk sends by typing into Seller Center's own chat box. A `90309999` error means Shopee wants a captcha.
 - The send call goes through a chat module that only loads with the chat panel, so its exact body isn't in the code we have. **The body must be captured, never guessed.**
 - **A debugger attached to a shop page triggers Shopee's verification prompt.** Recon of the send has to happen inside the page.
 - The shop's own replies are pushed back through the chat worker within seconds (`send_by_yourself: true`), and Phase 9 stores them as `seller_human`. That push is the send confirmation.
@@ -18,13 +18,13 @@
 - The script only allows the exact send path, to a conversation ShopDesk has seen, with text only.
 - Captcha or verification → `{ ok: false, error: 'verification_required' }`, never retried, and the session state changes so the owner is alerted.
 - An unclear result (timeout, a non-JSON answer) → wait for the pushed copy; if none comes, `unknown`, never retried (the double-send rule from Phase 7).
-- No automated clicking or typing in Seller Center. No debugger.
+- No debugger on shop pages. Input only through trusted Electron input events, into the hidden worker page, after the safety checks in Task 4.
 
 ## Tasks
 
 ### Task 1: In-page probe for chat requests (dev only)
 
-- [ ] `src/main/recon/chat-probe.ts`: when `SHOPDESK_CHAT_PROBE=<shop display name>` is set and the app isn't packaged, every shop page and pop-up of that shop gets a script on `dom-ready` that wraps `fetch` and `XMLHttpRequest` for `/webchat/api/` URLs. For each call it logs, through a prefixed `console.log`:
+- [x] `src/main/recon/chat-probe.ts`: when `SHOPDESK_CHAT_PROBE=<shop display name>` is set and the app isn't packaged, every shop page and pop-up of that shop gets a script on `dom-ready` that wraps `fetch` and `XMLHttpRequest` for `/webchat/api/` URLs. For each call it logs, through a prefixed `console.log`:
   - method and path, without the query
   - query parameter names
   - header names
@@ -32,30 +32,44 @@
   - the status and the response's shape
 
   It never records values. The main process writes these lines to `spikes/shopee-recon/captures/chat-probe-*.jsonl`.
-- [ ] Tests: shape extraction and redaction in a vm, with no values leaking.
+- [x] Tests: shape extraction and redaction in a vm, with no values leaking.
 - [ ] Commit.
 
 ### Task 2: Capture one send (owner's buyer account only)
 
-- [ ] Start ShopDesk with the probe for Kimcook. Send one reply from Seller Center's chat panel to "cubewin" only.
-- [ ] Write the send request's shape, the response's shape and the error answers into shopee.md. Add a sanitized fixture `test/fixtures/shopee/send-response.json`.
+- [x] Start ShopDesk with the probe for Kimcook. Send one reply from Seller Center's chat panel to "cubewin" only.
+- [x] Write the send request's shape, the response's shape and the error answers into shopee.md. Add a sanitized fixture `test/fixtures/shopee/send-response.json`.
 - [ ] Commit.
 
-### Task 3: Send script
+### Task 3: Map Seller Center's chat panel (read-only)
 
-- [ ] `src/connectors/shopee/send-script.ts`: builds the in-page script for one text message, from the shape captured in Task 2. It reads the session token inside the page, sends, and returns only `{status, code, messageId?, requestId}`. Allow-list for the path, conversation and text. Tests in a vm with a fake `fetch` and fake storage.
+Sending is signed (Task 2), so ShopDesk types into Shopee's own chat box (owner decision, 2026-12-21).
+- [ ] With the cubewin chat open, read the panel's DOM structure from inside the page (no debugger): the chat entry button, the conversation search box, list items with buyer names, the open chat's header name, the message input and the send button. Record selectors, roles and stable attributes in shopee.md. Never record message text.
 - [ ] Commit.
 
-### Task 4: `sendText` with send-and-confirm
+### Task 4: Chat-box sender
 
-- [ ] `ShopeeConnector.sendText(conversationId, text)`:
-  1. Seller Center must be logged in.
-  2. Run the send script.
-  3. Map the answer: 200 with a message id → wait up to 10 s for the pushed copy, then `ok` either way (the id is proof). Captcha → `verification_required`. A clear refusal (4xx with a known code) → `{ ok: false, error }`, retryable by the outbox. Anything unclear → wait for the push; if it comes, `ok`; otherwise `unknown`.
-- [ ] Matching the pushed copy: same conversation, `send_by_yourself`, same text, after the send started (and the request id, if Task 2 shows it's echoed).
-- [ ] Shopee shops may send once the connector can (`canSend`). Kimcook still starts in Chạy thử.
-- [ ] Contract test without `readOnly`, plus unit tests for every branch.
+- [ ] `src/connectors/shopee/chat-box.ts`: in-page scripts that only *read* the layout (find an element by the Task 3 rules and return its centre, read the open chat's buyer name, read the input's value). All input goes through the page handle's trusted `sendInputEvent` / `insertText`.
+- [ ] `PageHandle` gets `sendInput` (mouse click at a point, key press) and `insertText`. ElectronViewHost implements them with `webContents.sendInputEvent` and `insertText`. No debugger.
+- [ ] Steps for one send, each checked before the next:
+  1. Open the chat panel.
+  2. Search for the buyer's exact name and open the matching chat.
+  3. **Confirm the header shows exactly that buyer.**
+  4. Clear the input, insert the text, **confirm the input holds exactly the text**.
+  5. Press Enter.
+  6. Wait for the pushed copy (same conversation, `send_by_yourself`, same text).
+
+  Any failed check → `{ ok: false, error: 'layout_changed' | 'wrong_chat' | 'text_mismatch' }` before Enter (safe to retry). After Enter with no pushed copy within 15 s → `unknown` (never retried).
+- [ ] One send at a time per shop. The owner's visible page is never touched.
+- [ ] Captcha or verification shown → `verification_required` and a session change.
+- [ ] Tests with a fake page.
 - [ ] Commit per step.
+
+### Task 4b: `sendText` and `canSend`
+
+- [ ] `ShopeeConnector.sendText` uses the sender. Shopee shops may send (`canSend`). Kimcook still starts in Chạy thử.
+- [ ] Contract test without `readOnly`.
+- [ ] Commit.
 
 ### Task 5: Real check on Kimcook (buyer account only)
 
