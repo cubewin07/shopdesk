@@ -84,24 +84,30 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
   );
 }
 
-/** The section nearest the top of the viewport, so the menu shows where the owner is. */
+/** Share of the window height where the owner's eye is; the section whose heading has passed it is "current". */
+const READING_LINE = 0.35;
+
+/**
+ * The section the owner is reading: the last one whose top has scrolled above the reading line.
+ * When the page can't scroll further, the last section counts as reached, so its menu entry can light up.
+ */
 function useSectionInView(ids: readonly string[]): string {
   const [current, setCurrent] = useState(ids[0] ?? '');
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const hit = entries.filter((e) => e.isIntersecting).map((e) => (e.target as HTMLElement).id);
-        const first = ids.find((id) => hit.includes(id));
-        if (first) setCurrent(first);
-      },
-      { rootMargin: '0px 0px -60% 0px' },
-    );
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el) io.observe(el);
-    }
-    return () => io.disconnect();
+    const update = (e?: Event) => {
+      const line = window.innerHeight * READING_LINE;
+      let found = ids[0] ?? '';
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) found = id;
+      }
+      const scroller = e?.target instanceof HTMLElement ? e.target : null;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) found = ids.at(-1) ?? found;
+      setCurrent(found);
+    };
+    // Capture: the scrolling element is an ancestor owned by the app shell.
+    document.addEventListener('scroll', update, true);
+    return () => document.removeEventListener('scroll', update, true);
   }, [ids]);
   return current;
 }

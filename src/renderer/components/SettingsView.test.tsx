@@ -41,18 +41,7 @@ test('a web-only shop shows "Chỉ xem web" and Tự động cannot be chosen', 
   expect(screen.getByText(/chưa đọc được tin/)).toBeTruthy();
 });
 
-test('the section menu highlights the section in view', () => {
-  let report: IntersectionObserverCallback = () => {};
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(cb: IntersectionObserverCallback) {
-        report = cb;
-      }
-      observe() {}
-      disconnect() {}
-    },
-  );
+test('the section menu highlights the section whose heading the owner is reading', () => {
   const pending = () => new Promise(() => {});
   window.shopdesk = {
     replies: { holdingDelay: pending },
@@ -67,10 +56,23 @@ test('the section menu highlights the section in view', () => {
     </ToastProvider>,
   );
   const nav = screen.getByRole('navigation', { name: 'Mục cài đặt' });
-  expect(within(nav).getByRole('button', { name: 'Shop' }).getAttribute('aria-current')).toBe('true');
+  const currentLabel = () => within(nav).getAllByRole('button').find((b) => b.getAttribute('aria-current') === 'true')?.textContent;
+  expect(currentLabel()).toBe('Shop');
 
-  act(() => report([{ isIntersecting: true, target: document.getElementById('settings-telegram')! } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
-  expect(within(nav).getByRole('button', { name: 'Telegram' }).getAttribute('aria-current')).toBe('true');
-  expect(within(nav).getByRole('button', { name: 'Shop' }).getAttribute('aria-current')).toBeNull();
+  // window is 800px high; the reading line sits at 35% (280px)
+  vi.stubGlobal('innerHeight', 800);
+  const place = (tops: Record<string, number>) => {
+    for (const [id, top] of Object.entries(tops)) {
+      document.getElementById(id)!.getBoundingClientRect = () => ({ top, bottom: top + 300, left: 0, right: 0, width: 0, height: 300, x: 0, y: top, toJSON: () => ({}) });
+    }
+    act(() => {
+      document.dispatchEvent(new Event('scroll'));
+    });
+  };
+  // the tail of the short Duyệt tin section is still on screen, but the owner reads Claude tự động
+  place({ 'settings-shops': -900, 'settings-approvals': -150, 'settings-autopilot': 120, 'settings-telegram': 700, 'settings-mcp': 1300 });
+  expect(currentLabel()).toBe('Claude tự động');
+  place({ 'settings-shops': -1500, 'settings-approvals': -800, 'settings-autopilot': -500, 'settings-telegram': 200, 'settings-mcp': 750 });
+  expect(currentLabel()).toBe('Telegram');
   vi.unstubAllGlobals();
 });
