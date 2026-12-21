@@ -124,10 +124,33 @@ Shopee's class names are hashed (CSS modules) and change between builds, so Shop
 
 The Webchat page reopens the last chat. Sending (Phase 10) uses the full Webchat page in the shop's hidden worker page, so the chat is always open and no floating button is needed.
 
+### Real sends (Task 5, 2026-12-21)
+
+Checked on Kimcook in Duyệt hết, to our own buyer account only:
+
+- A hand reply from Hộp thư and an approved template draft each reached the buyer **once**, were confirmed by
+  Shopee's pushed copy within about 10 s, and were stored with Shopee's message id (one attempt each).
+- The freshness check refused a draft written for an older question ("khách vừa nhắn thêm"); the next press,
+  after the owner had seen the new messages, sent it. As designed.
+- **The sender page must paint.** Webchat only draws its chat list after the page renders frames. A detached
+  view, a view placed outside the window, or `capturePage` on either gives nothing: the search box is there,
+  the conversation never appears (`chat_not_found`). A view inside the window covers ShopDesk. What works: a
+  hidden `BrowserWindow` with **offscreen rendering** (`offscreen: true`, 1280×800, 10 fps). Shopee showed no
+  verification with it.
+- **A slow send opened a race.** Approving resolves the draft at once, but the reply lands ~10 s later. In
+  between, the buyer's message was still the latest with no draft pending, so the template layer drafted the
+  same answer again (and Claude could have been woken). Templates and the feed now skip a conversation while
+  a reply to it is still in the outbox.
+- After a restart, ShopDesk only knows chats seen since connecting: replying to an older chat fails with
+  `chat_not_found` until the buyer writes again (backfill is an open question below).
+
 ## Open questions
 
 - Q4: conversation list and history calls (from the in-page side, Phase 9 spike).
 - Q6: does a reply sent from the Seller phone app arrive as `send_by_yourself: true`?
-- Q7: the send request (the owner sends one reply by hand at the start of Phase 10).
+- Q7: answered (signed; replies are typed into the chat box, see Phase 10 findings).
+- Q11: backfill of conversations from before ShopDesk connected (the unsigned `conversations` and
+  `conversations/<id>/messages` calls), so older chats can be answered after a restart.
+- Q12: multi-line replies through the chat box (Enter sends; a line break needs Shift+Enter, untested).
 - Q8: order details (the list is signed; see Phase 9 findings). Q9: answered.
 - Q10: limits and warnings.

@@ -73,11 +73,11 @@ Sending is signed (Task 2), so ShopDesk types into Shopee's own chat box (owner 
 
 ### Task 5: Real check on Kimcook (buyer account only)
 
-- [ ] Put Kimcook in Duyệt hết. In Hộp thư, reply to "cubewin" by hand: the buyer account receives it once, and ShopDesk marks it sent.
-- [ ] Approve one Claude draft to "cubewin" from Cần duyệt or Telegram: received once.
-- [ ] Put Kimcook back in Chạy thử afterwards.
+- [x] Put Kimcook in Duyệt hết. In Hộp thư, reply to "cubewin" by hand: the buyer account receives it once, and ShopDesk marks it sent.
+- [x] Approve one Claude draft to "cubewin" from Cần duyệt or Telegram: received once.
+- [x] Put Kimcook back in Chạy thử afterwards.
 
 ### Task 6: Checks, docs, push
 
-- [ ] `pnpm lint && pnpm typecheck && pnpm test`, then `pnpm e2e`. Update shopee.md, the roadmap and this plan. Push and update PR #16.
+- [x] `pnpm lint && pnpm typecheck && pnpm test`, then `pnpm e2e`. Update shopee.md, the roadmap and this plan. Push and update PR #16.
 - [ ] The rollout (a week in Chạy thử → Duyệt hết → Tự động) is the owner's, run with the daily digest.
