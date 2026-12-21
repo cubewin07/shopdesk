@@ -86,7 +86,7 @@ export async function sendViaChatBox(page: InputPage, buyerName: string, text: s
   const notSent = (error: NotSent): ChatBoxResult => ({ stage: 'not_sent', error });
 
   if (!page.url().startsWith(WEBCHAT_URL)) await page.loadURL(WEBCHAT_URL).catch(() => undefined);
-  const ready = await until(async () => (await find('input')) ?? (await find('search')), (p) => p !== null, 40, d);
+  const ready = await until(async () => (await find('input')) ?? (await find('search')), (p) => p !== null, 60, d);
   let s = await state();
   if (s.verification) return notSent('verification_required');
   if (!ready) return notSent('layout_changed');

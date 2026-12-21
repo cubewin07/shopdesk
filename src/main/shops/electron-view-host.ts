@@ -28,6 +28,7 @@ interface ShopViews {
 }
 
 const SAFE_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
+const SENDER_SIZE = { width: 1280, height: 800 };
 
 /**
  * Two WebContentsViews per shop on the shop's own persistent partition (spec §6.1):
@@ -210,6 +211,7 @@ export class ElectronViewHost implements ViewHost {
     if (!v) return;
     if (this.visible === shopId) this.show(null);
     for (const win of v.popups) win.destroy();
+    if (v.sender) this.window.contentView.removeChildView(v.sender);
     for (const view of [v.workspace, v.worker, ...(v.sender ? [v.sender] : [])]) {
       this.partitionByWebContents.delete(view.webContents.id);
       view.webContents.close();
@@ -236,8 +238,11 @@ export class ElectronViewHost implements ViewHost {
     if (!v) throw new Error(`no views for shop ${shopId}`);
     if (!v.sender) {
       const view = v.make();
-      // Never attached to the window; a fixed size so the platform's page lays out as on a laptop.
-      view.setBounds({ x: 0, y: 0, width: 1280, height: 800 });
+      // Shopee's Webchat waits until its page is visible, and a view that is never attached counts as
+      // hidden. So the sender is attached to the window but placed entirely outside its visible area:
+      // the page is "visible" at laptop size, and the owner never sees it.
+      this.window.contentView.addChildView(view);
+      view.setBounds({ x: -(SENDER_SIZE.width + 100), y: 0, ...SENDER_SIZE });
       this.partitionByWebContents.set(view.webContents.id, v.partition);
       this.opts.onShopWebContents?.(v.shop, view.webContents, 'sender');
       view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
