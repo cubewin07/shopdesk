@@ -5,14 +5,15 @@ export type Platform = (typeof PLATFORMS)[number];
 export type ShopMode = 'auto' | 'draft_only' | 'off';
 
 /**
- * Platforms whose connector reads chats, orders and products. The others are "web only": the
- * seller site works in the shop view, but ShopDesk reads and sends nothing (decision 2026-12-21).
- * Phase 7 adds 'shopee', Phase 8 'tiktok', Phase 9 'lazada'.
+ * Whether ShopDesk reads this shop's chats, orders and products (and can send). Otherwise the shop is
+ * "web only": its seller site works in the shop view, but ShopDesk reads and sends nothing
+ * (decision 2026-12-21). Mirrors how main.ts picks a connector: ShopManager (Shopee, TikTok), Sapo,
+ * or the fake platform. Native Shopee/TikTok/Lazada connectors don't exist yet.
  */
-const CONNECTED_PLATFORMS: ReadonlySet<Platform> = new Set<Platform>(['fake']);
-
-export function hasDataConnector(platform: Platform): boolean {
-  return CONNECTED_PLATFORMS.has(platform);
+export function hasDataConnector(shop: Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId'>): boolean {
+  if (shop.platform === 'fake') return true;
+  if (shop.shopManagerId && (shop.platform === 'shopee' || shop.platform === 'tiktok')) return true;
+  return shop.source === 'sapo' && shop.sapoPageId !== null;
 }
 export type ShopStatus = 'active' | 'needs_login' | 'degraded' | 'paused';
 export type SessionState = 'ok' | 'logged_out' | 'verification_required' | 'unknown';

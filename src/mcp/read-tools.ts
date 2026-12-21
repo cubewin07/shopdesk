@@ -48,7 +48,7 @@ export function registerReadTools(server: McpServer, d: McpDeps): void {
         name: s.displayName,
         platform: s.platform,
         status: s.status,
-        dataAccess: hasDataConnector(s.platform) ? ('connected' as const) : ('web_only' as const),
+        dataAccess: hasDataConnector(s) ? ('connected' as const) : ('web_only' as const),
         mode: s.mode,
         duty: d.duty.holder(s.id),
         needsReply: d.inbox.list({ view: 'needs_reply', shopId: s.id }).length,

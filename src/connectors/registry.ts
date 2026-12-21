@@ -1,4 +1,4 @@
-import { hasDataConnector, type Platform } from '../core/domain';
+import type { Platform } from '../core/domain';
 import { FakeConnector } from './fake/fake-connector';
 import type { PlatformConnector } from './types';
 
@@ -37,6 +37,5 @@ function stubConnector(platform: Exclude<Platform, 'fake'>): PlatformConnector {
 
 export function connectorFor(platform: Platform): PlatformConnector {
   if (platform === 'fake') return new FakeConnector();
-  if (hasDataConnector(platform)) throw new Error(`${platform} is marked connected but has no connector`);
   return stubConnector(platform);
 }

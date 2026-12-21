@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { hasDataConnector, NewShopInputSchema, partitionFor, PLATFORMS } from './domain';
+import { hasDataConnector, NewShopInputSchema, partitionFor, PLATFORMS, type Shop } from './domain';
 
 describe('partitionFor', () => {
   test('builds a persistent per-shop partition name', () => {
@@ -36,7 +36,26 @@ describe('NewShopInputSchema', () => {
 });
 
 describe('hasDataConnector', () => {
-  test('only the fake platform has a data connector until Phase 7', () => {
-    expect(PLATFORMS.filter(hasDataConnector)).toEqual(['fake']);
+  const shop = (over: Partial<Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId'>>) => ({
+    platform: 'shopee' as const,
+    source: 'native' as const,
+    sapoPageId: null,
+    shopManagerId: null,
+    ...over,
+  });
+
+  test('a shop logged in only in its own view is web only; the fake shop is connected', () => {
+    expect(PLATFORMS.filter((platform) => hasDataConnector(shop({ platform })))).toEqual(['fake']);
+  });
+
+  test('a Shopee or TikTok shop read through AutoShopee ShopManager is connected; Lazada has no ShopManager connector', () => {
+    expect(hasDataConnector(shop({ platform: 'shopee', shopManagerId: 'sm-1' }))).toBe(true);
+    expect(hasDataConnector(shop({ platform: 'tiktok', shopManagerId: 'sm-2' }))).toBe(true);
+    expect(hasDataConnector(shop({ platform: 'lazada', shopManagerId: 'sm-3' }))).toBe(false);
+  });
+
+  test('a Sapo shop is connected once it has its Sapo page id', () => {
+    expect(hasDataConnector(shop({ source: 'sapo', sapoPageId: 'p1' }))).toBe(true);
+    expect(hasDataConnector(shop({ source: 'sapo', sapoPageId: null }))).toBe(false);
   });
 });

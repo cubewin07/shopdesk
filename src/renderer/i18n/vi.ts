@@ -562,7 +562,7 @@ export const vi = {
       off: 'Claude không trả lời khách của shop này.',
     },
     modeChanged: (shop: string, mode: string) => `${shop}: chuyển sang ${mode}`,
-    webOnlyHint: 'ShopDesk chưa đọc được tin của sàn này, nên chưa bật được Tự động. Bạn vẫn trả lời khách trên trang bán hàng của shop.',
+    webOnlyHint: 'ShopDesk chưa đọc được tin của shop này, nên chưa bật được Tự động. Bạn vẫn trả lời khách trên trang bán hàng của shop.',
     navLabel: 'Mục cài đặt',
     nav: { shops: 'Shop', approvals: 'Duyệt tin', autopilot: 'Claude tự động', telegram: 'Telegram', mcp: 'Kết nối Claude' },
   },
