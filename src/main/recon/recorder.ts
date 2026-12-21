@@ -163,9 +163,9 @@ export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, vie
 }
 
 /** A JSONL writer in `dir`, one file per app run. */
-export function openCaptureFile(dir: string): { file: string; write: (line: Line) => void } {
+export function openCaptureFile(dir: string, prefix = ''): { file: string; write: (line: Line) => void } {
   mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`);
+  const file = path.join(dir, `${prefix}${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`);
   const out = createWriteStream(file, { flags: 'a' });
   return { file, write: (line) => out.write(`${JSON.stringify({ ts: new Date().toISOString(), ...line })}\n`) };
 }

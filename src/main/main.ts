@@ -47,7 +47,7 @@ import { estimateUsd } from '../autopilot/pricing';
 import { ShopManager } from './shops/shop-manager';
 import { connectorFor } from '../connectors/registry';
 import { chromeUserAgent } from './shops/user-agent';
-import { reconHook, reconOn } from './recon/wiring';
+import { chatProbeHook, combineHooks, reconHook, reconOn } from './recon/wiring';
 import { browserEndpoint, connectCdp, watchShopeeSharedWorkers } from './recon/shared-workers';
 
 // Tests and multiple profiles can point ShopDesk at a separate data folder.
@@ -138,7 +138,10 @@ app.whenReady().then(async () => {
     onNavState: (state) => bus.emit({ type: 'browser.state', state }),
     // SHOPDESK_DOWNLOAD_DIR is for e2e tests only.
     downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
-    onShopWebContents: recon?.hook,
+    onShopWebContents: combineHooks(
+      recon?.hook,
+      chatProbeHook({ env: process.env, packaged: app.isPackaged, dir: path.resolve(process.env.SHOPDESK_RECON_DIR ?? 'spikes/shopee-recon/captures'), info: (m) => log.info(m) }),
+    ),
   });
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db, (shopId) => repo.get(shopId)?.platform ?? null);

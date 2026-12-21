@@ -1,0 +1,125 @@
+import vm from 'node:vm';
+import { describe, expect, test } from 'vitest';
+import { attachChatProbe, PROBE_PREFIX, PROBE_SCRIPT, probeLine, type ProbeTarget } from './chat-probe';
+
+const SECRET = 'tok-SECRET-123';
+const TEXT = 'Dạ shop chào bạn ạ';
+
+function page(responseBody: string) {
+  const logs: string[] = [];
+  const fetched: unknown[] = [];
+  class FakeResponse {
+    constructor(
+      public status: number,
+      private body: string,
+    ) {}
+    clone() {
+      return this;
+    }
+    text() {
+      return Promise.resolve(this.body);
+    }
+  }
+  class XHR {
+    listeners: Record<string, (() => void)[]> = {};
+    status = 0;
+    responseText = '';
+    open() {}
+    setRequestHeader() {}
+    send() {
+      this.status = 200;
+      this.responseText = responseBody;
+      for (const cb of this.listeners.loadend ?? []) cb();
+    }
+    addEventListener(t: string, cb: () => void) {
+      (this.listeners[t] ??= []).push(cb);
+    }
+  }
+  const window: Record<string, unknown> = {
+    fetch: (...args: unknown[]) => (fetched.push(args), Promise.resolve(new FakeResponse(200, responseBody))),
+  };
+  window.window = window;
+  const ctx = vm.createContext({ window, XMLHttpRequest: XHR, location: { href: 'https://banhang.shopee.vn/portal' }, console: { log: (m: string) => logs.push(m) }, URL, JSON, Object, Array, String, Promise });
+  vm.runInContext(PROBE_SCRIPT, ctx);
+  return { ctx, logs, fetched, run: (code: string) => vm.runInContext(code, ctx) as unknown };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const entries = (logs: string[]) => logs.filter((l) => l.startsWith(PROBE_PREFIX)).map((l) => JSON.parse(l.slice(PROBE_PREFIX.length)) as Record<string, unknown>);
+
+describe('chat probe script', () => {
+  const sendUrl = `https://banhang.shopee.vn/webchat/api/v1.2/mini/messages?_uid=1&csrf_token=${SECRET}&SPC_CDS_CHAT=${SECRET}&_v=1`;
+  const body = JSON.stringify({ request_id: 'r-1', to_id: 2000001, type: 'text', content: { text: TEXT }, conversation_id: '3000000000000001' });
+  const response = JSON.stringify({ id: '9000000000000001', request_id: 'r-1', status: 'sent', created_at: 1797836990 });
+
+  test('reports a fetch send as shapes only', async () => {
+    const p = page(response);
+    (p.ctx as { body: string; url: string; secret: string }).body = body;
+    Object.assign(p.ctx, { url: sendUrl, secret: SECRET });
+    await (p.run(`window.fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + secret, 'x-shop-region': 'VN' }, body })`) as Promise<unknown>);
+    await flush();
+    const [e] = entries(p.logs);
+    expect(e).toEqual({
+      via: 'fetch',
+      method: 'POST',
+      path: '/webchat/api/v1.2/mini/messages',
+      query: ['_uid', 'csrf_token', 'SPC_CDS_CHAT', '_v'],
+      headers: ['Authorization', 'x-shop-region'],
+      body: { json: { request_id: 'string', to_id: 'number', type: 'string:text', content: { text: 'string' }, conversation_id: 'string' } },
+      status: 200,
+      response: { json: { id: 'string', request_id: 'string', status: 'string', created_at: 'number' } },
+    });
+    expect(p.logs.join('')).not.toContain(SECRET);
+    expect(p.logs.join('')).not.toContain(TEXT);
+    expect(p.fetched).toHaveLength(1);
+  });
+
+  test('reports an XHR send the same way', async () => {
+    const p = page(response);
+    Object.assign(p.ctx, { url: sendUrl, body, secret: SECRET });
+    p.run(`(() => { const x = new XMLHttpRequest(); x.open('POST', url); x.setRequestHeader('Authorization', 'Bearer ' + secret); x.send(body); })()`);
+    await flush();
+    const [e] = entries(p.logs);
+    expect(e).toMatchObject({ via: 'xhr', method: 'POST', path: '/webchat/api/v1.2/mini/messages', headers: ['Authorization'], status: 200 });
+    expect(p.logs.join('')).not.toContain(SECRET);
+    expect(p.logs.join('')).not.toContain(TEXT);
+  });
+
+  test('ignores calls outside the chat API and installs once', async () => {
+    const p = page('{}');
+    await (p.run(`window.fetch('https://banhang.shopee.vn/api/selleraccount/shop_info/')`) as Promise<unknown>);
+    p.run(PROBE_SCRIPT);
+    await (p.run(`window.fetch('https://banhang.shopee.vn/webchat/api/v1.2/conversations?x=1')`) as Promise<unknown>);
+    await flush();
+    expect(entries(p.logs).map((e) => e.path)).toEqual(['/webchat/api/v1.2/conversations']);
+  });
+});
+
+describe('attachChatProbe', () => {
+  test('installs on dom-ready and writes only prefixed lines, from either console signature', () => {
+    const handlers: Record<string, ((...a: unknown[]) => void)[]> = {};
+    const scripts: string[] = [];
+    const wc: ProbeTarget = {
+      executeJavaScript: (c: string) => (scripts.push(c), Promise.resolve()),
+      on: (ev: string, cb: (...a: unknown[]) => void) => ((handlers[ev] ??= []).push(cb), wc),
+    } as ProbeTarget;
+    const lines: unknown[] = [];
+    attachChatProbe(wc, 'Kimcook/workspace', (l) => lines.push(l));
+    handlers['dom-ready']![0]!();
+    expect(scripts).toEqual([PROBE_SCRIPT]);
+    const fire = (...a: unknown[]) => handlers['console-message']![0]!(...a);
+    fire({ message: `${PROBE_PREFIX}{"path":"/webchat/api/v1.2/mini/messages"}` });
+    fire({}, 1, `${PROBE_PREFIX}{"path":"/webchat/api/v1.2/conversations"}`);
+    fire({ message: 'unrelated page log' });
+    fire({ message: `${PROBE_PREFIX}not json` });
+    expect(lines).toEqual([
+      { type: 'chat_probe', view: 'Kimcook/workspace', path: '/webchat/api/v1.2/mini/messages' },
+      { type: 'chat_probe', view: 'Kimcook/workspace', path: '/webchat/api/v1.2/conversations' },
+    ]);
+  });
+
+  test('probeLine returns null for other messages', () => {
+    expect(probeLine([{ message: 'hello' }])).toBeNull();
+    expect(probeLine([null, 1, 2])).toBeNull();
+  });
+});
