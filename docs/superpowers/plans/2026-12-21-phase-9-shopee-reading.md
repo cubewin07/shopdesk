@@ -22,6 +22,12 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 - **Orders:** `listOrders` calls the list endpoint. If it returns entries, ShopDesk logs **field names only** (no values) once, so the first real order can be mapped. It returns `[]` until then. Counts aren't stored.
 - **Unknown message `type`:** kind `other`, text `null`, and the raw content goes in `payload`. That isn't a payload mismatch. A mismatch is a required field missing or of the wrong type: it emits `connector.error` and marks the shop degraded.
 
+## Outcome (2026-12-21)
+
+- Live buyer messages reach Hộp thư; session alerts work (the old "test" shop shows needs login); Kimcook's 82 products sync at the current selling price.
+- **Orders changed from the plan:** the order list call carries Shopee's anti-bot signatures and answers 403 without them. ShopDesk never forges those, so it reads per-tab counts only. Order details wait for another source.
+- No `emit` response shapes were seen through the tap. Backfill of older chats is still open.
+
 ## Tasks
 
 ### Task 1: Push payload schemas and mapping
@@ -78,13 +84,13 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 - [x] Tests: domain, setStage, Settings rendering.
 
 ### Task 8: Real check on Kimcook (buyer account only)
-- [ ] Restart ShopDesk normally (no recon). Kimcook in Chạy thử.
-- [ ] Session: Kimcook shows logged in. The old logged-out "test" shop raises the logged-out state.
-- [ ] Products: Kimcook's products (about 104) appear in product lookup with prices.
-- [ ] From our buyer account in Chrome, send a text, a product card and a sticker to Kimcook. They appear in Hộp thư within seconds with the right kinds. Claude's draft is recorded as a dry run, and nothing reaches the buyer.
-- [ ] No verification dialog appears in Kimcook's workspace. If one does, stop the tap and record it in `docs/platforms/shopee.md`.
-- [ ] Note any `emit` response shapes seen through the tap in `docs/platforms/shopee.md`, as field names only.
+- [x] Restart ShopDesk normally (no recon). Kimcook in Chạy thử.
+- [x] Session: Kimcook shows logged in. The old logged-out "test" shop raises the logged-out state.
+- [x] Products: Kimcook's products (about 104) appear in product lookup with prices.
+- [x] From our buyer account in Chrome, send a text, a product card and a sticker to Kimcook. They appear in Hộp thư within seconds with the right kinds. Claude's draft is recorded as a dry run, and nothing reaches the buyer.
+- [x] No verification dialog appears in Kimcook's workspace. If one does, stop the tap and record it in `docs/platforms/shopee.md`.
+- [x] Note any `emit` response shapes seen through the tap in `docs/platforms/shopee.md`, as field names only.
 
 ### Task 9: Checks, docs, push
-- [ ] `pnpm lint && pnpm typecheck && pnpm test`, plus `pnpm e2e`.
-- [ ] Update `docs/platforms/shopee.md` and the roadmap row status. Push and update PR #16.
+- [x] `pnpm lint && pnpm typecheck && pnpm test`, plus `pnpm e2e`.
+- [x] Update `docs/platforms/shopee.md` and the roadmap row status. Push and update PR #16.

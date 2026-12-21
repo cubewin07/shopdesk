@@ -83,10 +83,19 @@ Locked and non-buyer conversations: Kimcook's list labels some chats "Đã bị 
    - the worker URL version (`?v=0.0.28`) changes
    - the `SPC_CDS` session parameter on every API call
 
+## Phase 9 findings (2026-12-21)
+
+- **Chat worker protocol** (from Shopee's public `/chateasy/worker.js`): the worker is named `<region>_<env>_<host>` (VN: `vn_live_seller-push-ws`) and derives its socket host from that name. On `connect` it keeps the port. Every socket `"message"` event goes to **all** ports as `{...payload, receiveTime}`. Port messages `{event, payload}` drive it (`connect`, `emit`, `close`, `heartbeat`, `calcConnections`, …), and unknown events are re-broadcast to the other ports. ShopDesk listens on the page's own port and posts nothing, except `calcConnections` in the fallback, which is answered to that port alone.
+- **Session parameter:** `SPC_CDS` is a script-readable cookie (a random UUID that Seller Center creates). Every API call appends `SPC_CDS=…&SPC_CDS_VER=2`.
+- **Products (Q9):** `GET /api/v3/opt/mpsku/list/v2/get_product_list?page_number&page_size&list_type=all` returns `data.page_info.total` and `data.products[]` (`id`, `name`, `tag.unlist`, `price_detail`, `stock_detail.total_available_stock`, `model_list[]` with `id`, `name`, `price_detail{origin_price, promotion_price}`, `stock_detail`). Prices are VND strings (`"1045000.00"`). It needs no signed headers. Kimcook lists 82 products (unlisted ones excluded).
+- **Orders (Q8):** `search_order_list_index` is sent with Shopee's anti-bot signatures (`x-sap-sec`, `x-sap-ri`, `af-ac-enc-sz-token`) and answers **403** without them. **ShopDesk never forges these.** `get_order_list_meta_v2` (per-tab counts) needs no signature, so ShopDesk reads counts only. Reading order details needs another source (the order page DOM, or a push event), to be decided when the first real order exists.
+- **Session:** a logged-out session's API calls redirect off-origin. ShopDesk's in-page fetch uses `redirect: 'manual'` and treats that as logged out. The old "test" shop shows as needs login.
+- **Live reading works:** a buyer-account message reached ShopDesk's inbox within seconds, with no DevTools, no synthetic input, and no verification prompt.
+
 ## Open questions
 
 - Q4: conversation list and history calls (from the in-page side, Phase 9 spike).
 - Q6: does a reply sent from the Seller phone app arrive as `send_by_yourself: true`?
 - Q7: the send request (the owner sends one reply by hand at the start of Phase 10).
-- Q8: order cards, order detail and status values (from the first real order). Q9: product list and detail.
+- Q8: order details (the list is signed; see Phase 9 findings). Q9: answered.
 - Q10: limits and warnings.
