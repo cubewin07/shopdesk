@@ -190,7 +190,12 @@ and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <t
 - Q6: does a reply sent from the Seller phone app arrive as `send_by_yourself: true`?
 - Q7: answered (signed; replies are typed into the chat box, see Phase 10 findings).
 - Q11: answered for the first page of chats and 20 messages each (see Q4 / Q11); deeper paging open.
-- Q13: which platform field marks a chat with another shop or a Shopee account (`non_buyer`).
+- Q13 (answered 2026-12-22): the conversation list's `user_role` / `opposite_user_role`. A census of Kimcook's
+  20 chats (dev probe, ids and small status fields only) had every buyer chat at 2 / 1 (we sell, they buy) and
+  every other shop's promotion, voucher or rating card, and every growth-service spam chat at 0 / 0. ShopDesk
+  marks 0 / 0 as `non_buyer` (handled, never answered); any other pair stays a buyer's chat. Checked on
+  Kimcook: 16 non-buyer, 4 buyer chats. Live pushes don't carry roles, so a brand new non-buyer chat is
+  only re-marked at the next list read.
 - Q12: multi-line replies through the chat box (Enter sends; a line break needs Shift+Enter, untested).
 - Q8: order details (the list is signed; see Phase 9 findings). Q9: answered.
 - Q10: limits and warnings.
