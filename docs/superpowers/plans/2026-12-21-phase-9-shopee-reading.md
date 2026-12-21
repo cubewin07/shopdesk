@@ -46,7 +46,7 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
   - a verification redirect (`/verify`, `captcha`) → `verification_required`
   - anything else → `unknown`
 - [x] `getShopIdentity()` → `{platformShopId: String(shop_id), name}`.
-- [ ] A session check every 5 minutes that emits `session.changed` only when the state changes. The existing host, notification and Telegram alerts do the rest.
+- [x] A session check every 5 minutes that emits `session.changed` only when the state changes. The existing host, notification and Telegram alerts do the rest.
 - [x] Tests with a fake `PageHandle`. (A logged-out API call redirects to another origin, which an in-page `fetch` can't follow, so `pageFetch` uses `redirect: 'manual'` and reports it.)
 
 ### Task 4: Products
@@ -56,15 +56,15 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 - [x] Tests on a sanitized fixture `test/fixtures/shopee/product-list.json`, written from the recorded shape with invented values. Cover: promotion vs original price, the default model, paging stops at total.
 
 ### Task 5: Live tap in the worker view
-- [ ] `PageHandle` gains `onDomReady(cb): () => void`; `ElectronViewHost` implements it with `wc.on('dom-ready')`. Update the fake page handles in tests.
-- [ ] `src/connectors/shopee/tap-script.ts`: an idempotent in-page script installed at every dom-ready, buffering into a capped buffer (500, oldest dropped).
+- [x] `PageHandle` gains `onDomReady(cb): () => void`; `ElectronViewHost` implements it with `wc.on('dom-ready')`. Update the fake page handles in tests.
+- [x] `src/connectors/shopee/tap-script.ts`: an idempotent in-page script installed at every dom-ready, buffering into a capped buffer (500, oldest dropped).
   - It wraps `window.SharedWorker` so that, when Seller Center creates the chat worker (URL contains `/chateasy/worker.js`), it **adds a passive `message` listener to that same port**. The wrapper calls the original constructor unchanged and returns its result.
   - It records the worker URL and name for the fallback.
   - A drain function returns and clears the buffer.
   - Fallback: if no chat worker was seen within 20 s of dom-ready, it opens its **own** port to the last recorded URL with name `vn_live_seller-push-ws`, listens only, and never posts.
   - If neither works within 60 s, the connector emits `connector.error` ("không đọc được tin Shopee").
-- [ ] The connector drains every 1.5 s through `executeJavaScript`. For each `message` frame it maps (Task 1) and emits `message.received` (buyer or bot) or `message.sent` (shop), plus `conversation.updated`. Notifications are ignored for now.
-- [ ] Tests: the script in `vm` with a fake `SharedWorker`/`MessagePort`. Check passive listening, that nothing is ever posted, the buffer cap, idempotent install, and the fallback name and URL. Connector tests: drained frames → events; a mismatch → `connector.error`.
+- [x] The connector drains every 1.5 s through `executeJavaScript`. For each `message` frame it maps (Task 1) and emits `message.received` (buyer or bot) or `message.sent` (shop), plus `conversation.updated`. Notifications are ignored for now.
+- [x] Tests: the script in `vm` with a fake `SharedWorker`/`MessagePort`. Check passive listening, that nothing is ever posted, the buffer cap, idempotent install, and the fallback name and URL. Connector tests: drained frames → events; a mismatch → `connector.error`.
 
 ### Task 6: Orders (built, not yet verified)
 - [x] `listOrders()` calls `search_order_list_index` (tab all, page size 40). Empty → `[]`. Entries → log their key names once per launch ("shopee orders present, not mapped yet") and return `[]`.

@@ -22,6 +22,8 @@ export interface ContractHarness {
    * answer); `delivered` is whether the platform sent it anyway. Every real connector must provide it.
    */
   simulateUncertainSend?(delivered: boolean): void;
+  /** A connector that only reads so far (Shopee in Phase 9): the send tests are skipped. */
+  readOnly?: boolean;
 }
 
 /** Shared behaviour every platform connector must satisfy. */
@@ -55,6 +57,7 @@ export function runConnectorContract(name: string, make: () => Promise<ContractH
 
     test('sendText succeeds and then emits message.sent', async () => {
       const h = await make();
+      if (h.readOnly) return;
       await h.connector.attach(h.ctx);
       const [conv] = await h.connector.listConversations({});
       expect(conv).toBeDefined();
