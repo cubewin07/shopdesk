@@ -25,15 +25,15 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 ## Tasks
 
 ### Task 1: Push payload schemas and mapping
-- [ ] `src/connectors/shopee/schema.ts`: zod for the frame `{message_type, message_content: string}`, plus the decoded chat message (only the fields we use: `id`, `conversation_id`, `from_id`, `to_id`, `from_shop_id`, `to_shop_id`, `from_user_name`, `to_user_name`, `type`, `content`, `created_timestamp`, `send_by_yourself`, `chat_bot_info?`, `is_chatbot_session?`, `faq_info?`) and a notification (`type`, `conversation_id`). Use `passthrough`; ignore unknown fields.
-- [ ] `src/connectors/shopee/map.ts`:
+- [x] `src/connectors/shopee/schema.ts`: zod for the frame `{message_type, message_content: string}`, plus the decoded chat message (only the fields we use: `id`, `conversation_id`, `from_id`, `to_id`, `from_shop_id`, `to_shop_id`, `from_user_name`, `to_user_name`, `type`, `content`, `created_timestamp`, `send_by_yourself`, `chat_bot_info?`, `is_chatbot_session?`, `faq_info?`) and a notification (`type`, `conversation_id`). Use `passthrough`; ignore unknown fields.
+- [x] `src/connectors/shopee/map.ts`:
   - `type` → kind: `text`, `product`→`product_card`, `sticker`, `image`, `video`, `order`→`order_card`, else `other`.
   - Sender: `send_by_yourself` → `seller_human`; `chat_bot_info.triggerd_by_server` or `is_chatbot_session` or `faq_info.is_faq_reply` → `platform_bot`; else `buyer`.
   - Text: `content.text` for text; product name for a card; else `null`.
   - `sentAt` from `created_timestamp` (seconds).
   - The buyer is the non-shop side.
   - Conversation: `{platformConversationId, buyerId, buyerName, lastMessageAt, lastMessageFrom, unreadCount}`.
-- [ ] Tests on `test/fixtures/shopee/push-*.json`: each kind, `send_by_yourself`, the chatbot marker, an unknown type, a missing `id` (mismatch), and a notification (no message).
+- [x] Tests on `test/fixtures/shopee/push-*.json`: each kind, `send_by_yourself`, the chatbot marker, an unknown type, a missing `id` (mismatch), and a notification (no message).
 
 ### Task 2: In-page API helper
 - [ ] `src/connectors/shopee/page-api.ts`: `pageFetch(worker, {method, path, query?, body?})` builds one self-contained script. The script reads `SPC_CDS` from `document.cookie`, calls `fetch('/api/…?' + query + SPC_CDS params, {credentials: 'include'})`, and returns only `{status, redirected, finalUrl, json}`. It refuses paths outside `/api/` and any absolute URL.
