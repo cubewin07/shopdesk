@@ -56,6 +56,19 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
   // Shopee's chat runs in workers, which are separate DevTools targets: follow them (flat sessions).
   const targets = new Map<string, string>();
   const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: false, flatten: true };
+  // Where unrecorded traffic goes: host only, once per host. Sign-in pages on Shopee leave nothing.
+  const skippedHosts = new Set<string>();
+  const noteSkipped = (url: string, target?: string) => {
+    let host = '';
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      return;
+    }
+    if (!host || /(^|\.)shopee\.vn$/i.test(host) || skippedHosts.has(host)) return;
+    skippedHosts.add(host);
+    write({ type: 'skipped', view, ...(target ? { target } : {}), host });
+  };
   const enable = (sessionId?: string) => {
     void dbg.sendCommand('Network.enable', { maxPostDataSize: BODY_CAP }, sessionId).catch(() => {});
     void dbg.sendCommand('Target.setAutoAttach', AUTO_ATTACH, sessionId).catch(() => {});
@@ -75,7 +88,10 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
       }
       case 'Network.requestWillBeSent': {
         const r = p.request!;
-        if (!isRecordable(r.url)) return;
+        if (!isRecordable(r.url)) {
+          noteSkipped(r.url, target);
+          return;
+        }
         reqs.set(key, {
           ...(target ? { target } : {}),
           url: r.url,
@@ -109,7 +125,10 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
         return;
       }
       case 'Network.webSocketCreated':
-        if (!p.url || !isRecordable(p.url)) return;
+        if (!p.url || !isRecordable(p.url)) {
+          if (p.url) noteSkipped(p.url, target);
+          return;
+        }
         sockets.set(key, p.url);
         write({ type: 'ws_open', view, ...(target ? { target } : {}), url: p.url });
         return;

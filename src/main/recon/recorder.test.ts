@@ -61,8 +61,10 @@ test('skips login traffic, other hosts and images; redacts posted bodies', async
   send('c', 'https://cf.shopee.vn/file/x.jpg', 'Image', 'image/jpeg');
   send('ok', 'https://banhang.shopee.vn/webchat/api/v1.2/messages', 'Fetch', 'application/json', '{"content":{"text":"Dạ"},"csrf_token":"z"}');
   await tick();
-  expect(lines.map((l) => l.url)).toEqual(['https://banhang.shopee.vn/webchat/api/v1.2/messages']);
-  expect(lines[0]!.postData).toBe('{"content":{"text":"Dạ"},"csrf_token":"<redacted>"}');
+  expect(lines.filter((l) => l.type === 'http').map((l) => l.url)).toEqual(['https://banhang.shopee.vn/webchat/api/v1.2/messages']);
+  // Skipped traffic leaves only its host, once per host, and nothing for sign-in pages.
+  expect(lines.filter((l) => l.type === 'skipped')).toEqual([{ type: 'skipped', view: 'v', host: 'www.google-analytics.com' }]);
+  expect(lines.find((l) => l.type === 'http')!.postData).toBe('{"content":{"text":"Dạ"},"csrf_token":"<redacted>"}');
 });
 
 test('records Shopee WebSocket frames, redacted, and navigation without auth pages', () => {
@@ -76,7 +78,7 @@ test('records Shopee WebSocket frames, redacted, and navigation without auth pag
   dbg.emit('message', {}, 'Network.webSocketFrameReceived', { requestId: 'x', response: { opcode: 1, payloadData: 'nope' } });
   wc.emit('did-navigate', {}, 'https://banhang.shopee.vn/account/signin');
   wc.emit('did-navigate', {}, 'https://banhang.shopee.vn/portal/sale/order');
-  expect(lines.map(({ type, data, url }) => ({ type, data, url }))).toEqual([
+  expect(lines.filter((l) => l.type !== 'skipped').map(({ type, data, url }) => ({ type, data, url }))).toEqual([
     { type: 'ws_open', data: undefined, url: 'wss://seller-push-ws.shopee.vn/socket.io/' },
     { type: 'ws_recv', data: '42["msg",{"token":"<redacted>"}]', url: 'wss://seller-push-ws.shopee.vn/socket.io/' },
     { type: 'ws_send', data: '2', url: 'wss://seller-push-ws.shopee.vn/socket.io/' },
