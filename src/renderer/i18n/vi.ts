@@ -384,6 +384,7 @@ export const vi = {
       'outbox.blocked': 'Chặn tin không an toàn',
       'outbox.stale': 'Bỏ tin vì khách đã nhắn thêm',
       'outbox.failed': 'Gửi tin thất bại',
+      'outbox.dismissed': 'Bỏ tin chưa gửi được',
       reply: 'Claude trả lời',
       escalate: 'Chuyển chủ shop duyệt',
       'escalation.opened': 'Chuyển chủ shop duyệt',

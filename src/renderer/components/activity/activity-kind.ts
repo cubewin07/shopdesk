@@ -34,6 +34,7 @@ function detailPart(key: string, value: unknown): string {
       .split(',')
       .map((r) => escalationReasons[r.trim()] ?? r.trim())
       .join(', ');
+  if (key === 'cause' && typeof value === 'string') return vi.inbox.unsent.causes[value] ?? vi.inbox.unsent.unknownCause;
   if (key === 'reasons' && Array.isArray(value)) {
     const guard: Record<string, string> = vi.inbox.reasons;
     return value.map((r) => guard[String(r)] ?? String(r)).join(', ');

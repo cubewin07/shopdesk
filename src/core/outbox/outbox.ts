@@ -208,7 +208,7 @@ export class Outbox {
     const item = this.get(id);
     if (!item) return;
     this.deps.db.prepare("UPDATE outbox SET status = 'failed', error = ? WHERE id = ?").run(reason, id);
-    this.deps.audit.record({ actor: 'system', action: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id, reason } });
+    this.deps.audit.record({ actor: ACTOR_OF[item.origin], action: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id, cause: reason } });
     this.deps.bus.emit({ type: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, outboxId: id, reason });
   }
 

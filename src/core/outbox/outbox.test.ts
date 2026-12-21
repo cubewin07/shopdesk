@@ -214,6 +214,8 @@ describe('Outbox unsent messages', () => {
     f.outbox.markFailed(b!.id, 'conversation_locked');
     expect(f.outbox.unsent(f.conversationId)).toEqual([expect.objectContaining({ id: b!.id, status: 'failed', error: 'conversation_locked' })]);
 
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.failed', actor: 'owner', details: { cause: 'conversation_locked' } });
+
     f.outbox.dismiss(b!.id);
     expect(f.outbox.unsent(f.conversationId)).toEqual([]);
     expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.dismissed', actor: 'operator' });

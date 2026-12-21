@@ -28,3 +28,8 @@ test('escalation details read in plain Vietnamese', () => {
 test('guard reasons read in plain Vietnamese', () => {
   expect(shortDetails({ origin: 'human_app', reasons: ['phone', 'reply_window'] })).toBe('Có số điện thoại, Đã quá thời hạn trả lời tin này');
 });
+
+test('a failed send names its cause in plain Vietnamese', () => {
+  expect(shortDetails({ outboxId: '11346e72-4852-4ef4-b78d-9022333e254c', cause: 'conversation_locked' })).toBe('sàn đã khóa cuộc trò chuyện này');
+  expect(shortDetails({ cause: 'weird_code' })).toBe('sàn không nhận tin');
+});
