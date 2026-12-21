@@ -559,3 +559,4 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-05 | Because of Pro limits, the built-in autopilot moves to Phase 6 (right after version 1); real-shop work starts only on the test shop | Builder |
 | 2026-12-05 | Read-only products in version 1; new shops start `draft_only`; guard blocks, never rewrites; two views per shop; holding message on escalation | Builder (open to change) |
 | 2026-12-05 | Holding message only after a delay (default 10 min, adjustable or never), so an answer approved in time reaches the buyer as one message; new Lịch sử trả lời page; Cần duyệt shows the countdown | User |
+| 2026-12-21 | Shops whose platform has no data connector yet are "Chỉ xem web": grey status, no Tự động, Claude told; the owner's own multi-line inbox reply goes as one message; non-buyer conversations (ads, vouchers, vendor pitches) are never answered by Claude and are marked handled | User |
