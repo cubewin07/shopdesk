@@ -61,6 +61,9 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
  * Network and must not auto-attach to every page); only targets attached to it are recorded.
  */
 export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, view: string, write: (line: Line) => void, opts: { root: boolean; page?: () => string }): void {
+  // Electron rejects an explicit `undefined` session: pass one only for attached targets.
+  const send = (method: string, params: Record<string, unknown>, sessionId?: string) =>
+    sessionId ? dbg.sendCommand(method, params, sessionId) : dbg.sendCommand(method, params);
   const reqs = new Map<string, Pending & { target?: string }>();
   const sockets = new Map<string, string>();
   // Shopee's chat runs in workers, which are separate DevTools targets: follow them (flat sessions).
@@ -80,8 +83,8 @@ export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, vie
     write({ type: 'skipped', view, ...(target ? { target } : {}), host });
   };
   const enable = (sessionId?: string) => {
-    void dbg.sendCommand('Network.enable', { maxPostDataSize: BODY_CAP }, sessionId).catch(() => {});
-    void dbg.sendCommand('Target.setAutoAttach', AUTO_ATTACH, sessionId).catch(() => {});
+    void send('Network.enable', { maxPostDataSize: BODY_CAP }, sessionId).catch(() => {});
+    void send('Target.setAutoAttach', AUTO_ATTACH, sessionId).catch(() => {});
   };
 
   dbg.on('message', (_e, method: string, params: unknown, sessionId?: string) => {
@@ -124,8 +127,7 @@ export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, vie
         const r = reqs.get(key);
         reqs.delete(key);
         if (!r || !BODY_TYPES.has(r.resourceType ?? '') || (r.mime && !BODY_MIME.test(r.mime))) return;
-        void dbg
-          .sendCommand('Network.getResponseBody', { requestId: p.requestId }, sessionId)
+        void send('Network.getResponseBody', { requestId: p.requestId }, sessionId)
           .then((res) => {
             const b = res as { body: string; base64Encoded: boolean };
             return b.base64Encoded ? `<base64 ${b.body.length} chars>` : redactBody(b.body);

@@ -120,3 +120,20 @@ test('follows workers: auto-attaches, records their traffic under their session,
     expect.objectContaining({ type: 'http', view: 'v', target: 'shared_worker', url, body: '{"conversations":[]}' }),
   ]);
 });
+
+test('page-level commands carry no session argument at all (Electron rejects an undefined one)', async () => {
+  const { dbg, wc } = fakeTarget({ r: '{}' });
+  const arities: [string, number][] = [];
+  const original = dbg.sendCommand.bind(dbg);
+  dbg.sendCommand = async (...args: [string, Record<string, unknown>?, string?]) => {
+    arities.push([args[0], args.length]);
+    return original(args[0], args[1]);
+  };
+  attachRecorder(wc, 'v', () => {});
+  dbg.emit('message', {}, 'Network.requestWillBeSent', { requestId: 'r', type: 'XHR', request: { url: 'https://banhang.shopee.vn/api/x', method: 'GET', headers: {} } });
+  dbg.emit('message', {}, 'Network.responseReceived', { requestId: 'r', type: 'XHR', response: { status: 200, mimeType: 'application/json' } });
+  dbg.emit('message', {}, 'Network.loadingFinished', { requestId: 'r' });
+  await tick();
+  expect(arities.every(([, n]) => n <= 2)).toBe(true);
+  expect(arities.map(([m]) => m)).toContain('Network.getResponseBody');
+});
