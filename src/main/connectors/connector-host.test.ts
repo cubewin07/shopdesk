@@ -9,7 +9,7 @@ import { Outbox } from '../../core/outbox/outbox';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
-import { connectorFor } from '../../connectors/registry';
+import { connectorFor, NotLoggedInError } from '../../connectors/registry';
 import type { PageHandle } from '../../connectors/types';
 import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
@@ -162,5 +162,17 @@ describe('ConnectorHost', () => {
     const s = setup('shopee', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
     await s.host.attach(s.shop);
     expect(timers).toEqual([]);
+  });
+
+  test('a part that needs a login skips quietly: the shop is not marked degraded and products stay', async () => {
+    const logs: string[] = [];
+    const s = setup('fake', { log: (m) => logs.push(m) });
+    s.products.upsert(s.shop.id, { platformProductId: 'p1', name: 'NỒI INOX', variants: [{ name: '20cm', price: 289000, stock: 6 }] });
+    vi.spyOn(s.fake, 'listProducts').mockRejectedValue(new NotLoggedInError('shopee'));
+    vi.spyOn(s.fake, 'listOrders').mockRejectedValue(new NotLoggedInError('shopee'));
+    await s.host.attach(s.shop);
+    expect(s.repo.get(s.shop.id)!.status).not.toBe('degraded');
+    expect(s.products.search({ query: '' })).toHaveLength(1);
+    expect(logs).toContain('products sync skipped: not logged in');
   });
 });

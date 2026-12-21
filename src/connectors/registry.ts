@@ -9,6 +9,14 @@ export class NotImplementedError extends Error {
   }
 }
 
+/** The shop's session is not usable right now (logged out, verification). The part is skipped, not failed. */
+export class NotLoggedInError extends Error {
+  constructor(what: string) {
+    super(`${what}: not logged in`);
+    this.name = 'NotLoggedInError';
+  }
+}
+
 const REAL_URLS: Record<Exclude<Platform, 'fake'>, string> = {
   shopee: 'https://banhang.shopee.vn/',
   tiktok: 'https://seller-vn.tiktok.com/',

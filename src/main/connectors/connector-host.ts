@@ -7,7 +7,7 @@ import type { EnqueueInput, EnqueueResult, Outbox, UnsentMessage } from '../../c
 import { OutboxProcessor } from '../../core/outbox/processor';
 import { loadPolicy } from '../../core/policy/config';
 import type { ShopsRepo } from '../../core/store/shops-repo';
-import { connectorFor as defaultConnectorFor, NotImplementedError } from '../../connectors/registry';
+import { connectorFor as defaultConnectorFor, NotImplementedError, NotLoggedInError } from '../../connectors/registry';
 import type { ConnectorEvent, PlatformConnector } from '../../connectors/types';
 import type { ViewHost } from '../shops/view-host';
 
@@ -131,6 +131,7 @@ export class ConnectorHost {
       return true;
     } catch (e) {
       if (e instanceof NotImplementedError) this.log(`${part} sync not available for this platform yet`, { shopId: shop.id, platform: shop.platform });
+      else if (e instanceof NotLoggedInError) this.log(`${part} sync skipped: not logged in`, { shopId: shop.id });
       else this.fail(shop.id, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
