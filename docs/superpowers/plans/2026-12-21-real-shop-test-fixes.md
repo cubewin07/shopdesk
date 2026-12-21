@@ -69,3 +69,22 @@
 - [x] In the running app: Telegram status, "Chỉ xem web" on Kimcook/TikTok, simulate buyer works after a restart, fake non-buyer and locked chats behave as decided.
   - Telegram shows the error and retries every minute, but each retry gets 409 again: another computer or service polls the same bot token. Not a ShopDesk bug; the owner has to stop the other poller or issue a new token.
   - Found: a send to a locked chat is retried 3 times, then fails with nothing in the thread (the typed text disappears); Nhật ký shows "Hệ thống · send_failed" without the cause. Spec §6.4 step 5 doesn't say what the thread shows. Follow-up.
+
+## Task 7: Failed sends show in the chat (spec §6.4 step 5; decision 2026-12-21)
+
+A reply that ShopDesk hasn't delivered must never vanish. Design:
+
+- **The thread shows the conversation's unsent messages** (outbox `queued`, `sending`, `failed`, not dismissed) after the platform's messages, in the sender's bubble (Bạn / Claude), faded:
+  - queued / sending: "Đang gửi…"
+  - failed: red outline and "Chưa gửi được: <cause>", with **Thử lại** and **Bỏ**.
+- **Thử lại** sends the same text again as a new owner reply (`human_app`) through the whole pipeline (guard, freshness against the latest message, pacing), then dismisses the failed one. It never resends the old outbox row.
+- **Bỏ** dismisses it (`dismissed_at`, migration 012; audit `outbox.dismissed`, actor operator). Failed messages stay until dismissed or retried.
+- **Causes in Vietnamese** (`vi.inbox.sendFailed`): `conversation_locked`, `stale`, `interrupted` (may have reached the buyer, check the platform first), `shop_removed`, `send_failed`.
+- **Errors that can't succeed on retry** (`conversation_locked`) fail at once. The stored reason is the connector's error when it is a known one, otherwise `send_failed`.
+- **Nhật ký:** `outbox.failed` is credited from the origin like the other outbox entries, and its reason reads in Vietnamese.
+
+- [ ] Processor: permanent errors fail at once with their own reason. Tests. Commit.
+- [ ] Outbox `unsent(conversationId)` and `dismiss(id)`, migration 012, IPC + preload. Tests. Commit.
+- [ ] Thread bubbles with Thử lại / Bỏ. Tests. Commit.
+- [ ] Nhật ký actor and reason. Tests. Commit.
+- [ ] Checks, e2e, and the locked fake chat in the running app.
