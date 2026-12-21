@@ -51,7 +51,7 @@
 - [x] Composer: a guard error clears when the conversation changes or a new buyer message arrives. Test.
 - [x] Nhật ký: guard reasons in Vietnamese; manual sends from the inbox are recorded as `operator`. Tests.
 - [x] Settings section menu highlights the section actually in view. Test.
-- [ ] Delete `src/telegram/zz-debug.test.ts`.
+- [x] Delete `src/telegram/zz-debug.test.ts`.
 - [ ] Commit per step.
 
 ### Task 5: Fake inbox looks like a real one
