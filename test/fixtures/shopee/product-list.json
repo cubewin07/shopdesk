@@ -1,0 +1,293 @@
+{
+  "note": "Sanitized GET /api/v3/opt/mpsku/list/v2/get_product_list response; shape recorded in Phase 8, all values invented.",
+  "code": 0,
+  "message": "",
+  "user_message": "",
+  "data": {
+    "page_info": {
+      "total": 3,
+      "page_number": 1,
+      "page_size": 48
+    },
+    "products": [
+      {
+        "id": 5000001,
+        "name": "Chảo chống dính vân đá đáy từ",
+        "status": 1,
+        "cover_image": "",
+        "parent_sku": "",
+        "price_detail": {
+          "price_min": "219000.00",
+          "price_max": "259000.00",
+          "has_discount": true,
+          "max_discount_percentage": 0,
+          "max_discount": 0,
+          "selling_price_min": "189000.00",
+          "selling_price_max": "259000.00"
+        },
+        "stock_detail": {
+          "total_available_stock": 12,
+          "total_seller_stock": 12,
+          "total_shopee_stock": 0,
+          "low_stock_status": 0,
+          "enable_stock_reminder": false,
+          "model_seller_stock_sold_out": false,
+          "model_shopee_stock_sold_out": false,
+          "advanced_stock": {
+            "sellable_stock": 12,
+            "in_transit_stock": 0
+          },
+          "enable_stock_reminder_status": 0
+        },
+        "promotion": {
+          "wholesale": false,
+          "has_bundle_deal": false
+        },
+        "statistics": {
+          "view_count": 0,
+          "liked_count": 0,
+          "sold_count": 0
+        },
+        "tag": {
+          "is_virtual_sku": false,
+          "unlist": false,
+          "has_discount": false,
+          "wholesale": false,
+          "has_bundle_deal": false,
+          "has_add_on_deal": false,
+          "live_sku": false,
+          "ssp": false,
+          "member_exclusive": false,
+          "is_ipr_appealing": false,
+          "is_bulky_item": false,
+          "to_be_archived": false
+        },
+        "modify_time": 1797800000,
+        "create_time": 1790000000,
+        "model_list": [
+          {
+            "id": 6000001,
+            "name": "24cm",
+            "tier_index": [
+              0
+            ],
+            "stock_detail": {
+              "advanced_stock": {
+                "sellable_stock": 12,
+                "in_transit_stock": 0
+              },
+              "total_available_stock": 12,
+              "total_seller_stock": 12,
+              "total_shopee_stock": 0
+            },
+            "is_default": false,
+            "image": "",
+            "tag": {
+              "is_partial_fulfillment": false,
+              "is_bulky_model": false
+            },
+            "statistics": {
+              "sold_count": 0
+            },
+            "price_detail": {
+              "origin_price": "219000.00",
+              "promotion_price": "189000.00"
+            }
+          },
+          {
+            "id": 6000002,
+            "name": "28cm",
+            "tier_index": [
+              0
+            ],
+            "stock_detail": {
+              "advanced_stock": {
+                "sellable_stock": 0,
+                "in_transit_stock": 0
+              },
+              "total_available_stock": 0,
+              "total_seller_stock": 0,
+              "total_shopee_stock": 0
+            },
+            "is_default": false,
+            "image": "",
+            "tag": {
+              "is_partial_fulfillment": false,
+              "is_bulky_model": false
+            },
+            "statistics": {
+              "sold_count": 0
+            },
+            "price_detail": {
+              "origin_price": "259000.00",
+              "promotion_price": "0.00"
+            }
+          }
+        ],
+        "promotion_detail": {},
+        "scheduled_publish_time": 0,
+        "mtsku_item_id": 0,
+        "ssp_id": 0,
+        "category_path": [
+          1
+        ]
+      },
+      {
+        "id": 5000002,
+        "name": "Nồi inox 3 đáy 20cm",
+        "status": 1,
+        "cover_image": "",
+        "parent_sku": "",
+        "price_detail": {
+          "price_min": "289000.00",
+          "price_max": "289000.00",
+          "has_discount": false,
+          "max_discount_percentage": 0,
+          "max_discount": 0,
+          "selling_price_min": "289000.00",
+          "selling_price_max": "289000.00"
+        },
+        "stock_detail": {
+          "total_available_stock": 6,
+          "total_seller_stock": 6,
+          "total_shopee_stock": 0,
+          "low_stock_status": 0,
+          "enable_stock_reminder": false,
+          "model_seller_stock_sold_out": false,
+          "model_shopee_stock_sold_out": false,
+          "advanced_stock": {
+            "sellable_stock": 6,
+            "in_transit_stock": 0
+          },
+          "enable_stock_reminder_status": 0
+        },
+        "promotion": {
+          "wholesale": false,
+          "has_bundle_deal": false
+        },
+        "statistics": {
+          "view_count": 0,
+          "liked_count": 0,
+          "sold_count": 0
+        },
+        "tag": {
+          "is_virtual_sku": false,
+          "unlist": false,
+          "has_discount": false,
+          "wholesale": false,
+          "has_bundle_deal": false,
+          "has_add_on_deal": false,
+          "live_sku": false,
+          "ssp": false,
+          "member_exclusive": false,
+          "is_ipr_appealing": false,
+          "is_bulky_item": false,
+          "to_be_archived": false
+        },
+        "modify_time": 1797800000,
+        "create_time": 1790000000,
+        "model_list": [
+          {
+            "id": 6000003,
+            "name": "",
+            "tier_index": [
+              0
+            ],
+            "stock_detail": {
+              "advanced_stock": {
+                "sellable_stock": 6,
+                "in_transit_stock": 0
+              },
+              "total_available_stock": 6,
+              "total_seller_stock": 6,
+              "total_shopee_stock": 0
+            },
+            "is_default": true,
+            "image": "",
+            "tag": {
+              "is_partial_fulfillment": false,
+              "is_bulky_model": false
+            },
+            "statistics": {
+              "sold_count": 0
+            },
+            "price_detail": {
+              "origin_price": "289000.00",
+              "promotion_price": ""
+            }
+          }
+        ],
+        "promotion_detail": {},
+        "scheduled_publish_time": 0,
+        "mtsku_item_id": 0,
+        "ssp_id": 0,
+        "category_path": [
+          1
+        ]
+      },
+      {
+        "id": 5000003,
+        "name": "Xửng hấp inox (ẩn)",
+        "status": 1,
+        "cover_image": "",
+        "parent_sku": "",
+        "price_detail": {
+          "price_min": "149000.00",
+          "price_max": "149000.00",
+          "has_discount": false,
+          "max_discount_percentage": 0,
+          "max_discount": 0,
+          "selling_price_min": "149000.00",
+          "selling_price_max": "149000.00"
+        },
+        "stock_detail": {
+          "total_available_stock": 3,
+          "total_seller_stock": 3,
+          "total_shopee_stock": 0,
+          "low_stock_status": 0,
+          "enable_stock_reminder": false,
+          "model_seller_stock_sold_out": false,
+          "model_shopee_stock_sold_out": false,
+          "advanced_stock": {
+            "sellable_stock": 3,
+            "in_transit_stock": 0
+          },
+          "enable_stock_reminder_status": 0
+        },
+        "promotion": {
+          "wholesale": false,
+          "has_bundle_deal": false
+        },
+        "statistics": {
+          "view_count": 0,
+          "liked_count": 0,
+          "sold_count": 0
+        },
+        "tag": {
+          "is_virtual_sku": false,
+          "unlist": true,
+          "has_discount": false,
+          "wholesale": false,
+          "has_bundle_deal": false,
+          "has_add_on_deal": false,
+          "live_sku": false,
+          "ssp": false,
+          "member_exclusive": false,
+          "is_ipr_appealing": false,
+          "is_bulky_item": false,
+          "to_be_archived": false
+        },
+        "modify_time": 1797800000,
+        "create_time": 1790000000,
+        "model_list": [],
+        "promotion_detail": {},
+        "scheduled_publish_time": 0,
+        "mtsku_item_id": 0,
+        "ssp_id": 0,
+        "category_path": [
+          1
+        ]
+      }
+    ]
+  }
+}

@@ -50,10 +50,10 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 - [x] Tests with a fake `PageHandle`. (A logged-out API call redirects to another origin, which an in-page `fetch` can't follow, so `pageFetch` uses `redirect: 'manual'` and reports it.)
 
 ### Task 4: Products
-- [ ] `listProducts({limit})` pages `get_product_list` 48 at a time up to the limit. It maps a product → `{platformProductId, name, variants}`:
+- [x] `listProducts({limit})` pages `get_product_list` 48 at a time up to the limit. It maps a product → `{platformProductId, name, variants}`:
   - each `model_list` entry → `{name: model.name || 'Mặc định', sku?, price: selling price, stock: total_available_stock}`
   - a product with no models gets one variant from the product-level details
-- [ ] Tests on a sanitized fixture `test/fixtures/shopee/product-list.json`, written from the recorded shape with invented values. Cover: promotion vs original price, the default model, paging stops at total.
+- [x] Tests on a sanitized fixture `test/fixtures/shopee/product-list.json`, written from the recorded shape with invented values. Cover: promotion vs original price, the default model, paging stops at total.
 
 ### Task 5: Live tap in the worker view
 - [ ] `PageHandle` gains `onDomReady(cb): () => void`; `ElectronViewHost` implements it with `wc.on('dom-ready')`. Update the fake page handles in tests.
