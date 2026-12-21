@@ -101,7 +101,17 @@ export const vi = {
       yesterday: 'Hôm qua',
       newMessages: 'Tin mới ↓',
     },
+    /** What a non-text message is; cards keep their title after a colon. */
+    messageKind: {
+      image: 'Hình ảnh',
+      video: 'Video',
+      sticker: 'Nhãn dán',
+      product_card: 'Thẻ sản phẩm',
+      order_card: 'Thẻ đơn hàng',
+      other: 'Tin nhắn đặc biệt',
+    },
     rowStatus: {
+      nonBuyer: 'Không phải khách',
       waiting: 'Cần duyệt',
       needsReply: 'Chưa trả lời',
       waitingUnderMinute: 'Vừa nhắn',

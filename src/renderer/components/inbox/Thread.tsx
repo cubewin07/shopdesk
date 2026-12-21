@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { messageBody } from './message-body';
 import type { Sender } from '../../../connectors/types';
 import type { StoredMessage } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
@@ -107,7 +108,7 @@ export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]
           const deltaMs = prev ? new Date(m.sentAt).getTime() - new Date(prev.sentAt).getTime() : Number.POSITIVE_INFINITY;
           const grouped = Boolean(prev && !showDay && !isNotice && !prevNotice && prev.sender === m.sender && deltaMs >= 0 && deltaMs <= GROUP_WINDOW_MS);
           const topMargin = showDay ? 'mt-0' : grouped ? 'mt-1' : prev ? 'mt-3' : 'mt-0';
-          const body = m.text ?? `[${m.kind}]`;
+          const body = messageBody(m.kind, m.text);
 
           const mine = m.sender !== 'buyer';
           const ai = m.sender === 'seller_ai';

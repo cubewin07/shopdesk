@@ -120,3 +120,24 @@ test('shows Tin mới ↓ pill instead of auto-scrolling when scrolled up, and s
   expect(scrollSpy).toHaveBeenCalledTimes(3);
   expect(screen.queryByTestId('new-messages-pill')).toBeNull();
 });
+
+test('photos, stickers and cards show what they are in Vietnamese, not raw codes', () => {
+  render(
+    <Thread
+      messages={[
+        msg(1, { kind: 'image', text: null }),
+        msg(3, { kind: 'product_card', text: 'CHẢO CHỐNG DÍNH VÂN ĐÁ' }),
+        msg(5, { kind: 'sticker', text: null }),
+        msg(7, { kind: 'order_card', text: 'Đơn #2790' }),
+      ]}
+      buyerName="Khách"
+      now={NOW}
+    />,
+  );
+  const text = screen.getByTestId('thread').textContent ?? '';
+  expect(text).toContain('Hình ảnh');
+  expect(text).toContain('Thẻ sản phẩm: CHẢO CHỐNG DÍNH VÂN ĐÁ');
+  expect(text).toContain('Nhãn dán');
+  expect(text).toContain('Thẻ đơn hàng: Đơn #2790');
+  expect(text).not.toContain('[image]');
+});

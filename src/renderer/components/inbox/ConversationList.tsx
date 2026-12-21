@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { messageBody } from './message-body';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem, InboxView } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
@@ -22,6 +23,7 @@ const VIEWS: InboxView[] = ['all', 'unread', 'needs_reply', 'waiting_owner'];
 /** Where the conversation stands, in priority order: waiting_owner > needsReply > seller_ai. */
 function rowStatus(it: InboxItem, now: number): { text: string; className: string } | null {
   const t = vi.inbox.rowStatus;
+  if (it.counterpart === 'non_buyer') return { text: t.nonBuyer, className: 'bg-paper text-muted' };
   if (it.state === 'waiting_owner') return { text: t.waiting, className: 'bg-lacquer-tint text-lacquer' };
   if (it.needsReply) {
     const waiting = waitingStatus(it.lastMessageAt, now);
@@ -58,7 +60,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
     waiting_owner: counts?.waiting_owner ?? items.filter((i) => i.state === 'waiting_owner').length,
   };
   const q = normalizeVi(query);
-  const visible = q ? items.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(it.lastText ?? '').includes(q)) : items;
+  const visible = q ? items.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(messageBody(it.lastKind, it.lastText)).includes(q)) : items;
 
   function onListKeyDown(e: KeyboardEvent<HTMLUListElement>) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -186,7 +188,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
                   <span className="min-w-0 truncate">{shop?.displayName ?? ''}</span>
                 </span>
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className={`min-w-0 flex-1 truncate text-sm ${unread ? 'font-semibold' : ''}`}>{it.lastText ?? ''}</span>
+                  <span className={`min-w-0 flex-1 truncate text-sm ${unread ? 'font-semibold' : ''}`}>{messageBody(it.lastKind, it.lastText)}</span>
                   {unread && (
                     <span data-testid={`unread-${it.id}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ink px-1.5 text-xs font-bold text-white">
                       {it.unreadCount}

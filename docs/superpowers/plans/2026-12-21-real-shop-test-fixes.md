@@ -28,14 +28,14 @@
 
 - [x] `startGrammyBot` takes `onStopped(reason)` and calls it when long polling ends with an error (not on a deliberate `stop()`). The fake API can answer `getUpdates` with `409 Conflict`. Test: a 409 calls `onStopped` once.
 - [x] `TelegramHost` passes `onStopped`: it sets state `error` with code `telegram_polling_stopped`, and retries `start()` after `RETRY_MS`. Test with a fake `makeBot`. Vietnamese string for the new code.
-- [ ] Commit.
+- [x] Commit.
 
 ### Task 2: Fake connector message IDs are stable and unique
 
 **Files:** `src/connectors/fake/fake-connector.ts`, its test.
 
 - [x] Seeded messages get IDs derived from the seed (`seed-<buyer>-<n>`), the same on every launch, so a restart re-ingests nothing. Messages created at runtime (simulated buyers, sends) get IDs unique across launches (`m-<launch id>-<n>`). Test: two connector instances never share a runtime ID, and their seed IDs are equal.
-- [ ] Commit.
+- [x] Commit.
 
 ### Task 3: "Chỉ xem web" for shops without a data connector
 
@@ -44,7 +44,7 @@
 - [x] `core/domain.ts`: `hasDataConnector(platform)`, true only for `fake` for now; Phase 7 adds `shopee`. The registry uses it to pick the stub. Test.
 - [x] `ShopManager.setMode` rejects `auto` for a web-only shop (`web_only`). `get_overview` adds `dataAccess: 'connected' | 'web_only'` per shop, and the tool description tells Claude that web-only shops have no data. Tests.
 - [x] UI: rail and Settings show "Chỉ xem web" with a grey dot; the Tự động segment is disabled with a tooltip; the shop view shows a one-line banner saying ShopDesk doesn't read this shop's chats yet. Tests.
-- [ ] Commit per step.
+- [x] Commit per step.
 
 ### Task 4: Small UI and log fixes
 
@@ -52,7 +52,7 @@
 - [x] Nhật ký: guard reasons in Vietnamese; manual sends from the inbox are recorded as `operator`. Tests.
 - [x] Settings section menu highlights the section actually in view. Test.
 - [x] Delete `src/telegram/zz-debug.test.ts`.
-- [ ] Commit per step.
+- [x] Commit per step.
 
 ### Task 5: Fake inbox looks like a real one
 
@@ -60,8 +60,8 @@
 
 - [x] `Conversation.counterpart?: 'buyer' | 'non_buyer'` (connectors set it only from platform data; default `buyer`). Stored on the conversation. A non-buyer conversation is always `handled`, never `needs_reply`, and a new message doesn't reopen it. Tests.
 - [x] Non-buyer conversations never become `buyer_message` feed events or notifications; `sendReply`/`escalate` return `invalid: not_a_buyer`. The owner's manual send still works. Tests.
-- [ ] Fake seeds: one non-buyer conversation (another shop's promotion), one **locked** conversation (`sendText` fails with `conversation_locked`), and non-text messages (image, sticker, product card, order card). The inbox shows non-text messages with a short Vietnamese label and marks non-buyer conversations. Tests.
-- [ ] Commit per step.
+- [x] Fake seeds: one non-buyer conversation (another shop's promotion), one **locked** conversation (`sendText` fails with `conversation_locked`), and non-text messages (image, sticker, product card, order card). The inbox shows non-text messages with a short Vietnamese label and marks non-buyer conversations. Tests.
+- [x] Commit per step.
 
 ### Task 6: Verify
 

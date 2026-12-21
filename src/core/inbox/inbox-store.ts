@@ -19,6 +19,8 @@ export interface InboxItem {
   lastMessageAt: string | null;
   lastMessageFrom: Sender | null;
   lastText: string | null;
+  /** Kind of the newest message, so a photo or card can be previewed when it has no text. */
+  lastKind?: MessageKind | null;
   unreadCount: number;
   needsReply: boolean;
   state: ConversationState;
@@ -53,6 +55,7 @@ interface ItemRow {
   last_message_at: string | null;
   last_message_from: Sender | null;
   last_text: string | null;
+  last_kind: MessageKind | null;
   unread_count: number;
   needs_reply: number;
   state: InboxItem['state'];
@@ -60,7 +63,9 @@ interface ItemRow {
 }
 
 const ITEM_SELECT = `
-  SELECT c.*, (SELECT m.text FROM messages m WHERE m.conversation_id = c.id ORDER BY m.sent_at DESC, m.rowid DESC LIMIT 1) AS last_text
+  SELECT c.*,
+    (SELECT m.text FROM messages m WHERE m.conversation_id = c.id ORDER BY m.sent_at DESC, m.rowid DESC LIMIT 1) AS last_text,
+    (SELECT m.kind FROM messages m WHERE m.conversation_id = c.id ORDER BY m.sent_at DESC, m.rowid DESC LIMIT 1) AS last_kind
   FROM conversations c JOIN shops s ON s.id = c.shop_id AND s.deleted_at IS NULL`;
 
 const toItem = (r: ItemRow): InboxItem => ({
@@ -72,6 +77,7 @@ const toItem = (r: ItemRow): InboxItem => ({
   lastMessageAt: r.last_message_at,
   lastMessageFrom: r.last_message_from,
   lastText: r.last_text,
+  lastKind: r.last_kind,
   unreadCount: r.unread_count,
   needsReply: r.needs_reply === 1,
   state: r.state,

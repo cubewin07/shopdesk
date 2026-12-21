@@ -122,6 +122,14 @@ test('shows Claude pill when last message is seller_ai and no pill for seller_hu
   expect(screen.queryByTestId('status-pill-c1')).toBeNull();
 });
 
+test('a photo-only last message previews as a label; a non-buyer chat is marked and never shown as waiting', () => {
+  const photo: InboxItem = { ...item, id: 'c2', buyerName: 'nguyenvan_k92', lastText: null, lastKind: 'image' };
+  const promo: InboxItem = { ...item, id: 'c3', buyerName: 'Gia Dụng Official Store', counterpart: 'non_buyer', needsReply: false, state: 'handled', unreadCount: 0 };
+  render(<ConversationList items={[photo, promo]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />);
+  expect(screen.getByTestId('conversation-nguyenvan_k92').textContent).toContain('Hình ảnh');
+  expect(screen.getByTestId('status-pill-c3').textContent).toBe('Không phải khách');
+});
+
 test('filter chips display counts', () => {
   const items: InboxItem[] = [
     item,

@@ -219,6 +219,11 @@ describe('non-buyer conversations', () => {
     expect(inbox.get(conversationId)).toMatchObject({ counterpart: 'non_buyer', needsReply: false, state: 'handled' });
   });
 
+  test('the last message kind is listed, so a photo can be previewed', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg({ kind: 'image', text: null }));
+    expect(inbox.get(conversationId)).toMatchObject({ lastText: null, lastKind: 'image' });
+  });
+
   test('conversations are buyers unless the connector says otherwise', () => {
     const { conversationId } = inbox.ingestMessage(shopId, msg());
     expect(inbox.get(conversationId)?.counterpart).toBe('buyer');
