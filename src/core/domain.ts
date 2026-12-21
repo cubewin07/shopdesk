@@ -18,10 +18,13 @@ export function hasDataConnector(shop: Pick<Shop, 'platform' | 'source' | 'sapoP
   return shop.platform === 'shopee';
 }
 
-/** Whether ShopDesk can send for this shop. The native Shopee connector reads only until Phase 10. */
+/**
+ * Whether ShopDesk can send for this shop. Every shop with a data connector can: the native Shopee
+ * connector sends through Seller Center's own chat box since Phase 10. Kept apart from
+ * hasDataConnector for connectors that read before they can send (TikTok, Phase 11).
+ */
 export function canSend(shop: Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId'>): boolean {
-  if (!hasDataConnector(shop)) return false;
-  return !(shop.platform === 'shopee' && shop.source !== 'sapo' && !shop.shopManagerId);
+  return hasDataConnector(shop);
 }
 /**
  * The rollout stage the owner picks per shop (phase 7): Chạy thử (dry run: nothing reaches buyers),

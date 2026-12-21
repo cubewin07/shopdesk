@@ -48,8 +48,8 @@ describe('hasDataConnector', () => {
     expect(PLATFORMS.filter((platform) => hasDataConnector(shop({ platform })))).toEqual(['shopee', 'fake']);
   });
 
-  test('a Shopee shop read by ShopDesk itself cannot send yet; other connected shops can', () => {
-    expect(canSend(shop({ platform: 'shopee' }))).toBe(false);
+  test('every connected shop can send, including Shopee read and answered by ShopDesk itself (phase 10)', () => {
+    expect(canSend(shop({ platform: 'shopee' }))).toBe(true);
     expect(canSend(shop({ platform: 'fake' }))).toBe(true);
     expect(canSend(shop({ platform: 'shopee', shopManagerId: 'sm1' }))).toBe(true);
     expect(canSend(shop({ platform: 'tiktok' }))).toBe(false);

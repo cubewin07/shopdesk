@@ -303,13 +303,12 @@ describe('ShopManager.setStage', () => {
     expect(shopStage(manager.setStage(shop.id, 'shadow'))).toBe('shadow');
   });
 
-  test('a Shopee shop ShopDesk only reads (phase 9) can only be in Chạy thử or Tắt, and never auto', async () => {
+  test('a Shopee shop ShopDesk answers itself (phase 10) starts in Chạy thử and goes through Duyệt hết before Tự động', async () => {
     const shop = await manager.add({ platform: 'shopee', displayName: 'Kimcook' });
     expect(shopStage(shop)).toBe('shadow');
-    expect(() => manager.setStage(shop.id, 'approve_all')).toThrow('read_only');
-    expect(() => manager.setStage(shop.id, 'auto')).toThrow('read_only');
-    expect(() => manager.setMode(shop.id, 'auto')).toThrow('read_only');
-    expect(shopStage(manager.setStage(shop.id, 'off'))).toBe('off');
-    expect(manager.setStage(shop.id, 'shadow')).toMatchObject({ mode: 'draft_only', dryRun: true });
+    expect(() => manager.setStage(shop.id, 'auto')).toThrow();
+    expect(shopStage(manager.setStage(shop.id, 'approve_all'))).toBe('approve_all');
+    expect(shopStage(manager.setStage(shop.id, 'auto'))).toBe('auto');
+    expect(shopStage(manager.setStage(shop.id, 'shadow'))).toBe('shadow');
   });
 });

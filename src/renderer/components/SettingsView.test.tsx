@@ -61,16 +61,15 @@ test('a web-only shop shows "Chỉ xem web" and can only be in Chạy thử or T
   expect(onSetStage).toHaveBeenCalledWith('s1', 'off');
 });
 
-test('a Shopee shop ShopDesk reads but cannot send for yet shows its status and only Chạy thử or Tắt', () => {
+test('a Shopee shop ShopDesk answers itself (phase 10) can move from Chạy thử to Duyệt hết', () => {
   render(
     <ToastProvider>
       <ShopsSection shops={[{ ...shop, platform: 'shopee', dryRun: true }]} onSetStage={() => {}} onRemove={() => {}} />
     </ToastProvider>,
   );
   expect(screen.getByTestId('shop-status-s1').textContent).not.toBe('Chỉ xem web');
-  expect(stage('Duyệt hết').disabled).toBe(true);
-  expect(stage('Tự động').disabled).toBe(true);
-  expect(screen.getByText(/đang đọc tin của shop này, chưa gửi được/)).toBeTruthy();
+  expect(stage('Duyệt hết').disabled).toBe(false);
+  expect(screen.queryByText(/đang đọc tin của shop này, chưa gửi được/)).toBeNull();
 });
 
 test('the section menu highlights the section whose heading the owner is reading', () => {
