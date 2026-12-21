@@ -50,6 +50,15 @@ The probe saw no signature parameters (`X-Bogus`, `msToken`, `_signature`) and n
 **not proof**: the probe wraps `fetch`/`XMLHttpRequest` at dom-ready, and TikTok's security script may add
 parameters after the app's call reaches our wrapper. Settle it in Task 3/4 before any design relies on it.
 
+## Test shop state (2026-12-22)
+
+- FIVESTAR (shop code VNLCKVWL6R) is the owner's test seller account. It has **no linked TikTok account**
+  (Cài đặt → Tài khoản TikTok được liên kết offers "Kết nối tài khoản TikTok của bạn") and **no live product**,
+  so a buyer has no way to open a chat with it. Buyer-message recon (Task 3) needs one of the two first.
+- Repeated automated navigation in the seller center (plus the probe, and a TikTok login from the same
+  machine) brought up TikTok's slider check "Xác minh để tiếp tục". The owner completed it. TikTok checks for
+  automation in the seller center, like Shopee.
+
 ## Open
 
 - How a buyer message arrives (binary frame? which JSON call refreshes?), and how the shop's own replies come back.
