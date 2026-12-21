@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { BODY_CAP, isRecordable, redactBody, safeHeaders } from './redact';
+import { describe, expect, test } from 'vitest';
+import { BODY_CAP, isRecordable, redactBody, safeHeaders, safeUrl } from './redact';
 
 test('records Shopee seller and API hosts only', () => {
   expect(isRecordable('https://banhang.shopee.vn/api/v3/order/get_order_list')).toBe(true);
@@ -62,4 +62,17 @@ test('non-JSON bodies pass through, and every body is capped', () => {
 
 test('socket.io frames (a numeric prefix before JSON) are redacted too', () => {
   expect(redactBody('42["login",{"token":"T","shop":1}]')).toBe('42["login",{"token":"<redacted>","shop":1}]');
+});
+
+describe('safeUrl', () => {
+  test('redacts session and token query values, keeps the rest', () => {
+    expect(safeUrl('https://banhang.shopee.vn/webchat/api/v1.2/mini/messages?_uid=123&csrf_token=abc&SPC_CDS_CHAT=u1&SPC_CDS=u2&SPC_CDS_VER=2&_v=1.2')).toBe(
+      'https://banhang.shopee.vn/webchat/api/v1.2/mini/messages?_uid=123&csrf_token=%3Credacted%3E&SPC_CDS_CHAT=%3Credacted%3E&SPC_CDS=%3Credacted%3E&SPC_CDS_VER=2&_v=1.2',
+    );
+  });
+
+  test('leaves URLs without such parameters alone, including unparsable ones', () => {
+    expect(safeUrl('https://banhang.shopee.vn/api/x/?page=1')).toBe('https://banhang.shopee.vn/api/x/?page=1');
+    expect(safeUrl('not a url')).toBe('not a url');
+  });
 });

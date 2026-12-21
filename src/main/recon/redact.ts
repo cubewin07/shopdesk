@@ -59,3 +59,23 @@ export function redactBody(text: string): string {
   }
   return text.slice(0, BODY_CAP);
 }
+
+const SECRET_PARAM = /token|csrf|session|SPC_CDS(?!_VER)|SPC_CDS_CHAT|password|otp|secret/i;
+
+/** URLs keep their shape; values of session and token query parameters are replaced. */
+export function safeUrl(url: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return url;
+  }
+  let changed = false;
+  for (const key of Array.from(u.searchParams.keys())) {
+    if (SECRET_PARAM.test(key)) {
+      u.searchParams.set(key, '<redacted>');
+      changed = true;
+    }
+  }
+  return changed ? u.toString() : url;
+}

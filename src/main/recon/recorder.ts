@@ -1,6 +1,6 @@
 import { createWriteStream, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { BODY_CAP, isRecordable, redactBody, safeHeaders } from './redact';
+import { BODY_CAP, isRecordable, redactBody, safeHeaders, safeUrl } from './redact';
 
 /**
  * Dev-only recon recorder (Phase 8): watches a shop view's network traffic through the Chrome
@@ -52,7 +52,7 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
     return; // DevTools or another recorder holds it; never fight over the page
   }
   recordSession(dbg, view, write, { root: true, page: () => wc.getURL() });
-  wc.on('did-navigate', (_e, url) => write({ type: 'nav', view, url: isRecordable(url) ? url : '<auth page>' }));
+  wc.on('did-navigate', (_e, url) => write({ type: 'nav', view, url: isRecordable(url) ? safeUrl(url) : '<auth page>' }));
 }
 
 /**
@@ -95,7 +95,7 @@ export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, vie
       case 'Target.attachedToTarget': {
         const info = p.targetInfo!;
         targets.set(p.sessionId!, info.type);
-        write({ type: 'target', view, targetType: info.type, url: isRecordable(info.url) ? info.url : '<other>' });
+        write({ type: 'target', view, targetType: info.type, url: isRecordable(info.url) ? safeUrl(info.url) : '<other>' });
         enable(p.sessionId);
         return;
       }
@@ -107,7 +107,7 @@ export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, vie
         }
         reqs.set(key, {
           ...(target ? { target } : {}),
-          url: r.url,
+          url: safeUrl(r.url),
           method: r.method,
           resourceType: p.type,
           reqHeaders: safeHeaders(r.headers),
@@ -142,7 +142,7 @@ export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, vie
           return;
         }
         sockets.set(key, p.url);
-        write({ type: 'ws_open', view, ...(target ? { target } : {}), url: p.url });
+        write({ type: 'ws_open', view, ...(target ? { target } : {}), url: safeUrl(p.url) });
         return;
       case 'Network.webSocketFrameReceived':
       case 'Network.webSocketFrameSent': {
