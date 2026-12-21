@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
 import type { WebContents } from 'electron';
 import type { Shop } from '../../core/domain';
 import { attachRecorder, openCaptureFile, type Line, type RecordedTarget } from './recorder';
@@ -47,8 +49,25 @@ export function chatProbeHook(d: {
   const capture = (d.open ?? ((dir) => openCaptureFile(dir, 'chat-probe-')))(d.dir);
   d.info(`chat probe on for ${only}: ${capture.file}`);
   return (shop, wc, label) => {
-    if (shop.displayName === only) attachChatProbe(wc as unknown as ProbeTarget, `${shop.displayName}/${label}`, capture.write, { marker: d.env.SHOPDESK_CHAT_PROBE_MARK });
+    if (shop.displayName !== only) return;
+    attachChatProbe(wc as unknown as ProbeTarget, `${shop.displayName}/${label}`, capture.write, { marker: d.env.SHOPDESK_CHAT_PROBE_MARK });
+    if (label === 'sender' && d.env.SHOPDESK_CHAT_PROBE_SHOTS) snapshotSender(wc, d.dir);
   };
+}
+
+/**
+ * Dev only: a PNG of the hidden sender page every 2 s (the latest 30 kept), so a failed chat-box send
+ * can be seen. Electron's own capturePage, never a debugger. Captures are git-ignored.
+ */
+function snapshotSender(wc: WebContents, dir: string): void {
+  let n = 0;
+  const timer = setInterval(() => {
+    if (wc.isDestroyed()) return clearInterval(timer);
+    void wc
+      .capturePage()
+      .then((img) => writeFileSync(path.join(dir, `sender-${String(n++ % 30).padStart(2, '0')}.png`), img.toPNG()))
+      .catch(() => {});
+  }, 2000);
 }
 
 /** Runs every hook that's on, for ElectronViewHost's single onShopWebContents callback. */
