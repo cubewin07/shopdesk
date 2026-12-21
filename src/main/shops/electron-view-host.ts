@@ -1,4 +1,4 @@
-import { app, session, WebContentsView, type BaseWindow, type BrowserWindow, type Rectangle, type Session, type WebContents } from 'electron';
+import { app, session, WebContentsView, type BaseWindow, BrowserWindow, type Rectangle, type Session, type WebContents } from 'electron';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,8 +21,8 @@ interface ShopViews {
   workspace: WebContentsView;
   worker: WebContentsView;
   /** Hidden page for sends that must go through the platform's own page (Shopee); made on first use. */
-  sender?: WebContentsView;
-  make: () => WebContentsView;
+  sender?: BrowserWindow;
+  session: Session;
   shop: Shop;
   popups: Set<BrowserWindow>;
 }
@@ -99,7 +99,7 @@ export class ElectronViewHost implements ViewHost {
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading', 'page-title-updated'] as const) {
       workspace.webContents.on(ev as 'did-navigate', report);
     }
-    this.views.set(shop.id, { partition: shop.partition, workspace, worker, make, shop, popups });
+    this.views.set(shop.id, { partition: shop.partition, workspace, worker, session: ses, shop, popups });
   }
 
   /** Downloads (order exports, labels) go straight to the Downloads folder, never overwriting. */
@@ -211,8 +211,11 @@ export class ElectronViewHost implements ViewHost {
     if (!v) return;
     if (this.visible === shopId) this.show(null);
     for (const win of v.popups) win.destroy();
-    if (v.sender) this.window.contentView.removeChildView(v.sender);
-    for (const view of [v.workspace, v.worker, ...(v.sender ? [v.sender] : [])]) {
+    if (v.sender) {
+      this.partitionByWebContents.delete(v.sender.webContents.id);
+      v.sender.destroy();
+    }
+    for (const view of [v.workspace, v.worker]) {
       this.partitionByWebContents.delete(view.webContents.id);
       view.webContents.close();
     }
@@ -237,16 +240,20 @@ export class ElectronViewHost implements ViewHost {
     const v = this.views.get(shopId);
     if (!v) throw new Error(`no views for shop ${shopId}`);
     if (!v.sender) {
-      const view = v.make();
-      // Shopee's Webchat waits until its page is visible, and a view that is never attached counts as
-      // hidden. So the sender is attached to the window but placed entirely outside its visible area:
-      // the page is "visible" at laptop size, and the owner never sees it.
-      this.window.contentView.addChildView(view);
-      view.setBounds({ x: -(SENDER_SIZE.width + 100), y: 0, ...SENDER_SIZE });
-      this.partitionByWebContents.set(view.webContents.id, v.partition);
-      this.opts.onShopWebContents?.(v.shop, view.webContents, 'sender');
-      view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-      v.sender = view;
+      // Shopee's Webchat only renders its chat list once the page paints frames, and Chromium paints
+      // nothing for a page that is hidden, detached or outside a window, while a view inside the window
+      // would cover ShopDesk. Offscreen rendering paints into memory instead: a laptop-sized page that
+      // is "visible" to itself and never shown. Input still goes through trusted sendInputEvent.
+      const win = new BrowserWindow({
+        show: false,
+        ...SENDER_SIZE,
+        webPreferences: { session: v.session, ...SAFE_PREFS, offscreen: true, backgroundThrottling: false },
+      });
+      win.webContents.setFrameRate(10);
+      this.partitionByWebContents.set(win.webContents.id, v.partition);
+      this.opts.onShopWebContents?.(v.shop, win.webContents, 'sender');
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      v.sender = win;
     }
     const wc = v.sender.webContents;
     const base = this.pageOf(wc);
