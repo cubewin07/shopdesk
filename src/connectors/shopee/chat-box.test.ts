@@ -76,6 +76,30 @@ describe('chat-box scripts', () => {
     expect(page({ iframe: 'https://x.shopee.vn/captcha/v2' })<ChatState>(stateScript('a')).verification).toBe(true);
   });
 
+  test("the list Shopee shows since 2026-12-22 (grouped, not virtualized): the buyer's row under the search box", () => {
+    const run = dom({
+      tag: 'body',
+      children: [
+        { tag: 'input', attrs: { placeholder: 'Tìm kiếm' }, rect: [100, 50, 200, 30] },
+        { tag: 'section', children: [{ tag: 'div', text: 'Đã trả lời (1)', rect: [100, 100, 120, 16] }, { tag: 'span', text: 'cubewin', rect: [131, 180, 53, 16] }] },
+      ],
+    });
+    expect(run(findScript('listItem', 'cubewin'))).toEqual({ x: 157.5, y: 188 });
+  });
+
+  test('outside the list column (an open chat header, a message) or above the search box is never the row', () => {
+    const run = dom({
+      tag: 'body',
+      children: [
+        { tag: 'input', attrs: { placeholder: 'Tìm kiếm' }, rect: [100, 50, 200, 30] },
+        { tag: 'div', text: 'cubewin', rect: [700, 20, 60, 16] },
+        { tag: 'div', text: 'cubewin', rect: [600, 300, 60, 16] },
+        { tag: 'div', text: 'cubewin', rect: [120, 10, 60, 16] },
+      ],
+    });
+    expect(run(findScript('listItem', 'cubewin'))).toBeNull();
+  });
+
   test('names are embedded as data, not code', () => {
     const run = page({ list: ["a'); alert(1); ('"] });
     expect(run(findScript('listItem', "a'); alert(1); ('"))).not.toBeNull();

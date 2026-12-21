@@ -17,6 +17,22 @@ const HELPERS = `
   const own = (el) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
   const centre = (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
   const byPlaceholder = (tag, list) => Array.from(document.querySelectorAll(tag)).find((el) => list.includes(el.getAttribute('placeholder')) && visible(el)) || null;
+  // The conversation list: the virtualized list Seller Center used until 2026-12-21, else (grouped list,
+  // 2026-12-22) the exact name in the search box's column, below it. The header check after the click
+  // still decides whether it was the right chat.
+  const listItem = (name) => {
+    const virtual = Array.from(document.querySelectorAll('.ReactVirtualized__List *')).find((e) => own(e) === name && visible(e));
+    if (virtual) return virtual;
+    const search = byPlaceholder('input', ${JSON.stringify(SEARCH)});
+    if (!search) return null;
+    const b = search.getBoundingClientRect();
+    return Array.from(document.querySelectorAll('body *')).find((e) => {
+      if (own(e) !== name || !visible(e)) return false;
+      const r = e.getBoundingClientRect();
+      const cx = r.x + r.width / 2;
+      return r.y >= b.y + b.height && cx >= b.x - 40 && cx <= b.x + b.width + 40;
+    }) || null;
+  };
 `;
 
 export type Target = 'search' | 'input' | 'listItem';
@@ -28,7 +44,7 @@ export function findScript(target: Target, name = ''): string {
     let el = null;
     if (${JSON.stringify(target)} === 'search') el = byPlaceholder('input', ${JSON.stringify(SEARCH)});
     if (${JSON.stringify(target)} === 'input') el = byPlaceholder('textarea', [${JSON.stringify(INPUT)}]);
-    if (${JSON.stringify(target)} === 'listItem') el = Array.from(document.querySelectorAll('.ReactVirtualized__List *')).find((e) => own(e) === NAME && visible(e)) || null;
+    if (${JSON.stringify(target)} === 'listItem') el = listItem(NAME);
     return el ? centre(el) : null;
   })()`;
 }
