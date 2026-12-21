@@ -18,6 +18,17 @@ export const vi = {
     settings: 'Cài đặt',
   },
   noShops: 'Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.',
+  /** First run, before any shop is added. */
+  welcome: {
+    title: 'Mọi shop của bạn, trong một cửa sổ',
+    intro: 'ShopDesk gom tin nhắn và đơn hàng của các shop về một chỗ, và để Claude soạn sẵn câu trả lời cho khách.',
+    steps: [
+      { title: 'Thêm shop', body: 'Chọn sàn và đặt tên để dễ nhận ra.' },
+      { title: 'Đăng nhập trang bán hàng', body: 'Bạn tự đăng nhập ngay trong ứng dụng. ShopDesk không hỏi và không lưu mật khẩu.' },
+      { title: 'Điền Sổ tay của shop', body: 'Giờ trả lời, đổi trả, bảo hành… để Claude trả lời đúng.' },
+    ],
+    addShop: 'Thêm shop đầu tiên',
+  },
   pickShop: 'Chọn một shop bên trái để mở Kênh Người Bán.',
   shopBanner: {
     dryRun: 'Chạy thử: ShopDesk đọc chat của shop này, nhưng tin trả lời chỉ được ghi lại, chưa gửi cho khách.',

@@ -14,6 +14,7 @@ import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { ShopRail } from './components/ShopRail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
+import { WelcomeView } from './components/WelcomeView';
 import { TAB_IDS, TopTabs, type TabId } from './components/TopTabs';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { OverlayProvider, useOverlayOpen, useOverlayStore } from './components/ui/overlay';
@@ -37,9 +38,10 @@ export function App() {
 
 function AppShell() {
   const api = window.shopdesk;
-  const { shops } = useShops();
-  const [tab, setTab] = useState<TabId | null>('settings');
+  const { shops, loaded } = useShops();
+  const [tab, setTab] = useState<TabId | null>('inbox');
   const [activeShopId, setActiveShopId] = useState<string | null>(null);
+  const firstRun = loaded && shops.length === 0;
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Shop | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -130,7 +132,8 @@ function AppShell() {
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} shopManagerDryRun={shopManagerDryRun} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => void api.shops.setStage(id, stage)} onRemove={setRemoving} />}
-          {tab === 'inbox' && (
+          {firstRun && (tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
+          {tab === 'inbox' && loaded && !firstRun && (
             <InboxView
               shopManagerDryRun={shopManagerDryRun}
               onOpenShop={openShop}
@@ -145,7 +148,7 @@ function AppShell() {
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}
           {tab === 'activity' && <ActivityView shops={shops} />}
-          {tab === null && !activeShopId && <EmptyState text={shops.length ? vi.pickShop : vi.noShops} />}
+          {tab === null && !activeShopId && loaded && !firstRun && <EmptyState text={vi.pickShop} />}
         </div>
       </div>
       {adding && <AddShopDialog add={api.shops.add} onAdded={(s) => openShop(s.id)} onClose={() => setAdding(false)} />}

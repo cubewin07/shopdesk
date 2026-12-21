@@ -123,14 +123,28 @@ test('a newly added shop stays open even though the list refreshes later', async
   expect(api.shops.show).toHaveBeenLastCalledWith('s1');
 });
 
-test('removing the open shop falls back to the empty state', async () => {
+test('a first run opens on the welcome, whose button starts adding a shop', async () => {
+  render(<App />);
+  expect(await screen.findByTestId('welcome')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('welcome-add-shop'));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
+test('with shops, the app opens on the inbox', async () => {
+  shops = [shop];
+  render(<App />);
+  expect(await screen.findByTestId('inbox')).toBeTruthy();
+  expect(screen.queryByTestId('welcome')).toBeNull();
+});
+
+test('removing the only shop falls back to the welcome', async () => {
   shops = [shop];
   render(<App />);
   fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
   await act(async () => {
     await api.shops.remove('s1', false);
   });
-  await waitFor(() => expect(screen.getByText('Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.')).toBeTruthy());
+  expect(await screen.findByTestId('welcome')).toBeTruthy();
 });
 
 test('the approvals tab shows a badge with the pending count', async () => {

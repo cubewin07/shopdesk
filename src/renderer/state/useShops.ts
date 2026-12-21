@@ -4,7 +4,16 @@ import type { Shop } from '../../core/domain';
 /** Shops list kept in sync with main-process events. */
 export function useShops() {
   const [shops, setShops] = useState<Shop[]>([]);
-  const refresh = useCallback(() => window.shopdesk.shops.list().then(setShops), []);
+  /** False until the first list arrives, so "no shops yet" is never shown by mistake. */
+  const [loaded, setLoaded] = useState(false);
+  const refresh = useCallback(
+    () =>
+      window.shopdesk.shops.list().then((list) => {
+        setShops(list);
+        setLoaded(true);
+      }),
+    [],
+  );
 
   useEffect(() => {
     void refresh();
@@ -13,5 +22,5 @@ export function useShops() {
     });
   }, [refresh]);
 
-  return { shops, refresh };
+  return { shops, loaded, refresh };
 }
