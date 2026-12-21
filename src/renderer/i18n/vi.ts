@@ -20,6 +20,7 @@ export const vi = {
   noShops: 'Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.',
   pickShop: 'Chọn một shop bên trái để mở Kênh Người Bán.',
   shopBanner: {
+    dryRun: 'Chạy thử: ShopDesk đọc chat shop này qua ShopManager. Tin trả lời chỉ được ghi lại, chưa gửi cho khách.',
     needsLogin: {
       title: (name: string) => `${name} cần đăng nhập lại`,
       body: 'Đăng nhập ở trang bên dưới, kể cả mã OTP. Claude không trả lời được khách của shop này cho tới khi bạn đăng nhập.',
@@ -106,6 +107,7 @@ export const vi = {
       sending: 'Đang gửi…',
       failed: (cause: string) => `Chưa gửi được: ${cause}`,
       dryRun: 'Chạy thử: chưa gửi cho khách',
+      composerDryRun: 'Chạy thử: tin bạn gửi ở đây chỉ được ghi lại, chưa tới khách.',
       retry: 'Thử lại',
       dismiss: 'Bỏ',
       causes: {

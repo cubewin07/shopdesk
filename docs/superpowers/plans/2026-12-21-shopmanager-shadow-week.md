@@ -38,7 +38,7 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
   - Đang gửi thật
 
   It also shows the number of shops, and says that dry run is switched in `shopmanager.local.json`. Tests.
-- [ ] A ShopManager shop's view and inbox thread show a "Chạy thử" note while dry run is on. Tests.
+- [x] A ShopManager shop's view and inbox thread show a "Chạy thử" note while dry run is on. Tests.
 - [ ] Commit per step.
 
 ## Task 3: leaving the shadow week never auto-sends

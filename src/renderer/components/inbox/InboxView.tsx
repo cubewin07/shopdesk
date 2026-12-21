@@ -5,6 +5,7 @@ import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
+import { inShadowWeek } from '../shop-display';
 import { useEscalations } from '../../state/useEscalations';
 import { useConversation, useInbox, useInboxCounts, useUnsent } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
@@ -20,8 +21,11 @@ export function InboxView({
   openConversationId,
   onOpenApprovals,
   onOpenShop,
+  shopManagerDryRun = false,
 }: {
   shops: Shop[];
+  /** ShopManager is in dry run (the shadow week): its shops' replies are only recorded. */
+  shopManagerDryRun?: boolean;
   openConversationId?: string | null;
   onOpenApprovals?: () => void;
   onOpenShop?: (shopId: string) => void;
@@ -58,6 +62,7 @@ export function InboxView({
   // (e.g. replied to under "Chưa trả lời"), so the open thread never vanishes.
   const selected = items.find((i) => i.id === selectedId) ?? picked;
   const shop = selected ? shops.find((s) => s.id === selected.shopId) : undefined;
+  const shadow = shop ? inShadowWeek(shop, shopManagerDryRun) : false;
   const pendingEscalation = selected ? (escalations.items.find((e) => e.conversationId === selected.id) ?? null) : null;
   const [maxLength, setMaxLength] = useState<number | null>(null);
   useEffect(() => {
@@ -117,6 +122,11 @@ export function InboxView({
                 onActed={escalations.refresh}
                 onOpenApprovals={onOpenApprovals}
               />
+            )}
+            {shadow && (
+              <p role="note" data-testid="composer-dry-run-note" className="mx-5 mb-1 text-[13px] text-muted">
+                {vi.inbox.unsent.composerDryRun}
+              </p>
             )}
             <Composer
               key={selected.id}

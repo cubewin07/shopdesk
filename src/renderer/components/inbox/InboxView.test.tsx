@@ -166,3 +166,20 @@ test('inline draft appears only for matching conversationId while composer stays
     basedOnMessageId: null,
   });
 });
+
+test('shadow week: the reply box of a ShopManager conversation says replies are only recorded', async () => {
+  const smShop = { ...shop, platform: 'shopee', shopManagerId: 'sm-1' } as Shop;
+  const { rerender } = render(
+    <ToastProvider>
+      <InboxView shops={[smShop]} shopManagerDryRun />
+    </ToastProvider>,
+  );
+  (await screen.findByTestId('conversation-Khách Hà')).click();
+  expect((await screen.findByTestId('composer-dry-run-note')).textContent).toContain('Chạy thử');
+  rerender(
+    <ToastProvider>
+      <InboxView shops={[smShop]} shopManagerDryRun={false} />
+    </ToastProvider>,
+  );
+  expect(screen.queryByTestId('composer-dry-run-note')).toBeNull();
+});

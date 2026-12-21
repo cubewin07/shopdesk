@@ -44,6 +44,11 @@ function AppShell() {
   const [removing, setRemoving] = useState<Shop | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [openConversation, setOpenConversation] = useState<{ id: string; seq: number } | null>(null);
+  // The shadow week: while ShopManager is in dry run, its shops say that replies are only recorded.
+  const [shopManagerDryRun, setShopManagerDryRun] = useState(false);
+  useEffect(() => {
+    void api.shopManager.status().then((s) => setShopManagerDryRun(s.enabled && s.dryRun));
+  }, [api]);
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
   const escalations = useEscalations();
@@ -122,11 +127,12 @@ function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} onOpenPalette={() => setPaletteOpen(true)} />
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} overlay={<ToastStrip />} />}
-        {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} />}
+        {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} shopManagerDryRun={shopManagerDryRun} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetMode={(id, mode) => void api.shops.setMode(id, mode)} onRemove={setRemoving} />}
           {tab === 'inbox' && (
             <InboxView
+              shopManagerDryRun={shopManagerDryRun}
               onOpenShop={openShop}
               key={openConversation?.seq ?? 0}
               shops={shops}

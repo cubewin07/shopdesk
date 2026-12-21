@@ -37,3 +37,12 @@ test('a web-only shop gets a quiet note that its chats are not read yet', () => 
   expect(screen.queryByTestId('shop-status-banner')).toBeNull();
   expect(screen.getByTestId('shop-web-only-note').textContent).toContain('chưa đọc tin');
 });
+
+test('shadow week: a ShopManager shop says replies are recorded, not sent; other shops say nothing', () => {
+  const { rerender } = render(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', shopManagerId: 'sm-1' }} shopManagerDryRun />);
+  expect(screen.getByTestId('shop-dry-run-note').textContent).toContain('chưa gửi cho khách');
+  rerender(<ShopStatusBanner shop={shop} shopManagerDryRun />);
+  expect(screen.queryByTestId('shop-dry-run-note')).toBeNull();
+  rerender(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', shopManagerId: 'sm-1' }} shopManagerDryRun={false} />);
+  expect(screen.queryByTestId('shop-dry-run-note')).toBeNull();
+});

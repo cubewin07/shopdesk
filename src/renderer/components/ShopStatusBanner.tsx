@@ -1,12 +1,19 @@
 import type { Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
-import { displayStatus } from './shop-display';
+import { displayStatus, inShadowWeek } from './shop-display';
 
 /**
  * Warning above the open shop's Seller Center when it is logged out or failing. It sits outside
  * the content area because the shop's native view draws over everything in it.
  */
-export function ShopStatusBanner({ shop }: { shop: Shop | undefined }) {
+export function ShopStatusBanner({ shop, shopManagerDryRun = false }: { shop: Shop | undefined; shopManagerDryRun?: boolean }) {
+  if (shop && shop.status === 'active' && inShadowWeek(shop, shopManagerDryRun)) {
+    return (
+      <p role="note" data-testid="shop-dry-run-note" className="mx-4 mt-2 shrink-0 rounded-lg border border-dashed border-control bg-sheet px-3 py-1.5 text-[13px] text-muted">
+        {vi.shopBanner.dryRun}
+      </p>
+    );
+  }
   if (shop && displayStatus(shop) === 'web_only') {
     return (
       <p role="note" data-testid="shop-web-only-note" className="mx-4 mt-2 shrink-0 rounded-lg border border-line-soft bg-sheet px-3 py-1.5 text-[13px] text-muted">
