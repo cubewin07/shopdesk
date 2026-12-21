@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Shop, ShopMode } from '../../core/domain';
+import { SHOP_STAGES, shopStage, type Shop, type ShopStage } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
@@ -14,7 +14,7 @@ import { useToast } from './ui/Toast';
 
 interface Props {
   shops: Shop[];
-  onSetMode: (id: string, mode: ShopMode) => void;
+  onSetStage: (id: string, stage: ShopStage) => void;
   onRemove: (shop: Shop) => void;
 }
 
@@ -27,12 +27,17 @@ const SECTIONS = [
   { id: 'settings-shopmanager', label: vi.settings.nav.shopManager },
 ];
 
-const MODES = ['auto', 'draft_only', 'off'] as const;
-
-export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
+export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
   const t = vi.settings;
   const toast = useToast();
-  const modeOptions = (webOnly: boolean) => MODES.map((m) => ({ value: m, label: vi.mode[m], hint: t.modeHints[m], disabled: webOnly && m === 'auto' }));
+  // Web-only shops read nothing: only Chạy thử and Tắt. Tự động is never one step from Chạy thử.
+  const stageOptions = (webOnly: boolean, current: ShopStage) =>
+    SHOP_STAGES.map((st) => ({
+      value: st,
+      label: vi.stage[st],
+      hint: t.stageHints[st],
+      disabled: (webOnly && (st === 'approve_all' || st === 'auto')) || (st === 'auto' && current === 'shadow'),
+    }));
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -46,6 +51,7 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
           {shops.map((s) => {
             const shown = displayStatus(s);
             const webOnly = shown === 'web_only';
+            const current = shopStage(s);
             return (
             <li key={s.id} className="flex flex-col gap-3 border-b border-line-soft px-[18px] py-4 last:border-b-0">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -69,15 +75,16 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
               <SegmentedControl
                 testId={`mode-${s.id}`}
                 ariaLabel={t.mode}
-                value={s.mode}
-                options={modeOptions(webOnly)}
-                onChange={(mode: ShopMode) => {
-                  if (mode === s.mode) return;
-                  onSetMode(s.id, mode);
-                  toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.mode[mode]) });
+                value={current}
+                options={stageOptions(webOnly, current)}
+                onChange={(stage: ShopStage) => {
+                  if (stage === current) return;
+                  onSetStage(s.id, stage);
+                  toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.stage[stage]) });
                 }}
               />
               {webOnly && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.webOnlyHint}</p>}
+              {!webOnly && current === 'shadow' && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.stageSkipHint}</p>}
             </li>
             );
           })}

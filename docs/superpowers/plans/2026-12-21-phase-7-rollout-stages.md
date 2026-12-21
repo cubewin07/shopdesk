@@ -57,9 +57,9 @@ Rules:
 
 ## Task 4: Settings shows stages
 
-- [ ] The shop card's three mode buttons become four stage buttons: Chạy thử / Duyệt hết / Tự động / Tắt, each with a one-line Vietnamese hint. Tự động is disabled in Chạy thử, with the hint "Chuyển sang Duyệt hết trước". Tests.
-- [ ] ShopRail and the shop status show "Chạy thử" for shops in that stage. Tests.
-- [ ] Commit.
+- [x] The shop card's three mode buttons become four stage buttons: Chạy thử / Duyệt hết / Tự động / Tắt, each with a one-line Vietnamese hint. Tự động is disabled in Chạy thử, with the hint "Chuyển sang Duyệt hết trước". Tests.
+- [x] ShopRail and the shop status show "Chạy thử" for shops in that stage. Tests.
+- [x] Commit.
 
 ## Task 5: the shadow notes follow the shop's stage
 

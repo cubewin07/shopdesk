@@ -87,6 +87,13 @@ describe('ShopRail', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  test('a connected shop shows its rollout stage, Chạy thử included', () => {
+    render(<ShopRail shops={[{ ...base, mode: 'auto', dryRun: true }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    const item = screen.getByTestId('shop-item-Áo Len Mộc');
+    expect(item.textContent).toContain('Chạy thử');
+    expect(item.textContent).not.toContain('Tự động');
+  });
+
   test('a shop without a data connector says "Chỉ xem web" with a grey dot', () => {
     render(<ShopRail shops={[{ ...base, platform: 'shopee', mode: 'draft_only' }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');

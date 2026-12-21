@@ -1,4 +1,4 @@
-import type { Shop } from '../../core/domain';
+import { shopStage, type Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
 import { displayStatus, type DisplayStatus } from './shop-display';
@@ -51,9 +51,10 @@ export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: 
           const shown = displayStatus(s);
           const warn = shown === 'needs_login' || shown === 'degraded';
           const count = unread[s.id] ?? 0;
-          const sub = warn || shown === 'web_only' ? vi.status[shown] : vi.mode[s.mode];
+          const stage = vi.stage[shopStage(s)];
+          const sub = warn || shown === 'web_only' ? vi.status[shown] : stage;
           const subColor = warn ? (on ? 'text-turmeric' : 'text-turmeric-bright') : on ? 'text-muted' : 'text-rail-muted';
-          const tooltipText = `${vi.platform[s.platform]} · ${vi.mode[s.mode]} · ${vi.status[shown]}`;
+          const tooltipText = `${vi.platform[s.platform]} · ${stage} · ${vi.status[shown]}`;
           return (
             <li key={s.id}>
               <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={tooltipText}>

@@ -10,35 +10,55 @@ afterEach(cleanup);
 
 const shop = { id: 's1', displayName: 'Gia Dụng Minh Phát', platform: 'fake', mode: 'draft_only', status: 'active' } as Shop;
 
-test("each shop's Claude mode is a segmented control with a hint for the chosen mode", () => {
-  const onSetMode = vi.fn();
+const stageGroup = () => screen.getByRole('radiogroup', { name: 'Chế độ Claude' });
+const stage = (name: string) => within(stageGroup()).getByRole('radio', { name }) as HTMLButtonElement;
+
+test("each shop's rollout stage is a segmented control with a hint for the chosen stage", () => {
+  const onSetStage = vi.fn();
   render(
     <ToastProvider>
-      <ShopsSection shops={[shop]} onSetMode={onSetMode} onRemove={() => {}} />
+      <ShopsSection shops={[{ ...shop, dryRun: false }]} onSetStage={onSetStage} onRemove={() => {}} />
     </ToastProvider>,
   );
-  const group = screen.getByRole('radiogroup', { name: 'Chế độ Claude' });
-  expect(within(group).getByRole('radio', { name: 'Chỉ soạn nháp' }).getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByText(/bạn duyệt rồi mới gửi/)).toBeTruthy();
+  expect(within(stageGroup()).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Chạy thử', 'Duyệt hết', 'Tự động', 'Tắt']);
+  expect(stage('Duyệt hết').getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText(/chỉ tin bạn duyệt hoặc tự viết/)).toBeTruthy();
 
-  fireEvent.click(within(group).getByRole('radio', { name: 'Tự động' }));
-  expect(onSetMode).toHaveBeenCalledWith('s1', 'auto');
+  fireEvent.click(stage('Tự động'));
+  expect(onSetStage).toHaveBeenCalledWith('s1', 'auto');
   expect(screen.getByRole('status').textContent).toContain('Gia Dụng Minh Phát');
 });
 
-test('a web-only shop shows "Chỉ xem web" and Tự động cannot be chosen', () => {
-  const onSetMode = vi.fn();
+test('in Chạy thử nothing reaches buyers, and Tự động waits until Duyệt hết', () => {
+  const onSetStage = vi.fn();
   render(
     <ToastProvider>
-      <ShopsSection shops={[{ ...shop, platform: 'shopee' }]} onSetMode={onSetMode} onRemove={() => {}} />
+      <ShopsSection shops={[{ ...shop, mode: 'auto', dryRun: true }]} onSetStage={onSetStage} onRemove={() => {}} />
+    </ToastProvider>,
+  );
+  expect(stage('Chạy thử').getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText(/không gửi gì cho khách/)).toBeTruthy();
+  expect(stage('Tự động').disabled).toBe(true);
+  expect(screen.getByText(/Chuyển sang Duyệt hết trước/)).toBeTruthy();
+  fireEvent.click(stage('Duyệt hết'));
+  expect(onSetStage).toHaveBeenCalledWith('s1', 'approve_all');
+});
+
+test('a web-only shop shows "Chỉ xem web" and can only be in Chạy thử or Tắt', () => {
+  const onSetStage = vi.fn();
+  render(
+    <ToastProvider>
+      <ShopsSection shops={[{ ...shop, platform: 'shopee', dryRun: true }]} onSetStage={onSetStage} onRemove={() => {}} />
     </ToastProvider>,
   );
   expect(screen.getByTestId('shop-status-s1').textContent).toBe('Chỉ xem web');
-  const auto = within(screen.getByRole('radiogroup', { name: 'Chế độ Claude' })).getByRole('radio', { name: 'Tự động' }) as HTMLButtonElement;
-  expect(auto.disabled).toBe(true);
-  fireEvent.click(auto);
-  expect(onSetMode).not.toHaveBeenCalled();
+  expect(stage('Duyệt hết').disabled).toBe(true);
+  expect(stage('Tự động').disabled).toBe(true);
+  fireEvent.click(stage('Tự động'));
+  expect(onSetStage).not.toHaveBeenCalled();
   expect(screen.getByText(/chưa đọc được tin/)).toBeTruthy();
+  fireEvent.click(stage('Tắt'));
+  expect(onSetStage).toHaveBeenCalledWith('s1', 'off');
 });
 
 test('the section menu highlights the section whose heading the owner is reading', () => {
@@ -54,7 +74,7 @@ test('the section menu highlights the section whose heading the owner is reading
   } as unknown as ShopDeskApi;
   render(
     <ToastProvider>
-      <SettingsView shops={[shop]} onSetMode={() => {}} onRemove={() => {}} />
+      <SettingsView shops={[shop]} onSetStage={() => {}} onRemove={() => {}} />
     </ToastProvider>,
   );
   const nav = screen.getByRole('navigation', { name: 'Mục cài đặt' });
