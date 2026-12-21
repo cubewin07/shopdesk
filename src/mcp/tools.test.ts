@@ -49,7 +49,14 @@ describe('MCP tools', () => {
     f = mcpFixture();
     f.buyer('size M còn không ạ');
     const { data } = await call('get_overview');
-    expect(data).toMatchObject({ paused: false, pendingEscalations: 0, shops: [{ id: f.shop.id, name: 'Shop Hà', platform: 'fake', mode: 'auto', needsReply: 1, unread: 1 }] });
+    expect(data).toMatchObject({ paused: false, pendingEscalations: 0, shops: [{ id: f.shop.id, name: 'Shop Hà', platform: 'fake', mode: 'auto', dataAccess: 'connected', needsReply: 1, unread: 1 }] });
+  });
+
+  test('get_overview marks shops without a data connector as web_only', async () => {
+    f = mcpFixture();
+    const shopee = f.repo.create({ platform: 'shopee', displayName: 'Kimcook' });
+    const { data } = await call('get_overview');
+    expect((data as { shops: { id: string; dataAccess: string }[] }).shops.find((s) => s.id === shopee.id)).toMatchObject({ dataAccess: 'web_only' });
   });
 
   test('list_conversations gives the buyer messages since the shop reply; send_reply sends', async () => {

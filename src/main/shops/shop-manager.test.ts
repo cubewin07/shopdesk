@@ -223,3 +223,17 @@ describe('ShopManager connector hooks', () => {
     expect(m.list().map((s) => s.id)).toEqual([shop.id]);
   });
 });
+
+describe('ShopManager.setMode', () => {
+  test('a web-only shop (no data connector yet) cannot be set to auto', async () => {
+    const shop = await manager.add({ platform: 'shopee', displayName: 'Kimcook' });
+    expect(() => manager.setMode(shop.id, 'auto')).toThrow('web_only');
+    expect(repo.get(shop.id)?.mode).toBe('draft_only');
+    expect(manager.setMode(shop.id, 'off').mode).toBe('off');
+  });
+
+  test('a connected shop can be set to auto', async () => {
+    const shop = await manager.add({ platform: 'fake', displayName: 'Shop thử' });
+    expect(manager.setMode(shop.id, 'auto').mode).toBe('auto');
+  });
+});

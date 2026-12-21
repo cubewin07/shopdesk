@@ -1,6 +1,6 @@
 import type { AuditLog } from '../../core/audit';
 import type { NavCommand, NavState } from '../../core/browser';
-import { NewShopInputSchema, type NewShopInput, type Shop } from '../../core/domain';
+import { hasDataConnector, NewShopInputSchema, type NewShopInput, type Shop } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
@@ -72,6 +72,9 @@ export class ShopManager {
   }
 
   setMode(shopId: string, mode: Shop['mode']): Shop {
+    const current = this.deps.repo.get(shopId);
+    // Nothing is read from a web-only shop, so "answer automatically" would be a promise we can't keep.
+    if (current && mode === 'auto' && !hasDataConnector(current.platform)) throw new Error('web_only');
     const shop = this.deps.repo.update(shopId, { mode });
     this.deps.bus.emit({ type: 'shop.updated', shop });
     this.deps.audit.record({ actor: 'operator', action: 'shop.set_mode', shopId, details: { mode } });

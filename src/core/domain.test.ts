@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { NewShopInputSchema, partitionFor } from './domain';
+import { hasDataConnector, NewShopInputSchema, partitionFor, PLATFORMS } from './domain';
 
 describe('partitionFor', () => {
   test('builds a persistent per-shop partition name', () => {
@@ -32,5 +32,11 @@ describe('NewShopInputSchema', () => {
   test('accepts a proxy with credentials', () => {
     const input = { ...ok, proxy: { scheme: 'socks5', host: 'p.example', port: 1080, username: 'u', password: 'pw' } };
     expect(NewShopInputSchema.safeParse(input).success).toBe(true);
+  });
+});
+
+describe('hasDataConnector', () => {
+  test('only the fake platform has a data connector until Phase 7', () => {
+    expect(PLATFORMS.filter(hasDataConnector)).toEqual(['fake']);
   });
 });

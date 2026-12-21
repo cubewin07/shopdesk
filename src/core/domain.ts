@@ -3,6 +3,17 @@ import { z } from 'zod';
 export const PLATFORMS = ['shopee', 'tiktok', 'lazada', 'fake'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export type ShopMode = 'auto' | 'draft_only' | 'off';
+
+/**
+ * Platforms whose connector reads chats, orders and products. The others are "web only": the
+ * seller site works in the shop view, but ShopDesk reads and sends nothing (decision 2026-12-21).
+ * Phase 7 adds 'shopee', Phase 8 'tiktok', Phase 9 'lazada'.
+ */
+const CONNECTED_PLATFORMS: ReadonlySet<Platform> = new Set<Platform>(['fake']);
+
+export function hasDataConnector(platform: Platform): boolean {
+  return CONNECTED_PLATFORMS.has(platform);
+}
 export type ShopStatus = 'active' | 'needs_login' | 'degraded' | 'paused';
 export type SessionState = 'ok' | 'logged_out' | 'verification_required' | 'unknown';
 
