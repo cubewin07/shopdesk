@@ -5,7 +5,8 @@
 
 export const BODY_CAP = 200 * 1024;
 
-const SHOPEE_HOST = /(^|\.)shopee\.vn$|(^|\.)shopeemobile\.com$|(^|\.)susercontent\.com$/i;
+// Seller Center (VN) also calls regional hosts: seller.shopee.sg, *.shopee.com.
+const SHOPEE_HOST = /(^|\.)shopee\.(vn|sg|com)$|(^|\.)shopeemobile\.com$|(^|\.)susercontent\.com$/i;
 const SENSITIVE_URL = /login|logout|auth|passport|account\/(security|verify)|otp|captcha|password|token|signin|signup|register/i;
 const SECRET_HEADERS = new Set(['cookie', 'set-cookie', 'authorization', 'x-csrftoken']);
 const SECRET_KEY = /token|password|passwd|secret|cookie|csrf|session|otp/i;

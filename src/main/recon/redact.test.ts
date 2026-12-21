@@ -6,6 +6,8 @@ test('records Shopee seller and API hosts only', () => {
   expect(isRecordable('https://seller.shopee.vn/webchat/api/v1.2/conversations')).toBe(true);
   expect(isRecordable('wss://seller-push-ws.shopee.vn/socket.io/?EIO=3')).toBe(true);
   expect(isRecordable('https://cf.shopee.vn/file/abc')).toBe(true);
+  expect(isRecordable('https://seller.shopee.sg/webchat/api/coreapi/v1.2/conversations')).toBe(true);
+  expect(isRecordable('https://dem.shopee.com/x')).toBe(true);
   expect(isRecordable('https://www.google-analytics.com/collect')).toBe(false);
   expect(isRecordable('https://evil-shopee.vn/api')).toBe(false);
   expect(isRecordable('not a url')).toBe(false);

@@ -65,7 +65,7 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
     } catch {
       return;
     }
-    if (!host || /(^|\.)shopee\.vn$/i.test(host) || skippedHosts.has(host)) return;
+    if (!host || /(^|\.)shopee\.(vn|sg|com)$/i.test(host) || skippedHosts.has(host)) return;
     skippedHosts.add(host);
     write({ type: 'skipped', view, ...(target ? { target } : {}), host });
   };
