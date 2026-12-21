@@ -41,6 +41,9 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, r
     }
   }, [text]);
 
+  // The notice was about the conversation as it was; a new message (or another chat) makes it outdated.
+  useEffect(() => setError(null), [latestMessageId]);
+
   useImperativeHandle(ref, () => ({
     insert(line: string) {
       setText((prev) => {
