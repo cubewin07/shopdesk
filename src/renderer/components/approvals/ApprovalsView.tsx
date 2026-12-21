@@ -21,10 +21,12 @@ function EscalationCard({
   item,
   exiting,
   onActed,
+  onOpenConversation,
 }: {
   item: EscalationView;
   exiting: boolean;
   onActed: (item: EscalationView, action: OperatorAction) => void;
+  onOpenConversation?: (conversationId: string) => void;
 }) {
   const [confirmingIgnore, setConfirmingIgnore] = useState(false);
   const [ignoreRun, setIgnoreRun] = useState<(() => Promise<void>) | null>(null);
@@ -79,6 +81,16 @@ function EscalationCard({
                     </p>
                   ))}
                 </>
+              )}
+              {onOpenConversation && (
+                <button
+                  type="button"
+                  data-testid="esc-open-conversation"
+                  onClick={() => onOpenConversation(item.conversationId)}
+                  className="self-start rounded text-[13.5px] font-semibold text-jade hover:text-jade-deep hover:underline"
+                >
+                  {t.openConversation}
+                </button>
               )}
               {item.orders.length > 0 && (
                 <>
@@ -138,7 +150,15 @@ function EscalationCard({
 }
 
 /** Cần duyệt: conversations Claude handed to the operator (spec §6.4 escalation behaviour, §6.8). */
-export function ApprovalsView({ items, onChanged }: { items: EscalationView[]; onChanged: () => void }) {
+export function ApprovalsView({
+  items,
+  onChanged,
+  onOpenConversation,
+}: {
+  items: EscalationView[];
+  onChanged: () => void;
+  onOpenConversation?: (conversationId: string) => void;
+}) {
   const toast = useToast();
   const [exiting, setExiting] = useState<Record<string, EscalationView>>({});
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -194,7 +214,7 @@ export function ApprovalsView({ items, onChanged }: { items: EscalationView[]; o
       {visibleCards.length > 0 ? (
         <ul className="flex flex-col">
           {visibleCards.map(({ item, exiting: isExiting }) => (
-            <EscalationCard key={item.id} item={item} exiting={isExiting} onActed={handleActed} />
+            <EscalationCard key={item.id} item={item} exiting={isExiting} onActed={handleActed} onOpenConversation={onOpenConversation} />
           ))}
         </ul>
       ) : (

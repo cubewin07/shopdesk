@@ -144,7 +144,7 @@ function AppShell() {
             />
           )}
           {tab === 'orders' && <OrdersView shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
-          {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} />}
+          {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}
           {tab === 'activity' && <ActivityView shops={shops} />}
