@@ -39,7 +39,7 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
 
   It also shows the number of shops, and says that dry run is switched in `shopmanager.local.json`. Tests.
 - [x] A ShopManager shop's view and inbox thread show a "Chạy thử" note while dry run is on. Tests.
-- [ ] Commit per step.
+- [x] Commit per step.
 
 ## Task 3: leaving the shadow week never auto-sends
 
@@ -50,7 +50,7 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
   - the setting is cleared
 
   Native and fake shops are untouched. Tests.
-- [ ] Commit.
+- [x] Commit.
 
 ## Task 4: a daily shadow digest
 
@@ -68,11 +68,23 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
 
 ## Task 5: verify
 
-- [ ] `pnpm lint && pnpm typecheck && pnpm test` and `pnpm e2e` are green.
-- [ ] In the running app on the dev Mac, where ShopManager isn't running, Settings shows the engine's state correctly.
-- [ ] Write down what the owner must do on the shop's computer to start the week:
+- [x] `pnpm lint && pnpm typecheck && pnpm test` and `pnpm e2e` are green.
+- [x] In the running app on the dev Mac, where ShopManager isn't running, Settings shows the engine's state correctly.
+- [x] Write down what the owner must do on the shop's computer to start the week:
   - ShopManager running
   - token imported
   - `dryRun` left on
   - Telegram paired
   - only one program polling the bot
+
+Verified 2026-12-21: lint and typecheck are clean, 946 unit tests pass, and e2e passes 11/11. On the dev Mac, Settings → ShopManager reads "Chưa có mã kết nối ShopManager … 0 shop" (ShopManager isn't installed there).
+
+## Starting the shadow week (on the shop's computer)
+
+1. **Shop Manager.** Open AutoShopee Shop Manager. Check that Shopee and TikTok are connected and that the TikTok chat tab is in sync (discovery §4.1).
+2. **Token.** `~/.claude.json` must have `mcpServers.shopmanager` with its `Authorization` header. ShopDesk imports the token into its secret store the first time it starts. Nobody types or pastes the token into ShopDesk.
+3. **Dry run.** Leave `shopmanager.local.json` without `dryRun`, or set it to `true`. Settings → ShopManager must read "Chạy thử — chỉ ghi lại, không gửi cho khách" and show the shop count.
+4. **Telegram.** Pair the owner's phone in Settings → Telegram. Make sure **only ShopDesk** polls the bot: stop `scripts/shopdesk-telegram-bot.cjs` and any other copy. Otherwise Settings shows "Lỗi: bot ngừng nhận tin".
+5. **Sapo tab.** Keep Chrome open on the Sapo inbox with the ShopDesk extension (detection). ShopManager's own 90 s poll is the backup.
+6. **During the week.** A digest arrives every evening at 21:30. Escalations still come as Telegram cards, and anything approved is recorded, not sent.
+7. **Ending the week.** Set `dryRun: false` and restart ShopDesk. Every ShopManager shop comes back in Chỉ soạn nháp (rollout step 3, approve-all), and the owner turns Tự động on shop by shop later.
