@@ -130,6 +130,18 @@ test('a photo-only last message previews as a label; a non-buyer chat is marked 
   expect(screen.getByTestId('status-pill-c3').textContent).toBe('Không phải khách');
 });
 
+test('a waiting row shows one clock (the pill); an answered row shows when it was last active', () => {
+  const answered: InboxItem = { ...item, id: 'c2', buyerName: 'Khách Minh', needsReply: false, lastMessageFrom: 'seller_ai', lastMessageAt: ago(5) };
+  render(<ConversationList items={[{ ...item, lastMessageAt: ago(5) }, answered]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />);
+  expect(screen.getByTestId('conversation-Khách Hà').textContent?.match(/5 phút/g)).toHaveLength(1);
+  expect(screen.getByTestId('conversation-Khách Minh').textContent).toContain('5 phút');
+});
+
+test('filters are labelled in full', () => {
+  render(<ConversationList items={[item]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />);
+  expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toContain('Chưa trả lời');
+});
+
 test('filter chips display counts', () => {
   const items: InboxItem[] = [
     item,
