@@ -67,9 +67,9 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 - [ ] Tests: the script in `vm` with a fake `SharedWorker`/`MessagePort`. Check passive listening, that nothing is ever posted, the buffer cap, idempotent install, and the fallback name and URL. Connector tests: drained frames → events; a mismatch → `connector.error`.
 
 ### Task 6: Orders (built, not yet verified)
-- [ ] `listOrders()` calls `search_order_list_index` (tab all, page size 40). Empty → `[]`. Entries → log their key names once per launch ("shopee orders present, not mapped yet") and return `[]`.
-- [ ] `getOrder()` → `NotImplementedError`.
-- [ ] Tests for both paths, checking the log has keys only.
+- [x] `listOrders()` calls `search_order_list_index` (tab all, page size 40). Empty → `[]`. Entries → log their key names once per launch ("shopee orders present, not mapped yet") and return `[]`.
+- [x] `getOrder()` → `NotImplementedError`.
+- [x] Tests for both paths, checking the log has keys only.
 
 ### Task 7: Register the connector, can't send yet
 - [ ] `connectorFor('shopee')` returns `ShopeeConnector`. Its `urls.home` is `https://banhang.shopee.vn/` (the worker view loads it, which loads the chat SDK). `sendText` returns `{ok: false, error: 'not_supported_yet'}`.
