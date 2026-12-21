@@ -80,8 +80,8 @@ Rules:
 
 ## Task 7: the connector contract learns send-and-confirm
 
-- [ ] `contract.ts`: a connector whose send outcome is unknown must return `unconfirmed`, never a plain error. The fake connector gets a test hook for it, and the contract test covers it.
-- [ ] Commit.
+- [x] `contract.ts`: a connector whose send outcome is unknown must return `unconfirmed`, never a plain error. The fake connector gets a test hook for it, and the contract test covers it.
+- [x] Commit.
 
 ## Task 8: verify
 

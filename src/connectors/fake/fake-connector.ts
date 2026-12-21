@@ -25,6 +25,8 @@ export class FakeConnector implements PlatformConnector {
   private readonly conversations = new Map<string, Conversation>();
   /** Conversations the platform no longer lets the shop write to (Shopee shows "Đã bị khóa"). */
   private readonly locked = new Set<string>();
+  /** Test hook: the next send's outcome is unknown; `delivered` is what really happened. */
+  private uncertainSend: { delivered: boolean } | null = null;
   private readonly messages = new Map<string, Message[]>();
   private readonly products: Product[] = [
     {
@@ -121,10 +123,20 @@ export class FakeConnector implements PlatformConnector {
     return opts?.limit ? list.slice(-opts.limit) : [...list];
   }
 
+  /** Test hook for the send-and-confirm contract (spec §6.4 step 5). */
+  simulateUncertainSend(delivered: boolean): void {
+    this.uncertainSend = { delivered };
+  }
+
   async sendText(conversationId: string, text: string): Promise<SendResult> {
     const conv = this.conversations.get(conversationId);
     if (!conv) return { ok: false, error: `unknown conversation ${conversationId}` };
     if (this.locked.has(conversationId)) return { ok: false, error: 'conversation_locked' };
+    const uncertain = this.uncertainSend;
+    this.uncertainSend = null;
+    // An unknown outcome is looked up like a real connector does: delivered means our text is now
+    // the shop's newest message; otherwise the send is unconfirmed and must not be retried.
+    if (uncertain && !uncertain.delivered) return { ok: false, error: 'unconfirmed' };
     const msg = this.push(conversationId, 'seller_human', text);
     this.ctx?.emit({ type: 'message.sent', message: msg });
     return { ok: true, platformMessageId: msg.platformMessageId };

@@ -12,7 +12,7 @@ runConnectorContract('fake', async () => {
     worker: { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {} },
     emit: (e: ConnectorEvent) => events.push(e),
   };
-  return { connector, ctx, events, simulateBuyerMessage: (text) => connector.simulateBuyerMessage(text) };
+  return { connector, ctx, events, simulateBuyerMessage: (text) => connector.simulateBuyerMessage(text), simulateUncertainSend: (delivered) => connector.simulateUncertainSend(delivered) };
 });
 
 test('fake connector is seeded with cookware conversations and 5 cookware products', async () => {
