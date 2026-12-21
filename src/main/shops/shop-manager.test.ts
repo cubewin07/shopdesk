@@ -30,7 +30,7 @@ class FakeViewHost implements ViewHost {
     this.calls.push(`clear:${partition}`);
   }
   workerPage(): PageHandle {
-    return { executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {} };
+    return { executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {}, onDomReady: () => () => {} };
   }
   async loadWorkspace(shopId: string, url: string) {
     this.loaded.push({ shopId, url });

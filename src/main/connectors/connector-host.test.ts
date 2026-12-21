@@ -13,7 +13,7 @@ import { connectorFor } from '../../connectors/registry';
 import type { PageHandle } from '../../connectors/types';
 import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
-const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {} };
+const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {}, onDomReady: () => () => {} };
 
 function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = {}) {
   const db = openDb(':memory:');

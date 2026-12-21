@@ -229,6 +229,12 @@ export class ElectronViewHost implements ViewHost {
       executeJavaScript: <T>(code: string) => wc.executeJavaScript(code) as Promise<T>,
       url: () => wc.getURL(),
       loadURL: (url: string) => wc.loadURL(url),
+      onDomReady: (cb: () => void) => {
+        wc.on('dom-ready', cb);
+        return () => {
+          if (!wc.isDestroyed()) wc.off('dom-ready', cb);
+        };
+      },
     };
   }
 

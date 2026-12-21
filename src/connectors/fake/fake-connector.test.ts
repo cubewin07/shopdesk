@@ -9,7 +9,7 @@ runConnectorContract('fake', async () => {
   const events: ConnectorEvent[] = [];
   const ctx = {
     shopId: 'shop-1',
-    worker: { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {} },
+    worker: { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {}, onDomReady: () => () => {} },
     emit: (e: ConnectorEvent) => events.push(e),
   };
   return { connector, ctx, events, simulateBuyerMessage: (text) => connector.simulateBuyerMessage(text), simulateUncertainSend: (delivered) => connector.simulateUncertainSend(delivered) };
@@ -88,7 +88,7 @@ test('fake connector is seeded with 4 orders', async () => {
 test('simulateOrderUpdate changes the status and emits one order.updated', async () => {
   const c = new FakeConnector();
   const events: ConnectorEvent[] = [];
-  await c.attach({ shopId: 's', worker: { executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {} }, emit: (e) => events.push(e) });
+  await c.attach({ shopId: 's', worker: { executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {}, onDomReady: () => () => {} }, emit: (e) => events.push(e) });
   const before = new Date(Date.now() + 1);
   await new Promise((r) => setTimeout(r, 5));
   await c.simulateOrderUpdate('2781', 'delivered');

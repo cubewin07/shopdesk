@@ -78,6 +78,8 @@ export interface PageHandle {
   executeJavaScript<T>(code: string): Promise<T>;
   url(): string;
   loadURL(url: string): Promise<void>;
+  /** Runs `cb` each time the page's document is ready (every navigation or reload). Returns an unsubscribe. */
+  onDomReady(cb: () => void): () => void;
 }
 
 export interface ShopContext {

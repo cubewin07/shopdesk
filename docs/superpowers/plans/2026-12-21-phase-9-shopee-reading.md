@@ -36,8 +36,8 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 - [x] Tests on `test/fixtures/shopee/push-*.json`: each kind, `send_by_yourself`, the chatbot marker, an unknown type, a missing `id` (mismatch), and a notification (no message).
 
 ### Task 2: In-page API helper
-- [ ] `src/connectors/shopee/page-api.ts`: `pageFetch(worker, {method, path, query?, body?})` builds one self-contained script. The script reads `SPC_CDS` from `document.cookie`, calls `fetch('/api/…?' + query + SPC_CDS params, {credentials: 'include'})`, and returns only `{status, redirected, finalUrl, json}`. It refuses paths outside `/api/` and any absolute URL.
-- [ ] Tests: run the generated script in `vm` with a fake `document`/`fetch`. Check that the cookie is attached, that the result never contains the cookie, and that bad paths are refused.
+- [x] `src/connectors/shopee/page-api.ts`: `pageFetch(worker, {method, path, query?, body?})` builds one self-contained script. The script reads `SPC_CDS` from `document.cookie`, calls `fetch('/api/…?' + query + SPC_CDS params, {credentials: 'include'})`, and returns only `{status, redirected, finalUrl, json}`. It refuses paths outside `/api/` and any absolute URL.
+- [x] Tests: run the generated script in `vm` with a fake `document`/`fetch`. Check that the cookie is attached, that the result never contains the cookie, and that bad paths are refused.
 
 ### Task 3: Session and identity
 - [ ] `getSessionState()`:

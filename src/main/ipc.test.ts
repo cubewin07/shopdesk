@@ -23,7 +23,7 @@ const noopViews: ViewHost = {
   show: () => {},
   destroyShopViews: async () => {},
   clearPartition: async () => {},
-  workerPage: () => ({ executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {} }),
+  workerPage: () => ({ executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {}, onDomReady: () => () => {} }),
   loadWorkspace: async () => {},
 };
 
