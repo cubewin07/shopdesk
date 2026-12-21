@@ -85,6 +85,9 @@ const createWindow = () => {
   const mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
+    minWidth: 1040,
+    minHeight: 640,
+    backgroundColor: '#eef1ec', // paper: no white flash before the first paint
     title: 'ShopDesk',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
