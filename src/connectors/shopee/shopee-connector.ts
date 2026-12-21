@@ -41,6 +41,7 @@ export class ShopeeConnector implements PlatformConnector {
   private ctx: ShopContext | null = null;
   private stops: (() => void)[] = [];
   private lastState: SessionState | null = null;
+  private platformShopId: string | null = null;
   private lastWorker: { url: string; name: string } | null = null;
   private pageSince = 0;
   private joinTried = false;
@@ -76,16 +77,21 @@ export class ShopeeConnector implements PlatformConnector {
   }
 
   async getSessionState(): Promise<SessionState> {
-    const url = this.worker().url();
-    if (VERIFY.test(url)) return 'verification_required';
-    if (LOGIN.test(url)) return 'logged_out';
-    if (!SELLER_CENTER.test(url)) return 'unknown';
-    return sessionStateOf(await this.fetch(SHOP_INFO));
+    return (await this.probe()).state;
   }
 
   async getShopIdentity(): Promise<{ platformShopId: string; name: string }> {
     this.requireSellerCenter('getShopIdentity');
     return identityOf(await this.fetch(SHOP_INFO));
+  }
+
+  private async probe(): Promise<{ state: SessionState; res?: PageResponse }> {
+    const url = this.worker().url();
+    if (VERIFY.test(url)) return { state: 'verification_required' };
+    if (LOGIN.test(url)) return { state: 'logged_out' };
+    if (!SELLER_CENTER.test(url)) return { state: 'unknown' };
+    const res = await this.fetch(SHOP_INFO);
+    return { state: sessionStateOf(res), res };
   }
 
   /** History calls are not known yet (Q4): only what arrived since connecting. */
@@ -104,9 +110,10 @@ export class ShopeeConnector implements PlatformConnector {
   }
 
   async listOrders(): Promise<Order[]> {
-    this.requireSellerCenter('listOrders');
+    const shopId = this.requireLoggedIn('listOrders');
     return listShopeeOrders(
       (req) => this.fetch(req),
+      shopId,
       (msg, details) => {
         if (this.loggedOrderShape) return;
         this.loggedOrderShape = true;
@@ -120,7 +127,7 @@ export class ShopeeConnector implements PlatformConnector {
   }
 
   async listProducts(opts: { query?: string; limit?: number }): Promise<Product[]> {
-    this.requireSellerCenter('listProducts');
+    this.requireLoggedIn('listProducts');
     const all = await listShopeeProducts((req) => this.fetch(req), { limit: opts.limit ?? 500 });
     const q = opts.query?.trim().toLocaleLowerCase('vi');
     return q ? all.filter((p) => p.name.toLocaleLowerCase('vi').includes(q)) : all;
@@ -141,6 +148,13 @@ export class ShopeeConnector implements PlatformConnector {
 
   private requireSellerCenter(op: string): void {
     if (!SELLER_CENTER.test(this.worker().url())) throw new NotLoggedInError(`shopee.${op}`);
+  }
+
+  /** Reading parts wait for a session check that proved the login; returns Shopee's shop id. */
+  private requireLoggedIn(op: string): string {
+    this.requireSellerCenter(op);
+    if (this.lastState !== 'ok' || !this.platformShopId) throw new NotLoggedInError(`shopee.${op}`);
+    return this.platformShopId;
   }
 
   private async load(): Promise<void> {
@@ -209,9 +223,14 @@ export class ShopeeConnector implements PlatformConnector {
   private async checkSession(): Promise<void> {
     if (!this.ctx) return;
     if (this.lastState !== null && this.lastState !== 'ok') await this.load(); // the owner may have logged in since
-    const state = await this.getSessionState().catch((): SessionState => 'unknown');
-    // 'unknown' (a network blip, a server error) never raises a login alert.
-    if (state === 'unknown' || state === this.lastState) return;
+    const { state, res } = await this.probe().catch(() => ({ state: 'unknown' as SessionState, res: undefined }));
+    if (state === 'ok' && res) this.platformShopId = identityOf(res).platformShopId;
+    // 'unknown' (a network blip, a server error) never raises a login alert; its shape is logged, never values.
+    if (state === 'unknown') {
+      if (res) this.log('shopee session unclear', { status: res.status, redirect: Boolean(res.redirect), code: (res.json as { code?: unknown } | null)?.code ?? null });
+      return;
+    }
+    if (state === this.lastState) return;
     this.lastState = state;
     this.emit({ type: 'session.changed', state });
   }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
 import { NotLoggedInError } from '../registry';
@@ -132,11 +133,23 @@ describe('ShopeeConnector', () => {
     expect(h.events.at(-1)).toEqual({ type: 'session.changed', state: 'ok' });
   });
 
-  test('an unknown session result never raises an alert', async () => {
+  test('an unknown session result never raises an alert, logs only its shape, and reading waits', async () => {
     const h = harness();
-    h.api['/api/selleraccount/shop_info/'] = { status: 500, redirected: false, finalUrl: '', json: null };
+    h.api['/api/selleraccount/shop_info/'] = { status: 200, redirected: false, finalUrl: '', json: { code: 9, data: { secret: 'x' } } };
     await h.attach();
     expect(h.events).toEqual([]);
+    expect(h.logs).toEqual([['shopee session unclear', { status: 200, redirect: false, code: 9 }]]);
+    await expect(h.connector.listProducts({ limit: 1 })).rejects.toBeInstanceOf(NotLoggedInError);
+  });
+
+  test('orders come from the counts call for the shop the session check identified', async () => {
+    const h = harness();
+    h.api['/api/v3/order/get_order_list_meta_v2'] = { status: 200, redirected: false, finalUrl: '', json: meta };
+    await h.attach();
+    expect(await h.connector.listOrders()).toEqual([]);
+    expect(h.scripts.some((s) => s.includes('get_order_list_meta_v2') && s.includes('1000001'))).toBe(true);
+    expect(h.scripts.some((s) => s.includes('search_order_list_index'))).toBe(false);
+    expect(h.logs.map((l) => l[0])).toContain('shopee orders present; details are not readable yet');
   });
 
   test('identity, products and a refused send', async () => {
@@ -172,7 +185,7 @@ describe('ShopeeConnector', () => {
 runConnectorContract('shopee (fixtures)', async () => {
   const h = harness();
   h.api['/api/v3/opt/mpsku/list/v2/get_product_list'] = { status: 200, redirected: false, finalUrl: '', json: product };
-  h.api['/api/v3/order/search_order_list_index'] = { status: 200, redirected: false, finalUrl: '', json: { code: 0, data: { index_list: [], pagination: { total: 0 } } } };
+  h.api['/api/v3/order/get_order_list_meta_v2'] = { status: 200, redirected: false, finalUrl: '', json: meta };
   const frame = (t: string) => {
     const c = JSON.parse(text.payload.message_content) as Record<string, unknown>;
     return { ...text.payload, message_content: JSON.stringify({ ...c, id: `m-${t.length}-${Math.random()}`, content: { text: t } }) };

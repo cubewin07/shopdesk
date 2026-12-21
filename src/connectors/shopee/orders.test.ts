@@ -1,34 +1,38 @@
 import { describe, expect, test } from 'vitest';
-import type { PageResponse } from './page-api';
-import { ORDER_LIST, listShopeeOrders } from './orders';
+import meta from '../../../test/fixtures/shopee/order-list-meta.json';
+import type { PageRequest, PageResponse } from './page-api';
+import { listShopeeOrders, orderMetaRequest, shopeeOrderCounts } from './orders';
 
 const res = (json: unknown, status = 200): PageResponse => ({ status, redirected: false, finalUrl: '', json });
 
-describe('Shopee orders (not verified on a real order yet)', () => {
-  test("asks for the 'all' tab exactly as Seller Center does", () => {
-    expect(ORDER_LIST).toEqual({
-      method: 'POST',
-      path: '/api/v3/order/search_order_list_index',
-      body: { order_list_tab: 100, entity_type: 1, pagination: { from_page_number: 1, page_number: 1, page_size: 40 }, filter: { fulfillment_type: 0, is_drop_off: 0, fulfillment_source: 0, action_filter: 0 }, sort: { sort_type: 3, ascending: false } },
-    });
+describe('Shopee orders', () => {
+  test('uses the counts call, never the signed order list', () => {
+    expect(orderMetaRequest('1000001')).toEqual({ method: 'POST', path: '/api/v3/order/get_order_list_meta_v2', body: { shop_list: [{ shop_id: 1000001, region_id: 'VN' }], current_time: 0 } });
   });
 
-  test('no orders is an empty list', async () => {
-    const r = await listShopeeOrders(async () => res({ code: 0, data: { index_list: [], pagination: { total: 0 } } }), () => {});
-    expect(r).toEqual([]);
+  test('reads the per-tab counts', async () => {
+    const calls: PageRequest[] = [];
+    const counts = await shopeeOrderCounts(async (r) => (calls.push(r), res(meta)), '1000001');
+    expect(counts).toEqual({ all: 3, unpaid: 0, toShip: 1, shipping: 1, completed: 1 });
+    expect(calls.map((c) => c.path)).toEqual(['/api/v3/order/get_order_list_meta_v2']);
   });
 
-  test('orders it cannot map yet are logged by field names only, once', async () => {
+  test('the order list stays empty and the counts are logged', async () => {
     const logs: unknown[] = [];
-    const body = { code: 0, data: { index_list: [{ order_id: 123456789, buyer_phone: '0900000000', nested: { address: 'x' } }], pagination: { total: 1 } } };
-    const fetchPage = async () => res(body);
-    expect(await listShopeeOrders(fetchPage, (m, d) => logs.push([m, d]))).toEqual([]);
-    expect(JSON.stringify(logs)).not.toMatch(/123456789|0900000000|"x"/);
-    expect(logs).toEqual([['shopee orders present, not mapped yet', { total: 1, fields: ['buyer_phone', 'nested', 'order_id'] }]]);
+    expect(await listShopeeOrders(async () => res(meta), '1000001', (m, d) => logs.push([m, d]))).toEqual([]);
+    expect(logs).toEqual([['shopee orders present; details are not readable yet', { counts: { all: 3, unpaid: 0, toShip: 1, shipping: 1, completed: 1 } }]]);
   });
 
-  test('a failed call is an error, not "no orders"', async () => {
-    await expect(listShopeeOrders(async () => res(null, 403), () => {})).rejects.toThrow();
-    await expect(listShopeeOrders(async () => res({ code: 0, data: {} }), () => {})).rejects.toThrow();
+  test('no orders logs nothing', async () => {
+    const zero = structuredClone(meta);
+    zero.data.OrderListTabMeta[0]!.all_tab_meta.l1_meta = 0;
+    const logs: unknown[] = [];
+    await listShopeeOrders(async () => res(zero), '1', (m) => logs.push(m));
+    expect(logs).toEqual([]);
+  });
+
+  test('a failed or unexpected answer is an error, not "no orders"', async () => {
+    await expect(shopeeOrderCounts(async () => res(null, 403), '1')).rejects.toThrow();
+    await expect(shopeeOrderCounts(async () => res({ code: 0, data: { OrderListTabMeta: [] } }), '1')).rejects.toThrow();
   });
 });
