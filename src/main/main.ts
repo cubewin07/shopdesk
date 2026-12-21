@@ -140,7 +140,7 @@ app.whenReady().then(async () => {
     downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
     onShopWebContents: combineHooks(
       recon?.hook,
-      chatProbeHook({ env: process.env, packaged: app.isPackaged, dir: path.resolve(process.env.SHOPDESK_RECON_DIR ?? 'spikes/shopee-recon/captures'), info: (m) => log.info(m) }),
+      chatProbeHook({ env: process.env, packaged: app.isPackaged, dir: path.resolve(process.env.SHOPDESK_CHAT_PROBE_DIR ?? 'spikes/shopee-recon/captures'), info: (m) => log.info(m) }),
     ),
   });
   const repo = new ShopsRepo(db);
