@@ -54,7 +54,7 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
 
 ## Task 4: a daily shadow digest
 
-- [ ] Core `shadowDigest(db, since, until)` counts, for ShopManager and Sapo shops only:
+- [x] Core `shadowDigest(db, since, until)` counts, for ShopManager and Sapo shops only:
   - buyer messages received
   - detections ShopManager couldn't match (`shopmanager.unmatched`)
   - replies Claude would have auto-sent (`dry_run`, AI origin)
