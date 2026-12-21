@@ -35,7 +35,7 @@ export function probeScript(match = DEFAULT_PROBE_MATCH): string {
     }
     if (typeof v === 'string') {
       const t = v.trim();
-      if ((t.startsWith('{') || t.startsWith('[')) && t.length < 20000) {
+      if ((t.startsWith('{') || t.startsWith('[')) && t.length < 5000000) {
         try { return { json: shape(JSON.parse(t), key, depth + 1) }; } catch (e) {}
       }
       return KEEP.test(key) && v.length <= 24 ? 'string:' + v : 'string';

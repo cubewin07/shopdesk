@@ -94,6 +94,18 @@ describe('chat probe script', () => {
     expect(p.fetched).toHaveLength(1);
   });
 
+  test('reports the shape of a large JSON response (a conversation list)', async () => {
+    const big = JSON.stringify(Array.from({ length: 400 }, (_, i) => ({ id: String(i), latest_message_content: { text: TEXT + ' '.repeat(100) }, unread_count: i })));
+    expect(big.length).toBeGreaterThan(20000);
+    const p = page(big);
+    Object.assign(p.ctx, { url: 'https://banhang.shopee.vn/webchat/api/v1.2/conversations?_uid=1' });
+    await (p.run(`window.fetch(url, { method: 'POST' })`) as Promise<unknown>);
+    await flush();
+    const [e] = entries(p.logs);
+    expect(e?.response).toEqual({ json: [{ id: 'string', latest_message_content: { text: 'string' }, unread_count: 'number' }] });
+    expect(p.logs.join('')).not.toContain(TEXT);
+  });
+
   test('reports an XHR send the same way', async () => {
     const p = page(response);
     Object.assign(p.ctx, { url: sendUrl, body, secret: SECRET });
