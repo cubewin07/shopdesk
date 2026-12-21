@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import list from '../../../test/fixtures/shopee/conversation-list.json';
+import history from '../../../test/fixtures/shopee/history.json';
 import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
@@ -121,6 +123,78 @@ function harness(opts: { url?: string } = {}) {
     },
   };
 }
+
+const LIST_PATH = '/webchat/api/v1.2/mini/conversations';
+const HISTORY_PATH = '/webchat/api/v1.2/mini/conversations/3000000000000001/messages';
+
+describe('ShopeeConnector older chats', () => {
+  test("lists the shop's conversations from Shopee, not only what arrived since connecting", async () => {
+    const h = harness();
+    h.api[LIST_PATH] = { status: 200, json: list.body };
+    await h.attach();
+    const all = await h.connector.listConversations({ limit: 50 });
+    expect(all.map((c) => [c.platformConversationId, c.buyerName, c.lastMessageFrom])).toEqual([
+      ['3000000000000001', 'khach_test_01', 'buyer'],
+      ['3000000000000002', 'khach_test_02', 'seller_human'],
+    ]);
+    const script = h.scripts.find((c) => c.includes(LIST_PATH))!;
+    expect(script).toContain('"method":"POST"');
+    expect(script).toContain('\\"direction\\":\\"older\\"');
+  });
+
+  test('reads one page of history for a chat, with the shop id, and merges it with pushed messages', async () => {
+    const h = harness();
+    h.api[HISTORY_PATH] = { status: 200, json: history.body };
+    await h.attach();
+    await h.seedChat();
+    const msgs = await h.connector.getMessages('3000000000000001', { limit: 30 });
+    // The pushed message (sent earlier in the fixture's timeline) stays, oldest first; history adds four.
+    expect(msgs).toHaveLength(5);
+    expect(msgs[0]!.text).toBe('Shop ơi còn hàng không ạ?');
+    expect(msgs.slice(1).map((m) => m.platformMessageId)).toEqual(['90000000000000001', '90000000000000002', '90000000000000003', '90000000000000004']);
+    const script = h.scripts.find((c) => c.includes(HISTORY_PATH))!;
+    expect(script).toContain('"shop_id","1000001"');
+    expect(script).toContain('"limit","20"');
+    expect(script).toContain('"direction","older"');
+  });
+
+  test('a listed older chat can be replied to after a restart', async () => {
+    const h = harness();
+    h.api[LIST_PATH] = { status: 200, json: list.body };
+    await h.attach();
+    await h.connector.listConversations({});
+    // Without the listing this was `chat_not_found`; now it gets as far as typing into the chat box.
+    expect(await h.connector.sendText('3000000000000002', 'Dạ shop chào bạn ạ')).not.toEqual({ ok: false, error: 'chat_not_found' });
+    expect(h.sender.typed).toEqual(['Dạ shop chào bạn ạ']);
+  });
+
+  test('a payload Shopee changed is a connector error, never a guess', async () => {
+    const h = harness();
+    h.api[LIST_PATH] = { status: 200, json: { unexpected: true } };
+    await h.attach();
+    expect(await h.connector.listConversations({})).toEqual([]);
+    expect(h.events.filter((e) => e.type === 'connector.error')).toHaveLength(1);
+  });
+
+  test('no chat session in the page: falls back to pushed chats without an error', async () => {
+    const h = harness();
+    h.api[LIST_PATH] = { status: 0, json: null, error: 'no_chat_session' };
+    await h.attach();
+    await h.seedChat();
+    expect((await h.connector.listConversations({})).map((c) => c.platformConversationId)).toEqual(['3000000000000001']);
+    expect(h.events.some((e) => e.type === 'connector.error')).toBe(false);
+    expect(h.logs.some(([m]) => m.includes('chat history unavailable'))).toBe(true);
+  });
+
+  test('a logged-out shop asks Shopee nothing', async () => {
+    const h = harness();
+    h.api['/api/selleraccount/shop_info/'] = { status: 401, redirected: false, finalUrl: '', json: null };
+    await h.attach();
+    await h.connector.listConversations({});
+    await h.connector.getMessages('3000000000000001', {});
+    expect(h.scripts.some((c) => c.includes('/webchat/'))).toBe(false);
+  });
+});
 
 describe('ShopeeConnector sending', () => {
   test('types into the chat box and is confirmed by the pushed copy', async () => {

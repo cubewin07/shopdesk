@@ -1,6 +1,8 @@
 import { NotImplementedError, NotLoggedInError } from '../registry';
 import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import { chatFetch, type ChatRequest, type ChatResponse } from './chat-api';
 import { sendViaChatBox } from './chat-box';
+import { mapConversationList, mapHistory } from './history';
 import { decodePush } from './map';
 import { listShopeeOrders } from './orders';
 import { pageFetch, type PageRequest, type PageResponse } from './page-api';
@@ -21,6 +23,15 @@ const JOIN_AFTER_MS = 20_000;
 const GIVE_UP_AFTER_MS = 60_000;
 /** How long after pressing Enter the pushed copy of our own message may take. */
 const CONFIRM_MS = 15_000;
+/** Seller Center's own chat calls for the list and history (docs/platforms/shopee.md → Q4). */
+const CHAT_LIST = '/webchat/api/v1.2/mini/conversations';
+const HISTORY_PAGE = 20;
+/** Gap before each history request, so a backfill of many chats is not a burst. */
+const HISTORY_GAP_MS = 400;
+/** Seller Center's chat logs in a moment after the page loads; the list waits for it this long. */
+const CHAT_SESSION_TRIES = 6;
+const CHAT_SESSION_WAIT_MS = 5000;
+const KEEP_MESSAGES = 50;
 
 export interface ShopeeConnectorOptions {
   every?: (fn: () => void, ms: number) => () => void;
@@ -60,6 +71,7 @@ export class ShopeeConnector implements PlatformConnector {
   private joinTried = false;
   private reportedNoWorker = false;
   private reportedErrors = new Set<string>();
+  private reportedChatProblems = new Set<string>();
   private loggedOrderShape = false;
   /** What arrived since connecting; history calls are not known yet (Q4). */
   private readonly seenConversations = new Map<string, Conversation>();
@@ -114,13 +126,42 @@ export class ShopeeConnector implements PlatformConnector {
     return { state: sessionStateOf(res), res };
   }
 
-  /** History calls are not known yet (Q4): only what arrived since connecting. */
+  /**
+   * The shop's conversations as Seller Center's chat lists them (one page), merged with what pushes
+   * delivered since connecting. Remembered, so replies to older chats work after a restart.
+   */
   async listConversations(opts: { limit?: number } = {}): Promise<Conversation[]> {
+    const shopId = this.loggedInShopId();
+    if (shopId) {
+      const r = await this.chat({ method: 'POST', path: CHAT_LIST, body: { next_timestamp_nano: '', direction: 'older', biz_id: 0, on_message_received: true } }, CHAT_SESSION_TRIES);
+      if (r) {
+        const m = mapConversationList(r.json, shopId);
+        if (!m.ok) this.mismatch(m.error);
+        else for (const c of m.conversations) {
+          const seen = this.seenConversations.get(c.platformConversationId);
+          if (!seen || seen.lastMessageAt <= c.lastMessageAt) this.seenConversations.set(c.platformConversationId, c);
+        }
+      }
+    }
     const all = [...this.seenConversations.values()].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
     return opts.limit ? all.slice(0, opts.limit) : all;
   }
 
+  /** One page of history (up to 20, oldest first) merged with pushed messages. Never marks anything read. */
   async getMessages(conversationId: string, opts: { limit?: number } = {}): Promise<Message[]> {
+    const shopId = this.loggedInShopId();
+    if (shopId && /^\d+$/.test(conversationId)) {
+      await this.sleep(HISTORY_GAP_MS);
+      const r = await this.chat(
+        { method: 'GET', path: `${CHAT_LIST}/${conversationId}/messages`, query: { shop_id: shopId, offset: 0, limit: HISTORY_PAGE, direction: 'older', biz_id: 0, on_message_received: true } },
+        1,
+      );
+      if (r) {
+        const m = mapHistory(r.json, conversationId, shopId);
+        if (!m.ok) this.mismatch(m.error);
+        else this.mergeMessages(conversationId, m.messages);
+      }
+    }
     const list = this.seenMessages.get(conversationId) ?? [];
     return opts.limit ? list.slice(-opts.limit) : [...list];
   }
@@ -218,6 +259,42 @@ export class ShopeeConnector implements PlatformConnector {
     return pageFetch(this.worker(), req);
   }
 
+  private loggedInShopId(): string | null {
+    if (!this.ctx || this.lastState !== 'ok' || !this.platformShopId || !SELLER_CENTER.test(this.worker().url())) return null;
+    return this.platformShopId;
+  }
+
+  /** A usable chat API answer, or null (logged once per kind of problem): pushes still work without it. */
+  private async chat(req: ChatRequest, tries: number): Promise<ChatResponse | null> {
+    for (let i = 1; ; i++) {
+      const r = (await chatFetch(this.worker(), req).catch(() => undefined)) ?? { status: 0, json: null, error: 'network' as const };
+      if (r.error === 'no_chat_session' && i < tries) {
+        await this.sleep(CHAT_SESSION_WAIT_MS);
+        continue;
+      }
+      if (!r.error && r.status === 200) return r;
+      const problem = r.error ?? `status ${r.status}`;
+      if (!this.reportedChatProblems.has(problem)) {
+        this.reportedChatProblems.add(problem);
+        this.log('shopee chat history unavailable', { problem });
+      }
+      return null;
+    }
+  }
+
+  private mismatch(error: string): void {
+    if (this.reportedErrors.has(error)) return;
+    this.reportedErrors.add(error);
+    this.emit({ type: 'connector.error', error });
+  }
+
+  private mergeMessages(conversationId: string, fetched: Message[]): void {
+    const byId = new Map((this.seenMessages.get(conversationId) ?? []).map((m) => [m.platformMessageId, m]));
+    for (const m of fetched) if (!byId.has(m.platformMessageId)) byId.set(m.platformMessageId, m);
+    const merged = [...byId.values()].sort((a, b) => a.sentAt.localeCompare(b.sentAt) || a.platformMessageId.localeCompare(b.platformMessageId));
+    this.seenMessages.set(conversationId, merged.slice(-KEEP_MESSAGES));
+  }
+
   private requireSellerCenter(op: string): void {
     if (!SELLER_CENTER.test(this.worker().url())) throw new NotLoggedInError(`shopee.${op}`);
   }
@@ -277,9 +354,8 @@ export class ShopeeConnector implements PlatformConnector {
       this.remember(r.conversation, r.message);
       this.emit({ type: 'conversation.updated', conversation: r.conversation });
       this.emit({ type: r.message.sender === 'seller_human' ? 'message.sent' : 'message.received', message: r.message });
-    } else if (r.kind === 'mismatch' && !this.reportedErrors.has(r.error)) {
-      this.reportedErrors.add(r.error);
-      this.emit({ type: 'connector.error', error: r.error });
+    } else if (r.kind === 'mismatch') {
+      this.mismatch(r.error);
     }
   }
 
@@ -287,7 +363,7 @@ export class ShopeeConnector implements PlatformConnector {
     this.seenConversations.set(c.platformConversationId, c);
     const list = this.seenMessages.get(c.platformConversationId) ?? [];
     if (!list.some((x) => x.platformMessageId === m.platformMessageId)) list.push(m);
-    this.seenMessages.set(c.platformConversationId, list.slice(-50));
+    this.seenMessages.set(c.platformConversationId, list.slice(-KEEP_MESSAGES));
   }
 
   private checkTap(d: TapDrain): void {
