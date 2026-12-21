@@ -68,13 +68,14 @@ parameters after the app's call reaches our wrapper. Settle it in Task 3/4 befor
 Phase 11 is paused at Task 3 (buyer messages), by the owner's choice. What blocks it:
 - TikTok Vietnam's web shop (shop.tiktok.com/vn) has **no buyer chat and no web checkout**: the product page
   only offers "Buy now", which shows a QR code to continue in the app. Buyer-to-shop chat exists only in the app.
-- The product is live (approved), so a buyer can reach the chat from the app's product page.
+- The product was approved, then deactivated on 2026-12-22 at the owner's request so nobody can order it while
+  Phase 11 is paused. With no live product and no linked TikTok account, no buyer can open FIVESTAR's chat.
 - A local Android emulator (Pixel 7, Android 15 with Google Play, AVD `shopdesk_buyer`, SDK in
   `/opt/homebrew/share/android-commandlinetools`) runs the global TikTok app (`com.zhiliaoapp.musically`);
   the Asia build (`com.ss.android.ugc.trill`) isn't offered in the Play account's country. The buyer account
   was not logged in to the app yet. The account's region may also keep it out of TikTok Shop Vietnam.
 
-To resume: log the buyer account in to the TikTok app (emulator or a phone), open
+To resume: reactivate the product in Sản phẩm → Đã vô hiệu hóa (it may go through review again), log the buyer account in to the TikTok app (emulator or a phone), open
 `https://shop.tiktok.com/vn/pdp/1731122748696529877`, tap chat, send the test messages while ShopDesk runs with
 `SHOPDESK_CHAT_PROBE_DIR=spikes/tiktok-recon/captures SHOPDESK_CHAT_PROBE=TikTok`.
 
