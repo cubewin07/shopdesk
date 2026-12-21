@@ -33,7 +33,7 @@ export function PauseToggle() {
       {paused && (
         <span role="status" className="flex items-center gap-2 text-[13.5px] font-semibold text-lacquer">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-lacquer" />
-          {vi.pause.paused}
+          <span className="max-xl:sr-only">{vi.pause.paused}</span>
         </span>
       )}
       <button
@@ -47,12 +47,16 @@ export function PauseToggle() {
             setConfirming(true);
           }
         }}
-        className={paused ? 'btn-claude' : 'btn-secondary'}
+        aria-label={paused ? vi.pause.resume : vi.pause.pause}
+        className={`${paused ? 'btn-claude' : 'btn-secondary'} max-xl:text-sm`}
       >
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill={paused ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
           {paused ? <path d="M7 5v14l12-7z" /> : <path d="M8 5v14M16 5v14" />}
         </svg>
-        {paused ? vi.pause.resume : vi.pause.pause}
+        <span className="max-xl:hidden">{paused ? vi.pause.resume : vi.pause.pause}</span>
+        <span aria-hidden="true" className="xl:hidden">
+          {paused ? vi.pause.resumeShort : vi.pause.pauseShort}
+        </span>
       </button>
 
       <ConfirmDialog

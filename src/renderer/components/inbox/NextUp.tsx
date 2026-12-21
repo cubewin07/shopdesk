@@ -43,7 +43,7 @@ export function NextUp({ queue, shops, hasConversations, onOpen }: { queue: Inbo
           </div>
           <button type="button" data-testid="next-up-start" onClick={() => onOpen(first)} className="btn-primary min-h-11">
             {t.start}
-            <Kbd className="border-rail-line bg-ink-soft text-paper shadow-none">⌘J</Kbd>
+            <Kbd dark>⌘J</Kbd>
           </button>
         </div>
         <ul className="border-t border-line">

@@ -125,7 +125,7 @@ function ToastItem({
 
   const containerClass =
     variant === 'floating'
-      ? `pointer-events-auto flex flex-wrap items-start gap-x-2 gap-y-1.5 rounded-xl border py-2.5 pr-2 pl-3 shadow-pop animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
+      ? `pointer-events-auto flex flex-wrap items-start gap-x-2 gap-y-1.5 rounded-xl border py-2.5 pr-2 pl-3 shadow-raise animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
       : `pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 rounded-[9px] border px-2.5 text-[13px] shadow-raise animate-[toast-slide-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`;
 
   return (

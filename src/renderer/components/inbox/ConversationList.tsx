@@ -23,7 +23,7 @@ const VIEWS: InboxView[] = ['all', 'unread', 'needs_reply', 'waiting_owner'];
 /** Where the conversation stands, in priority order: waiting_owner > needsReply > seller_ai. */
 function rowStatus(it: InboxItem, now: number): { text: string; className: string; waiting?: boolean } | null {
   const t = vi.inbox.rowStatus;
-  if (it.counterpart === 'non_buyer') return { text: t.nonBuyer, className: 'bg-paper text-muted' };
+  if (it.counterpart === 'non_buyer') return { text: t.nonBuyer, className: 'bg-line-soft text-quiet' };
   if (it.state === 'waiting_owner') return { text: t.waiting, className: 'bg-lacquer-tint text-lacquer' };
   if (it.needsReply) {
     const waiting = waitingStatus(it.lastMessageAt, now);

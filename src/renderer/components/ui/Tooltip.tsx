@@ -97,7 +97,7 @@ export function Tooltip({ content, shortcut, side = 'bottom', className = 'inlin
             className="pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-lg border border-rail-line/50 bg-ink px-2.5 py-1.5 text-[12px] font-medium text-paper shadow-pop animate-[fade-in_var(--dur-fast)_var(--ease-out)_both]"
           >
             <span className="min-w-0 break-words">{content}</span>
-            {shortcut && <Kbd className="border-rail-line bg-ink-soft text-paper shadow-none">{shortcut}</Kbd>}
+            {shortcut && <Kbd dark>{shortcut}</Kbd>}
           </div>,
           document.body,
         )}

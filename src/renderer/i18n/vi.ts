@@ -600,6 +600,8 @@ export const vi = {
   pause: {
     pause: 'Tạm dừng Claude',
     resume: 'Tiếp tục Claude',
+    pauseShort: 'Tạm dừng',
+    resumeShort: 'Tiếp tục',
     paused: 'Claude đang tạm dừng',
     confirmTitle: 'Tạm dừng Claude ở mọi shop?',
     confirmBody: 'Claude sẽ ngừng gửi tin trả lời tự động cho tới khi bạn bấm Tiếp tục.',

@@ -32,8 +32,8 @@ export function TopTabs({
   }, [approvalsCount]);
 
   return (
-    <div className="flex min-h-[58px] shrink-0 flex-wrap items-stretch gap-x-5 border-b border-line bg-paper px-5">
-      <nav aria-label={vi.tabsLabel} className="flex flex-wrap items-stretch gap-1">
+    <div className="flex h-[58px] shrink-0 items-stretch gap-x-5 border-b border-line bg-paper px-5 max-xl:gap-x-3 max-xl:px-3">
+      <nav aria-label={vi.tabsLabel} className="flex items-stretch gap-1 max-xl:gap-0">
         {TAB_IDS.map((id, idx) => {
           const on = active === id;
           const isPulsing = id === 'approvals' && pulse.active;
@@ -44,7 +44,7 @@ export function TopTabs({
                 data-testid={`tab-${id}`}
                 onClick={() => onSelect(id)}
                 aria-current={on ? 'page' : undefined}
-                className={`flex items-center gap-2 px-3 text-[15px] transition-colors duration-[var(--dur-fast)] ${
+                className={`flex items-center gap-2 px-3 text-[15px] whitespace-nowrap transition-colors max-xl:px-2 max-xl:text-sm duration-[var(--dur-fast)] ${
                   on ? 'font-bold text-ink shadow-[inset_0_-3px_0_var(--color-ink)]' : 'font-medium text-muted hover:text-ink'
                 }`}
               >
@@ -72,14 +72,17 @@ export function TopTabs({
             type="button"
             data-testid="open-command-palette"
             onClick={onOpenPalette}
-            className="inline-flex h-9 items-center gap-2 rounded-[9px] border border-line bg-sheet px-2.5 text-[13px] font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:border-control hover:text-ink"
+            aria-label={vi.palette.trigger}
+            className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-[9px] border border-line bg-sheet px-2.5 text-[13px] font-medium text-muted transition-colors duration-[var(--dur-fast)] hover:border-control hover:text-ink"
           >
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
-            <span>{vi.palette.trigger}</span>
-            <Kbd>⌘K</Kbd>
+            <span className="max-xl:hidden">{vi.palette.trigger}</span>
+            <span className="flex max-xl:hidden">
+              <Kbd>⌘K</Kbd>
+            </span>
           </button>
         )}
         <PauseToggle />
