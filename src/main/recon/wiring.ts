@@ -50,7 +50,7 @@ export function chatProbeHook(d: {
   d.info(`chat probe on for ${only}: ${capture.file}`);
   return (shop, wc, label) => {
     if (shop.displayName !== only) return;
-    attachChatProbe(wc as unknown as ProbeTarget, `${shop.displayName}/${label}`, capture.write, { marker: d.env.SHOPDESK_CHAT_PROBE_MARK });
+    attachChatProbe(wc as unknown as ProbeTarget, `${shop.displayName}/${label}`, capture.write, { marker: d.env.SHOPDESK_CHAT_PROBE_MARK, match: d.env.SHOPDESK_CHAT_PROBE_MATCH });
     if (label === 'sender' && d.env.SHOPDESK_CHAT_PROBE_SHOTS) snapshotSender(wc, d.dir);
   };
 }

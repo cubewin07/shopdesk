@@ -1,19 +1,29 @@
 import type { Line } from './recorder';
 
 /**
- * Dev-only probe of Shopee's chat HTTP calls, from inside the page (Phase 10, Task 1). A debugger on a
- * shop page triggers Shopee's verification prompt, so this wraps `fetch` and `XMLHttpRequest` instead.
+ * Dev-only probe of a platform's chat calls, from inside the page (Phase 10 Task 1; any platform since
+ * Phase 11). A debugger on a shop page triggers Shopee's verification prompt, so this wraps `fetch`,
+ * `XMLHttpRequest` and `WebSocket` instead.
  * It reports only shapes: paths without queries, query and header *names*, and body/response key names
  * with value types. The only values kept are short ones under `type`-like keys (e.g. "text").
  */
 export const PROBE_PREFIX = '__shopdesk_probe__';
 
-export const PROBE_SCRIPT = `(() => {
+/** Shopee's chat API; other platforms pass their own filter (SHOPDESK_CHAT_PROBE_MATCH). */
+export const DEFAULT_PROBE_MATCH = '/webchat/api/';
+
+/**
+ * The probe for one platform. `match` is a regular expression for the fetch/XHR URLs to record.
+ * WebSockets are always recorded: host and path, direction, frame kind and size, and the key shape of
+ * JSON text frames. Binary frames are never decoded.
+ */
+export function probeScript(match = DEFAULT_PROBE_MATCH): string {
+  return `(() => {
   if (window.__shopdeskProbe) return;
   Object.defineProperty(window, '__shopdeskProbe', { value: true });
   const PREFIX = ${JSON.stringify(PROBE_PREFIX)};
-  const KEEP = /^(type|message_type|msg_type|content_type|biz|source)$/i;
-  const MATCH = /\\/webchat\\/api\\//;
+  const KEEP = /^(type|message_type|msg_type|content_type|biz|source|cmd|method|event)$/i;
+  const MATCH = new RegExp(${JSON.stringify(match)});
   const shape = (v, key, depth) => {
     if (depth > 6) return '…';
     if (v === null) return 'null';
@@ -81,7 +91,35 @@ export const PROBE_SCRIPT = `(() => {
     }
     return XS.apply(this, arguments);
   };
+  const OWS = window.WebSocket;
+  if (OWS) {
+    const where = (u) => { try { const url = new URL(String(u), location.href); return { host: url.host, path: url.pathname }; } catch (e) { return { host: '?', path: '<unparsable>' }; } };
+    const frame = (d) => {
+      if (typeof d === 'string') return { kind: 'text', size: d.length, shape: shape(d, '', 0) };
+      if (d && typeof d.byteLength === 'number') return { kind: 'binary', size: d.byteLength };
+      if (d && typeof d.size === 'number') return { kind: 'blob', size: d.size };
+      return { kind: typeof d };
+    };
+    const W = function (url, protocols) {
+      const ws = protocols === undefined ? new OWS(url) : new OWS(url, protocols);
+      const at = where(url);
+      emit({ via: 'ws', event: 'open', ...at });
+      ws.addEventListener('message', (ev) => emit({ via: 'ws', dir: 'in', ...at, ...frame(ev.data) }));
+      return ws;
+    };
+    W.prototype = OWS.prototype;
+    for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) if (k in OWS) W[k] = OWS[k];
+    const OS = OWS.prototype.send;
+    OWS.prototype.send = function (d) {
+      emit({ via: 'ws', dir: 'out', ...where(this.url), ...frame(d) });
+      return OS.apply(this, arguments);
+    };
+    window.WebSocket = W;
+  }
 })();`;
+}
+
+export const PROBE_SCRIPT = probeScript();
 
 export interface ProbeTarget {
   executeJavaScript(code: string): Promise<unknown>;
@@ -96,8 +134,9 @@ export function probeLine(args: unknown[]): string | null {
   return msg && msg.startsWith(PROBE_PREFIX) ? msg.slice(PROBE_PREFIX.length) : null;
 }
 
-export function attachChatProbe(wc: ProbeTarget, view: string, write: (line: Line) => void, opts: { marker?: string; everyMs?: number } = {}): void {
-  const install = () => void wc.executeJavaScript(PROBE_SCRIPT).catch(() => undefined);
+export function attachChatProbe(wc: ProbeTarget, view: string, write: (line: Line) => void, opts: { marker?: string; everyMs?: number; match?: string } = {}): void {
+  const script = opts.match ? probeScript(opts.match) : PROBE_SCRIPT;
+  const install = () => void wc.executeJavaScript(script).catch(() => undefined);
   wc.on('dom-ready', install);
   if (opts.marker) {
     let last = '';

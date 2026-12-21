@@ -1,11 +1,30 @@
 import vm from 'node:vm';
 import { describe, expect, test, vi } from 'vitest';
-import { attachChatProbe, domScript, PROBE_PREFIX, PROBE_SCRIPT, probeLine, type ProbeTarget } from './chat-probe';
+import { attachChatProbe, domScript, PROBE_PREFIX, PROBE_SCRIPT, probeLine, probeScript, type ProbeTarget } from './chat-probe';
 
 const SECRET = 'tok-SECRET-123';
 const TEXT = 'Dạ shop chào bạn ạ';
 
-function page(responseBody: string) {
+class FakeWebSocket {
+  static OPEN = 1;
+  static last: FakeWebSocket | null = null;
+  sent: unknown[] = [];
+  listeners: Record<string, ((e: { data: unknown }) => void)[]> = {};
+  constructor(public url: string) {
+    FakeWebSocket.last = this;
+  }
+  send(d: unknown) {
+    this.sent.push(d);
+  }
+  addEventListener(t: string, cb: (e: { data: unknown }) => void) {
+    (this.listeners[t] ??= []).push(cb);
+  }
+  receive(data: unknown) {
+    for (const cb of this.listeners.message ?? []) cb({ data });
+  }
+}
+
+function page(responseBody: string, script = PROBE_SCRIPT) {
   const logs: string[] = [];
   const fetched: unknown[] = [];
   class FakeResponse {
@@ -39,8 +58,9 @@ function page(responseBody: string) {
     fetch: (...args: unknown[]) => (fetched.push(args), Promise.resolve(new FakeResponse(200, responseBody))),
   };
   window.window = window;
-  const ctx = vm.createContext({ window, XMLHttpRequest: XHR, location: { href: 'https://banhang.shopee.vn/portal' }, console: { log: (m: string) => logs.push(m) }, URL, JSON, Object, Array, String, Promise });
-  vm.runInContext(PROBE_SCRIPT, ctx);
+  window.WebSocket = FakeWebSocket;
+  const ctx = vm.createContext({ window, XMLHttpRequest: XHR, location: { href: 'https://banhang.shopee.vn/portal' }, console: { log: (m: string) => logs.push(m) }, URL, JSON, Object, Array, String, Promise, ArrayBuffer, RegExp });
+  vm.runInContext(script, ctx);
   return { ctx, logs, fetched, run: (code: string) => vm.runInContext(code, ctx) as unknown };
 }
 
@@ -92,6 +112,35 @@ describe('chat probe script', () => {
     await (p.run(`window.fetch('https://banhang.shopee.vn/webchat/api/v1.2/conversations?x=1')`) as Promise<unknown>);
     await flush();
     expect(entries(p.logs).map((e) => e.path)).toEqual(['/webchat/api/v1.2/conversations']);
+  });
+});
+
+describe('chat probe for other platforms', () => {
+  test('a custom path filter picks which calls are recorded', async () => {
+    const p = page('{}', probeScript('/api/v1/im/'));
+    await (p.run(`window.fetch('https://seller-vn.tiktok.com/api/v1/im/conversation/list?token=x')`) as Promise<unknown>);
+    await (p.run(`window.fetch('https://banhang.shopee.vn/webchat/api/v1.2/conversations')`) as Promise<unknown>);
+    await flush();
+    expect(entries(p.logs).map((e) => e.path)).toEqual(['/api/v1/im/conversation/list']);
+  });
+
+  test('WebSocket frames are recorded as direction, kind, size and JSON key shapes, never text', () => {
+    const p = page('{}');
+    p.run(`window.__ws = new window.WebSocket('wss://im-ws.tiktok.com/ws/v2?token=${SECRET}')`);
+    const ws = FakeWebSocket.last!;
+    p.run(`window.__ws.send(JSON.stringify({ cmd: 'send', type: 'text', body: { text: ${JSON.stringify(TEXT)} } }))`);
+    ws.receive(new ArrayBuffer(12));
+    ws.receive(JSON.stringify({ type: 'ack', id: 7 }));
+    expect(ws.sent).toHaveLength(1);
+    const ev = entries(p.logs);
+    expect(ev).toEqual([
+      { via: 'ws', event: 'open', host: 'im-ws.tiktok.com', path: '/ws/v2' },
+      { via: 'ws', dir: 'out', host: 'im-ws.tiktok.com', path: '/ws/v2', kind: 'text', size: expect.any(Number), shape: { json: { cmd: 'string:send', type: 'string:text', body: { text: 'string' } } } },
+      { via: 'ws', dir: 'in', host: 'im-ws.tiktok.com', path: '/ws/v2', kind: 'binary', size: 12 },
+      { via: 'ws', dir: 'in', host: 'im-ws.tiktok.com', path: '/ws/v2', kind: 'text', size: expect.any(Number), shape: { json: { type: 'string:ack', id: 'number' } } },
+    ]);
+    expect(p.logs.join('')).not.toContain(SECRET);
+    expect(p.logs.join('')).not.toContain(TEXT);
   });
 });
 
