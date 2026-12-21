@@ -107,8 +107,10 @@ export class EventFeed {
 
   private translate(e: AppEvent): FeedEvent | null {
     switch (e.type) {
-      case 'inbox.updated':
-        return e.live && this.deps.inbox.get(e.conversationId)?.lastMessageFrom === 'buyer' ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId } : null;
+      case 'inbox.updated': {
+        const item = e.live ? this.deps.inbox.get(e.conversationId) : null;
+        return item?.lastMessageFrom === 'buyer' && item.counterpart === 'buyer' ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId } : null;
+      }
       case 'escalation.changed': {
         if (e.status === 'pending') return null;
         if (e.status === 'instructed') {

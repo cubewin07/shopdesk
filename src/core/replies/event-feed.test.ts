@@ -30,6 +30,15 @@ describe('EventFeed', () => {
     expect(r.cursor).not.toBe(start);
   });
 
+  test('a message in a non-buyer conversation (an ad, a voucher) never wakes Claude', async () => {
+    const start = feed.cursor();
+    const promo = f.buyer('Giảm 50% hôm nay!', 'c9', 'non_buyer');
+    f.bus.emit({ type: 'inbox.updated', shopId: f.shop.id, conversationId: promo.conversationId, live: true });
+    const p = feed.wait(start, 1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await p).events).toEqual([]);
+  });
+
   test('wait resolves on the next event', async () => {
     const p = feed.wait(feed.cursor(), 50_000);
     buyerLive('alo');

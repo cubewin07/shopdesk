@@ -18,7 +18,7 @@ export function startNotifications(bus: EventBus, deps: NotificationDeps): () =>
     if (!e.live || deps.isFocused()) return;
     const item = deps.inbox.get(e.conversationId);
     const shop = deps.repo.get(e.shopId);
-    if (!item || !shop || item.lastMessageFrom !== 'buyer') return;
+    if (!item || !shop || item.lastMessageFrom !== 'buyer' || item.counterpart !== 'buyer') return;
     deps.notify(`${shop.displayName}: ${item.buyerName}`, truncate(item.lastText ?? ''));
   });
   // A logged-out shop stops receiving messages: always worth telling, even when focused.

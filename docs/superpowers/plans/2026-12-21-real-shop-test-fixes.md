@@ -58,8 +58,8 @@
 
 **Files:** `src/connectors/types.ts`, `src/core/store/migrations/011_counterpart.sql`, `src/core/inbox/inbox-store.ts`, `src/core/replies/event-feed.ts`, `src/core/replies/reply-service.ts`, `src/main/notifications.ts`, `src/connectors/fake/fake-connector.ts`, renderer, tests.
 
-- [ ] `Conversation.counterpart?: 'buyer' | 'non_buyer'` (connectors set it only from platform data; default `buyer`). Stored on the conversation. A non-buyer conversation is always `handled`, never `needs_reply`, and a new message doesn't reopen it. Tests.
-- [ ] Non-buyer conversations never become `buyer_message` feed events or notifications; `sendReply`/`escalate` return `invalid: not_a_buyer`. The owner's manual send still works. Tests.
+- [x] `Conversation.counterpart?: 'buyer' | 'non_buyer'` (connectors set it only from platform data; default `buyer`). Stored on the conversation. A non-buyer conversation is always `handled`, never `needs_reply`, and a new message doesn't reopen it. Tests.
+- [x] Non-buyer conversations never become `buyer_message` feed events or notifications; `sendReply`/`escalate` return `invalid: not_a_buyer`. The owner's manual send still works. Tests.
 - [ ] Fake seeds: one non-buyer conversation (another shop's promotion), one **locked** conversation (`sendText` fails with `conversation_locked`), and non-text messages (image, sticker, product card, order card). The inbox shows non-text messages with a short Vietnamese label and marks non-buyer conversations. Tests.
 - [ ] Commit per step.
 
