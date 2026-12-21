@@ -25,7 +25,7 @@ function seed() {
   return { db, sm, native, conversation, escalation, outbox, holding };
 }
 
-test('counts how the owner handled drafts, for ShopManager and Sapo shops only', () => {
+test('counts how the owner handled drafts, for the given shops only', () => {
   const s = seed();
   const a = s.conversation(s.sm.id);
   const f = s.conversation(s.native.id);
@@ -45,5 +45,5 @@ test('counts how the owner handled drafts, for ShopManager and Sapo shops only',
   s.holding(s.sm.id, 'answered', at('12:11'));
   s.holding(s.native.id, 'queued', at('12:10'));
 
-  expect(approvalDigest(s.db, at('00:00'), at('23:59'))).toEqual({ drafts: 5, sentAsIs: 2, edited: 1, ignored: 1, expired: 1, waiting: 1, sent: 2, holdingSent: 1, failed: 1 });
+  expect(approvalDigest(s.db, [s.sm.id], at('00:00'), at('23:59'))).toEqual({ drafts: 5, sentAsIs: 2, edited: 1, ignored: 1, expired: 1, waiting: 1, sent: 2, holdingSent: 1, failed: 1 });
 });

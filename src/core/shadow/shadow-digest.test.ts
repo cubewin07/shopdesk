@@ -28,7 +28,7 @@ function seed() {
   return { db, audit, sm, native, conversation, buyerSays, outbox, escalation };
 }
 
-test('counts only ShopManager and Sapo shops, inside the window', () => {
+test('counts only the given shops, inside the window', () => {
   const s = seed();
   const a = s.conversation(s.sm.id);
   const b = s.conversation(s.sm.id);
@@ -51,11 +51,17 @@ test('counts only ShopManager and Sapo shops, inside the window', () => {
   s.audit('shopmanager.unmatched', null, at('11:00'));
   s.audit('shopmanager.unmatched', null, '2026-12-20T11:00:00.000Z');
 
-  const d = shadowDigest(s.db, at('00:00'), at('23:59'));
+  const d = shadowDigest(s.db, [s.sm.id], at('00:00'), at('23:59'), { unmatched: true });
   expect(d).toEqual({ buyerMessages: 3, conversations: 2, unmatched: 1, wouldAutoSend: 1, ownerApproved: 2, escalated: 1, templates: 1 });
 });
 
 test('an empty day is all zeros', () => {
   const s = seed();
-  expect(shadowDigest(s.db, at('00:00'), at('23:59'))).toEqual({ buyerMessages: 0, conversations: 0, unmatched: 0, wouldAutoSend: 0, ownerApproved: 0, escalated: 0, templates: 0 });
+  expect(shadowDigest(s.db, [s.sm.id], at('00:00'), at('23:59'))).toEqual({ buyerMessages: 0, conversations: 0, unmatched: 0, wouldAutoSend: 0, ownerApproved: 0, escalated: 0, templates: 0 });
+});
+
+test('no shops: all zeros, unmatched left out unless asked', () => {
+  const s = seed();
+  s.audit('shopmanager.unmatched', null, at('11:00'));
+  expect(shadowDigest(s.db, [], at('00:00'), at('23:59'))).toMatchObject({ buyerMessages: 0, unmatched: 0 });
 });

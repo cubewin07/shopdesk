@@ -40,8 +40,8 @@ import { ElectronViewHost } from './shops/electron-view-host';
 import { CHANNELS } from '../shared/ipc';
 import { wireSapo, type SapoWiring } from './sapo/wiring';
 import { wireShopManager, type ShopManagerWiring } from './shopmanager/wiring';
-import { scheduleDailyDigest } from './shopmanager/daily-digest-job';
-import { composeRolloutDigest } from './shopmanager/compose-digest';
+import { scheduleDailyDigest } from './digest/daily-digest-job';
+import { composeRolloutDigest } from './digest/compose-digest';
 import { RunsStore } from '../autopilot/runs-store';
 import { estimateUsd } from '../autopilot/pricing';
 import { ShopManager } from './shops/shop-manager';
@@ -75,7 +75,7 @@ let autopilot: ReturnType<typeof wireAutopilot> | null = null;
 let viewHost: ElectronViewHost | null = null;
 let sapo: SapoWiring | null = null;
 let shopManagerEngine: ShopManagerWiring | null = null;
-let stopShadowDigest: (() => void) | null = null;
+let stopDigest: (() => void) | null = null;
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
@@ -267,13 +267,13 @@ app.whenReady().then(async () => {
   await manager.start();
   await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
-  // The ShopManager rollout's daily digest (shadow week, then approve-all), docs/superpowers/plans/.
+  // The evening digest for shops in Chạy thử or Duyệt hết (phase 7).
   const runs = new RunsStore(db);
-  stopShadowDigest = scheduleDailyDigest({
+  stopDigest = scheduleDailyDigest({
     compose: composeRolloutDigest({
       db,
       repo,
-      config: sm.config,
+      shopManager: () => sm.config,
       claude: (since) => {
         const s = runs.summarySince(since);
         return { runs: s.runs, usd: estimateUsd(s.usageByModel) };
@@ -288,7 +288,7 @@ app.on('will-quit', () => {
   void mcp?.stop();
   void sapo?.stop();
   void shopManagerEngine?.stop();
-  stopShadowDigest?.();
+  stopDigest?.();
   void telegram?.stop();
   autopilot?.stop();
 });

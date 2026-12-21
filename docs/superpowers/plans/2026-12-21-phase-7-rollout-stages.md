@@ -68,15 +68,15 @@ Rules:
 
 ## Task 6: one evening digest across stages
 
-- [ ] `shadowDigest` and `approvalDigest` take the list of shop ids instead of the ShopManager/Sapo SQL. Tests are updated.
-- [ ] `composeRolloutDigest` builds one message:
+- [x] `shadowDigest` and `approvalDigest` take the list of shop ids instead of the ShopManager/Sapo SQL. Tests are updated.
+- [x] `composeRolloutDigest` builds one message:
   - a Chạy thử section for shops in Chạy thử (and ShopManager shops while ShopManager dry-runs)
   - a Duyệt hết section for real shops in Duyệt hết
-  - a per-shop name line when more than one shop is in a stage
+  - the shop names under each section
   - nothing when no real shop is in either stage
 
   Tests.
-- [ ] Commit.
+- [x] Commit.
 
 ## Task 7: the connector contract learns send-and-confirm
 

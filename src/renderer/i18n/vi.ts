@@ -393,6 +393,8 @@ export const vi = {
       'shopmanager.dry_run_send': 'Chạy thử: ghi lại tin, không gửi',
       'shopmanager.shadow_digest': 'Gửi tổng kết chạy thử',
       'shopmanager.approval_digest': 'Gửi tổng kết duyệt hết',
+      'rollout.digest': 'Gửi tổng kết buổi tối',
+      'shop.stage_set': 'Đổi giai đoạn của shop',
       'shopmanager.shadow_ended': 'Tắt chạy thử ShopManager, các shop về Chỉ soạn nháp',
       'shopmanager.unmatched': 'ShopManager không tìm thấy tin của khách',
       reply: 'Claude trả lời',
