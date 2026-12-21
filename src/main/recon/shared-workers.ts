@@ -11,17 +11,36 @@ import { isRecordable } from './redact';
 
 type Cdp = Pick<DebuggerLike, 'sendCommand' | 'on'>;
 
-export function watchShopeeSharedWorkers(cdp: Cdp, write: (line: Line) => void): void {
+interface TargetInfo {
+  targetId: string;
+  type: string;
+  url: string;
+  attached?: boolean;
+}
+
+/** Returns a stop function. Shopee restarts the chat worker when the page navigates, so also poll. */
+export function watchShopeeSharedWorkers(cdp: Cdp, write: (line: Line) => void, opts: { pollMs?: number } = {}): () => void {
   const seen = new Set<string>();
   recordSession(cdp, 'shopee/shared_worker', write, { root: false });
-  cdp.on('message', (_e, method, params) => {
-    if (method !== 'Target.targetCreated') return;
-    const info = (params as { targetInfo: { targetId: string; type: string; url: string } }).targetInfo;
-    if (info.type !== 'shared_worker' || !isRecordable(info.url) || seen.has(info.targetId)) return;
+  const consider = (info: TargetInfo) => {
+    if (info.type !== 'shared_worker' || !isRecordable(info.url) || info.attached || seen.has(info.targetId)) return;
     seen.add(info.targetId);
-    void cdp.sendCommand('Target.attachToTarget', { targetId: info.targetId, flatten: true }).catch(() => {});
+    void cdp.sendCommand('Target.attachToTarget', { targetId: info.targetId, flatten: true }).catch(() => seen.delete(info.targetId));
+  };
+  cdp.on('message', (_e, method, params) => {
+    if (method === 'Target.targetCreated' || method === 'Target.targetInfoChanged') consider((params as { targetInfo: TargetInfo }).targetInfo);
   });
   void cdp.sendCommand('Target.setDiscoverTargets', { discover: true }).catch(() => {});
+  const timer = setInterval(() => {
+    void cdp
+      .sendCommand('Target.getTargets')
+      .then((r) => {
+        for (const t of (r as { targetInfos?: TargetInfo[] }).targetInfos ?? []) consider(t);
+      })
+      .catch(() => {});
+  }, opts.pollMs ?? 5000);
+  timer.unref?.();
+  return () => clearInterval(timer);
 }
 
 /** A minimal DevTools client over the browser's WebSocket endpoint (flat sessions). */

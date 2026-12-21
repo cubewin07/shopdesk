@@ -34,3 +34,20 @@ test('attaches to Shopee shared workers only, never to pages or other sites, and
     ['ws_open', 'shopee/shared_worker', 'shared_worker'],
   ]);
 });
+
+test('a chat worker restarted by Shopee is picked up by the periodic check, once', async () => {
+  const { cdp, calls } = fakeBrowser();
+  const targets = [
+    { targetId: 'p1', type: 'page', url: 'https://banhang.shopee.vn/', attached: false },
+    { targetId: 'w2', type: 'shared_worker', url: 'https://banhang.shopee.vn/chateasy/worker.js', attached: false },
+    { targetId: 'w3', type: 'shared_worker', url: 'https://banhang.shopee.vn/chateasy/worker.js', attached: true },
+  ];
+  cdp.sendCommand = async (method: string, params?: Record<string, unknown>, sessionId?: string) => {
+    calls.push([method, params, sessionId]);
+    return method === 'Target.getTargets' ? { targetInfos: targets } : {};
+  };
+  const stop = watchShopeeSharedWorkers(cdp, () => {}, { pollMs: 5 });
+  await new Promise((r) => setTimeout(r, 30));
+  stop();
+  expect(calls.filter(([m]) => m === 'Target.attachToTarget')).toEqual([['Target.attachToTarget', { targetId: 'w2', flatten: true }, undefined]]);
+});
