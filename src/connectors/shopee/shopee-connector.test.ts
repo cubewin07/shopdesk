@@ -197,6 +197,61 @@ describe('ShopeeConnector older chats', () => {
   });
 });
 
+/** A buyer-side pushed frame for another chat of our shop (fixture list entry 3: another brand's voucher). */
+function pushFor(conversationId: string, fromId: number, t: string, id = `m-${Math.random()}`) {
+  const c = JSON.parse(text.payload.message_content) as Record<string, unknown>;
+  return { ...text.payload, message_content: JSON.stringify({ ...c, conversation_id: conversationId, from_id: fromId, from_user_name: 'thuong_hieu_khac', id, content: { text: t } }) };
+}
+const drained = (...frames: unknown[]) => ({ frames, seen: { url: 'u', name: 'n' }, own: null, dropped: 0 });
+
+describe('ShopeeConnector classifies a chat it has not seen before delivering it', () => {
+  test("another shop's first message is delivered already marked non-buyer", async () => {
+    const h = harness();
+    h.api[LIST_PATH] = { status: 200, json: list.body };
+    await h.attach();
+    h.events.length = 0;
+    h.drains.push(drained(pushFor('3000000000000003', 2000004, 'Voucher giảm 10% cho bạn')));
+    await h.tick(1500);
+    expect(h.events.map((e) => e.type)).toEqual(['conversation.updated', 'message.received']);
+    const conv = h.events[0] as Extract<ConnectorEvent, { type: 'conversation.updated' }>;
+    expect(conv.conversation.counterpart).toBe('non_buyer');
+  });
+
+  test('a chat already known is delivered at once, without reading the list again, and keeps its label', async () => {
+    const h = harness();
+    h.api[LIST_PATH] = { status: 200, json: list.body };
+    await h.attach();
+    await h.connector.listConversations();
+    const reads = h.scripts.filter((c) => c.includes(LIST_PATH)).length;
+    h.events.length = 0;
+    h.drains.push(drained(pushFor('3000000000000003', 2000004, 'Flash sale')));
+    await h.tick(1500);
+    expect(h.scripts.filter((c) => c.includes(LIST_PATH))).toHaveLength(reads);
+    expect((h.events[0] as Extract<ConnectorEvent, { type: 'conversation.updated' }>).conversation.counterpart).toBe('non_buyer');
+  });
+
+  test("two messages of a new chat share one list read and arrive in order", async () => {
+    const h = harness();
+    h.api[LIST_PATH] = { status: 200, json: list.body };
+    await h.attach();
+    h.events.length = 0;
+    h.drains.push(drained(pushFor('3000000000000003', 2000004, 'một', 'a1'), pushFor('3000000000000003', 2000004, 'hai', 'a2')));
+    await h.tick(1500);
+    expect(h.scripts.filter((c) => c.includes(LIST_PATH))).toHaveLength(1);
+    expect(h.events.filter((e) => e.type === 'message.received').map((e) => (e as Extract<ConnectorEvent, { type: 'message.received' }>).message.text)).toEqual(['một', 'hai']);
+  });
+
+  test('if the list cannot be read, the message is still delivered (as a buyer chat)', async () => {
+    const h = harness();
+    await h.attach();
+    h.events.length = 0;
+    h.drains.push(drained(pushFor('3000000000000003', 2000004, 'Shop ơi')));
+    await h.tick(1500);
+    expect(h.events.map((e) => e.type)).toEqual(['conversation.updated', 'message.received']);
+    expect((h.events[0] as Extract<ConnectorEvent, { type: 'conversation.updated' }>).conversation.counterpart).toBeUndefined();
+  });
+});
+
 describe('ShopeeConnector sending', () => {
   test('types into the chat box and is confirmed by the pushed copy', async () => {
     const h = harness();

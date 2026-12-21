@@ -75,6 +75,9 @@ export class ShopeeConnector implements PlatformConnector {
   private loggedOrderShape = false;
   /** What arrived since connecting; history calls are not known yet (Q4). */
   private readonly seenConversations = new Map<string, Conversation>();
+  /** New chats waiting for the list read that tells buyers from other shops, with their pushes in order. */
+  private readonly classifying = new Map<string, Extract<ReturnType<typeof decodePush>, { kind: 'message' }>[]>();
+  private listRead: Promise<void> | null = null;
   private readonly seenMessages = new Map<string, Message[]>();
   private readonly every: NonNullable<ShopeeConnectorOptions['every']>;
   private readonly now: () => number;
@@ -352,14 +355,39 @@ export class ShopeeConnector implements PlatformConnector {
 
   private handle(frame: unknown): void {
     const r = decodePush(frame);
-    if (r.kind === 'message') {
-      if (r.message.sender === 'seller_human') this.matchOwn(r.message);
-      this.remember(r.conversation, r.message);
-      this.emit({ type: 'conversation.updated', conversation: r.conversation });
-      this.emit({ type: r.message.sender === 'seller_human' ? 'message.sent' : 'message.received', message: r.message });
-    } else if (r.kind === 'mismatch') {
-      this.mismatch(r.error);
-    }
+    if (r.kind === 'mismatch') return this.mismatch(r.error);
+    if (r.kind !== 'message') return;
+    if (r.message.sender === 'seller_human') this.matchOwn(r.message);
+    const id = r.conversation.platformConversationId;
+    const queued = this.classifying.get(id);
+    if (queued) return void queued.push(r);
+    if (this.seenConversations.has(id)) return this.deliver(r);
+    // A chat we haven't seen: pushes carry no roles, so read the list once to learn whether it's a
+    // buyer (docs/platforms/shopee.md → Q13) before anyone wakes for it. Delivered either way.
+    this.classifying.set(id, [r]);
+    void this.readListOnce().finally(() => {
+      const q = this.classifying.get(id) ?? [];
+      this.classifying.delete(id);
+      for (const x of q) this.deliver(x);
+    });
+  }
+
+  private readListOnce(): Promise<void> {
+    this.listRead ??= this.listConversations()
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .finally(() => (this.listRead = null));
+    return this.listRead;
+  }
+
+  private deliver(r: Extract<ReturnType<typeof decodePush>, { kind: 'message' }>): void {
+    const known = this.seenConversations.get(r.conversation.platformConversationId)?.counterpart;
+    const conversation = known && !r.conversation.counterpart ? { ...r.conversation, counterpart: known } : r.conversation;
+    this.remember(conversation, r.message);
+    this.emit({ type: 'conversation.updated', conversation });
+    this.emit({ type: r.message.sender === 'seller_human' ? 'message.sent' : 'message.received', message: r.message });
   }
 
   private remember(c: Conversation, m: Message): void {
