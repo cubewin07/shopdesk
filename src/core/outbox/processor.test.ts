@@ -4,7 +4,7 @@ import { loadPolicy } from '../policy/config';
 import { OutboxProcessor } from './processor';
 import { outboxFixture } from './test-helpers';
 
-function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number) {
+function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number, dryRun = false) {
   const f = outboxFixture();
   const sleeps: number[] = [];
   let onSleep: () => void = () => {};
@@ -19,6 +19,7 @@ function setup(send: (shopId: string, convId: string, text: string) => Promise<S
     },
     random: () => 0.5,
     typingMsPerChar,
+    dryRun: () => dryRun,
   });
   const enqueue = (text: string) => f.outbox.enqueue({ conversationId: f.conversationId, text, origin: 'human_app', basedOnMessageId: f.inbox.stats(f.conversationId).latestMessageId });
   return { ...f, processor, sleeps, enqueue, setOnSleep: (fn: () => void) => (onSleep = fn) };
@@ -78,6 +79,28 @@ describe('OutboxProcessor', () => {
     expect(send).toHaveBeenCalledOnce();
     expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'conversation_locked' });
     expect(s.events).toContainEqual(expect.objectContaining({ type: 'outbox.failed', reason: 'conversation_locked' }));
+  });
+
+  test('a shop in Chạy thử never reaches the connector: the reply is recorded as dry_run after pacing', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
+    const s = setup(send, undefined, true);
+    s.enqueue('Dạ còn ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).not.toHaveBeenCalled();
+    expect(s.sleeps).toHaveLength(1);
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'dry_run' });
+    expect(s.events).toContainEqual(expect.objectContaining({ type: 'outbox.failed', reason: 'dry_run', origin: 'human_app' }));
+  });
+
+  test('a stale reply in Chạy thử still fails as stale, like a live one', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
+    const s = setup(send, undefined, true);
+    s.db.prepare('UPDATE outbox SET based_on_message_id = NULL').run();
+    s.enqueue('Dạ');
+    s.db.prepare("UPDATE outbox SET based_on_message_id = 'old'").run();
+    await s.processor.kick(s.shop.id);
+    expect(send).not.toHaveBeenCalled();
+    expect(s.db.prepare('SELECT error FROM outbox').get()).toEqual({ error: 'stale' });
   });
 
   test('an unconfirmed send (it may have reached the buyer) fails at once and is never retried', async () => {

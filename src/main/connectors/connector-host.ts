@@ -65,6 +65,7 @@ export class ConnectorHost {
         return deps.fastPacing ? { ...policy, minGapMs: 0, maxGapMs: 50 } : policy;
       },
       typingMsPerChar: deps.fastPacing ? 0 : undefined,
+      dryRun: (shopId) => deps.repo.get(shopId)?.dryRun ?? false,
       sleep: deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
       random: deps.random ?? Math.random,
     });

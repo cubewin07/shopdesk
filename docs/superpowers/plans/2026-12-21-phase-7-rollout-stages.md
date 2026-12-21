@@ -41,8 +41,8 @@ Rules:
 
 ## Task 2: dry run at the outbox
 
-- [ ] `OutboxProcessor`: when the item's shop has `dryRun`, it records the item as failed `dry_run` and audits `outbox.dry_run`. It never calls the connector, and the pacing slot is still taken. Tests: the connector's `sendText` is never called, and the existing dry-run display and notifier behaviour hold.
-- [ ] Commit.
+- [x] `OutboxProcessor`: when the item's shop has `dryRun`, it records the item as failed `dry_run` (audited by `outbox.failed` with that cause). It never calls the connector, and the pacing slot is still taken. Tests: the connector's `sendText` is never called, and the existing dry-run display and notifier behaviour hold.
+- [x] Commit.
 
 ## Task 3: setting the stage
 

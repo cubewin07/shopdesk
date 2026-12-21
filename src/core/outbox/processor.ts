@@ -13,6 +13,8 @@ export interface OutboxProcessorDeps {
   sleep: (ms: number) => Promise<void>;
   random: () => number;
   maxAttempts?: number;
+  /** The shop is in Chạy thử (phase 7): its replies are recorded as `dry_run`, never handed to a connector. */
+  dryRun?: (shopId: string) => boolean;
   /** Simulated typing time per character (default 40 ms); 0 disables it. */
   typingMsPerChar?: number;
 }
@@ -21,7 +23,7 @@ const TYPING_MS_PER_CHAR = 40;
 const MAX_TYPING_MS = 6000;
 /**
  * Outcomes that no retry changes; the item fails at once with that cause. `dry_run` is the shadow
- * week (ShopManager or Sapo in dry run): the reply is recorded and never sent. `unconfirmed`: it may
+ * week (a ShopManager or Sapo engine in dry run; a shop in Chạy thử never gets this far): the reply is recorded and never sent. `unconfirmed`: it may
  * have reached the buyer, so a retry could send it twice.
  */
 const PERMANENT_ERRORS = new Set(['conversation_locked', 'dry_run', 'unconfirmed']);
@@ -68,6 +70,9 @@ export class OutboxProcessor {
       outbox.markFailed(item.id, 'stale');
       return;
     }
+
+    // Chạy thử is enforced here, before any connector, so no connector can forget it.
+    if (this.deps.dryRun?.(item.shopId)) return outbox.markFailed(item.id, 'dry_run');
 
     const maxAttempts = this.deps.maxAttempts ?? 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
