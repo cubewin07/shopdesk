@@ -87,9 +87,12 @@ export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: 
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={`truncate text-[14.5px] font-semibold ${on ? 'text-ink' : 'text-rail-text'}`}>{s.displayName}</span>
-                    <span className={`flex items-center gap-1 truncate text-xs ${subColor}`}>
+                    <span className={`flex min-w-0 items-center gap-1 text-[12.5px] ${subColor}`}>
                       {warn && <WarnIcon />}
-                      {vi.platform[s.platform]} · {sub}
+                      <span className="sr-only">{vi.platform[s.platform]},</span>
+                      <span data-testid={`shop-sub-${s.displayName}`} className="min-w-0 truncate">
+                        {sub}
+                      </span>
                     </span>
                   </span>
                   {count > 0 && (

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Shop } from '../../core/domain';
 import { ShopRail } from './ShopRail';
+import { TOOLTIP_DELAY_MS } from './ui/Tooltip';
 
 const base: Shop = {
   id: 's1',
@@ -21,7 +22,10 @@ const base: Shop = {
   shopManagerId: null,
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('ShopRail', () => {
   test('shows the unread count per shop, and none when there is nothing unread', () => {
@@ -71,11 +75,19 @@ describe('ShopRail', () => {
     expect(degradedDot.className).toContain('bg-lacquer');
   });
 
+  test('the subtitle is the stage alone, so it never gets cut; the platform stays readable by screen readers', () => {
+    render(<ShopRail shops={[base]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    expect(screen.getByTestId('shop-sub-Áo Len Mộc').textContent).toBe('Tự động');
+    expect(screen.getByTestId('shop-item-Áo Len Mộc').textContent).toContain('Thử nghiệm');
+  });
+
   test('shows hover tooltip with platform, mode and status', () => {
+    vi.useFakeTimers();
     render(<ShopRail shops={[base]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
 
     fireEvent.mouseEnter(item);
+    act(() => void vi.advanceTimersByTime(TOOLTIP_DELAY_MS));
     const tip = screen.getByRole('tooltip');
     expect(tip.textContent).toContain('Thử nghiệm');
     expect(tip.textContent).toContain('Tự động');

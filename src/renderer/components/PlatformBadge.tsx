@@ -14,7 +14,7 @@ const SIZE = {
   lg: 'h-[34px] w-[34px] rounded-[9px] text-sm',
 };
 
-/** Platform colour square with its letter. Decorative: the platform name is always written next to it. */
+/** Platform colour square with its letter. Decorative: the platform name is written next to it, or given to screen readers and in the tooltip. */
 export function PlatformBadge({ platform, size = 'md' }: { platform: Platform; size?: keyof typeof SIZE }) {
   const b = BADGE[platform];
   return (
