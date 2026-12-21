@@ -6,7 +6,7 @@ import { pageFetch, pageFetchScript } from './page-api';
 type Call = { url: string; init: { method: string; credentials: string; headers: Record<string, string>; body?: string } };
 
 /** Runs a generated script the way executeJavaScript would, against a fake page. */
-function fakePage(response: { status: number; redirected?: boolean; url?: string; body: unknown }, cookie = 'a=1; SPC_CDS=uuid-123; b=2') {
+function fakePage(response: { status: number; redirected?: boolean; url?: string; body: unknown; type?: string; fail?: boolean }, cookie = 'a=1; SPC_CDS=uuid-123; b=2') {
   const calls: Call[] = [];
   const page: PageHandle = {
     url: () => 'https://banhang.shopee.vn/',
@@ -20,7 +20,8 @@ function fakePage(response: { status: number; redirected?: boolean; url?: string
         JSON,
         fetch: async (url: string, init: Call['init']) => {
           calls.push({ url, init });
-          return { status: response.status, redirected: response.redirected ?? false, url: response.url ?? `https://banhang.shopee.vn${url}`, text: async () => JSON.stringify(response.body) };
+          if (response.fail) throw new TypeError('Failed to fetch');
+          return { type: response.type ?? 'basic', status: response.status, redirected: response.redirected ?? false, url: response.url ?? `https://banhang.shopee.vn${url}`, text: async () => JSON.stringify(response.body) };
         },
       });
       return (await vm.runInContext(code, ctx)) as T;
@@ -42,6 +43,18 @@ describe('pageFetch', () => {
     const { page } = fakePage({ status: 200, url: 'https://banhang.shopee.vn/api/x/?SPC_CDS=uuid-123&SPC_CDS_VER=2', body: {} });
     const r = await pageFetch(page, { method: 'GET', path: '/api/x/' });
     expect(JSON.stringify(r)).not.toContain('uuid-123');
+  });
+
+  test('a redirect (to the login site) is reported, not followed', async () => {
+    const { page, calls } = fakePage({ status: 0, type: 'opaqueredirect', body: undefined });
+    const r = await pageFetch(page, { method: 'GET', path: '/api/x/' });
+    expect(calls[0]!.init).toMatchObject({ redirect: 'manual' });
+    expect(r).toEqual({ status: 0, redirected: true, redirect: true, finalUrl: '', json: null });
+  });
+
+  test('a network failure is reported, not thrown', async () => {
+    const { page } = fakePage({ status: 0, fail: true, body: undefined });
+    expect(await pageFetch(page, { method: 'GET', path: '/api/x/' })).toMatchObject({ status: 0, error: 'network' });
   });
 
   test('POST sends a JSON body', async () => {

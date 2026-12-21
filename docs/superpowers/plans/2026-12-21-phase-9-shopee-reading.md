@@ -40,14 +40,14 @@ Roadmap row 9. Kimcook stays in **Chạy thử**, and nothing is sent: `sendText
 - [x] Tests: run the generated script in `vm` with a fake `document`/`fetch`. Check that the cookie is attached, that the result never contains the cookie, and that bad paths are refused.
 
 ### Task 3: Session and identity
-- [ ] `getSessionState()`:
+- [x] `getSessionState()`:
   - `shop_info` 200 with `code === 0` and a `shop_id` → `ok`
   - a redirect to `accounts.shopee.vn`, or 401/403 → `logged_out`
   - a verification redirect (`/verify`, `captcha`) → `verification_required`
   - anything else → `unknown`
-- [ ] `getShopIdentity()` → `{platformShopId: String(shop_id), name}`.
+- [x] `getShopIdentity()` → `{platformShopId: String(shop_id), name}`.
 - [ ] A session check every 5 minutes that emits `session.changed` only when the state changes. The existing host, notification and Telegram alerts do the rest.
-- [ ] Tests with a fake `PageHandle`.
+- [x] Tests with a fake `PageHandle`. (A logged-out API call redirects to another origin, which an in-page `fetch` can't follow, so `pageFetch` uses `redirect: 'manual'` and reports it.)
 
 ### Task 4: Products
 - [ ] `listProducts({limit})` pages `get_product_list` 48 at a time up to the limit. It maps a product → `{platformProductId, name, variants}`:

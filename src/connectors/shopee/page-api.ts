@@ -9,8 +9,13 @@ export interface PageRequest {
 }
 
 export interface PageResponse {
+  /** 0 when the request redirected (see `redirect`) or failed (`error`). */
   status: number;
   redirected: boolean;
+  /** The API answered with a redirect, e.g. to the login site; it is not followed. */
+  redirect?: boolean;
+  /** The request could not be made at all. */
+  error?: 'network';
   /** Where the request ended, with the session parameters removed. */
   finalUrl: string;
   json: unknown;
@@ -33,9 +38,11 @@ export function pageFetchScript(req: PageRequest): string {
   const cds = document.cookie.split('; ').find((c) => c.startsWith('SPC_CDS='));
   if (cds) { params.set('SPC_CDS', cds.slice(8)); params.set('SPC_CDS_VER', '2'); }
   const qs = params.toString();
-  const init = { method: spec.method, credentials: 'include', headers: { accept: 'application/json' } };
+  const init = { method: spec.method, credentials: 'include', redirect: 'manual', headers: { accept: 'application/json' } };
   if (spec.body !== null) { init.body = spec.body; init.headers['content-type'] = 'application/json'; }
-  const res = await fetch(spec.path + (qs ? '?' + qs : ''), init);
+  let res;
+  try { res = await fetch(spec.path + (qs ? '?' + qs : ''), init); } catch (e) { return { status: 0, redirected: false, finalUrl: '', json: null, error: 'network' }; }
+  if (res.type === 'opaqueredirect') return { status: 0, redirected: true, redirect: true, finalUrl: '', json: null };
   let json = null;
   try { json = JSON.parse(await res.text()); } catch (e) { json = null; }
   const finalUrl = String(res.url).replace(/([?&])SPC_CDS(_VER)?=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/&&+/g, '&').replace(/\\?&/, '?');
