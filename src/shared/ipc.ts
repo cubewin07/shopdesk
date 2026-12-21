@@ -2,7 +2,7 @@ import type { NavCommand, NavState } from '../core/browser';
 import type { NewShopInput, Platform, Shop, ShopMode } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/inbox/inbox-store';
-import type { EnqueueResult } from '../core/outbox/outbox';
+import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
 import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { OrderStatus } from '../connectors/types';
@@ -28,6 +28,8 @@ export const CHANNELS = {
   inboxMessages: 'inbox:messages',
   inboxMarkRead: 'inbox:markRead',
   inboxSend: 'inbox:send',
+  inboxUnsent: 'inbox:unsent',
+  inboxDismiss: 'inbox:dismiss',
   devSimulateBuyer: 'dev:simulateBuyer',
   browserNavigate: 'browser:navigate',
   browserState: 'browser:state',
@@ -154,6 +156,10 @@ export interface ShopDeskApi {
     markRead(conversationId: string): Promise<void>;
     /** Always sent as a human reply (origin `human_app`), through the outbox. */
     send(req: SendReplyRequest): Promise<EnqueueResult>;
+    /** Replies not delivered yet (on their way, or failed and not dismissed). */
+    unsent(conversationId: string): Promise<UnsentMessage[]>;
+    /** Put a failed reply aside. */
+    dismiss(outboxId: string): Promise<void>;
   };
   /** Fake shops only: lets a tester play the buyer. */
   dev: {

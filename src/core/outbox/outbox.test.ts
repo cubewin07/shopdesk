@@ -196,3 +196,35 @@ describe('Outbox.enqueue strict freshness for AI', () => {
     expect(f.outbox.enqueue({ ...req, text: 'Mình lấy màu nào ạ' }).status).toBe('queued');
   });
 });
+
+describe('Outbox unsent messages', () => {
+  test('queued and failed replies are listed oldest first until sent or dismissed', () => {
+    const f = outboxFixture();
+    const at = f.first.platformMessageId;
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'human_app', basedOnMessageId: at });
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'Mình lấy màu nào ạ', origin: 'owner_telegram', basedOnMessageId: at });
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'gọi 0901234567', origin: 'human_app', basedOnMessageId: at }); // blocked: never listed
+    const [a, b] = f.outbox.unsent(f.conversationId);
+    expect([a, b]).toEqual([
+      expect.objectContaining({ text: 'Dạ còn ạ', origin: 'human_app', status: 'queued', error: null, createdAt: expect.any(String) }),
+      expect.objectContaining({ text: 'Mình lấy màu nào ạ', origin: 'owner_telegram', status: 'queued' }),
+    ]);
+
+    f.outbox.markSent(a!.id, 'p1');
+    f.outbox.markFailed(b!.id, 'conversation_locked');
+    expect(f.outbox.unsent(f.conversationId)).toEqual([expect.objectContaining({ id: b!.id, status: 'failed', error: 'conversation_locked' })]);
+
+    f.outbox.dismiss(b!.id);
+    expect(f.outbox.unsent(f.conversationId)).toEqual([]);
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.dismissed', actor: 'operator' });
+    expect(f.events).toContainEqual(expect.objectContaining({ type: 'outbox.dismissed', conversationId: f.conversationId, outboxId: b!.id }));
+  });
+
+  test('only a failed message can be dismissed', () => {
+    const f = outboxFixture();
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'human_app', basedOnMessageId: f.first.platformMessageId });
+    const [queued] = f.outbox.unsent(f.conversationId);
+    f.outbox.dismiss(queued!.id);
+    expect(f.outbox.unsent(f.conversationId)).toHaveLength(1);
+  });
+});

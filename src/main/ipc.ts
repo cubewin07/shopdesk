@@ -97,6 +97,8 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
     if (!req.success) return { status: 'invalid', error: 'bad_request' };
     return host.send({ ...req.data, origin: 'human_app' });
   });
+  ipc.handle(CHANNELS.inboxUnsent, (_e, id) => host.unsent(Id.parse(id)));
+  ipc.handle(CHANNELS.inboxDismiss, (_e, id) => host.dismiss(Id.parse(id)));
   ipc.handle(CHANNELS.devSimulateBuyer, async (_e, shopId, text, conversationId) => {
     const connector = host.connectorOf(Id.parse(shopId));
     if (!(connector instanceof FakeConnector)) throw new Error('simulateBuyer only works for fake shops');

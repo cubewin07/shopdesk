@@ -40,6 +40,17 @@ export interface OutboxItem {
   attempts: number;
 }
 
+/** A reply not delivered yet, as the chat shows it: on its way, or failed with a cause. */
+export interface UnsentMessage {
+  id: string;
+  text: string;
+  origin: OutboxOrigin;
+  status: 'queued' | 'sending' | 'failed';
+  /** Why it failed (`conversation_locked`, `stale`, `interrupted`, `shop_removed`, `send_failed`, …), else null. */
+  error: string | null;
+  createdAt: string;
+}
+
 interface OutboxDeps {
   db: Database;
   inbox: InboxStore;
@@ -171,6 +182,26 @@ export class Outbox {
     this.deps.db.prepare("UPDATE outbox SET status = 'sent', sent_at = ?, platform_message_id = ?, error = NULL WHERE id = ?").run(this.now().toISOString(), platformMessageId, id);
     this.deps.audit.record({ actor: ACTOR_OF[item.origin], action: 'outbox.sent', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id } });
     this.deps.bus.emit({ type: 'outbox.sent', shopId: item.shopId, conversationId: item.conversationId, outboxId: id });
+  }
+
+  /** The chat's replies not delivered yet: queued, sending, or failed and not dismissed. Oldest first. */
+  unsent(conversationId: string): UnsentMessage[] {
+    return this.deps.db
+      .prepare(
+        `SELECT id, text, origin, status, CASE WHEN status = 'failed' THEN error END AS error, created_at AS createdAt FROM outbox
+         WHERE conversation_id = ? AND (status IN ('queued','sending') OR (status = 'failed' AND dismissed_at IS NULL))
+         ORDER BY created_at, rowid`,
+      )
+      .all(conversationId) as UnsentMessage[];
+  }
+
+  /** The owner put a failed reply aside. Only failed replies can be dismissed. */
+  dismiss(id: string): void {
+    const item = this.get(id);
+    if (item?.status !== 'failed') return;
+    this.deps.db.prepare('UPDATE outbox SET dismissed_at = ? WHERE id = ?').run(this.now().toISOString(), id);
+    this.deps.audit.record({ actor: 'operator', action: 'outbox.dismissed', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id } });
+    this.deps.bus.emit({ type: 'outbox.dismissed', shopId: item.shopId, conversationId: item.conversationId, outboxId: id });
   }
 
   markFailed(id: string, reason: string): void {

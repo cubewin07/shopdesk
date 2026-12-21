@@ -20,6 +20,7 @@ export type AppEvent =
   | { type: 'orders.synced'; shopId: string }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string }
+  | { type: 'outbox.dismissed'; shopId: string; conversationId: string; outboxId: string }
   | { type: 'claude.paused'; paused: boolean }
   | { type: 'escalation.changed'; escalationId: string; conversationId: string; status: EscalationStatus }
   | { type: 'telegram.changed' }

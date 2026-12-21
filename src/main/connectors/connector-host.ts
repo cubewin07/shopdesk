@@ -3,7 +3,7 @@ import type { EventBus } from '../../core/events';
 import type { InboxStore } from '../../core/inbox/inbox-store';
 import type { OrdersStore } from '../../core/orders/orders-store';
 import type { ProductsStore } from '../../core/orders/products-store';
-import type { EnqueueInput, EnqueueResult, Outbox } from '../../core/outbox/outbox';
+import type { EnqueueInput, EnqueueResult, Outbox, UnsentMessage } from '../../core/outbox/outbox';
 import { OutboxProcessor } from '../../core/outbox/processor';
 import { loadPolicy } from '../../core/policy/config';
 import type { ShopsRepo } from '../../core/store/shops-repo';
@@ -104,6 +104,14 @@ export class ConnectorHost {
     const owner = this.deps.inbox.shopOf(req.conversationId);
     if (res.status === 'queued' && owner) void this.kick(owner.shopId);
     return res;
+  }
+
+  unsent(conversationId: string): UnsentMessage[] {
+    return this.deps.outbox.unsent(conversationId);
+  }
+
+  dismiss(outboxId: string): void {
+    this.deps.outbox.dismiss(outboxId);
   }
 
   connectorOf(shopId: string): PlatformConnector | null {

@@ -150,6 +150,14 @@ describe('inbox and outbox ipc', () => {
     await expect(ipc.invoke(CHANNELS.inboxCounts, '')).rejects.toThrow();
   });
 
+  test('inbox:unsent lists a reply on its way; inbox:dismiss validates its id', async () => {
+    const { item } = await fakeShopConversation();
+    await ipc.invoke(CHANNELS.inboxSend, { conversationId: item.id, text: 'Dạ còn ạ', basedOnMessageId: await latest(item.id) });
+    expect(await ipc.invoke(CHANNELS.inboxUnsent, item.id)).toEqual([expect.objectContaining({ text: 'Dạ còn ạ', origin: 'human_app', status: expect.stringMatching(/queued|sending/) })]);
+    await expect(ipc.invoke(CHANNELS.inboxUnsent, 42)).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.inboxDismiss, '')).rejects.toThrow();
+  });
+
   test('a reply with a phone number is blocked', async () => {
     const { item } = await fakeShopConversation();
     expect(await ipc.invoke(CHANNELS.inboxSend, { conversationId: item.id, text: 'gọi 0901234567 nhé', basedOnMessageId: await latest(item.id) })).toEqual({
