@@ -63,6 +63,21 @@ parameters after the app's call reaches our wrapper. Settle it in Task 3/4 befor
   organisation's name and address (one value each; a comma splits a value in two). On 2026-12-22 product
   1731122748696529877 ("Bộ nồi inox 430 … 3 đáy") was resubmitted with stock 1 per variant and is in review.
 
+## Paused (2026-12-22)
+
+Phase 11 is paused at Task 3 (buyer messages), by the owner's choice. What blocks it:
+- TikTok Vietnam's web shop (shop.tiktok.com/vn) has **no buyer chat and no web checkout**: the product page
+  only offers "Buy now", which shows a QR code to continue in the app. Buyer-to-shop chat exists only in the app.
+- The product is live (approved), so a buyer can reach the chat from the app's product page.
+- A local Android emulator (Pixel 7, Android 15 with Google Play, AVD `shopdesk_buyer`, SDK in
+  `/opt/homebrew/share/android-commandlinetools`) runs the global TikTok app (`com.zhiliaoapp.musically`);
+  the Asia build (`com.ss.android.ugc.trill`) isn't offered in the Play account's country. The buyer account
+  was not logged in to the app yet. The account's region may also keep it out of TikTok Shop Vietnam.
+
+To resume: log the buyer account in to the TikTok app (emulator or a phone), open
+`https://shop.tiktok.com/vn/pdp/1731122748696529877`, tap chat, send the test messages while ShopDesk runs with
+`SHOPDESK_CHAT_PROBE_DIR=spikes/tiktok-recon/captures SHOPDESK_CHAT_PROBE=TikTok`.
+
 ## Open
 
 - How a buyer message arrives (binary frame? which JSON call refreshes?), and how the shop's own replies come back.

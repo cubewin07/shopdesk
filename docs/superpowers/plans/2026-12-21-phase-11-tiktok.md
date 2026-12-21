@@ -57,3 +57,5 @@ shop pages; never forge platform signatures; Lazada stays web-only).
       Chạy thử.
 - [ ] `pnpm lint && pnpm typecheck && pnpm test`, `pnpm e2e`. Update tiktok.md, the roadmap and this plan.
       Push and update PR #16.
+
+**Paused 2026-12-22 at Task 3** (no way to send a buyer message without the TikTok app); see `docs/platforms/tiktok.md` → Paused.
