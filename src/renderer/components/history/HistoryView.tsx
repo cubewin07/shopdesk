@@ -3,9 +3,10 @@ import type { AnswerKind } from '../../../core/answers/answers-store';
 import type { Shop } from '../../../core/domain';
 import type { AnswerFilter, AnswerPeriod, AnswerView } from '../../../shared/ipc';
 import { vi } from '../../i18n/vi';
-import { formatDateTime } from '../orders/format';
+import { formatDateTime, formatWhen } from '../orders/format';
 import { PlatformBadge } from '../PlatformBadge';
 import { Dialog } from '../ui/Dialog';
+import { Select } from '../ui/Select';
 import { useToast } from '../ui/Toast';
 import { EmptyState } from '../ui/EmptyState';
 
@@ -95,7 +96,9 @@ function AnswerRow({
           </span>
           <span className={`text-xs ${a.status === 'failed' ? 'font-semibold text-lacquer' : 'text-muted'}`}>{t.status[a.status]}</span>
           <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-muted">
-            <span className="tabular-nums">{formatDateTime(a.createdAt)}</span>
+            <span title={formatDateTime(a.createdAt)} className="tabular-nums">
+              {formatWhen(a.createdAt)}
+            </span>
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
@@ -109,7 +112,7 @@ function AnswerRow({
           </div>
         </div>
         {!expanded && (
-          <p className="line-clamp-2 min-w-0 text-[14.5px] leading-relaxed text-ink-soft [overflow-wrap:anywhere]">{a.text}</p>
+          <p className="line-clamp-2 min-w-0 whitespace-pre-line text-[14.5px] leading-relaxed text-ink-soft [overflow-wrap:anywhere]">{a.text}</p>
         )}
       </button>
 
@@ -248,34 +251,33 @@ export function HistoryView({ shops, onOpenConversation }: { shops: Shop[]; onOp
     [refresh],
   );
 
-  const select = 'field';
   return (
     <div className="flex h-full min-h-0 max-w-[1040px] flex-col gap-4 px-8 pt-7 pb-6">
       <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.history}</h1>
       <div className="flex flex-wrap gap-2">
-        <select data-testid="history-shop" aria-label={t.allShops} className={select} value={shopId} onChange={(e) => setShopId(e.target.value)}>
+        <Select data-testid="history-shop" aria-label={t.allShops} value={shopId} onChange={(e) => setShopId(e.target.value)}>
           <option value="">{t.allShops}</option>
           {shops.map((s) => (
             <option key={s.id} value={s.id}>
               {s.displayName}
             </option>
           ))}
-        </select>
-        <select data-testid="history-kind" aria-label={t.allKinds} className={select} value={kind} onChange={(e) => setKind(e.target.value as AnswerKind | '')}>
+        </Select>
+        <Select data-testid="history-kind" aria-label={t.allKinds} value={kind} onChange={(e) => setKind(e.target.value as AnswerKind | '')}>
           <option value="">{t.allKinds}</option>
           {KINDS.map((k) => (
             <option key={k} value={k}>
               {t.kinds[k]}
             </option>
           ))}
-        </select>
-        <select data-testid="history-period" aria-label={t.periods[period]} className={select} value={period} onChange={(e) => setPeriod(e.target.value as AnswerPeriod)}>
+        </Select>
+        <Select data-testid="history-period" aria-label={t.periods[period]} value={period} onChange={(e) => setPeriod(e.target.value as AnswerPeriod)}>
           {PERIODS.map((p) => (
             <option key={p} value={p}>
               {t.periods[p]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {items !== null && items.length === 0 ? (
         <EmptyState title={t.empty} hint={t.emptyHint} />
