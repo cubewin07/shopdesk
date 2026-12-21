@@ -63,7 +63,7 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
   - template answers
 
   Tests with a seeded DB.
-- [ ] Vietnamese digest text (`telegram/strings.vi.ts`), with Claude runs and cost from `RunsStore.summarySince`. `nextDigestAt(now)` gives 21:30 Asia/Ho_Chi_Minh, today or tomorrow. Tests.
+- [x] Vietnamese digest text (`telegram/strings.vi.ts`), with Claude runs and cost from `RunsStore.summarySince`. `nextDigestAt(now)` gives 21:30 Asia/Ho_Chi_Minh, today or tomorrow. Tests.
 - [ ] Main wiring: while dry run is on and there are ShopManager shops, send the digest at 21:30 every day and audit `shopmanager.shadow_digest`. Commit.
 
 ## Task 5: verify

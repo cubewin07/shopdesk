@@ -1,5 +1,24 @@
+import type { ShadowDigest } from '../core/shadow/shadow-digest';
+
+/** The shadow week's daily Telegram summary (docs/superpowers/plans/2026-12-21-shopmanager-shadow-week.md). */
+function shadowDigest(d: ShadowDigest, claude: { runs: number; usd: number } | null): string {
+  const lines = ['🧪 <b>Chạy thử ShopManager — tổng kết hôm nay</b>', 'ShopDesk chưa gửi tin nào cho khách.', ''];
+  if (d.buyerMessages === 0) lines.push('Hôm nay chưa có khách nhắn.');
+  else {
+    lines.push(`📥 ${d.buyerMessages} tin của khách trong ${d.conversations} cuộc trò chuyện`);
+    lines.push(`🤖 ${d.wouldAutoSend} tin Claude sẽ tự gửi`);
+    lines.push(`✅ ${d.ownerApproved} tin bạn đã duyệt (chỉ ghi lại)`);
+    lines.push(`🙋 ${d.escalated} tin chuyển bạn duyệt`);
+    lines.push(`📋 ${d.templates} câu trả lời mẫu`);
+  }
+  if (d.unmatched > 0) lines.push(`❓ ${d.unmatched} tin ShopManager không tìm thấy (thường là TikTok chưa đồng bộ)`);
+  if (claude && claude.runs > 0) lines.push(`💸 ${claude.runs} lượt Claude, khoảng $${claude.usd.toFixed(2)}`);
+  return lines.join('\n');
+}
+
 /** Telegram bot strings (Vietnamese). */
 export const tg = {
+  shadowDigest,
   buttons: { send: '✅ Gửi', edit: '✏️ Sửa', instruct: '🤖 Bảo Claude', ignore: '❌ Bỏ qua', remember: '📌 Ghi nhớ' },
   card: {
     buyerSaid: '💬 <b>Khách nhắn:</b>',
