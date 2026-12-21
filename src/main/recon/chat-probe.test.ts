@@ -120,6 +120,24 @@ describe('chat probe script', () => {
     expect(p.logs.join('')).not.toContain('3000000000000001');
   });
 
+  test('conversation list census: per chat only its id and small status fields, never names or text', async () => {
+    const list = [
+      { id: '9001', to_id: 5, to_name: 'Some Brand Official', to_shop_id: 44, shop_id: 77, user_role: 1, opposite_user_role: 2, label_info: { label_type: 3 }, official_chat: { official_conv_type: 0 }, entry_point: 'crm', flag: 'x', status: 'normal', latest_message_type: 'text', latest_message_source: 'crm', latest_message_content: { text: TEXT } },
+      { id: '9002', to_name: TEXT, to_shop_id: 0, entry_point: 'a'.repeat(40) },
+    ];
+    const p = page(JSON.stringify(list));
+    Object.assign(p.ctx, { url: 'https://banhang.shopee.vn/webchat/api/v1.2/mini/conversations?_uid=1' });
+    await (p.run(`window.fetch(url, { method: 'POST' })`) as Promise<unknown>);
+    await flush();
+    const census = entries(p.logs).find((e) => e.kind === 'conv_census');
+    expect(census?.chats).toEqual([
+      { id: '9001', to_shop_id_set: true, user_role: 1, opposite_user_role: 2, label_type: 3, official_conv_type: 0, entry_point: 'crm', flag: 'x', status: 'normal', latest_message_type: 'text', latest_message_source: 'crm' },
+      { id: '9002', to_shop_id_set: false, entry_point: '…' },
+    ]);
+    expect(p.logs.join('')).not.toContain(TEXT);
+    expect(p.logs.join('')).not.toContain('Some Brand');
+  });
+
   test('reports an XHR send the same way', async () => {
     const p = page(response);
     Object.assign(p.ctx, { url: sendUrl, body, secret: SECRET });

@@ -64,6 +64,21 @@ export function probeScript(match = DEFAULT_PROBE_MATCH): string {
     catch (e) { return { path: '<unparsable>', query: [] }; }
   };
   const emit = (entry) => { try { console.log(PREFIX + JSON.stringify(entry)); } catch (e) {} };
+  // Q13 (which field marks a non-buyer chat): per conversation only its id and small status fields,
+  // never names, avatars or message text.
+  const census = (path, t) => {
+    if (!String(path).endsWith('/mini/conversations')) return;
+    let list; try { list = JSON.parse(t); } catch (e) { return; }
+    if (!Array.isArray(list)) return;
+    const small = (v) => (typeof v === 'number' || typeof v === 'boolean' ? v : typeof v === 'string' ? (v.length <= 24 ? v : '…') : undefined);
+    const chats = list.slice(0, 200).map((c) => {
+      const o = { id: String(c && c.id), to_shop_id_set: Boolean(c && c.to_shop_id) };
+      const f = { user_role: c.user_role, opposite_user_role: c.opposite_user_role, label_type: c.label_info && c.label_info.label_type, official_conv_type: c.official_chat && c.official_chat.official_conv_type, entry_point: c.entry_point, flag: c.flag, status: c.status, latest_message_type: c.latest_message_type, latest_message_source: c.latest_message_source };
+      for (const [k, v] of Object.entries(f)) { const x = small(v); if (x !== undefined) o[k] = x; }
+      return o;
+    });
+    emit({ kind: 'conv_census', chats });
+  };
   const origFetch = window.fetch;
   if (origFetch) {
     window.fetch = function (input, init) {
@@ -74,7 +89,7 @@ export function probeScript(match = DEFAULT_PROBE_MATCH): string {
       const headers = !h ? [] : typeof h.forEach === 'function' && !Array.isArray(h) ? (() => { const n = []; h.forEach((_, k) => n.push(k)); return n; })() : Array.isArray(h) ? h.map((p) => p[0]) : Object.keys(h);
       const base = { via: 'fetch', method: String(method).toUpperCase(), ...parse(url), headers, body: bodyShape(init && init.body) };
       return origFetch.apply(this, arguments).then((res) => {
-        res.clone().text().then((t) => emit({ ...base, status: res.status, response: shape(t, '', 0) }), () => emit({ ...base, status: res.status, response: 'unreadable' }));
+        res.clone().text().then((t) => { emit({ ...base, status: res.status, response: shape(t, '', 0) }); census(base.path, t); }, () => emit({ ...base, status: res.status, response: 'unreadable' }));
         return res;
       }, (err) => { emit({ ...base, status: 0, error: 'network' }); throw err; });
     };
