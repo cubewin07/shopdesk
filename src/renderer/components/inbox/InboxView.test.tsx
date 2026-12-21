@@ -7,8 +7,12 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { EscalationView, ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { InboxView } from './InboxView';
+import { keepTypedReply } from './typed-replies';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  for (const id of ['c1', 'c2']) keepTypedReply(id, '');
+});
 
 const shop = { id: 's1', displayName: 'Shop thử', color: '#f97316', platform: 'fake' } as Shop;
 const item: InboxItem = {
@@ -90,6 +94,35 @@ test('when everyone is answered it says so, and offers no next buyer', async () 
   fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
   await screen.findByTestId('composer-input');
   expect(screen.queryByTestId('next-buyer')).toBeNull();
+});
+
+test('a half-typed reply is still there after visiting another chat, and gone once sent', async () => {
+  listed = [item, { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan' }];
+  renderInbox();
+  const open = async (name: string) => {
+    fireEvent.click(await screen.findByTestId(`conversation-${name}`));
+    return (await screen.findByTestId('composer-input')) as HTMLTextAreaElement;
+  };
+  fireEvent.change(await open('Khách Hà'), { target: { value: 'Dạ shop còn' } });
+  expect((await open('Chị Lan')).value).toBe('');
+  expect((await open('Khách Hà')).value).toBe('Dạ shop còn');
+  await act(async () => fireEvent.click(screen.getByTestId('composer-send')));
+  await open('Chị Lan');
+  expect((await open('Khách Hà')).value).toBe('');
+});
+
+test('a reply that was refused is kept', async () => {
+  window.shopdesk.inbox.send = vi.fn(async () => {
+    throw new Error('ipc');
+  });
+  listed = [item, { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan' }];
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  fireEvent.change(await screen.findByTestId('composer-input'), { target: { value: 'Dạ shop còn' } });
+  await act(async () => fireEvent.click(screen.getByTestId('composer-send')));
+  fireEvent.click(screen.getByTestId('conversation-Chị Lan'));
+  fireEvent.click(screen.getByTestId('conversation-Khách Hà'));
+  expect(((await screen.findByTestId('composer-input')) as HTMLTextAreaElement).value).toBe('Dạ shop còn');
 });
 
 test('the open conversation stays open when it drops out of the current filter', async () => {

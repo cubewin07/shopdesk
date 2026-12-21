@@ -19,6 +19,7 @@ import { nextAfter, nextUp } from './next-up';
 import { NextUp } from './NextUp';
 import { refusalLines } from './send-result';
 import { Thread } from './Thread';
+import { keepTypedReply, typedReply } from './typed-replies';
 import { UnsentMessages, type RetryResult } from './UnsentMessages';
 
 export function InboxView({
@@ -159,6 +160,8 @@ export function InboxView({
               key={selected.id}
               ref={composerRef}
               latestMessageId={latestMessageId}
+              initialText={typedReply(selected.id)}
+              onTextChange={(text) => keepTypedReply(selected.id, text)}
               maxLength={maxLength}
               pendingDraftNote={pendingEscalation ? vi.inbox.inlineDraft.composerNote : null}
               send={async (text, basedOnMessageId) => {
