@@ -100,6 +100,14 @@ describe('commands', () => {
     expect(t.port.textsTo('42').at(-1)).toContain('Claude đang trực');
   });
 
+  test('/status shows the rollout stage: a shop in Chạy thử never reads as Tự động', async () => {
+    const t = telegramFixture();
+    await t.pair();
+    t.repo.update(t.shop.id, { mode: 'auto', dryRun: true });
+    await t.pm('/status');
+    expect(t.port.textsTo('42').at(-1)).toContain('🧪 Shop Hà · Chạy thử · Đang hoạt động');
+  });
+
   test('/pending sends a card per pending escalation, or says there are none', async () => {
     const t = telegramFixture();
     await t.pair();

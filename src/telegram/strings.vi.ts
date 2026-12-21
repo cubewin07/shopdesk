@@ -122,7 +122,7 @@ export const tg = {
     onlineAgain: (since: string) => `📶 Máy chủ có mạng lại (mất mạng từ ${since})`,
     shopManagerUnmatched: (platform: string, at: string) =>
       `⚠️ ${platform}: Sapo thấy khách nhắn lúc ${at} nhưng ShopManager chưa có hội thoại này — mở ShopManager để trả lời tay`,
-    shopManagerShadowEnded: '🚀 Đã tắt chạy thử ShopManager: tin đã duyệt từ giờ được gửi thật cho khách. Mọi shop ShopManager đang ở Chỉ soạn nháp, bật Tự động từng shop khi sẵn sàng.',
+    shopManagerShadowEnded: '🚀 Đã tắt chạy thử ShopManager: tin đã duyệt từ giờ được gửi thật cho khách. Mọi shop ShopManager đang ở Duyệt hết, bật Tự động từng shop khi sẵn sàng.',
     shopManagerNoToken: '🔑 ShopDesk chưa có mã kết nối ShopManager — chưa đọc được chat Shopee/TikTok',
     autopilot: {
       invalid_key: '🔑 Claude tự động đã dừng: khóa API bị từ chối — mở ShopDesk → Cài đặt và dán khóa mới',
