@@ -197,6 +197,17 @@ describe('ConnectorHost', () => {
     expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
   });
 
+  test('after a login, conversations are backfilled again (a logged-out start loaded none)', async () => {
+    const s = setup('fake');
+    await s.host.attach(s.shop);
+    const listed = vi.spyOn(s.fake, 'listConversations');
+    const emit = s.attachSpy.mock.calls[0]![0].emit;
+    emit({ type: 'session.changed', state: 'logged_out' });
+    emit({ type: 'session.changed', state: 'ok' });
+    await flush();
+    expect(listed).toHaveBeenCalledTimes(1);
+  });
+
   test('after a login, products and orders sync and the product re-sync starts', async () => {
     const timers: { ms: number }[] = [];
     const s = setup('fake', { every: (_fn, ms) => (timers.push({ ms }), () => {}) });

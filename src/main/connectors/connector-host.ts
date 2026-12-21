@@ -188,9 +188,11 @@ export class ConnectorHost {
         const shop = this.deps.repo.update(shopId, { status: e.state === 'ok' ? 'active' : 'needs_login' });
         this.deps.bus.emit({ type: 'shop.updated', shop });
         this.deps.bus.emit({ type: 'session.changed', shopId, state: e.state });
-        // Logged in again (or for the first time since launch): catch up on what a logged-out start skipped.
+        // Logged in again (or for the first time since launch): catch up on chats and the catalog a logged-out start skipped.
         const connector = this.connectors.get(shopId);
-        if (e.state === 'ok' && before !== 'active' && connector) void this.syncCatalog(shop, connector);
+        if (e.state === 'ok' && before !== 'active' && connector) {
+          void this.safely(shop, 'messages', () => this.backfill(shopId, connector)).then(() => this.syncCatalog(shop, connector));
+        }
         return;
       }
       case 'connector.error':
