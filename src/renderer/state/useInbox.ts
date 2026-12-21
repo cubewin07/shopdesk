@@ -7,29 +7,32 @@ const REFRESH_ON = new Set(['inbox.updated', 'outbox.sent', 'outbox.failed', 'ou
 /** Latest-wins loader: a slow older response never overwrites a newer one. */
 function useLatest<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {
   const [value, setValue] = useState<T>(initial);
+  const [loaded, setLoaded] = useState(false);
   const seq = useRef(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const refresh = useCallback(() => {
     const n = ++seq.current;
     return load().then((v) => {
-      if (n === seq.current) setValue(v);
+      if (n !== seq.current) return;
+      setValue(v);
+      setLoaded(true);
     });
   }, deps);
-  return { value, refresh };
+  return { value, loaded, refresh };
 }
 
 const EMPTY_COUNTS: Record<InboxView, number> = { all: 0, unread: 0, needs_reply: 0, waiting_owner: 0 };
 
 /** Unified inbox list, kept in sync with main-process events. */
 export function useInbox(view: InboxView) {
-  const { value: items, refresh } = useLatest(() => window.shopdesk.inbox.list({ view }), [] as InboxItem[], [view]);
+  const { value: items, loaded, refresh } = useLatest(() => window.shopdesk.inbox.list({ view }), [] as InboxItem[], [view]);
   useEffect(() => {
     void refresh();
     return window.shopdesk.onEvent((e) => {
       if (REFRESH_ON.has(e.type)) void refresh();
     });
   }, [refresh]);
-  return { items, refresh };
+  return { items, loaded, refresh };
 }
 
 /** Exact per-view conversation counts from SQL COUNT, kept in sync with main-process events. */

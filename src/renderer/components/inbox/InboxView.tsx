@@ -5,13 +5,18 @@ import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
+import { Kbd } from '../ui/Kbd';
+import { useOverlayStore } from '../ui/overlay';
 import { inShadowWeek } from '../shop-display';
+import { useHotkeys } from '../../state/useHotkeys';
 import { useEscalations } from '../../state/useEscalations';
 import { useConversation, useInbox, useInboxCounts, useUnsent } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
 import { Composer, type ComposerHandle } from './Composer';
 import { ConversationList } from './ConversationList';
 import { InlineDraft } from './InlineDraft';
+import { nextAfter, nextUp } from './next-up';
+import { NextUp } from './NextUp';
 import { refusalLines } from './send-result';
 import { Thread } from './Thread';
 import { UnsentMessages, type RetryResult } from './UnsentMessages';
@@ -35,9 +40,21 @@ export function InboxView({
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
   const composerRef = useRef<ComposerHandle>(null);
-  const { items } = useInbox(view);
+  const { items, loaded } = useInbox(view);
   const counts = useInboxCounts();
   const escalations = useEscalations();
+  const toApprove = useInbox('waiting_owner');
+  const toAnswer = useInbox('needs_reply');
+  const queue = nextUp([...toApprove.items, ...toAnswer.items]);
+  const next = nextAfter(queue, selectedId);
+  const overlay = useOverlayStore();
+  useHotkeys({
+    'mod+j': (e) => {
+      if (overlay.isOpen()) return;
+      e.preventDefault();
+      if (next) setPicked(next);
+    },
+  });
   // Opened from elsewhere (e.g. an order's buyer): select it once it is listed.
   useEffect(() => {
     if (!openConversationId) return;
@@ -93,14 +110,24 @@ export function InboxView({
       />
       {selected ? (
         <>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex flex-col gap-0.5 border-b border-line bg-sheet px-6 py-3.5">
-              <h1 className="font-display text-xl font-bold tracking-tight">{selected.buyerName}</h1>
-              {shop && (
-                <span className="flex items-center gap-1.5 text-[13px] text-muted">
-                  <PlatformBadge platform={shop.platform} size="xs" />
-                  {vi.platform[shop.platform]} · {shop.displayName}
-                </span>
+          <div className="flex min-w-0 flex-1 flex-col bg-sheet">
+            <div className="flex items-center gap-3 border-b border-line px-6 py-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <h1 className="truncate font-display text-xl font-bold tracking-tight">{selected.buyerName}</h1>
+                {shop && (
+                  <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+                    <PlatformBadge platform={shop.platform} size="xs" />
+                    <span className="truncate">
+                      {vi.platform[shop.platform]} · {shop.displayName}
+                    </span>
+                  </span>
+                )}
+              </div>
+              {next && (
+                <button type="button" data-testid="next-buyer" title={next.buyerName} onClick={() => setPicked(next)} className="btn-secondary min-h-9 px-3 text-sm">
+                  {vi.inbox.nextUp.next}
+                  <Kbd>⌘J</Kbd>
+                </button>
               )}
             </div>
             <Thread
@@ -150,7 +177,9 @@ export function InboxView({
           />
         </>
       ) : (
-        <div className="flex flex-1 items-center justify-center bg-sheet font-display text-xl font-bold text-quiet">{vi.inbox.pick}</div>
+        loaded && toApprove.loaded && toAnswer.loaded && (
+          <NextUp queue={queue} shops={shops} hasConversations={items.length > 0 || counts.all > 0} onOpen={setPicked} />
+        )
       )}
     </div>
   );

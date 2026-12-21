@@ -68,6 +68,30 @@ function renderInbox(onOpenApprovals?: () => void) {
   );
 }
 
+const minuteAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+
+test('with nothing open, the inbox lists who is waiting; ⌘J goes to the longest wait, then to the next buyer', async () => {
+  listed = [
+    { ...item, lastMessageAt: minuteAgo(2) },
+    { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan', lastMessageAt: minuteAgo(30) },
+  ];
+  renderInbox();
+  expect((await screen.findByTestId('next-up')).textContent).toContain('2 khách đang chờ bạn');
+  fireEvent.keyDown(document, { key: 'j', metaKey: true });
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Chị Lan');
+  fireEvent.click(screen.getByTestId('next-buyer'));
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Khách Hà');
+});
+
+test('when everyone is answered it says so, and offers no next buyer', async () => {
+  listed = [{ ...item, needsReply: false, lastMessageFrom: 'seller_human' }];
+  renderInbox();
+  expect(await screen.findByText('Đã trả lời hết khách')).toBeTruthy();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  await screen.findByTestId('composer-input');
+  expect(screen.queryByTestId('next-buyer')).toBeNull();
+});
+
 test('the open conversation stays open when it drops out of the current filter', async () => {
   renderInbox();
   (await screen.findByTestId('conversation-Khách Hà')).click();
