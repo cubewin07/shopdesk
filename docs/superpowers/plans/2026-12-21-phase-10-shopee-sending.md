@@ -44,8 +44,8 @@
 ### Task 3: Map Seller Center's chat panel (read-only)
 
 Sending is signed (Task 2), so ShopDesk types into Shopee's own chat box (owner decision, 2026-12-21).
-- [ ] With the cubewin chat open, read the panel's DOM structure from inside the page (no debugger): the chat entry button, the conversation search box, list items with buyer names, the open chat's header name, the message input and the send button. Record selectors, roles and stable attributes in shopee.md. Never record message text.
-- [ ] Commit.
+- [x] With the cubewin chat open, read the panel's DOM structure from inside the page (no debugger): the chat entry button, the conversation search box, list items with buyer names, the open chat's header name, the message input and the send button. Record selectors, roles and stable attributes in shopee.md. Never record message text.
+- [x] Commit.
 
 ### Task 4: Chat-box sender
 

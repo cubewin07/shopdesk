@@ -111,6 +111,19 @@ Captured by the dev-only in-page chat probe (`SHOPDESK_CHAT_PROBE`, shapes only,
 
 **So sending is signed** with Shopee's anti-bot headers and a device fingerprint, like the order list. Shopee's chat module adds these through its own signing fetcher. ShopDesk never forges them. Reading calls (`conversations`, `conversations/<id>/messages`, `conversation/open`, `user/sync`) are **not** signed; only `messages`, `chat_preview/detail` and `conversation/top_banner` are.
 
+### Chat layout (read-only snapshot, 2026-12-21)
+
+Shopee's class names are hashed (CSS modules) and change between builds, so ShopDesk finds elements by **placeholder text, buyer-name text and a few library class names** (`shopee-react-*`, `ReactVirtualized__*`):
+
+| Element | Seller Center chat panel | Full Webchat page (`/new-webchat/conversations`) |
+|---|---|---|
+| Search box | `input[placeholder="Tìm theo tên khách hàng"]` | `input[placeholder="Tìm kiếm"]` |
+| Conversation in the list | element whose own text equals the buyer name, inside `.ReactVirtualized__List` | same |
+| Open chat's buyer (header) | element whose own text equals the buyer name, inside `.shopee-react-dropdown` | same |
+| Message box | `textarea[placeholder="Nhập nội dung tin nhắn"]` | same |
+
+The Webchat page reopens the last chat. Sending (Phase 10) uses the full Webchat page in the shop's hidden worker page, so the chat is always open and no floating button is needed.
+
 ## Open questions
 
 - Q4: conversation list and history calls (from the in-page side, Phase 9 spike).
