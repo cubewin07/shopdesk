@@ -199,6 +199,7 @@ export class ConnectorHost {
   }
 
   private fail(shopId: string, error: string): void {
+    this.log('connector error', { shopId, error });
     const shop = this.deps.repo.update(shopId, { status: 'degraded' });
     this.deps.bus.emit({ type: 'shop.updated', shop });
     this.deps.bus.emit({ type: 'connector.error', shopId, error });

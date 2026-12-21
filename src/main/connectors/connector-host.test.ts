@@ -176,6 +176,15 @@ describe('ConnectorHost', () => {
     expect(logs).toContain('products sync skipped: not logged in');
   });
 
+  test('connector errors are logged as well as announced', async () => {
+    const logs: [string, unknown][] = [];
+    const s = setup('fake', { log: (m, d) => logs.push([m, d]) });
+    await s.host.attach(s.shop);
+    s.attachSpy.mock.calls[0]![0].emit({ type: 'connector.error', error: 'boom' });
+    expect(logs).toContainEqual(['connector error', { shopId: s.shop.id, error: 'boom' }]);
+    expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+  });
+
   test('after a login, products and orders sync and the product re-sync starts', async () => {
     const timers: { ms: number }[] = [];
     const s = setup('fake', { every: (_fn, ms) => (timers.push({ ms }), () => {}) });
