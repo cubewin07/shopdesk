@@ -1,6 +1,6 @@
 import type { AuditLog } from '../../core/audit';
 import type { NavCommand, NavState } from '../../core/browser';
-import { hasDataConnector, NewShopInputSchema, type NewShopInput, type Shop } from '../../core/domain';
+import { hasDataConnector, NewShopInputSchema, shopStage, stagePatch, type NewShopInput, type Shop, type ShopStage } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
@@ -91,6 +91,24 @@ export class ShopManager {
     const shop = this.deps.repo.update(shopId, { mode });
     this.deps.bus.emit({ type: 'shop.updated', shop });
     this.deps.audit.record({ actor: 'operator', action: 'shop.set_mode', shopId, details: { mode } });
+    return shop;
+  }
+
+  /**
+   * The owner picks a rollout stage (phase 7). Tự động is never one step from Chạy thử: a shop goes
+   * through Duyệt hết first. A web-only shop reads nothing, so only Chạy thử and Tắt make sense.
+   */
+  setStage(shopId: string, stage: ShopStage): Shop {
+    const current = this.deps.repo.get(shopId);
+    if (!current) throw new Error(`unknown shop ${shopId}`);
+    const connected = hasDataConnector(current);
+    if (!connected && stage !== 'shadow' && stage !== 'off') throw new Error('web_only');
+    if (stage === 'auto' && shopStage(current) === 'shadow') throw new Error('stage_skip');
+    // Without a connector Claude has nothing to act on; keep the web-only shop out of auto.
+    const patch = stage === 'shadow' && !connected ? { mode: 'draft_only' as const, dryRun: true } : stagePatch(stage);
+    const shop = this.deps.repo.update(shopId, patch);
+    this.deps.bus.emit({ type: 'shop.updated', shop });
+    this.deps.audit.record({ actor: 'operator', action: 'shop.stage_set', shopId, details: { stage } });
     return shop;
   }
 

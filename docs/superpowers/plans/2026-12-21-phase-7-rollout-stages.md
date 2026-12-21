@@ -46,14 +46,14 @@ Rules:
 
 ## Task 3: setting the stage
 
-- [ ] `ShopManager.setStage(id, stage)`:
+- [x] `ShopManager.setStage(id, stage)`:
   - applies `stagePatch`
-  - refuses `auto` from Chạy thử (`stage_skip`) and anything but `off` for web-only shops
+  - refuses `auto` from Chạy thử (`stage_skip`), and anything but Chạy thử or Tắt for web-only shops (`web_only`)
   - audits `shop.stage_set` (operator)
   - emits `shop.updated`
 
   IPC `shops:setStage` (zod), preload and api. Tests.
-- [ ] Commit.
+- [x] Commit.
 
 ## Task 4: Settings shows stages
 

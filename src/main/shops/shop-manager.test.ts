@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { AuditLog } from '../../core/audit';
-import type { Shop } from '../../core/domain';
+import { shopStage, type Shop } from '../../core/domain';
 import { EventBus } from '../../core/events';
 import { MemorySecretStore } from '../../core/secrets';
 import { openDb } from '../../core/store/db';
@@ -46,6 +46,7 @@ let secrets: MemorySecretStore;
 let repo: ShopsRepo;
 let bus: EventBus;
 let manager: ShopManager;
+let audit: AuditLog;
 
 beforeEach(() => {
   const db = openDb(':memory:');
@@ -53,7 +54,8 @@ beforeEach(() => {
   secrets = new MemorySecretStore();
   repo = new ShopsRepo(db);
   bus = new EventBus();
-  manager = new ShopManager({ repo, bus, audit: new AuditLog(db), secrets, views, userAgent: 'UA' });
+  audit = new AuditLog(db);
+  manager = new ShopManager({ repo, bus, audit, secrets, views, userAgent: 'UA' });
 });
 
 describe('ShopManager.add', () => {
@@ -272,5 +274,32 @@ describe('ShopManager (AutoShopee) shops', () => {
     await manager.adoptExternalShop(shop);
     expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
     expect(audit.recent(10).find((e) => e.action === 'shop.add')?.details).toMatchObject({ source: 'shopmanager' });
+  });
+});
+
+describe('ShopManager.setStage', () => {
+  test('a connected shop moves Chạy thử → Duyệt hết → Tự động, audited and announced', async () => {
+    const shop = await manager.add({ platform: 'fake', displayName: 'Shop thử' });
+    expect(shopStage(manager.setStage(shop.id, 'shadow'))).toBe('shadow');
+    expect(repo.get(shop.id)).toMatchObject({ mode: 'auto', dryRun: true });
+    expect(shopStage(manager.setStage(shop.id, 'approve_all'))).toBe('approve_all');
+    expect(shopStage(manager.setStage(shop.id, 'auto'))).toBe('auto');
+    expect(audit.recent(10).filter((r) => r.action === 'shop.stage_set').map((r) => (r.details as { stage: string }).stage)).toEqual(['auto', 'approve_all', 'shadow']);
+  });
+
+  test('Tự động cannot be chosen straight from Chạy thử', async () => {
+    const shop = await manager.add({ platform: 'fake', displayName: 'Shop thử' });
+    manager.setStage(shop.id, 'shadow');
+    expect(() => manager.setStage(shop.id, 'auto')).toThrow('stage_skip');
+    expect(shopStage(repo.get(shop.id)!)).toBe('shadow');
+  });
+
+  test('a web-only shop can only be in Chạy thử or Tắt', async () => {
+    const shop = await manager.add({ platform: 'shopee', displayName: 'Kimcook' });
+    expect(shopStage(shop)).toBe('shadow');
+    expect(() => manager.setStage(shop.id, 'approve_all')).toThrow('web_only');
+    expect(() => manager.setStage(shop.id, 'auto')).toThrow('web_only');
+    expect(shopStage(manager.setStage(shop.id, 'off'))).toBe('off');
+    expect(shopStage(manager.setStage(shop.id, 'shadow'))).toBe('shadow');
   });
 });

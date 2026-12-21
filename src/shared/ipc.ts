@@ -1,5 +1,5 @@
 import type { NavCommand, NavState } from '../core/browser';
-import type { NewShopInput, Platform, Shop, ShopMode } from '../core/domain';
+import type { NewShopInput, Platform, Shop, ShopMode, ShopStage } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/inbox/inbox-store';
 import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
@@ -22,6 +22,7 @@ export const CHANNELS = {
   shopsRemove: 'shops:remove',
   shopsShow: 'shops:show',
   shopsSetMode: 'shops:setMode',
+  shopsSetStage: 'shops:setStage',
   layoutBounds: 'layout:content-bounds',
   inboxList: 'inbox:list',
   inboxCounts: 'inbox:counts',
@@ -173,6 +174,8 @@ export interface ShopDeskApi {
     remove(id: string, deleteData: boolean): Promise<void>;
     show(id: string | null): Promise<void>;
     setMode(id: string, mode: ShopMode): Promise<Shop>;
+    /** Rollout stage (phase 7). Rejects `stage_skip` (Tự động straight from Chạy thử) and `web_only`. */
+    setStage(id: string, stage: ShopStage): Promise<Shop>;
   };
   inbox: {
     list(filter: InboxFilter): Promise<InboxItem[]>;

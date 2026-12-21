@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { NavCommand } from '../core/browser';
-import { NewShopInputSchema, PLATFORMS } from '../core/domain';
+import { NewShopInputSchema, PLATFORMS, SHOP_STAGES } from '../core/domain';
 import { loadPolicy } from '../core/policy/config';
 import { normalizeAddress } from './browser/address';
 import type { DownloadRegistry } from './browser/downloads';
@@ -32,6 +32,7 @@ const Id = z.string().min(1);
 const PlatformSchema = z.enum(PLATFORMS);
 const Bounds = z.object({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(0), height: z.number().int().min(0) });
 const Mode = z.enum(['auto', 'draft_only', 'off']);
+const Stage = z.enum(SHOP_STAGES);
 const Filter = z.object({ view: z.enum(['all', 'unread', 'needs_reply', 'waiting_owner']), shopId: Id.optional(), limit: z.number().int().min(1).max(500).optional() });
 // `origin` is deliberately not accepted: everything from the renderer is a human reply.
 const SendReq = z.object({ conversationId: Id, text: z.string().max(5000), basedOnMessageId: Id.nullable() });
@@ -87,6 +88,7 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.shopsRemove, (_e, id, deleteData) => manager.remove(Id.parse(id), { deleteData: z.boolean().parse(deleteData) }));
   ipc.handle(CHANNELS.shopsShow, (_e, id) => manager.show(id === null ? null : Id.parse(id)));
   ipc.handle(CHANNELS.shopsSetMode, (_e, id, mode) => manager.setMode(Id.parse(id), Mode.parse(mode)));
+  ipc.handle(CHANNELS.shopsSetStage, (_e, id, stage) => manager.setStage(Id.parse(id), Stage.parse(stage)));
 
   ipc.handle(CHANNELS.inboxList, (_e, raw) => inbox.list(Filter.parse(raw)));
   ipc.handle(CHANNELS.inboxCounts, (_e, shopId) => inbox.counts(Id.optional().parse(shopId)));

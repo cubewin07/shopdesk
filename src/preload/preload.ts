@@ -9,6 +9,7 @@ const api: ShopDeskApi = {
     remove: (id, deleteData) => ipcRenderer.invoke(CHANNELS.shopsRemove, id, deleteData),
     show: (id) => ipcRenderer.invoke(CHANNELS.shopsShow, id),
     setMode: (id, mode) => ipcRenderer.invoke(CHANNELS.shopsSetMode, id, mode),
+    setStage: (id, stage) => ipcRenderer.invoke(CHANNELS.shopsSetStage, id, stage),
   },
   inbox: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.inboxList, filter),

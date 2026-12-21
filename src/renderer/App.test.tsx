@@ -52,6 +52,7 @@ beforeEach(() => {
       }),
       show: vi.fn(async () => {}),
       setMode: vi.fn(async () => shop),
+      setStage: vi.fn(async () => shop),
     },
     inbox: {
       list: vi.fn(async () => []),
