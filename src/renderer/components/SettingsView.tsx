@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Shop, ShopMode } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
@@ -91,10 +91,20 @@ const READING_LINE = 0.35;
  * The section the owner is reading: the last one whose top has scrolled above the reading line.
  * When the page can't scroll further, the last section counts as reached, so its menu entry can light up.
  */
-function useSectionInView(ids: readonly string[]): string {
+function useSectionInView(ids: readonly string[]): [string, (id: string) => void] {
   const [current, setCurrent] = useState(ids[0] ?? '');
+  // A section picked from the menu stays lit while the page scrolls to it, until the owner scrolls by hand.
+  const picked = useRef(false);
+  const pick = useCallback((id: string) => {
+    picked.current = true;
+    setCurrent(id);
+  }, []);
   useEffect(() => {
+    const byHand = () => {
+      picked.current = false;
+    };
     const update = (e?: Event) => {
+      if (picked.current) return;
       const line = window.innerHeight * READING_LINE;
       let found = ids[0] ?? '';
       for (const id of ids) {
@@ -107,15 +117,19 @@ function useSectionInView(ids: readonly string[]): string {
     };
     // Capture: the scrolling element is an ancestor owned by the app shell.
     document.addEventListener('scroll', update, true);
-    return () => document.removeEventListener('scroll', update, true);
+    for (const t of ['wheel', 'touchmove', 'keydown'] as const) document.addEventListener(t, byHand, true);
+    return () => {
+      document.removeEventListener('scroll', update, true);
+      for (const t of ['wheel', 'touchmove', 'keydown'] as const) document.removeEventListener(t, byHand, true);
+    };
   }, [ids]);
-  return current;
+  return [current, pick];
 }
 
 const SECTION_IDS = SECTIONS.map((s) => s.id);
 
 export function SettingsView(props: Props) {
-  const current = useSectionInView(SECTION_IDS);
+  const [current, pick] = useSectionInView(SECTION_IDS);
   return (
     <div className="flex min-h-full flex-wrap">
       <nav aria-label={vi.settings.navLabel} className="sticky top-0 flex w-[220px] shrink-0 flex-col gap-0.5 self-start py-6 pr-3 pl-5">
@@ -123,7 +137,10 @@ export function SettingsView(props: Props) {
           <button
             key={s.id}
             aria-current={current === s.id ? 'true' : undefined}
-            onClick={() => document.getElementById(s.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
+            onClick={() => {
+              pick(s.id);
+              document.getElementById(s.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+            }}
             className={`relative flex min-h-[42px] items-center rounded-[9px] px-3 text-left text-[14.5px] font-semibold transition-colors duration-[var(--dur-fast)] ${
               current === s.id ? 'bg-sheet text-ink shadow-raise' : 'text-quiet hover:bg-sheet hover:text-ink'
             }`}

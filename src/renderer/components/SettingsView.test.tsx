@@ -61,12 +61,16 @@ test('the section menu highlights the section whose heading the owner is reading
 
   // window is 800px high; the reading line sits at 35% (280px)
   vi.stubGlobal('innerHeight', 800);
-  const place = (tops: Record<string, number>) => {
+  // the app shell's scrolling pane; atBottom means it can't scroll further
+  const scroller = document.body.appendChild(document.createElement('div'));
+  Object.defineProperties(scroller, { scrollHeight: { value: 3000 }, clientHeight: { value: 800 }, scrollTop: { value: 0, writable: true } });
+  const place = (tops: Record<string, number>, atBottom = false) => {
     for (const [id, top] of Object.entries(tops)) {
       document.getElementById(id)!.getBoundingClientRect = () => ({ top, bottom: top + 300, left: 0, right: 0, width: 0, height: 300, x: 0, y: top, toJSON: () => ({}) });
     }
+    scroller.scrollTop = atBottom ? 2200 : 1000;
     act(() => {
-      document.dispatchEvent(new Event('scroll'));
+      scroller.dispatchEvent(new Event('scroll', { bubbles: false }));
     });
   };
   // the tail of the short Duyệt tin section is still on screen, but the owner reads Claude tự động
@@ -74,5 +78,17 @@ test('the section menu highlights the section whose heading the owner is reading
   expect(currentLabel()).toBe('Claude tự động');
   place({ 'settings-shops': -1500, 'settings-approvals': -800, 'settings-autopilot': -500, 'settings-telegram': 200, 'settings-mcp': 750 });
   expect(currentLabel()).toBe('Telegram');
+
+  // clicking Telegram lands at the bottom of the page: the clicked item stays lit, not the last one…
+  fireEvent.click(within(nav).getByRole('button', { name: 'Telegram' }));
+  place({ 'settings-shops': -1700, 'settings-approvals': -1000, 'settings-autopilot': -700, 'settings-telegram': 160, 'settings-mcp': 610 }, true);
+  expect(currentLabel()).toBe('Telegram');
+  // …until the owner scrolls by hand
+  act(() => {
+    document.dispatchEvent(new Event('wheel'));
+  });
+  place({ 'settings-shops': -1700, 'settings-approvals': -1000, 'settings-autopilot': -700, 'settings-telegram': 100, 'settings-mcp': 520 }, true);
+  expect(currentLabel()).toBe('Kết nối Claude');
+  scroller.remove();
   vi.unstubAllGlobals();
 });
