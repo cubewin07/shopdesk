@@ -47,7 +47,7 @@ export function chatProbeHook(d: {
   const capture = (d.open ?? ((dir) => openCaptureFile(dir, 'chat-probe-')))(d.dir);
   d.info(`chat probe on for ${only}: ${capture.file}`);
   return (shop, wc, label) => {
-    if (shop.displayName === only) attachChatProbe(wc as unknown as ProbeTarget, `${shop.displayName}/${label}`, capture.write);
+    if (shop.displayName === only) attachChatProbe(wc as unknown as ProbeTarget, `${shop.displayName}/${label}`, capture.write, { marker: d.env.SHOPDESK_CHAT_PROBE_MARK });
   };
 }
 

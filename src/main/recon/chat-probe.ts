@@ -96,9 +96,22 @@ export function probeLine(args: unknown[]): string | null {
   return msg && msg.startsWith(PROBE_PREFIX) ? msg.slice(PROBE_PREFIX.length) : null;
 }
 
-export function attachChatProbe(wc: ProbeTarget, view: string, write: (line: Line) => void): void {
+export function attachChatProbe(wc: ProbeTarget, view: string, write: (line: Line) => void, opts: { marker?: string; everyMs?: number } = {}): void {
   const install = () => void wc.executeJavaScript(PROBE_SCRIPT).catch(() => undefined);
   wc.on('dom-ready', install);
+  if (opts.marker) {
+    let last = '';
+    const snap = () =>
+      void wc.executeJavaScript(domScript(opts.marker!)).then(
+        (els) => {
+          const key = JSON.stringify(els);
+          if (key !== last) write({ type: 'chat_dom', view, elements: els });
+          last = key;
+        },
+        () => undefined,
+      );
+    setInterval(snap, opts.everyMs ?? 15_000).unref?.();
+  }
   wc.on('console-message', (...args: unknown[]) => {
     const raw = probeLine(args);
     if (!raw) return;
@@ -108,4 +121,28 @@ export function attachChatProbe(wc: ProbeTarget, view: string, write: (line: Lin
       /* not ours */
     }
   });
+}
+
+/**
+ * Read-only layout snapshot of the chat panel (Phase 10, Task 3). It lists inputs, editable boxes,
+ * buttons and any element whose own text is exactly `marker` (our test buyer's name), each with its
+ * ancestor chain of tag.class names. No other text is recorded.
+ */
+export function domScript(marker: string): string {
+  return `(() => {
+    const MARK = ${JSON.stringify(marker)};
+    const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const cls = (el) => (typeof el.className === 'string' ? el.className : '').trim().split(/\\s+/).filter(Boolean).slice(0, 4).join('.');
+    const id = (el) => el.tagName.toLowerCase() + (cls(el) ? '.' + cls(el) : '');
+    const chain = (el) => { const out = []; let e = el.parentElement; for (let i = 0; e && i < 8; i++, e = e.parentElement) out.push(id(e)); return out; };
+    const own = (el) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+    const attrs = (el) => { const o = {}; for (const a of Array.from(el.attributes)) if (/^(role|aria-label|placeholder|type|contenteditable|data-[\\w-]+)$/.test(a.name)) o[a.name] = /^data-/.test(a.name) ? (a.value.length <= 24 ? a.value : '…') : a.value.slice(0, 40); return o; };
+    const pick = new Set();
+    for (const el of Array.from(document.querySelectorAll('textarea, input, [contenteditable="true"], button, [role="button"]'))) if (visible(el)) pick.add(el);
+    for (const el of Array.from(document.querySelectorAll('body *'))) if (own(el) === MARK && visible(el)) pick.add(el);
+    return Array.from(pick).slice(0, 200).map((el) => {
+      const r = el.getBoundingClientRect();
+      return { el: id(el), attrs: attrs(el), isMarker: own(el) === MARK, ownTextLength: own(el).length, rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)], chain: chain(el) };
+    });
+  })()`;
 }

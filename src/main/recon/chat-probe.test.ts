@@ -1,6 +1,6 @@
 import vm from 'node:vm';
-import { describe, expect, test } from 'vitest';
-import { attachChatProbe, PROBE_PREFIX, PROBE_SCRIPT, probeLine, type ProbeTarget } from './chat-probe';
+import { describe, expect, test, vi } from 'vitest';
+import { attachChatProbe, domScript, PROBE_PREFIX, PROBE_SCRIPT, probeLine, type ProbeTarget } from './chat-probe';
 
 const SECRET = 'tok-SECRET-123';
 const TEXT = 'Dạ shop chào bạn ạ';
@@ -121,5 +121,29 @@ describe('attachChatProbe', () => {
   test('probeLine returns null for other messages', () => {
     expect(probeLine([{ message: 'hello' }])).toBeNull();
     expect(probeLine([null, 1, 2])).toBeNull();
+  });
+});
+
+describe('domScript', () => {
+  test('embeds the marker safely and records no free text', () => {
+    const code = domScript('cube"win');
+    expect(code).toContain(JSON.stringify('cube"win'));
+    expect(code).not.toContain('innerText');
+    expect(code).toContain('ownTextLength');
+  });
+
+  test('a marker snapshot is written once per change', async () => {
+    vi.useFakeTimers();
+    const handlers: Record<string, ((...a: unknown[]) => void)[]> = {};
+    let n = 0;
+    const wc = {
+      executeJavaScript: (c: string) => Promise.resolve(c.includes('MARK') ? [{ el: 'div.header', isMarker: n++ > 1 }] : undefined),
+      on: (ev: string, cb: (...a: unknown[]) => void) => ((handlers[ev] ??= []).push(cb), wc),
+    } as unknown as ProbeTarget;
+    const lines: { type: string }[] = [];
+    attachChatProbe(wc, 'Kimcook/workspace', (l) => lines.push(l as { type: string }), { marker: 'cubewin', everyMs: 1000 });
+    for (let i = 0; i < 4; i++) await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    expect(lines.filter((l) => l.type === 'chat_dom')).toHaveLength(2);
   });
 });
