@@ -104,8 +104,12 @@ export class TelegramNotifier {
         return this.throttled(`connector:${e.shopId}`, tg.alerts.connector(shop));
       case 'autopilot.alert':
         return this.throttled(`autopilot:${e.kind}`, tg.alerts.autopilot[e.kind]);
-      case 'outbox.failed':
-        return this.throttled(`failed:${e.outboxId}`, tg.alerts.sendFailed(escapeHtml(this.d.inbox.get(e.conversationId)?.buyerName ?? ''), shop));
+      case 'outbox.failed': {
+        const buyer = escapeHtml(this.d.inbox.get(e.conversationId)?.buyerName ?? '');
+        // Shadow week: a dry run is the expected outcome, not a failure. Only the owner's own approval is confirmed.
+        if (e.reason === 'dry_run') return e.origin === 'owner_telegram' ? this.throttled(`dry_run:${e.outboxId}`, tg.alerts.dryRunRecorded(buyer, shop)) : undefined;
+        return this.throttled(`failed:${e.outboxId}`, tg.alerts.sendFailed(buyer, shop));
+      }
       default:
         return;
     }

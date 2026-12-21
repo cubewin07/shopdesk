@@ -19,8 +19,11 @@ export interface OutboxProcessorDeps {
 
 const TYPING_MS_PER_CHAR = 40;
 const MAX_TYPING_MS = 6000;
-/** Connector errors that no retry can fix; the item fails at once with that cause. */
-const PERMANENT_ERRORS = new Set(['conversation_locked']);
+/**
+ * Outcomes that no retry changes; the item fails at once with that cause. `dry_run` is the shadow
+ * week (ShopManager or Sapo in dry run): the reply is recorded and never sent.
+ */
+const PERMANENT_ERRORS = new Set(['conversation_locked', 'dry_run']);
 const BACKOFF_MS = 2000;
 
 /** Delivers queued replies one at a time per shop, paced like a human (spec §6.4 steps 3–5). */

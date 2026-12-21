@@ -80,6 +80,15 @@ describe('OutboxProcessor', () => {
     expect(s.events).toContainEqual(expect.objectContaining({ type: 'outbox.failed', reason: 'conversation_locked' }));
   });
 
+  test('a dry-run send (shadow week) is recorded at once as dry_run, without retrying', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'dry_run' }));
+    const s = setup(send);
+    s.enqueue('Dạ ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledOnce();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'dry_run' });
+  });
+
   test('a buyer message arriving during pacing makes the item stale and nothing is sent', async () => {
     const send = vi.fn(async () => ({ ok: true as const, platformMessageId: 'p' }));
     const s = setup(send);

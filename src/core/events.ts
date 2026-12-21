@@ -19,7 +19,15 @@ export type AppEvent =
   | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }
   | { type: 'orders.synced'; shopId: string }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
-  | { type: 'outbox.failed'; shopId: string; conversationId: string; outboxId: string; reason: string }
+  | {
+      type: 'outbox.failed';
+      shopId: string;
+      conversationId: string;
+      outboxId: string;
+      reason: string;
+      /** Who the reply was from (OutboxOrigin); lets the owner hear about his own shadow-week approvals. */
+      origin?: 'ai_auto' | 'ai_after_instruction' | 'human_app' | 'owner_telegram';
+    }
   | { type: 'outbox.dismissed'; shopId: string; conversationId: string; outboxId: string }
   | { type: 'claude.paused'; paused: boolean }
   | { type: 'escalation.changed'; escalationId: string; conversationId: string; status: EscalationStatus }

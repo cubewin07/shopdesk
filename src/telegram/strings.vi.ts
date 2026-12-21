@@ -59,6 +59,7 @@ export const tg = {
     unknown: (shop: string) => `⚠️ ${shop} không rõ trạng thái đăng nhập — mở ShopDesk để kiểm tra`,
     connector: (shop: string) => `⚠️ ${shop} đang lỗi kết nối`,
     sendFailed: (buyer: string, shop: string) => `❗ Gửi tin cho ${buyer} (${shop}) thất bại`,
+    dryRunRecorded: (buyer: string, shop: string) => `🧪 Chạy thử: tin cho ${buyer} (${shop}) đã được ghi lại, chưa gửi cho khách`,
     dutyStopped: (minutes: number) => `😴 Claude đã ngừng trực hơn ${minutes} phút — mở Claude Code và chạy /mcp__shopdesk__on_duty`,
     dutyBack: '✅ Claude đã trực lại',
     suspending: '💤 Máy chủ sắp ngủ — tin nhắn sẽ không được trả lời',
