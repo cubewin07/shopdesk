@@ -58,6 +58,10 @@ parameters after the app's call reaches our wrapper. Settle it in Task 3/4 befor
 - Repeated automated navigation in the seller center (plus the probe, and a TikTok login from the same
   machine) brought up TikTok's slider check "Xác minh để tiếp tục". The owner completed it. TikTok checks for
   automation in the seller center, like Shopee.
+- Products were suspended ("Nền tảng đã đình chỉ") because the seller was inactive for over 30 days. To reopen
+  one, the editor (Chỉnh sửa) needs the now-mandatory attributes: country of origin and the responsible
+  organisation's name and address (one value each; a comma splits a value in two). On 2026-12-22 product
+  1731122748696529877 ("Bộ nồi inox 430 … 3 đáy") was resubmitted with stock 1 per variant and is in review.
 
 ## Open
 
