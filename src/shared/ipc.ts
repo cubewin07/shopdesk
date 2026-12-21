@@ -53,6 +53,7 @@ export const CHANNELS = {
   repliesSetHoldingDelay: 'replies:setHoldingDelay',
   claudeSetPaused: 'claude:setPaused',
   mcpInfo: 'mcp:info',
+  sapoInfo: 'sapo:info',
   mcpRotateToken: 'mcp:rotateToken',
   telegramStatus: 'telegram:status',
   telegramSetToken: 'telegram:setToken',
@@ -127,6 +128,15 @@ export interface EscalationView extends Escalation {
   orders: { platformOrderId: string; status: OrderStatus; total: number; items: string }[];
 }
 
+/** The Sapo inbox link for the Chrome extension. */
+export interface SapoInfo {
+  enabled: boolean;
+  port: number;
+  /** true: approved replies are logged, never typed into Sapo. */
+  dryRun: boolean;
+  token: string;
+}
+
 export interface McpInfo {
   running: boolean;
   port: number;
@@ -198,6 +208,9 @@ export interface ShopDeskApi {
   replies: {
     holdingDelay(): Promise<HoldingDelay>;
     setHoldingDelay(value: HoldingDelay): Promise<void>;
+  };
+  sapo: {
+    info(): Promise<SapoInfo>;
   };
   mcp: {
     info(): Promise<McpInfo>;

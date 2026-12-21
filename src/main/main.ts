@@ -2,6 +2,9 @@ import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, pow
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
+import lazadaHandbook from '../../config/handbooks/platform-lazada.vi.md?raw';
+import shopeeHandbook from '../../config/handbooks/platform-shopee.vi.md?raw';
+import tiktokHandbook from '../../config/handbooks/platform-tiktok.vi.md?raw';
 import { AnswersStore } from '../core/answers/answers-store';
 import { lockToAppUrl } from './app-window';
 import { AuditLog } from '../core/audit';
@@ -9,6 +12,7 @@ import { EscalationsStore } from '../core/escalations/escalations-store';
 import { HandbookStore } from '../core/handbooks/handbook-store';
 import { DutyRoster } from '../core/duty';
 import { EventFeed } from '../core/replies/event-feed';
+import { TemplateResponder } from '../core/templates/template-responder';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
 import { EventBus } from '../core/events';
@@ -33,7 +37,11 @@ import { appMenuTemplate } from './menu';
 import { startNotifications } from './notifications';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
+import { CHANNELS } from '../shared/ipc';
+import { wireSapo, type SapoWiring } from './sapo/wiring';
+import { wireShopManager, type ShopManagerWiring } from './shopmanager/wiring';
 import { ShopManager } from './shops/shop-manager';
+import { connectorFor } from '../connectors/registry';
 import { chromeUserAgent } from './shops/user-agent';
 
 // Tests and multiple profiles can point ShopDesk at a separate data folder.
@@ -61,6 +69,8 @@ let mcp: McpHost | null = null;
 let telegram: TelegramHost | null = null;
 let autopilot: ReturnType<typeof wireAutopilot> | null = null;
 let viewHost: ElectronViewHost | null = null;
+let sapo: SapoWiring | null = null;
+let shopManagerEngine: ShopManagerWiring | null = null;
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
@@ -114,14 +124,41 @@ app.whenReady().then(async () => {
     downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
   });
   const repo = new ShopsRepo(db);
-  const audit = new AuditLog(db);
+  const audit = new AuditLog(db, (shopId) => repo.get(shopId)?.platform ?? null);
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   outbox.failInterrupted();
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
+  const secrets = new SafeStorageSecretStore(db, safeStorage);
+  // Shopee/TikTok through AutoShopee ShopManager's MCP (docs/2026-12-13-chat-autopilot-discovery.md).
+  // Dry run unless shopmanager.local.json says otherwise. Telegram is wired later, so alerts bind late.
+  let alertOwner: (text: string) => void = () => {};
+  const sm = wireShopManager({
+    userDataDir: app.getPath('userData'),
+    homeDir: app.getPath('home'),
+    secrets,
+    repo,
+    audit,
+    adopt: (shop) => manager?.adoptExternalShop(shop) ?? Promise.resolve(),
+    alert: (text) => alertOwner(text),
+    log: (msg, details) => log.info(details ?? {}, msg),
+  });
+  shopManagerEngine = sm;
+  // Sapo inbox via the Chrome extension (docs/sapo-layout.md). With ShopManager on, Sapo only detects.
+  sapo = wireSapo({
+    userDataDir: app.getPath('userData'),
+    secrets,
+    repo,
+    audit,
+    adopt: (shop) => manager?.adoptExternalShop(shop) ?? Promise.resolve(),
+    log: (msg, details) => log.info(details ?? {}, msg),
+    detectOnly: sm.config.enabled ? (d) => sm.route(d) : undefined,
+  });
+  const sapoWiring = sapo;
   const connectors = new ConnectorHost({
     repo,
+    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform),
     inbox,
     outbox,
     orders,
@@ -131,14 +168,15 @@ app.whenReady().then(async () => {
     log: (msg, details) => log.info(details ?? {}, msg),
     fastPacing: process.env.SHOPDESK_FAST_PACING === '1',
   });
-  const secrets = new SafeStorageSecretStore(db, safeStorage);
   const escalations = new EscalationsStore(db, inbox);
   const handbooks = new HandbookStore(db);
-  handbooks.ensureDefaults(globalHandbook);
+  handbooks.ensureDefaults(globalHandbook, { shopee: shopeeHandbook, tiktok: tiktokHandbook, lazada: lazadaHandbook });
   const settings = new Settings(db, bus);
   const answers = new AnswersStore(db);
   const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
-  const feed = new EventFeed(bus, { inbox, escalations });
+  // Quick replies run first (they listen by event type); the feed then skips what they answered.
+  const templates = new TemplateResponder(bus, { inbox, escalations, orders, replies, audit, shopOf: (id) => repo.get(id) });
+  const feed = new EventFeed(bus, { inbox, escalations, skipBuyerMessage: (id) => templates.handled(id) });
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,
@@ -175,9 +213,11 @@ app.whenReady().then(async () => {
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
   }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
+  ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
+  alertOwner = (text) => void tg.notifier.alert(text);
   autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
   // Host alerts to the owner's phone: about to sleep, and network back after an outage.
   powerMonitor.on('suspend', () => void tg.notifier.host('suspending'));
@@ -215,13 +255,17 @@ app.whenReady().then(async () => {
   );
 
   await mcp.start();
+  await sapo.start().catch((e: unknown) => log.error({ error: String(e) }, 'sapo bridge failed to start'));
   void telegram.start(); // never delays the shops: a slow or unreachable Telegram only shows in Settings
   await manager.start();
+  await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
 });
 
 app.on('will-quit', () => {
   void mcp?.stop();
+  void sapo?.stop();
+  void shopManagerEngine?.stop();
   void telegram?.stop();
   autopilot?.stop();
 });

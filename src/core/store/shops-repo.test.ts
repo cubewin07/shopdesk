@@ -95,3 +95,37 @@ describe('openDb', () => {
     }
   });
 });
+
+describe('Sapo shops', () => {
+  test('upsertSapoShop keys on pageId', () => {
+    const repo = new ShopsRepo(openDb(':memory:'));
+    const a = repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'FIVESTAR OFFICIAL' });
+    const b = repo.upsertSapoShop({ pageId: 'p2', platform: 'tiktok', name: 'FIVESTAR OFFICIAL' });
+    const c = repo.upsertSapoShop({ pageId: 'p3', platform: 'shopee', name: 'FIVESTAR OFFICIAL' });
+    const again = repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'FIVESTAR OFFICIAL' });
+    expect([a.created, b.created, c.created, again.created]).toEqual([true, true, true, false]);
+    expect(again.shop.id).toBe(a.shop.id);
+    expect(new Set([a.shop.id, b.shop.id, c.shop.id]).size).toBe(3);
+    expect(c.shop.displayName).not.toBe(a.shop.displayName);
+    expect(repo.bySapoPage('p2')?.id).toBe(b.shop.id);
+  });
+
+  test('new Sapo shop is draft_only and marked as Sapo', () => {
+    const repo = new ShopsRepo(openDb(':memory:'));
+    const { shop } = repo.upsertSapoShop({ pageId: 'p1', platform: 'tiktok', name: 'Bếp Xinh' });
+    expect(shop).toMatchObject({ mode: 'draft_only', source: 'sapo', sapoPageId: 'p1', platform: 'tiktok' });
+    expect(repo.create({ platform: 'fake', displayName: 'x' })).toMatchObject({ source: 'native', sapoPageId: null });
+  });
+
+  test('upsertShopManagerShop keys on smShopId', () => {
+    const repo = new ShopsRepo(openDb(':memory:'));
+    const a = repo.upsertShopManagerShop({ smShopId: 'sm-1', platform: 'shopee', name: 'shopee FS', sellerId: '115905104' });
+    const again = repo.upsertShopManagerShop({ smShopId: 'sm-1', platform: 'shopee', name: 'renamed', sellerId: '115905104' });
+    const b = repo.upsertShopManagerShop({ smShopId: 'sm-2', platform: 'tiktok', name: 'shopee FS', sellerId: null });
+    expect([a.created, again.created, b.created]).toEqual([true, false, true]);
+    expect(a.shop).toMatchObject({ mode: 'draft_only', source: 'native', shopManagerId: 'sm-1', platformShopId: '115905104', platform: 'shopee', displayName: 'shopee FS' });
+    expect(again.shop.id).toBe(a.shop.id);
+    expect(repo.byShopManagerId('sm-2')?.id).toBe(b.shop.id);
+    expect(repo.create({ platform: 'fake', displayName: 'x' }).shopManagerId).toBeNull();
+  });
+});

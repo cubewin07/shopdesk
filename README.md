@@ -110,6 +110,38 @@ How it works:
 
 `SHOPDESK_ANTHROPIC_BASE_URL` exists only so the tests can use a fake Claude API; leave it unset.
 
+## Shopee and TikTok through ShopManager (AutoShopee)
+
+ShopDesk can use AutoShopee **Shop Manager** as its engine for Shopee and TikTok. Chats, orders, products and sends all go through Shop Manager's local MCP server. Sapo is then used **only to notice new buyer messages**. Lazada and Zalo aren't covered.
+
+1. **Keep Shop Manager open and logged in.** Its MCP server listens on `127.0.0.1:23090`.
+2. **The access key.** On first start, ShopDesk copies the ShopManager key from Claude Code's settings (`~/.claude.json`, server `shopmanager`) into its own encrypted store. The key is never shown or logged.
+3. **Shops.** Each connected Shopee and TikTok shop in Shop Manager becomes a ShopDesk shop in **Chỉ soạn nháp** mode. Its workspace stays blank, because the shop is logged in inside Shop Manager.
+4. **Detection.**
+   - With the Sapo extension installed and the Sapo inbox tab open, each new buyer message reaches ShopDesk at once. ShopDesk waits 20 s in case the buyer is still typing, then reads the conversation from Shop Manager.
+   - Shop Manager is also polled every 90 s as a backup.
+   - When Shop Manager hasn't synced a conversation yet (common for TikTok today), ShopDesk tries again after 2 and 5 minutes, then warns the owner on Telegram.
+5. **Dry run is on.** Approved replies are written to the activity log (`shopmanager.dry_run_send`) and are **not sent**. To send for real, create `shopmanager.local.json` in the app's data folder with `{ "dryRun": false }`. Optional keys:
+   - `pollMs`: 30000 to 3600000
+   - `allowShops`: Shop Manager shop ids
+   - `enabled: false`: turns the engine off
+
+## Chat autopilot in a terminal (no ShopDesk app)
+
+`scripts/sapo-claude.sh` runs the chat autopilot as a plain process in Terminal, for while ShopDesk itself is still being tested. It needs AutoShopee **Shop Manager** open and logged in. Ctrl+C stops it.
+
+1. **Log Claude Code in once.** In Terminal, run `claude` and type `/login`. The runner calls `claude -p` with this login.
+2. **Point the Sapo extension at it.** Run `scripts/sapo-claude.sh --setup`, paste the **Địa chỉ** and **Mã kết nối** it prints into the ShopDesk Sapo extension's **Tùy chọn**, then reload the Sapo inbox tab. It uses port 47830, so it doesn't clash with the ShopDesk app.
+3. **Run it:** `scripts/sapo-claude.sh`.
+
+How it works:
+- **Detection.** The Sapo extension reports each new buyer message on Shopee and TikTok. After 20 s, the runner finds the chat in Shop Manager. Shop Manager is also checked every 90 s, in case Sapo misses a message. Chats that were already waiting at start are left alone.
+- **Claude.** Only when the buyer is really still waiting, the runner starts `claude -p` (default model Haiku 5.5, `--model` to change). Claude gets the handbooks in `config/handbooks/` and Shop Manager's **read** tools only: messages, orders and products of that shop. It answers with one decision: reply, escalate or skip. Each buyer message gets at most one Claude run.
+- **Safety.** ShopDesk's sensitivity gate and content guard check every reply. They can only turn a reply into an escalation.
+- **Sending.** By default nothing is sent to buyers: replies arrive on Telegram as **NHÁP**. With `--send`, routine replies are sent through Shop Manager, and Telegram only gets 🔔 **CẦN ANH XỬ LÝ** for chats that are sensitive or that Claude couldn't decide: who, what the buyer wrote, why, and a suggested reply. Before sending, Shop Manager re-reads the chat, and the reply is dropped if the shop already answered or the buyer wrote again.
+- **Telegram** goes through ShopDesk's own bot. `scripts/shopdesk-telegram-send.cjs` runs under ShopDesk's Electron to unlock the bot key from ShopDesk's store, so the key is never copied out. The ShopDesk app doesn't need to be open.
+- **Log.** Shown in the terminal and kept in `~/.config/shopdesk-sapo-claude/run.log`. It has no buyer text.
+
 ## Test
 
 ```bash

@@ -1,0 +1,64 @@
+import type { Conversation, Message, MessageKind, Order, OrderItem, OrderStatus, Product, Sender } from '../types';
+import type { SmMessage, SmOrderRow, SmProductRow, SmSearchRow } from './schema';
+
+const SENDERS: Record<string, Sender> = { customer: 'buyer', shop: 'seller_human', system: 'platform_bot' };
+const KINDS: Record<string, MessageKind> = { text: 'text', image: 'image', video: 'video', sticker: 'sticker', product: 'product_card', order: 'order_card' };
+
+/** ShopManager's local conversation id (`_id`) is ShopDesk's platformConversationId: every read and TikTok send uses it. */
+export function toConversation(r: SmSearchRow): Conversation {
+  return { platformConversationId: r.localId, buyerId: r.username, buyerName: r.username, lastMessageAt: r.timeLasted, lastMessageFrom: 'buyer', unreadCount: r.unread };
+}
+
+export function toMessage(conversationLocalId: string, m: SmMessage): Message {
+  const kind = KINDS[m.type ?? 'text'] ?? 'other';
+  return {
+    platformMessageId: m._id,
+    platformConversationId: conversationLocalId,
+    sender: SENDERS[m.senderRole ?? m.sendBy ?? ''] ?? 'system',
+    kind,
+    text: kind === 'text' ? (m.text ?? '') : m.text || m.summary || null,
+    sentAt: m.timeChat,
+  };
+}
+
+/** Status values as ShopManager stores them, including its spelling WAITING_APRROVAL. */
+export function orderStatusOf(platform: 'shopee' | 'tiktok', s: string): OrderStatus {
+  if (s === 'ORDER_STATUS_WAITING_APRROVAL') return platform === 'shopee' ? 'unpaid' : 'to_ship';
+  if (s === 'ORDER_STATUS_PENDING' || s === 'ORDER_STATUS_APPROVAL') return 'to_ship';
+  if (s === 'ORDER_STATUS_SHIPPING') return 'shipping';
+  if (s === 'ORDER_STATUS_COMPLETED') return 'completed';
+  if (s.startsWith('ORDER_STATUS_CANCELED')) return 'cancelled';
+  if (s.startsWith('ORDER_STATUS_RETURN')) return 'return_refund';
+  return 'other';
+}
+
+/** "Name × 2" lines of itemSummary; prices per line are not in the compact row, so they stay 0. */
+function itemsOf(summary: string | null | undefined): OrderItem[] {
+  return (summary ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = /^(.*?)\s*×\s*(\d+)$/.exec(l);
+      return m ? { name: m[1]!, quantity: Number(m[2]), price: 0 } : { name: l, quantity: 1, price: 0 };
+    });
+}
+
+export function toOrder(platform: 'shopee' | 'tiktok', r: SmOrderRow): Order {
+  return {
+    platformOrderId: r.orderSn || r.orderId,
+    buyerId: '',
+    status: orderStatusOf(platform, r.status),
+    platformStatus: r.status,
+    total: r.totalAmount,
+    currency: 'VND',
+    items: itemsOf(r.itemSummary),
+    trackingNo: r.trackingNumber || undefined,
+    createdAt: r.timeOrder,
+    updatedAt: r.timeOrder,
+  };
+}
+
+export function toProduct(r: SmProductRow): Product {
+  return { platformProductId: r.productId, name: r.name, variants: [{ name: r.name, sku: r.sku ?? undefined, price: r.priceMin, stock: r.stock }] };
+}

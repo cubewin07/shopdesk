@@ -16,6 +16,9 @@ const shop: Shop = {
   platformShopId: null,
   color: '#f97316',
   createdAt: '2026-12-05T00:00:00.000Z',
+  source: 'native',
+  sapoPageId: null,
+  shopManagerId: null,
 };
 
 afterEach(cleanup);

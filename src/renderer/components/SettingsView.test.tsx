@@ -48,6 +48,7 @@ test('the section menu highlights the section whose heading the owner is reading
     autopilot: { status: pending },
     telegram: { status: pending },
     mcp: { info: pending },
+    sapo: { info: pending },
     onEvent: () => () => {},
   } as unknown as ShopDeskApi;
   render(

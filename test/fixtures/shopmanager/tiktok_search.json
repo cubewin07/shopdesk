@@ -1,0 +1,7 @@
+{
+  "_note": "Sanitized: shape of sm_tiktok_chat_search seen 2026-12-13, fake ids and names.",
+  "items": [
+    { "_id": "loc-tt-1", "conversationId": "7700000000000000001", "count": 0, "lastMsg": "còn hàng không shop", "shopDoc": "sm-shop-tiktok-1", "shopName": "TikTok Test", "timeLasted": "2026-12-12T13:18:52.083Z", "username": "tt_buyer_1" }
+  ],
+  "total": 1
+}

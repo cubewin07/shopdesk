@@ -1,4 +1,4 @@
-import type { Platform, Shop } from '../../core/domain';
+import type { Shop } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import type { InboxStore } from '../../core/inbox/inbox-store';
 import type { OrdersStore } from '../../core/orders/orders-store';
@@ -19,7 +19,8 @@ export interface ConnectorHostDeps {
   products: ProductsStore;
   bus: EventBus;
   views: Pick<ViewHost, 'workerPage'>;
-  connectorFor?: (p: Platform) => PlatformConnector;
+  /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
+  connectorFor?: (shop: Shop) => PlatformConnector;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   log?: (msg: string, details?: unknown) => void;
@@ -71,7 +72,7 @@ export class ConnectorHost {
 
   async attach(shop: Shop): Promise<void> {
     if (this.connectors.has(shop.id)) return;
-    const connector = (this.deps.connectorFor ?? defaultConnectorFor)(shop.platform);
+    const connector = this.deps.connectorFor ? this.deps.connectorFor(shop) : defaultConnectorFor(shop.platform);
     this.connectors.set(shop.id, connector);
     await connector.attach({ shopId: shop.id, worker: this.deps.views.workerPage(shop.id), emit: (e) => this.onEvent(shop.id, e) });
     await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
