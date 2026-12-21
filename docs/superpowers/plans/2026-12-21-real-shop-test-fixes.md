@@ -26,8 +26,8 @@
 
 **Files:** `src/telegram/grammy-port.ts`, `src/telegram/fake-telegram-api.ts`, `src/main/telegram-host.ts`, `src/renderer/i18n/vi.ts`, `src/shared/ipc.ts`, tests.
 
-- [ ] `startGrammyBot` takes `onStopped(reason)` and calls it when long polling ends with an error (not on a deliberate `stop()`). The fake API can answer `getUpdates` with `409 Conflict`. Test: a 409 calls `onStopped` once.
-- [ ] `TelegramHost` passes `onStopped`: it sets state `error` with code `telegram_polling_stopped`, and retries `start()` after `RETRY_MS`. Test with a fake `makeBot`. Vietnamese string for the new code.
+- [x] `startGrammyBot` takes `onStopped(reason)` and calls it when long polling ends with an error (not on a deliberate `stop()`). The fake API can answer `getUpdates` with `409 Conflict`. Test: a 409 calls `onStopped` once.
+- [x] `TelegramHost` passes `onStopped`: it sets state `error` with code `telegram_polling_stopped`, and retries `start()` after `RETRY_MS`. Test with a fake `makeBot`. Vietnamese string for the new code.
 - [ ] Commit.
 
 ### Task 2: Fake connector message IDs are stable and unique

@@ -89,3 +89,20 @@ test('an unreachable API fails with telegram_unreachable', async () => {
   await expect(startGrammyBot({ token: fake.token, apiRoot: fake.apiRoot, onUpdate: async () => {}, log: () => {} })).rejects.toThrow(/^telegram_unreachable$/);
   fake = await startFakeTelegramApi();
 });
+
+test('polling that ends with an error reports why, once', async () => {
+  const stopped: string[] = [];
+  fake.conflict = true;
+  const bot = await startGrammyBot({ token: fake.token, apiRoot: fake.apiRoot, onUpdate: async () => {}, log: () => {}, onStopped: (r) => stopped.push(r) });
+  stops.push(bot.stop);
+  await fake.waitFor(() => stopped.length > 0);
+  expect(stopped).toEqual(['conflict']);
+});
+
+test('a deliberate stop is not reported as stopped polling', async () => {
+  const stopped: string[] = [];
+  const bot = await startGrammyBot({ token: fake.token, apiRoot: fake.apiRoot, onUpdate: async () => {}, log: () => {}, onStopped: (r) => stopped.push(r) });
+  await bot.stop();
+  await new Promise((r) => setTimeout(r, 100));
+  expect(stopped).toEqual([]);
+});

@@ -17,7 +17,19 @@ const markup = (keyboard: InlineKeyboard | null | undefined) => ({ inline_keyboa
  * The owner bot over Telegram long polling (spec §6.7: no public URL or server). The only file that
  * imports grammY. `apiRoot` points tests at a fake Bot API. Errors never carry the token.
  */
-export async function startGrammyBot(opts: { token: string; apiRoot?: string; onUpdate: (u: Incoming) => Promise<void>; log: (msg: string) => void }): Promise<GrammyBot> {
+/** Why long polling ended on its own: another instance took over the bot, or anything else. */
+export type PollingStopReason = 'conflict' | 'error';
+
+export interface GrammyBotOptions {
+  token: string;
+  apiRoot?: string;
+  onUpdate: (u: Incoming) => Promise<void>;
+  log: (msg: string) => void;
+  /** Long polling ended with an error (never called after a deliberate `stop()`). Incoming updates no longer arrive. */
+  onStopped?: (reason: PollingStopReason) => void;
+}
+
+export async function startGrammyBot(opts: GrammyBotOptions): Promise<GrammyBot> {
   const bot = new Bot(opts.token, opts.apiRoot ? { client: { apiRoot: opts.apiRoot } } : {});
   // One getMe without grammY's endless network retries, so an unreachable API fails fast.
   try {
@@ -39,7 +51,12 @@ export async function startGrammyBot(opts: { token: string; apiRoot?: string; on
   });
   bot.catch((err) => opts.log(`telegram update failed: ${redact(err.error)}`));
 
-  void bot.start({ allowed_updates: ['message', 'callback_query'] }).catch((err: unknown) => opts.log(`telegram polling stopped: ${redact(err)}`));
+  let stopping = false;
+  void bot.start({ allowed_updates: ['message', 'callback_query'] }).catch((err: unknown) => {
+    if (stopping) return;
+    opts.log(`telegram polling stopped: ${redact(err)}`);
+    opts.onStopped?.(err instanceof GrammyError && err.error_code === 409 ? 'conflict' : 'error');
+  });
 
   const html = { parse_mode: 'HTML' as const, link_preview_options: { is_disabled: true } };
   const port: TelegramPort = {
@@ -68,6 +85,7 @@ export async function startGrammyBot(opts: { token: string; apiRoot?: string; on
     port,
     username: bot.botInfo.username ?? '',
     stop: async () => {
+      stopping = true;
       if (bot.isRunning()) await bot.stop().catch(() => {});
     },
   };

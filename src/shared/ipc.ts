@@ -71,7 +71,7 @@ export interface TelegramStatus {
   configured: boolean;
   state: 'off' | 'starting' | 'running' | 'error';
   botUsername: string | null;
-  /** `invalid_token`, `telegram_unreachable` or `telegram_error`. Never contains the token. */
+  /** `invalid_token`, `telegram_unreachable`, `telegram_polling_stopped` or `telegram_error`. Never contains the token. */
   error: string | null;
   chats: { chatId: string; name: string; pairedAt: string }[];
 }

@@ -423,6 +423,7 @@ export const vi = {
     errors: {
       invalid_token: 'Lỗi: mã bot không đúng — kiểm tra lại mã từ BotFather',
       telegram_unreachable: 'Lỗi: không kết nối được Telegram — đang thử lại mỗi phút',
+      telegram_polling_stopped: 'Lỗi: bot ngừng nhận tin từ điện thoại — đang thử lại sau 1 phút',
       telegram_error: 'Lỗi: Telegram báo lỗi, thử lại sau',
       not_running: 'Bot chưa chạy',
       send_failed: 'Gửi thử thất bại',
