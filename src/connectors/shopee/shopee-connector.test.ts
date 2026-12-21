@@ -133,9 +133,10 @@ describe('ShopeeConnector older chats', () => {
     h.api[LIST_PATH] = { status: 200, json: list.body };
     await h.attach();
     const all = await h.connector.listConversations({ limit: 50 });
-    expect(all.map((c) => [c.platformConversationId, c.buyerName, c.lastMessageFrom])).toEqual([
-      ['3000000000000001', 'khach_test_01', 'buyer'],
-      ['3000000000000002', 'khach_test_02', 'seller_human'],
+    expect(all.map((c) => [c.platformConversationId, c.buyerName, c.lastMessageFrom, c.counterpart])).toEqual([
+      ['3000000000000001', 'khach_test_01', 'buyer', 'buyer'],
+      ['3000000000000002', 'khach_test_02', 'seller_human', 'buyer'],
+      ['3000000000000003', 'thuong_hieu_khac', 'buyer', 'non_buyer'],
     ]);
     const script = h.scripts.find((c) => c.includes(LIST_PATH))!;
     expect(script).toContain('"method":"POST"');

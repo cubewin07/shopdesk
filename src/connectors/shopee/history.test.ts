@@ -9,10 +9,17 @@ describe('mapConversationList', () => {
     expect(r).toEqual({
       ok: true,
       conversations: [
-        { platformConversationId: '3000000000000001', buyerId: '2000001', buyerName: 'khach_test_01', lastMessageAt: '2026-12-21T08:01:00.000Z', lastMessageFrom: 'buyer', unreadCount: 2 },
-        { platformConversationId: '3000000000000002', buyerId: '2000003', buyerName: 'khach_test_02', lastMessageAt: '2026-12-21T05:21:40.000Z', lastMessageFrom: 'seller_human', unreadCount: 0 },
+        { platformConversationId: '3000000000000001', buyerId: '2000001', buyerName: 'khach_test_01', lastMessageAt: '2026-12-21T08:01:00.000Z', lastMessageFrom: 'buyer', unreadCount: 2, counterpart: 'buyer' },
+        { platformConversationId: '3000000000000002', buyerId: '2000003', buyerName: 'khach_test_02', lastMessageAt: '2026-12-21T05:21:40.000Z', lastMessageFrom: 'seller_human', unreadCount: 0, counterpart: 'buyer' },
+        { platformConversationId: '3000000000000003', buyerId: '2000004', buyerName: 'thuong_hieu_khac', lastMessageAt: '2026-12-21T02:26:40.000Z', lastMessageFrom: 'buyer', unreadCount: 1, counterpart: 'non_buyer' },
       ],
     });
+  });
+
+  test('roles we have not seen leave the counterpart unset (the store keeps treating it as a buyer)', () => {
+    const odd = [{ ...list.body[0], user_role: 2, opposite_user_role: 7 }, { ...list.body[0], id: '3000000000000004', user_role: undefined, opposite_user_role: undefined }];
+    const r = mapConversationList(odd, '1000001');
+    expect(r.ok && r.conversations.map((c) => c.counterpart)).toEqual([undefined, undefined]);
   });
 
   test('an empty list is fine', () => {

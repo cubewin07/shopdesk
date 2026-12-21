@@ -14,8 +14,22 @@ const ListedConversationSchema = z
     unread_count: z.number(),
     latest_message_from_id: Id,
     last_message_time_nano: z.string().regex(/^\d{16,}$/),
+    user_role: z.number().optional(),
+    opposite_user_role: z.number().optional(),
   })
   .passthrough();
+
+/**
+ * Who is on the other side (docs/platforms/shopee.md → Q13, 2026-12-22 census of Kimcook's list): every
+ * buyer chat was user_role 2 / opposite_user_role 1 (we sell, they buy); every promotion from another
+ * shop and every growth-service spam chat was 0 / 0. Any other pair is left unset, so the store keeps
+ * treating the chat as a buyer's and nothing a buyer wrote is hidden.
+ */
+function counterpartOf(c: { user_role?: number; opposite_user_role?: number }): Conversation['counterpart'] {
+  if (c.user_role === 2 && c.opposite_user_role === 1) return 'buyer';
+  if (c.user_role === 0 && c.opposite_user_role === 0) return 'non_buyer';
+  return undefined;
+}
 
 /** One message of `GET /webchat/api/v1.2/mini/conversations/<id>/messages`. */
 const HistoryMessageSchema = z
@@ -50,6 +64,7 @@ export function mapConversationList(json: unknown, shopId: string): { ok: true; 
       lastMessageAt: fromNano(c.last_message_time_nano),
       lastMessageFrom: (c.latest_message_from_id === c.to_id ? 'buyer' : 'seller_human') as Sender,
       unreadCount: c.unread_count,
+      ...(counterpartOf(c) ? { counterpart: counterpartOf(c) } : {}),
     }));
   return { ok: true, conversations };
 }
