@@ -2,7 +2,7 @@
 
 Phase 8 (`docs/superpowers/plans/2026-12-21-phase-8-shopee-recon.md`). These notes come from recordings of Kimcook's own logged-in ShopDesk views made by the dev-only recorder (`src/main/recon/`). They give **field names and meanings only**, never real values. Raw captures stay in the git-ignored `spikes/shopee-recon/captures/`.
 
-Status: **in progress**. Q1, Q2 and the live-transport part of Q3 are answered. The rest needs the owner (buyer-account messages, orders, products).
+Status: Q1, Q2, Q3 and Q5 answered from messages sent by our own buyer account to Kimcook on 2026-12-21. Q4 (history calls), Q6, Q7 (send request), Q8 detail and Q9 remain open; see **Open questions**. Kimcook is in **holiday mode** ("On Vacation") and has **no orders**.
 
 ## Hosts
 
@@ -28,13 +28,65 @@ Every `banhang.shopee.vn/api/…` call carries a `SPC_CDS` query parameter, a pe
 - **Chat runs in a shared worker**: `https://banhang.shopee.vn/chateasy/worker.js?v=…` (type `shared_worker`), shared by the floating panel and Webchat. A page's own DevTools session cannot see its traffic. The recorder reaches it only through a browser-level DevTools connection, which is dev-only.
   - Consequence for Phase 9: a production connector can't rely on a DevTools port. It will need to read chat either through the page↔worker `MessagePort` messages, through the worker's HTTP API called from a page, or from the UI. This is decided once Q3/Q4 show the message shapes.
 
-## Q3: Live messages (transport)
+## Q3: Live messages
 
-- The shared worker opens `wss://seller-push-ws.shopee.vn/socket.io/?region=vn&_v=new&EIO=3&transport=websocket`: **socket.io, Engine.IO v3**.
-  - `0{sid, upgrades, pingInterval, pingTimeout}` → `40` (connected) → the client emits `420["<5-char event>"]`, the server acks `430["<small JSON>"]`; then `2`/`3` ping/pong.
-  - No auth token is visible in the frames, so the socket is authorized by the session cookies on the handshake.
-- Still open: the frame for a new buyer message (needs a message from our buyer account), and the frame for a message sent from elsewhere (Q6).
+- Two shared workers carry chat: `chateasy/worker.js` (the floating panel on every Seller Center page) and `webchat/worker.js` (the full Webchat page). Both open `wss://seller-push-ws.shopee.vn/socket.io/?region=vn&_v=new&EIO=3&transport=websocket`, which is **socket.io on Engine.IO v3**.
+  - Handshake: `0{sid, upgrades, pingInterval, pingTimeout}` → `40`. The client emits `420["login",{token, account…}]`, where the token is a per-session value that the recorder redacts; the server acks with `430[...]`. Heartbeats are `42["heartbeat","scminichat|0|0"]` every minute, plus Engine.IO `2`/`3` ping/pong.
+- **Every new event arrives as `42["message", {ack, message_id, message_type, request_id, message_content}]`**, where `message_content` is a **JSON string**.
+  - `message_type: "message"` is a chat message. Its `message_content` has:
+    - `id` (numeric string, the message ID), `conversation_id` (string), `request_id`
+    - `from_id`, `to_id` (user IDs), `from_shop_id`, `to_shop_id` (Kimcook's shop ID for buyer→shop), `from_user_name`, `to_user_name`
+    - `type` (the message kind, see Q5), `content` (shape depends on `type`)
+    - `created_timestamp` (Unix seconds), `created_timestamp_nano`, `created_at`, `stored_time`
+    - `send_by_yourself` (false for the buyer's messages; this is the flag for "sent by the shop", see Q6), `source_type` (e.g. `shop_page`), `entry_point`
+    - `chat_bot_info.triggerd_by_server`, `is_chatbot_session`, `faq_info`, `msg_tag`: Shopee's chatbot and FAQ markers, which map to `platform_bot`
+    - `quoted_msg`, `warning`, `raw_content`, `custom_preview_text.text`
+  - `message_type: "notification"` covers conversation state. Seen right after each buyer message: `type: "del_msg_box"`, `type: "mark_as_replied"` with `content.conversation_filter_type` `manually_replied` then `auto_replied`, and `type: "chat_update_msg_status"` (delivered/read).
+- The socket carries the **full message**, so live detection does not need any extra HTTP call.
 
-## Q4–Q10
+## Q5: Message kinds (buyer → shop)
 
-Not recorded yet.
+| `type` | `content` fields | Seen |
+|---|---|---|
+| `text` | `text` | yes |
+| `product` | `shop_id`, `product_id`, `product_name`, `title.text`, `item_card_v2` {`item_id`, `name.text`, `display_price` {`discount_price`, `price_before_discount`, `origin_price`, `currency`}, `stock`, `status`, `thumb_url`, `sold_count`, `has_variations`} | yes (the buyer's product picker) |
+| `sticker` | `sticker_id`, `sticker_package_id`, `sticker_name` | yes |
+| image, video, order card | not recorded yet | needs a file upload / an order |
+
+The Webchat thread header also shows **"Người mua đang trao đổi với bạn về sản phẩm này"**, the product the buyer came from, with a price and a "Mời đặt hàng" button.
+
+Locked and non-buyer conversations: Kimcook's list labels some chats "Đã bị khóa" (locked), and many entries are other shops' promotions and Shopee notices. Their payload shape is not recorded yet.
+
+## Bot detection (important)
+
+- Opening the buyer's conversation in Kimcook's Webchat **with synthetic input through the DevTools protocol** (`Input.dispatchMouseEvent`, with the recorder's DevTools connection attached) immediately raised Shopee's verification dialog: **"Please Try Again Later — Verification can't be completed"**. We stopped at once, without retrying or getting around it, and nothing was sent.
+- Seller Center constantly posts to `df.infra.sz.shopee.vn/v2/shpsec/web/report` (anti-fraud telemetry) and `patronus.idata.shopeemobile.com/.../signature`.
+- Consequence: **no automated clicking or typing in Seller Center**, and no DevTools connection in production. A recorder attached only for recon is tolerable, but the owner should not keep it running.
+
+## Q8: Orders (partial)
+
+- `POST /api/v3/order/search_order_list_index`: body `{order_list_tab, entity_type, pagination{from_page_number, page_number, page_size: 40}, filter{…}, sort{sort_type, ascending}}`; response `{code, data{index_list[], pagination{total, page_number, page_size}}}`. `index_list` was empty because Kimcook has no orders.
+- `POST /api/v3/order/get_order_list_meta_v2`: body `{shop_list[{shop_id, region_id}], current_time}`; response `data.OrderListTabMeta[]` per shop (`shop_id`, `region_id`): `all_tab_meta`, `unpaid_tab_meta`, `to_ship_tab_meta`, `shipping_tab_meta`, `completed_tab_meta`, each with an integer `l1_meta` (tab count) and, for most tabs, `order.l2_*` sub-counts (e.g. `to_ship_tab_meta.order.l2_to_process`).
+- Not seen yet: the call that turns `index_list` entries into order cards, order detail, status values, and the push event for a new order.
+
+## Decision (for Phases 9 and 10)
+
+1. **Reading chats (Phase 9):** listen to the push socket's `"message"` events. They carry the complete message (Q3/Q5), so the connector maps `type` → our message kinds, `send_by_yourself` → shop vs buyer, and the chatbot/FAQ markers → `platform_bot`.
+   - **How to get the events without DevTools:** in the shop's **worker view** (never the workspace), run a small script in the page that connects to the same `SharedWorker` (`new SharedWorker('/chateasy/worker.js?v=…')`) or listens on the page↔worker `MessagePort`, and forward decoded events to the main process.
+   - Phase 9 starts with a spike to confirm the worker's port messages carry the same payload. **Fallback:** read the Webchat DOM in the worker view, read-only.
+2. **Backfill and history:** not seen yet, because the verification dialog interrupted it. Phase 9's spike records the conversation-list and history calls from the in-page side.
+3. **Orders:** detect them by re-reading `get_order_list_meta_v2` counts and `search_order_list_index` (both known), using any push notification only as a hint to re-check sooner. Map order detail and status values from the first real order, which ShopDesk will record when it arrives. Until then, orders show as "not verified".
+4. **Sending (Phase 10):** **no UI automation**, because of the bot-detection finding. The candidate is the same request Shopee's own Webchat makes, called from inside the page with its own session. It is not recorded yet: the owner sends one reply to the buyer account by hand, while recording, at the start of Phase 10. Send-and-confirm uses the push socket's own echo (`send_by_yourself: true`) for the same `conversation_id`.
+5. **Risks:**
+   - bot detection, which rules out automated input
+   - holiday mode may auto-reply (`auto_replied`)
+   - the worker URL version (`?v=0.0.28`) changes
+   - the `SPC_CDS` session parameter on every API call
+
+## Open questions
+
+- Q4: conversation list and history calls (from the in-page side, Phase 9 spike).
+- Q6: does a reply sent from the Seller phone app arrive as `send_by_yourself: true`?
+- Q7: the send request (the owner sends one reply by hand at the start of Phase 10).
+- Q8: order cards, order detail and status values (from the first real order). Q9: product list and detail.
+- Q10: limits and warnings.

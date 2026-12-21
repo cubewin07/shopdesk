@@ -38,15 +38,17 @@
 
 Start ShopDesk with `SHOPDESK_RECON_DIR=spikes/shopee-recon/captures SHOPDESK_RECON_SHOP=Kimcook pnpm start`. The owner, in Kimcook's view:
 
-- [ ] **Q1 Login state:** reload Seller Center. Which response proves logged in, and where are the shop's ID and name?
-- [ ] **Q2 Chat page:** open the chat (webchat). Note its URL and whether it opens in the page, a pop-up or a new tab, and whether it works on its own (so the worker view can be parked there).
-- [ ] **Q3 New messages:** with chat open, the owner sends a message **from our buyer account** to Kimcook. WebSocket, polling or push? Record the frame or response: conversation ID, message ID, sender, type, text, timestamp.
+- [x] **Q1 Login state:** reload Seller Center. Which response proves logged in, and where are the shop's ID and name?
+- [x] **Q2 Chat page:** open the chat (webchat). Note its URL and whether it opens in the page, a pop-up or a new tab, and whether it works on its own (so the worker view can be parked there).
+- [x] **Q3 New messages:** with chat open, the owner sends a message **from our buyer account** to Kimcook. WebSocket, polling or push? Record the frame or response: conversation ID, message ID, sender, type, text, timestamp.
 - [ ] **Q4 List and history:** scroll the conversation list and an old thread. Which calls, and which pagination parameters?
-- [ ] **Q5 Message kinds:** from the buyer account, send text, an image, a product link and an order card. Note how each looks, and how Shopee's own auto-reply/chatbot looks (→ `platform_bot`). Also note how locked chats and non-buyer (shop ads, vouchers, system) conversations are marked.
+- [x] **Q5 Message kinds:** (text, product card, sticker recorded; image/order card/locked/non-buyer still open) from the buyer account, send text, an image, a product link and an order card. Note how each looks, and how Shopee's own auto-reply/chatbot looks (→ `platform_bot`). Also note how locked chats and non-buyer (shop ads, vouchers, system) conversations are marked.
 - [ ] **Q6 Replies from elsewhere:** the owner replies to the buyer account from the Shopee Seller phone app. Does the echo arrive in ShopDesk's view?
 - [ ] **Q8 Orders:** open the order list and one order. Which calls, and which status values (mapped to the spec's normalized statuses, including return, refund and cancel)?
 - [ ] **Q9 Products:** open the product list and one product. Which calls give variants, price and stock?
 - [ ] **Q10 Limits:** the length limit, the consecutive-message limit and the reply window if visible; which banned-word or phone-number warnings Shopee shows.
+
+**Outcome (2026-12-21):** opening the buyer's thread in Webchat through DevTools input raised Shopee's "Verification can't be completed" dialog, so recon stopped there. Q4, Q6, Q7, Q8 detail, Q9 and Q10 move to the start of Phase 9 (in-page, no DevTools input) and Phase 10 (the owner sends one reply by hand). See `docs/platforms/shopee.md` → Bot detection and Decision.
 
 ## Task 4: Record one send (Q7), buyer account only
 
@@ -55,8 +57,8 @@ Start ShopDesk with `SHOPDESK_RECON_DIR=spikes/shopee-recon/captures SHOPDESK_RE
 
 ## Task 5: Findings, fixtures and decision
 
-- [ ] `docs/platforms/shopee.md`: answers to Q1–Q10 with the endpoints and payload shapes (field names and meanings, never real values).
+- [x] `docs/platforms/shopee.md`: answers to Q1–Q10 with the endpoints and payload shapes (field names and meanings, never real values).
 - [ ] `test/fixtures/shopee/`: sanitized samples for the conversation list, a thread page, a new-message frame of each kind, a send request/response, an order list, an order detail and a product list.
-- [ ] A **Decision** section: how Phase 9 detects new messages (passive WebSocket/XHR in the worker view), how it backfills, how Phase 10 sends (in-page `fetch` or UI automation, against the spec's criteria: confirmable echo, low detection risk, survives reloads), how it confirms an uncertain send, and the risks seen.
+- [x] A **Decision** section: how Phase 9 detects new messages (passive WebSocket/XHR in the worker view), how it backfills, how Phase 10 sends (in-page `fetch` or UI automation, against the spec's criteria: confirmable echo, low detection risk, survives reloads), how it confirms an uncertain send, and the risks seen.
 - [ ] Update `config/policy/platforms.yaml` limits marked "verify in Phase 7/8" if Q10 answered them.
 - [ ] `git status` shows no captures; commit docs and fixtures.
