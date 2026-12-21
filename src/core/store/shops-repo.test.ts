@@ -26,6 +26,23 @@ describe('ShopsRepo', () => {
     expect(repo.get(shop.id)).toEqual(shop);
   });
 
+  test('real-platform shops start in dry run (Chạy thử); fake shops do not', () => {
+    expect(repo.create({ platform: 'shopee', displayName: 'Kimcook' }).dryRun).toBe(true);
+    expect(repo.create({ platform: 'tiktok', displayName: 'TT' }).dryRun).toBe(true);
+    expect(repo.create({ platform: 'fake', displayName: 'F' }).dryRun).toBe(false);
+  });
+
+  test('ShopManager and Sapo shops keep their own engine dry run, not the per-shop one', () => {
+    expect(repo.upsertShopManagerShop({ smShopId: 'sm', platform: 'shopee', name: 'SM', sellerId: '1' }).shop.dryRun).toBe(false);
+    expect(repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'Sapo' }).shop.dryRun).toBe(false);
+  });
+
+  test('update sets and clears dry run', () => {
+    const shop = repo.create({ platform: 'shopee', displayName: 'K' });
+    expect(repo.update(shop.id, { dryRun: false }).dryRun).toBe(false);
+    expect(repo.update(shop.id, { dryRun: true }).dryRun).toBe(true);
+  });
+
   test('stores proxy without the password, only hasPassword', () => {
     const shop = repo.create({
       platform: 'shopee',

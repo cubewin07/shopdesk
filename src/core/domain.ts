@@ -15,6 +15,33 @@ export function hasDataConnector(shop: Pick<Shop, 'platform' | 'source' | 'sapoP
   if (shop.shopManagerId && (shop.platform === 'shopee' || shop.platform === 'tiktok')) return true;
   return shop.source === 'sapo' && shop.sapoPageId !== null;
 }
+/**
+ * The rollout stage the owner picks per shop (phase 7): Chạy thử (dry run: nothing reaches buyers),
+ * Duyệt hết (only drafts; the owner's taps send), Tự động, Tắt. Stored as `mode` + `dryRun`.
+ */
+export const SHOP_STAGES = ['shadow', 'approve_all', 'auto', 'off'] as const;
+export type ShopStage = (typeof SHOP_STAGES)[number];
+
+export function shopStage(shop: Pick<Shop, 'mode' | 'dryRun'>): ShopStage {
+  if (shop.mode === 'off') return 'off';
+  if (shop.dryRun) return 'shadow';
+  return shop.mode === 'auto' ? 'auto' : 'approve_all';
+}
+
+/** In Chạy thử Claude acts as in Tự động, so the digest shows what auto would have sent. */
+export function stagePatch(stage: ShopStage): { mode: ShopMode; dryRun?: boolean } {
+  switch (stage) {
+    case 'shadow':
+      return { mode: 'auto', dryRun: true };
+    case 'approve_all':
+      return { mode: 'draft_only', dryRun: false };
+    case 'auto':
+      return { mode: 'auto', dryRun: false };
+    case 'off':
+      return { mode: 'off' };
+  }
+}
+
 export type ShopStatus = 'active' | 'needs_login' | 'degraded' | 'paused';
 export type SessionState = 'ok' | 'logged_out' | 'verification_required' | 'unknown';
 
@@ -33,6 +60,8 @@ export interface Shop {
   partition: string;
   proxy: ProxyConfig | null;
   mode: ShopMode;
+  /** Chạy thử: the outbox records this shop's replies instead of sending them. */
+  dryRun: boolean;
   status: ShopStatus;
   platformShopId: string | null;
   color: string;

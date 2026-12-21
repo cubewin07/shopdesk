@@ -34,10 +34,10 @@ Rules:
 
 ## Task 1: the stage in the store
 
-- [ ] Migration `015_dry_run.sql` adds `shops.dry_run INTEGER NOT NULL DEFAULT 0`. Existing native shops on real platforms get `dry_run = 1`. They are web-only today, so nothing changes for the owner.
-- [ ] `Shop.dryRun`, plus `shopStage(shop)` and `stagePatch(stage)` in `core/domain.ts`, mapping the table above. Tests.
-- [ ] `ShopsRepo.create` sets `dry_run = 1` for real platforms. Tests.
-- [ ] Commit.
+- [x] Migration `015_dry_run.sql` adds `shops.dry_run INTEGER NOT NULL DEFAULT 0`. Existing native shops on real platforms get `dry_run = 1`. They are web-only today, so nothing changes for the owner.
+- [x] `Shop.dryRun`, plus `shopStage(shop)` and `stagePatch(stage)` in `core/domain.ts`, mapping the table above. Tests.
+- [x] `ShopsRepo.create` sets `dry_run = 1` for real platforms. Tests.
+- [x] Commit.
 
 ## Task 2: dry run at the outbox
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { hasDataConnector, NewShopInputSchema, partitionFor, PLATFORMS, type Shop } from './domain';
+import { hasDataConnector, NewShopInputSchema, partitionFor, PLATFORMS, SHOP_STAGES, shopStage, stagePatch, type Shop } from './domain';
 
 describe('partitionFor', () => {
   test('builds a persistent per-shop partition name', () => {
@@ -57,5 +57,27 @@ describe('hasDataConnector', () => {
   test('a Sapo shop is connected once it has its Sapo page id', () => {
     expect(hasDataConnector(shop({ source: 'sapo', sapoPageId: 'p1' }))).toBe(true);
     expect(hasDataConnector(shop({ source: 'sapo', sapoPageId: null }))).toBe(false);
+  });
+});
+
+describe('rollout stages', () => {
+  const s = (mode: Shop['mode'], dryRun: boolean) => ({ mode, dryRun });
+
+  test('a shop in dry run is Chạy thử unless it is off; otherwise its mode decides', () => {
+    expect(shopStage(s('auto', true))).toBe('shadow');
+    expect(shopStage(s('draft_only', true))).toBe('shadow');
+    expect(shopStage(s('off', true))).toBe('off');
+    expect(shopStage(s('draft_only', false))).toBe('approve_all');
+    expect(shopStage(s('auto', false))).toBe('auto');
+    expect(shopStage(s('off', false))).toBe('off');
+  });
+
+  test('each stage maps to a patch that reads back as that stage', () => {
+    for (const stage of SHOP_STAGES) {
+      const patch = stagePatch(stage);
+      expect(shopStage({ mode: patch.mode, dryRun: patch.dryRun ?? false })).toBe(stage);
+    }
+    // Chạy thử lets Claude act as in Tự động, so the digest shows what auto would do
+    expect(stagePatch('shadow')).toEqual({ mode: 'auto', dryRun: true });
   });
 });

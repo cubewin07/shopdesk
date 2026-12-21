@@ -16,6 +16,7 @@ const shops: Shop[] = [
     partition: 'persist:shop-s1',
     proxy: null,
     mode: 'auto',
+    dryRun: false,
     status: 'active',
     platformShopId: null,
     color: '#ee4d2d',

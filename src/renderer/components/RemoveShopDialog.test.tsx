@@ -12,6 +12,7 @@ const shop: Shop = {
   partition: 'persist:shop-s1',
   proxy: null,
   mode: 'draft_only',
+  dryRun: false,
   status: 'active',
   platformShopId: null,
   color: '#f97316',
