@@ -7,7 +7,7 @@ export type DecodedPush =
   | { kind: 'ignored' }
   | { kind: 'mismatch'; error: string };
 
-const KINDS: Record<string, MessageKind> = { text: 'text', product: 'product_card', sticker: 'sticker', image: 'image', video: 'video', order: 'order_card' };
+export const KINDS: Record<string, MessageKind> = { text: 'text', product: 'product_card', sticker: 'sticker', image: 'image', video: 'video', order: 'order_card' };
 
 /** Only shop-side messages can be Shopee's bot: a buyer writing during a bot session is still the buyer. */
 function senderOf(m: PushChatMessage): Sender {
@@ -15,7 +15,7 @@ function senderOf(m: PushChatMessage): Sender {
   return m.chat_bot_info?.triggerd_by_server || m.is_chatbot_session || m.faq_info?.is_faq_reply ? 'platform_bot' : 'seller_human';
 }
 
-function textOf(kind: MessageKind, content: unknown): string | null {
+export function textOf(kind: MessageKind, content: unknown): string | null {
   const c = (content ?? {}) as { text?: unknown; product_name?: unknown };
   if (kind === 'text') return typeof c.text === 'string' ? c.text : null;
   if (kind === 'product_card') return typeof c.product_name === 'string' ? c.product_name : null;

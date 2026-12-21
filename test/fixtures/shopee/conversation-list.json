@@ -1,0 +1,35 @@
+{
+  "note": "Sanitized POST /webchat/api/v1.2/mini/conversations answer. All values invented; shapes from the 2026-12-22 recording.",
+  "body": [
+    {
+      "id": "3000000000000001", "to_id": 2000001, "to_name": "khach_test_01", "to_avatar": "", "to_status": "normal", "is_blocked": false,
+      "shop_id": 1000001, "to_shop_id": 0, "status": "normal", "unread_count": 2, "pinned": false,
+      "last_read_message_id": "0", "latest_message_id": "90000000000000003", "latest_message_type": "text", "latest_message_source": "new_webchat",
+      "latest_message_content": { "text": "Shop ơi nồi 24cm còn không ạ?" }, "latest_message_from_id": 2000001,
+      "last_message_time": "1797840060", "last_message_time_nano": "1797840060000000000",
+      "next_timestamp": 1797840060, "next_timestamp_nano": "1797840060000000000", "entry_point": "shop_page", "created_timestamp": 1797830000,
+      "mask": false, "mute": false, "seller_unread_status": 1, "label_info": { "label_type": 0 }, "user_role": 0, "opposite_user_role": 0, "biz_id": 0,
+      "official_chat": { "official_conv_type": 0 }, "level": 0
+    },
+    {
+      "id": "3000000000000002", "to_id": 2000003, "to_name": "khach_test_02", "to_avatar": "", "to_status": "normal", "is_blocked": false,
+      "shop_id": 1000001, "to_shop_id": 0, "status": "normal", "unread_count": 0, "pinned": false,
+      "last_read_message_id": "90000000000000010", "latest_message_id": "90000000000000010", "latest_message_type": "text", "latest_message_source": "minichat",
+      "latest_message_content": { "text": "Dạ shop gửi bạn ạ" }, "latest_message_from_id": 2000002,
+      "last_message_time": "1797830500", "last_message_time_nano": "1797830500000000000",
+      "next_timestamp": 1797830500, "next_timestamp_nano": "1797830500000000000", "entry_point": "product_page", "created_timestamp": 1797820000,
+      "mask": false, "mute": false, "seller_unread_status": 0, "label_info": { "label_type": 0 }, "user_role": 0, "opposite_user_role": 0, "biz_id": 0,
+      "official_chat": { "official_conv_type": 0 }, "level": 0
+    },
+    {
+      "id": "3000000000000009", "to_id": 2000009, "to_name": "other_shop_buyer", "to_avatar": "", "to_status": "normal", "is_blocked": false,
+      "shop_id": 1000999, "to_shop_id": 0, "status": "normal", "unread_count": 1, "pinned": false,
+      "last_read_message_id": "0", "latest_message_id": "90000000000000099", "latest_message_type": "text", "latest_message_source": "new_webchat",
+      "latest_message_content": { "text": "Hello" }, "latest_message_from_id": 2000009,
+      "last_message_time": "1797840000", "last_message_time_nano": "1797840000000000000",
+      "next_timestamp": 1797840000, "next_timestamp_nano": "1797840000000000000", "entry_point": "shop_page", "created_timestamp": 1797830000,
+      "mask": false, "mute": false, "seller_unread_status": 1, "label_info": { "label_type": 0 }, "user_role": 0, "opposite_user_role": 0, "biz_id": 0,
+      "official_chat": { "official_conv_type": 0 }, "level": 0
+    }
+  ]
+}
