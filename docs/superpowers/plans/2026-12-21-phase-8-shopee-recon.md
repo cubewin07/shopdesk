@@ -18,11 +18,12 @@
 
 ## Task 1: Recorder core (redaction and filtering)
 
-- [ ] `src/main/recon/redact.ts`, pure and tested:
+- [x] `src/main/recon/redact.ts`, pure and tested:
   - `isRecordable(url)`: Shopee hosts only (`shopee.vn` and its CDN/API siblings), never login/auth/OTP/captcha/password URLs.
   - `safeHeaders(h)`: header names only; `cookie`, `set-cookie`, `authorization` and `x-csrftoken` → `<redacted>`; other `x-*` / `af-*` values cut to 12 characters (enough to spot signed headers, not to reuse them).
   - `redactBody(text)`: if it parses as JSON, replace values of keys matching token/password/secret/cookie/csrf/session/otp with `<redacted>`, recursively; otherwise return as is, capped at 200 KB.
-- [ ] Commit.
+  - socket.io frames (digits before JSON) are redacted the same way.
+- [x] Commit.
 
 ## Task 2: Recorder wiring (dev only)
 
