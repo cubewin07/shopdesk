@@ -22,7 +22,7 @@ const HistoryMessageSchema = z
   .object({
     id: z.string().min(1),
     conversation_id: z.string().min(1),
-    shop_id: Id,
+    from_shop_id: Id,
     to_shop_id: Id,
     type: z.string(),
     content: z.unknown(),
@@ -55,27 +55,42 @@ export function mapConversationList(json: unknown, shopId: string): { ok: true; 
 }
 
 /**
- * Shopee's chat code counts a message as the shop's own when `to_shop_id !== shop_id` (the
- * conversation's shop); history has no `send_by_yourself`. Shop-side FAQ and chatbot replies are
- * Shopee's bot.
+ * Shopee's chat code counts a message as the shop's own when `to_shop_id` differs from the
+ * conversation's shop, which is ours (history has no `send_by_yourself`). Shop-side FAQ and chatbot
+ * replies are Shopee's bot. In a chat with another shop, that shop is the counterpart.
  */
-function senderOf(m: HistoryMessage): Sender {
-  if (m.to_shop_id === m.shop_id) return 'buyer';
+function senderOf(m: HistoryMessage, shopId: string): Sender {
+  if (m.to_shop_id === shopId) return 'buyer';
   return m.faq_info?.is_faq_reply || m.msg_tag?.is_chatbot_session ? 'platform_bot' : 'seller_human';
 }
 
-export function mapHistory(json: unknown, conversationId: string, shopId: string): { ok: true; messages: Message[] } | { ok: false; error: string } {
+/** Which of our assumptions a page breaks, as counts only: no IDs, names or text. */
+function shapeOf(list: HistoryMessage[], conversationId: string, shopId: string) {
+  const count = (f: (m: HistoryMessage) => boolean) => list.filter(f).length;
+  return {
+    messages: list.length,
+    conversation_matches: count((m) => m.conversation_id === conversationId),
+    to_shop_is_ours: count((m) => m.to_shop_id === shopId),
+    from_shop_is_ours: count((m) => m.from_shop_id === shopId),
+    to_shop_zero: count((m) => m.to_shop_id === '0'),
+    from_shop_zero: count((m) => m.from_shop_id === '0'),
+  };
+}
+
+export type HistoryResult = { ok: true; messages: Message[] } | { ok: false; error: string; shape?: ReturnType<typeof shapeOf> };
+
+export function mapHistory(json: unknown, conversationId: string, shopId: string): HistoryResult {
   const parsed = z.array(HistoryMessageSchema).safeParse(json);
   if (!parsed.success) return { ok: false, error: `shopee history: ${issues(parsed.error)}` };
-  const stray = parsed.data.find((m) => m.conversation_id !== conversationId || m.shop_id !== shopId);
-  if (stray) return { ok: false, error: 'shopee history: message from another conversation or shop' };
+  const ours = (m: HistoryMessage) => m.conversation_id === conversationId && (m.to_shop_id === shopId || m.from_shop_id === shopId);
+  if (!parsed.data.every(ours)) return { ok: false, error: 'shopee history: message from another conversation or shop', shape: shapeOf(parsed.data, conversationId, shopId) };
   const messages = parsed.data
     .map((m): Message => {
       const kind = KINDS[m.type] ?? 'other';
       return {
         platformMessageId: m.id,
         platformConversationId: m.conversation_id,
-        sender: senderOf(m),
+        sender: senderOf(m, shopId),
         kind,
         text: textOf(kind, m.content),
         payload: kind === 'text' ? undefined : m.content,

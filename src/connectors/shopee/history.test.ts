@@ -42,9 +42,25 @@ describe('mapHistory', () => {
     expect(r.messages[2]!.payload).toBeUndefined();
   });
 
-  test('a message from another conversation or shop is a mismatch', () => {
+  test("a message's own shop_id is not what decides: the conversation's shop is (Shopee's rule)", () => {
+    const other = history.body.map((m) => ({ ...m, shop_id: 1000777 }));
+    const r = mapHistory(other, '3000000000000001', '1000001');
+    if (!r.ok) throw new Error(r.error);
+    expect(r.messages.map((m) => m.sender)).toEqual(['buyer', 'platform_bot', 'buyer', 'seller_human']);
+  });
+
+  test('a chat between two other shops counts the other shop as the counterpart', () => {
+    const shopToShop = [{ ...history.body[1], from_shop_id: 1000555, to_shop_id: 1000001 }, { ...history.body[0], from_shop_id: 1000001, to_shop_id: 1000555 }];
+    const r = mapHistory(shopToShop, '3000000000000001', '1000001');
+    if (!r.ok) throw new Error(r.error);
+    expect(r.messages.map((m) => m.sender)).toEqual(['buyer', 'seller_human']);
+  });
+
+  test('a message from another conversation, or where neither side is our shop, is a mismatch', () => {
     expect(mapHistory(history.body, '3000000000000999', '1000001').ok).toBe(false);
-    expect(mapHistory(history.body, '3000000000000001', '1000002').ok).toBe(false);
+    const neither = mapHistory(history.body, '3000000000000001', '1000002');
+    expect(neither.ok).toBe(false);
+    if (!neither.ok) expect(neither.shape).toEqual({ messages: 4, conversation_matches: 4, to_shop_is_ours: 0, from_shop_is_ours: 0, to_shop_zero: 2, from_shop_zero: 2 });
   });
 
   test.each([

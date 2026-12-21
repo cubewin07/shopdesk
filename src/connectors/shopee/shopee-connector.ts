@@ -158,7 +158,10 @@ export class ShopeeConnector implements PlatformConnector {
       );
       if (r) {
         const m = mapHistory(r.json, conversationId, shopId);
-        if (!m.ok) this.mismatch(m.error);
+        if (!m.ok) {
+          if (m.shape && !this.reportedErrors.has(m.error)) this.log('shopee history shape', m.shape);
+          this.mismatch(m.error);
+        }
         else this.mergeMessages(conversationId, m.messages);
       }
     }
