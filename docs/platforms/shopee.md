@@ -173,8 +173,12 @@ and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <t
   `msg_tag.is_chatbot_session` mark the bot today); whether `to_shop_id` on a listed conversation reliably
   tells another shop from a buyer (see below).
 - **Reply after restart (2026-12-22):** the connector now knows the chat, but the chat-box sender failed
-  twice with `chat_not_found`: searching the buyer's name in the hidden Seller Center chat page showed no
-  list item the sender recognises (it worked in Phase 10). Open: see what that page shows now.
+  twice with `chat_not_found`. Cause: Seller Center's chat page changed. The default "Đang Phục Vụ Hôm
+  Nay" list is grouped ("Đã trả lời", "Khách hỏi chưa mua") and search results show under "Khách Hàng";
+  neither is inside `.ReactVirtualized__List` any more (only the "Tất cả cuộc trò chuyện" tab still is).
+  The sender now also accepts the exact buyer name in the search box's column, below it. Header
+  (`.shopee-react-dropdown`) and message box (placeholder "Nhập nội dung tin nhắn") are unchanged.
+  Checked read-only in the visible Kimcook window; a real send is still to do.
 - **Other shops in the list:** Kimcook's list includes other brands' shops (promotions). The connector
   doesn't mark any chat `non_buyer` yet, so they count as buyers waiting for a reply (also true for live
   pushes). Backfilled chats never wake Claude (only live messages do).
