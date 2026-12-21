@@ -23,6 +23,9 @@ export function probeScript(match = DEFAULT_PROBE_MATCH): string {
   Object.defineProperty(window, '__shopdeskProbe', { value: true });
   const PREFIX = ${JSON.stringify(PROBE_PREFIX)};
   const KEEP = /^(type|message_type|msg_type|content_type|biz|source|cmd|method|event)$/i;
+  // Paging settings, never secrets or personal data: kept as values so requests can be rebuilt exactly.
+  const PAGING = /^(direction|biz_id|offset|limit|on_message_received|next_timestamp_nano)$/;
+  const keep = (k) => KEEP.test(k) || PAGING.test(k);
   const MATCH = new RegExp(${JSON.stringify(match)});
   const shape = (v, key, depth) => {
     if (depth > 6) return '…';
@@ -38,9 +41,10 @@ export function probeScript(match = DEFAULT_PROBE_MATCH): string {
       if ((t.startsWith('{') || t.startsWith('[')) && t.length < 5000000) {
         try { return { json: shape(JSON.parse(t), key, depth + 1) }; } catch (e) {}
       }
-      return KEEP.test(key) && v.length <= 24 ? 'string:' + v : 'string';
+      return keep(key) && v.length <= 24 ? 'string:' + v : 'string';
     }
-    if (typeof v === 'number') return KEEP.test(key) ? 'number:' + v : 'number';
+    if (typeof v === 'number') return keep(key) ? 'number:' + v : 'number';
+    if (typeof v === 'boolean') return PAGING.test(key) ? 'boolean:' + v : 'boolean';
     return typeof v;
   };
   const bodyShape = (b) => {
@@ -49,7 +53,14 @@ export function probeScript(match = DEFAULT_PROBE_MATCH): string {
     return 'non-string body';
   };
   const parse = (u) => {
-    try { const url = new URL(String(u), location.href); return { path: url.pathname, query: Array.from(url.searchParams.keys()) }; }
+    try {
+      const url = new URL(String(u), location.href);
+      const out = { path: url.pathname.replace(/\\/\\d{6,}(?=\\/|$)/g, '/<id>'), query: Array.from(url.searchParams.keys()) };
+      const values = {};
+      for (const [k, v] of url.searchParams) if (PAGING.test(k) && v.length <= 24) values[k] = v;
+      if (Object.keys(values).length) out.queryValues = values;
+      return out;
+    }
     catch (e) { return { path: '<unparsable>', query: [] }; }
   };
   const emit = (entry) => { try { console.log(PREFIX + JSON.stringify(entry)); } catch (e) {} };

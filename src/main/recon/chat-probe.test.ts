@@ -106,6 +106,20 @@ describe('chat probe script', () => {
     expect(p.logs.join('')).not.toContain(TEXT);
   });
 
+  test('keeps paging values (direction, biz_id, offset, limit, cursor) but never secrets', async () => {
+    const p = page('[]');
+    const url = `https://banhang.shopee.vn/webchat/api/v1.2/mini/conversations/3000000000000001/messages?shop_id=77&offset=0&limit=20&direction=older&biz_id=0&on_message_received=false&csrf_token=${SECRET}&SPC_CDS_CHAT=${SECRET}`;
+    const body = JSON.stringify({ next_timestamp_nano: '0', direction: 'older', biz_id: 0, on_message_received: false, to_id: 123456 });
+    Object.assign(p.ctx, { url, body });
+    await (p.run(`window.fetch(url, { method: 'POST', body })`) as Promise<unknown>);
+    await flush();
+    const [e] = entries(p.logs);
+    expect(e?.queryValues).toEqual({ offset: '0', limit: '20', direction: 'older', biz_id: '0', on_message_received: 'false' });
+    expect(e?.body).toEqual({ json: { next_timestamp_nano: 'string:0', direction: 'string:older', biz_id: 'number:0', on_message_received: 'boolean:false', to_id: 'number' } });
+    expect(p.logs.join('')).not.toContain(SECRET);
+    expect(p.logs.join('')).not.toContain('3000000000000001');
+  });
+
   test('reports an XHR send the same way', async () => {
     const p = page(response);
     Object.assign(p.ctx, { url: sendUrl, body, secret: SECRET });
