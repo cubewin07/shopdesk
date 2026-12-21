@@ -47,10 +47,13 @@ import { estimateUsd } from '../autopilot/pricing';
 import { ShopManager } from './shops/shop-manager';
 import { connectorFor } from '../connectors/registry';
 import { chromeUserAgent } from './shops/user-agent';
-import { reconHook } from './recon/wiring';
+import { reconHook, reconOn } from './recon/wiring';
+import { browserEndpoint, connectCdp, watchShopeeSharedWorkers } from './recon/shared-workers';
 
 // Tests and multiple profiles can point ShopDesk at a separate data folder.
 if (process.env.SHOPDESK_USER_DATA) app.setPath('userData', process.env.SHOPDESK_USER_DATA);
+// Recon only (dev, SHOPDESK_RECON_DIR): a DevTools port on 127.0.0.1, random, to reach Shopee's chat worker.
+if (reconOn(process.env, app.isPackaged)) app.commandLine.appendSwitch('remote-debugging-port', '0');
 
 // The fake platform's site behaves like a real https origin (links, pop-ups, downloads).
 protocol.registerSchemesAsPrivileged([{ scheme: FAKE_SELLER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -124,11 +127,18 @@ app.whenReady().then(async () => {
   const bus = new EventBus();
   const window = createWindow();
   const downloads = new DownloadRegistry();
+  const recon = reconHook({ env: process.env, packaged: app.isPackaged, info: (m) => log.info(m) });
+  if (recon) {
+    void browserEndpoint(app.getPath('userData'))
+      .then(connectCdp)
+      .then((cdp) => watchShopeeSharedWorkers(cdp, recon.write))
+      .catch((e: unknown) => log.warn({ error: String(e) }, 'recon: shared workers not recorded'));
+  }
   viewHost = new ElectronViewHost(window, {
     onNavState: (state) => bus.emit({ type: 'browser.state', state }),
     // SHOPDESK_DOWNLOAD_DIR is for e2e tests only.
     downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
-    onShopWebContents: reconHook({ env: process.env, packaged: app.isPackaged, info: (m) => log.info(m) }),
+    onShopWebContents: recon?.hook,
   });
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db, (shopId) => repo.get(shopId)?.platform ?? null);

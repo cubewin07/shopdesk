@@ -51,6 +51,16 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
   } catch {
     return; // DevTools or another recorder holds it; never fight over the page
   }
+  recordSession(dbg, view, write, { root: true, page: () => wc.getURL() });
+  wc.on('did-navigate', (_e, url) => write({ type: 'nav', view, url: isRecordable(url) ? url : '<auth page>' }));
+}
+
+/**
+ * Records the Network traffic of a DevTools connection and of every target it attaches to.
+ * `root: false` leaves the connection's own target alone (a browser-level connection has no
+ * Network and must not auto-attach to every page); only targets attached to it are recorded.
+ */
+export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, view: string, write: (line: Line) => void, opts: { root: boolean; page?: () => string }): void {
   const reqs = new Map<string, Pending & { target?: string }>();
   const sockets = new Map<string, string>();
   // Shopee's chat runs in workers, which are separate DevTools targets: follow them (flat sessions).
@@ -121,7 +131,7 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
             return b.base64Encoded ? `<base64 ${b.body.length} chars>` : redactBody(b.body);
           })
           .catch(() => '<unavailable>')
-          .then((body) => write({ type: 'http', view, page: wc.getURL(), ...r, body }));
+          .then((body) => write({ type: 'http', view, ...(opts.page ? { page: opts.page() } : {}), ...r, body }));
         return;
       }
       case 'Network.webSocketCreated':
@@ -147,8 +157,7 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
         return;
     }
   });
-  enable();
-  wc.on('did-navigate', (_e, url) => write({ type: 'nav', view, url: isRecordable(url) ? url : '<auth page>' }));
+  if (opts.root) enable();
 }
 
 /** A JSONL writer in `dir`, one file per app run. */

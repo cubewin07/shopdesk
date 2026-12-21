@@ -31,6 +31,7 @@
 - [x] `ElectronViewHost` gains an `onShopWebContents(shop, wc, label)` hook, called for the workspace, the worker and every pop-up.
 - [x] `main.ts` turns the recorder on only when the app is **not packaged** and `SHOPDESK_RECON_DIR` is set; `SHOPDESK_RECON_SHOP` limits it to one shop by display name. The log says where it records.
 - [x] `spikes/shopee-recon/analyze.js` keeps working on the new files (same line shape).
+- [x] Found while recording: Seller Center runs chat in a **shared worker** (`banhang.shopee.vn/chateasy/worker.js`) that a page's own debugger cannot reach, and calls regional hosts (`seller.shopee.sg`, `*.shopee.com`). So the recorder also follows a page's workers, notes the hosts of skipped traffic, and in recon mode opens a DevTools port on 127.0.0.1 (random port, unpackaged app only) to attach to **Shopee shared workers only**.
 - [x] Commit.
 
 ## Task 3: Record Kimcook with the owner (Q1–Q6, Q8–Q10)

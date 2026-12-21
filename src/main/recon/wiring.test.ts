@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { expect, test, vi } from 'vitest';
 import type { Shop } from '../../core/domain';
-import { reconHook } from './wiring';
+import { reconHook, reconOn } from './wiring';
 
 const shop = (displayName: string) => ({ id: displayName, displayName, platform: 'shopee' }) as Shop;
 const page = () => Object.assign(new EventEmitter(), { debugger: Object.assign(new EventEmitter(), { attach: vi.fn(), sendCommand: vi.fn(async () => ({})) }), getURL: () => '' });
@@ -19,7 +19,7 @@ test('records the named shop only, labelling each page with the shop and view', 
     packaged: false,
     open: (dir) => ({ file: `${dir}/a.jsonl`, write: (l) => lines.push(l) }),
     info,
-  })!;
+  })!.hook;
   expect(info).toHaveBeenCalledWith(expect.stringContaining('/tmp/caps/a.jsonl'));
   const other = page();
   hook(shop('TikTok'), other as never, 'workspace');
@@ -29,4 +29,10 @@ test('records the named shop only, labelling each page with the shop and view', 
   expect(kim.debugger.attach).toHaveBeenCalled();
   kim.emit('did-navigate', {}, 'https://banhang.shopee.vn/portal/webchat');
   expect(lines).toEqual([{ type: 'nav', view: 'Kimcook/workspace', url: 'https://banhang.shopee.vn/portal/webchat' }]);
+});
+
+test('recon is on only in an unpackaged app with SHOPDESK_RECON_DIR', () => {
+  expect(reconOn({ SHOPDESK_RECON_DIR: '/x' }, false)).toBe(true);
+  expect(reconOn({ SHOPDESK_RECON_DIR: '/x' }, true)).toBe(false);
+  expect(reconOn({}, false)).toBe(false);
 });
