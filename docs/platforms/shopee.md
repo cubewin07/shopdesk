@@ -194,8 +194,8 @@ and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <t
   20 chats (dev probe, ids and small status fields only) had every buyer chat at 2 / 1 (we sell, they buy) and
   every other shop's promotion, voucher or rating card, and every growth-service spam chat at 0 / 0. ShopDesk
   marks 0 / 0 as `non_buyer` (handled, never answered); any other pair stays a buyer's chat. Checked on
-  Kimcook: 16 non-buyer, 4 buyer chats. Live pushes don't carry roles, so a brand new non-buyer chat is
-  only re-marked at the next list read.
+  Kimcook: 16 non-buyer, 4 buyer chats. Live pushes don't carry roles, so a push from a chat ShopDesk
+  hasn't seen is held until one list read labels it (delivered as a buyer's if the list can't be read).
 - Q12: multi-line replies through the chat box (Enter sends; a line break needs Shift+Enter, untested).
 - Q8: order details (the list is signed; see Phase 9 findings). Q9: answered.
 - Q10: limits and warnings.
