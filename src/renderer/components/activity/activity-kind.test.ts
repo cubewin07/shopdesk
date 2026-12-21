@@ -14,14 +14,24 @@ test('actions fall into the kinds the owner filters by', () => {
 });
 
 test('details drop internal ids and stay short', () => {
-  expect(shortDetails({ conversationIds: ['2c8c20a8-b22c-4c51-aa84-186206166e16'], platform: 'fake' })).toBe('platform: fake');
+  expect(shortDetails({ conversationIds: ['2c8c20a8-b22c-4c51-aa84-186206166e16'], platform: 'fake' })).toBe('');
   expect(shortDetails({ outboxId: 'o1', text: 'x'.repeat(200) })).toHaveLength(80);
   expect(shortDetails(null)).toBe('');
 });
 
+test('settings changes read as the labels the owner picked, never as codes', () => {
+  expect(shortDetails({ stage: 'approve_all' })).toBe('Duyệt hết');
+  expect(shortDetails({ holder: 'autopilot' })).toBe('Tự động');
+  expect(shortDetails({ value: '10' })).toBe('10 phút');
+  expect(shortDetails({ deleteData: false })).toBe('');
+  expect(shortDetails({ note: null })).toBe('');
+  expect(shortDetails({ platform: 'fake', name: 'Shop thử' }, 'Shop thử')).toBe('');
+  expect(shortDetails({ brandNew: 3 })).toBe('brandNew: 3');
+});
+
 test('escalation details read in plain Vietnamese', () => {
   expect(shortDetails({ category: 'returns', reason: 'draft_only,sensitive_topic', holding: 'scheduled' })).toBe(
-    'Đổi trả/Hoàn tiền · Shop đang ở chế độ chỉ soạn nháp, Khách nhắc chủ đề nhạy cảm',
+    'Đổi trả/Hoàn tiền · Shop đang ở chế độ Duyệt hết, Khách nhắc chủ đề nhạy cảm',
   );
 });
 

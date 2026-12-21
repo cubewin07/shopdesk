@@ -2,7 +2,7 @@ import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { GuardReason } from '../../core/policy/guard';
 
-import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
+import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
 
 /** All UI strings (Vietnamese). */
 export const vi = {
@@ -68,7 +68,7 @@ export const vi = {
     submit: 'Thêm shop',
     cancel: 'Hủy',
     namePlaceholder: 'Ví dụ: Gia Dụng Minh Phát',
-    afterAdd: (platform: string) => `Sau khi thêm, trang đăng nhập ${platform} mở ngay trong ứng dụng để bạn tự đăng nhập. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.`,
+    afterAdd: (platform: string) => `Sau khi thêm, trang đăng nhập ${platform} mở ngay trong ứng dụng để bạn tự đăng nhập.`,
     addedToast: (name: string) => `Đã thêm ${name}. Hãy đăng nhập trong cửa sổ shop.`,
     nameRequired: 'Vui lòng nhập tên shop',
     proxyIncomplete: 'Proxy cần có máy chủ và cổng (1–65535)',
@@ -325,7 +325,7 @@ export const vi = {
       discounts: 'Khách hỏi giảm giá / ưu đãi',
       cancellations: 'Khách muốn hủy đơn',
       guard_blocked: 'Tin trả lời bị bộ lọc an toàn chặn',
-      draft_only: 'Shop đang ở chế độ chỉ soạn nháp',
+      draft_only: 'Tin trả lời chờ bạn duyệt',
       order_status: 'Đơn của khách đang có vấn đề',
       low_confidence: 'Claude chưa chắc câu trả lời',
       already_waiting_owner: 'Cuộc trò chuyện đang chờ bạn duyệt',
@@ -413,6 +413,10 @@ export const vi = {
     empty: 'Chưa có hoạt động nào',
     emptyHint: 'Tin đã gửi, việc chuyển chủ shop và thay đổi cài đặt sẽ hiện ở đây.',
     columns: { time: 'Thời gian', actor: 'Ai', action: 'Việc', shop: 'Shop', details: 'Chi tiết' },
+    viaTelegram: 'qua Telegram',
+    dataDeleted: 'xóa cả tin nhắn và đơn hàng',
+    keyUnverified: 'chưa kiểm tra được khóa',
+    chars: (n: number) => `${n} ký tự`,
     actors: { claude: 'Claude', owner: 'Chủ shop', operator: 'Người vận hành', system: 'Hệ thống' },
     actions: {
       'outbox.enqueue': 'Xếp tin vào hàng gửi',
@@ -426,7 +430,7 @@ export const vi = {
       'shopmanager.approval_digest': 'Gửi tổng kết duyệt hết',
       'rollout.digest': 'Gửi tổng kết buổi tối',
       'shop.stage_set': 'Đổi giai đoạn của shop',
-      'shopmanager.shadow_ended': 'Tắt chạy thử ShopManager, các shop về Chỉ soạn nháp',
+      'shopmanager.shadow_ended': 'Tắt chạy thử ShopManager, các shop về Duyệt hết',
       'shopmanager.unmatched': 'ShopManager không tìm thấy tin của khách',
       reply: 'Claude trả lời',
       escalate: 'Chuyển chủ shop duyệt',
@@ -458,6 +462,14 @@ export const vi = {
       'autopilot.decision': 'Claude tự động quyết định',
       'settings.holding_delay': 'Đổi thời gian gửi tin giữ khách',
       'answer.corrected': 'Góp ý câu trả lời',
+      'app.start': 'Mở ShopDesk',
+      'autopilot.enabled': 'Bật Claude tự động',
+      'autopilot.disabled': 'Tắt Claude tự động',
+      'template.drafted': 'Soạn từ mẫu trả lời nhanh',
+      'sapo.dry_run_send': 'Chạy thử: ghi lại tin, không gửi',
+      'sapo.frame_rejected': 'Bỏ qua dữ liệu Sapo không đọc được',
+      'shopmanager.no_token': 'ShopManager chưa có mã kết nối',
+      'shopmanager.token_imported': 'Lấy mã kết nối ShopManager',
     } as Record<string, string>,
   },
   shopManager: {
@@ -469,7 +481,7 @@ export const vi = {
     approveAll: 'Duyệt hết — chỉ gửi khi bạn bấm Gửi hoặc tự trả lời',
     live: (auto: number) => `Đang gửi thật — ${auto} shop Tự động`,
     shops: (n: number) => `${n} shop đọc chat qua ShopManager`,
-    help: 'Chạy thử được bật hoặc tắt trong tệp shopmanager.local.json (thư mục dữ liệu ShopDesk). Khi tắt chạy thử, mọi shop ShopManager trở về Chỉ soạn nháp.',
+    help: 'Chạy thử được bật hoặc tắt trong tệp shopmanager.local.json (thư mục dữ liệu ShopDesk). Khi tắt chạy thử, mọi shop ShopManager trở về Duyệt hết.',
   },
   sapo: {
     title: 'Hộp thư Sapo (tiện ích Chrome)',
@@ -608,7 +620,7 @@ export const vi = {
   },
   settings: {
     shopsTitle: 'Các shop',
-    shopsIntro: 'Mỗi shop có phiên đăng nhập và proxy riêng. Shop mới bắt đầu ở chế độ Chỉ soạn nháp.',
+    shopsIntro: 'Mỗi shop có phiên đăng nhập và proxy riêng. Shop thật mới thêm bắt đầu ở Chạy thử: chưa có tin nào gửi cho khách.',
     mode: 'Chế độ Claude',
     stageHints: {
       shadow: 'Claude làm việc như Tự động nhưng không gửi gì cho khách: tin chỉ được ghi lại. Mỗi tối có tổng kết trên Telegram.',
@@ -626,6 +638,6 @@ export const vi = {
   platform: platformName,
   platformBadge,
   mode: shopMode,
-  stage: { shadow: 'Chạy thử', approve_all: 'Duyệt hết', auto: 'Tự động', off: 'Tắt' },
+  stage: shopStageName,
   status: { ...shopStatus, web_only: webOnlyLabel },
 } as const;

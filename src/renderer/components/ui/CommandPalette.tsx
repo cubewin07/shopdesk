@@ -281,7 +281,7 @@ export function CommandPalette({
           ) : (
             grouped.map(({ group, label, items: groupItems }) => (
               <div key={group} className="mb-2 last:mb-0">
-                <div className="px-3 py-1.5 text-[11.5px] font-bold tracking-wide text-muted uppercase">{label}</div>
+                <div className="px-3 py-1.5 text-[12.5px] font-bold text-muted">{label}</div>
                 {groupItems.map(({ item, flatIndex }) => {
                   const active = flatIndex === clampedIndex;
                   return (

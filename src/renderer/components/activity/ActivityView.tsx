@@ -111,8 +111,8 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
               <ul>
                 {day.items.map((e) => {
                   const kind = activityKind(e.action);
-                  const details = shortDetails(e.details);
                   const shop = shopName(e.shopId);
+                  const details = shortDetails(e.details, shop);
                   return (
                     <li key={e.id} data-testid={`audit-${e.id}`} className="flex items-center gap-3.5 border-b border-line-soft px-5 py-3 last:border-b-0">
                       <KindIcon kind={kind} />
@@ -120,8 +120,7 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
                         <span className="font-semibold [overflow-wrap:anywhere]">{t.actions[e.action] ?? e.action}</span>
                         <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
                           <span className="pill bg-line-soft text-ink-soft">{t.actors[e.actor]}</span>
-                          {shop && <span>{shop}</span>}
-                          {details && <span className="min-w-0 truncate">· {details}</span>}
+                          <span className="min-w-0 truncate">{[shop, details].filter(Boolean).join(' · ')}</span>
                         </span>
                       </div>
                       <time dateTime={e.ts} title={formatDateTime(e.ts)} className="shrink-0 text-[13px] text-muted tabular-nums">
