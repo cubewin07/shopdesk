@@ -24,13 +24,14 @@ test('unified inbox: backfill, simulated buyer, reply, guard block', async () =>
   await expect(page.getByTestId('conversation-Khách Minh')).toBeVisible();
   await expect(page.getByTestId('conversation-Chị Lan')).toBeVisible();
 
-  // 2. a simulated buyer message shows up in the open thread and under "Chưa trả lời"
-  await page.getByTestId('conversation-Khách Hà').click();
+  // 2. a simulated buyer message shows up in the open thread and under "Chưa trả lời".
+  //    Khách Minh's questions match no quick-reply template, so nothing answers her before the check.
+  await page.getByTestId('conversation-Khách Minh').click();
   await page.getByTestId('dev-tools').locator('summary').click();
   await page.getByTestId('simulate-buyer').click();
   await expect(page.getByTestId('thread').getByText('Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?')).toBeVisible();
   await page.getByTestId('inbox-filter-needs_reply').click();
-  await expect(page.getByTestId('conversation-Khách Hà')).toBeVisible();
+  await expect(page.getByTestId('conversation-Khách Minh')).toBeVisible();
   await page.getByTestId('inbox-filter-all').click();
 
   // 3. a normal reply goes out through the outbox and appears as sent by the shop
