@@ -175,4 +175,19 @@ describe('ConnectorHost', () => {
     expect(s.products.search({ query: '' })).toHaveLength(1);
     expect(logs).toContain('products sync skipped: not logged in');
   });
+
+  test('after a login, products and orders sync and the product re-sync starts', async () => {
+    const timers: { ms: number }[] = [];
+    const s = setup('fake', { every: (_fn, ms) => (timers.push({ ms }), () => {}) });
+    const list = vi.spyOn(s.fake, 'listProducts').mockRejectedValueOnce(new NotLoggedInError('x'));
+    await s.host.attach(s.shop);
+    expect(timers).toHaveLength(0);
+    list.mockResolvedValueOnce([{ platformProductId: 'p9', name: 'CHẢO', variants: [{ name: '26cm', price: 219000, stock: 3 }] }]);
+    const emit = s.attachSpy.mock.calls[0]![0].emit;
+    emit({ type: 'session.changed', state: 'logged_out' });
+    emit({ type: 'session.changed', state: 'ok' });
+    await flush();
+    expect(s.products.search({ query: '' }).map((p) => p.platformProductId)).toEqual(['p9']);
+    expect(timers).toHaveLength(1);
+  });
 });

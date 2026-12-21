@@ -77,8 +77,14 @@ export class ConnectorHost {
     this.connectors.set(shop.id, connector);
     await connector.attach({ shopId: shop.id, worker: this.deps.views.workerPage(shop.id), emit: (e) => this.onEvent(shop.id, e) });
     await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
+    await this.syncCatalog(shop, connector);
+    void this.kick(shop.id); // replies queued before a restart
+  }
+
+  /** Orders, then products with a re-sync timer once a listing works. Also re-run after a login. */
+  private async syncCatalog(shop: Shop, connector: PlatformConnector): Promise<void> {
     await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector));
-    if (await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) {
+    if ((await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) && !this.productTimers.has(shop.id)) {
       const every = this.deps.every ?? defaultEvery;
       this.productTimers.set(
         shop.id,
@@ -88,7 +94,6 @@ export class ConnectorHost {
       );
     }
     this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
-    void this.kick(shop.id); // replies queued before a restart
   }
 
   async detach(shopId: string): Promise<void> {
@@ -173,9 +178,13 @@ export class ConnectorHost {
         return;
       }
       case 'session.changed': {
+        const before = this.deps.repo.get(shopId)?.status;
         const shop = this.deps.repo.update(shopId, { status: e.state === 'ok' ? 'active' : 'needs_login' });
         this.deps.bus.emit({ type: 'shop.updated', shop });
         this.deps.bus.emit({ type: 'session.changed', shopId, state: e.state });
+        // Logged in again (or for the first time since launch): catch up on what a logged-out start skipped.
+        const connector = this.connectors.get(shopId);
+        if (e.state === 'ok' && before !== 'active' && connector) void this.syncCatalog(shop, connector);
         return;
       }
       case 'connector.error':
