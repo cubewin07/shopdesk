@@ -9,8 +9,8 @@ import { BODY_CAP, isRecordable, redactBody, safeHeaders } from './redact';
 
 export interface DebuggerLike {
   attach(version?: string): void;
-  sendCommand(method: string, params?: Record<string, unknown>): Promise<unknown>;
-  on(event: 'message', listener: (e: unknown, method: string, params: unknown) => void): unknown;
+  sendCommand(method: string, params?: Record<string, unknown>, sessionId?: string): Promise<unknown>;
+  on(event: 'message', listener: (e: unknown, method: string, params: unknown, sessionId?: string) => void): unknown;
 }
 
 export interface RecordedTarget {
@@ -36,6 +36,8 @@ interface Pending {
 
 interface NetParams {
   requestId: string;
+  sessionId?: string;
+  targetInfo?: { type: string; url: string };
   type?: string;
   url?: string;
   request?: { url: string; method: string; headers?: Record<string, unknown>; postData?: string };
@@ -49,16 +51,33 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
   } catch {
     return; // DevTools or another recorder holds it; never fight over the page
   }
-  const reqs = new Map<string, Pending>();
+  const reqs = new Map<string, Pending & { target?: string }>();
   const sockets = new Map<string, string>();
+  // Shopee's chat runs in workers, which are separate DevTools targets: follow them (flat sessions).
+  const targets = new Map<string, string>();
+  const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: false, flatten: true };
+  const enable = (sessionId?: string) => {
+    void dbg.sendCommand('Network.enable', { maxPostDataSize: BODY_CAP }, sessionId).catch(() => {});
+    void dbg.sendCommand('Target.setAutoAttach', AUTO_ATTACH, sessionId).catch(() => {});
+  };
 
-  dbg.on('message', (_e, method: string, params: unknown) => {
+  dbg.on('message', (_e, method: string, params: unknown, sessionId?: string) => {
     const p = params as NetParams;
+    const key = `${sessionId ?? ''}:${p.requestId}`;
+    const target = sessionId ? targets.get(sessionId) : undefined;
     switch (method) {
+      case 'Target.attachedToTarget': {
+        const info = p.targetInfo!;
+        targets.set(p.sessionId!, info.type);
+        write({ type: 'target', view, targetType: info.type, url: isRecordable(info.url) ? info.url : '<other>' });
+        enable(p.sessionId);
+        return;
+      }
       case 'Network.requestWillBeSent': {
         const r = p.request!;
         if (!isRecordable(r.url)) return;
-        reqs.set(p.requestId, {
+        reqs.set(key, {
+          ...(target ? { target } : {}),
           url: r.url,
           method: r.method,
           resourceType: p.type,
@@ -68,7 +87,7 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
         return;
       }
       case 'Network.responseReceived': {
-        const r = reqs.get(p.requestId);
+        const r = reqs.get(key);
         if (!r) return;
         r.status = p.response?.status;
         r.mime = p.response?.mimeType;
@@ -76,11 +95,11 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
         return;
       }
       case 'Network.loadingFinished': {
-        const r = reqs.get(p.requestId);
-        reqs.delete(p.requestId);
+        const r = reqs.get(key);
+        reqs.delete(key);
         if (!r || !BODY_TYPES.has(r.resourceType ?? '') || (r.mime && !BODY_MIME.test(r.mime))) return;
         void dbg
-          .sendCommand('Network.getResponseBody', { requestId: p.requestId })
+          .sendCommand('Network.getResponseBody', { requestId: p.requestId }, sessionId)
           .then((res) => {
             const b = res as { body: string; base64Encoded: boolean };
             return b.base64Encoded ? `<base64 ${b.body.length} chars>` : redactBody(b.body);
@@ -91,12 +110,12 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
       }
       case 'Network.webSocketCreated':
         if (!p.url || !isRecordable(p.url)) return;
-        sockets.set(p.requestId, p.url);
-        write({ type: 'ws_open', view, url: p.url });
+        sockets.set(key, p.url);
+        write({ type: 'ws_open', view, ...(target ? { target } : {}), url: p.url });
         return;
       case 'Network.webSocketFrameReceived':
       case 'Network.webSocketFrameSent': {
-        const url = sockets.get(p.requestId);
+        const url = sockets.get(key);
         if (!url) return;
         const payload = p.response?.payloadData ?? '';
         const data = p.response?.opcode === 1 ? redactBody(payload) : `<binary opcode=${p.response?.opcode} ${payload.length} b64 chars> ${payload.slice(0, 2000)}`;
@@ -104,12 +123,12 @@ export function attachRecorder(wc: RecordedTarget, view: string, write: (line: L
         return;
       }
       case 'Network.webSocketClosed':
-        if (sockets.has(p.requestId)) write({ type: 'ws_close', view, url: sockets.get(p.requestId) });
-        sockets.delete(p.requestId);
+        if (sockets.has(key)) write({ type: 'ws_close', view, url: sockets.get(key) });
+        sockets.delete(key);
         return;
     }
   });
-  void dbg.sendCommand('Network.enable', { maxPostDataSize: BODY_CAP }).catch(() => {});
+  enable();
   wc.on('did-navigate', (_e, url) => write({ type: 'nav', view, url: isRecordable(url) ? url : '<auth page>' }));
 }
 

@@ -92,3 +92,29 @@ test('a page that already has a debugger attached is left alone', () => {
   };
   expect(() => attachRecorder(wc, 'v', () => {})).not.toThrow();
 });
+
+test('follows workers: auto-attaches, records their traffic under their session, and logs every target', async () => {
+  const lines: Record<string, unknown>[] = [];
+  const { dbg, wc } = fakeTarget({ w1: '{"conversations":[]}' });
+  const calls: [string, unknown, string | undefined][] = [];
+  const original = dbg.sendCommand.bind(dbg);
+  dbg.sendCommand = async (method: string, params?: Record<string, unknown>, sessionId?: string) => {
+    calls.push([method, params, sessionId]);
+    return original(method, params);
+  };
+  attachRecorder(wc, 'v', (l) => lines.push(l));
+  expect(calls.some(([m]) => m === 'Target.setAutoAttach')).toBe(true);
+
+  dbg.emit('message', {}, 'Target.attachedToTarget', { sessionId: 'S1', targetInfo: { type: 'shared_worker', url: 'https://banhang.shopee.vn/webchat/worker.js' } });
+  expect(calls).toContainEqual(['Network.enable', expect.anything(), 'S1']);
+  const url = 'https://banhang.shopee.vn/webchat/api/v1.2/conversations';
+  dbg.emit('message', {}, 'Network.requestWillBeSent', { requestId: 'w1', type: 'Fetch', request: { url, method: 'GET', headers: {} } }, 'S1');
+  dbg.emit('message', {}, 'Network.responseReceived', { requestId: 'w1', type: 'Fetch', response: { status: 200, mimeType: 'application/json' } }, 'S1');
+  dbg.emit('message', {}, 'Network.loadingFinished', { requestId: 'w1' }, 'S1');
+  await tick();
+  expect(calls).toContainEqual(['Network.getResponseBody', { requestId: 'w1' }, 'S1']);
+  expect(lines).toEqual([
+    { type: 'target', view: 'v', targetType: 'shared_worker', url: 'https://banhang.shopee.vn/webchat/worker.js' },
+    expect.objectContaining({ type: 'http', view: 'v', target: 'shared_worker', url, body: '{"conversations":[]}' }),
+  ]);
+});
