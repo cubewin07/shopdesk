@@ -19,6 +19,8 @@ export interface OutboxProcessorDeps {
 
 const TYPING_MS_PER_CHAR = 40;
 const MAX_TYPING_MS = 6000;
+/** Connector errors that no retry can fix; the item fails at once with that cause. */
+const PERMANENT_ERRORS = new Set(['conversation_locked']);
 const BACKOFF_MS = 2000;
 
 /** Delivers queued replies one at a time per shop, paced like a human (spec §6.4 steps 3–5). */
@@ -83,6 +85,7 @@ export class OutboxProcessor {
         return;
       }
       outbox.noteError(item.id, result.error);
+      if (PERMANENT_ERRORS.has(result.error)) return outbox.markFailed(item.id, result.error);
     }
     outbox.markFailed(item.id, 'send_failed');
   }

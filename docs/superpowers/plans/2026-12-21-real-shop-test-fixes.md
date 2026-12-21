@@ -83,7 +83,7 @@ A reply that ShopDesk hasn't delivered must never vanish. Design:
 - **Errors that can't succeed on retry** (`conversation_locked`) fail at once. The stored reason is the connector's error when it is a known one, otherwise `send_failed`.
 - **Nhật ký:** `outbox.failed` is credited from the origin like the other outbox entries, and its reason reads in Vietnamese.
 
-- [ ] Processor: permanent errors fail at once with their own reason. Tests. Commit.
+- [x] Processor: permanent errors fail at once with their own reason. Tests. Commit.
 - [ ] Outbox `unsent(conversationId)` and `dismiss(id)`, migration 012, IPC + preload. Tests. Commit.
 - [ ] Thread bubbles with Thử lại / Bỏ. Tests. Commit.
 - [ ] Nhật ký actor and reason. Tests. Commit.
