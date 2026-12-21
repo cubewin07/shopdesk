@@ -49,9 +49,9 @@ Sending is signed (Task 2), so ShopDesk types into Shopee's own chat box (owner 
 
 ### Task 4: Chat-box sender
 
-- [ ] `src/connectors/shopee/chat-box.ts`: in-page scripts that only *read* the layout (find an element by the Task 3 rules and return its centre, read the open chat's buyer name, read the input's value). All input goes through the page handle's trusted `sendInputEvent` / `insertText`.
-- [ ] `PageHandle` gets `sendInput` (mouse click at a point, key press) and `insertText`. ElectronViewHost implements them with `webContents.sendInputEvent` and `insertText`. No debugger.
-- [ ] Steps for one send, each checked before the next:
+- [x] `src/connectors/shopee/chat-box.ts`: in-page scripts that only *read* the layout (find an element by the Task 3 rules and return its centre, read the open chat's buyer name, read the input's value). All input goes through the page handle's trusted `sendInputEvent` / `insertText`.
+- [x] `PageHandle` gets `sendInput` (mouse click at a point, key press) and `insertText`. ElectronViewHost implements them with `webContents.sendInputEvent` and `insertText`. No debugger.
+- [x] Steps for one send, each checked before the next:
   1. Open the chat panel.
   2. Search for the buyer's exact name and open the matching chat.
   3. **Confirm the header shows exactly that buyer.**
@@ -60,16 +60,16 @@ Sending is signed (Task 2), so ShopDesk types into Shopee's own chat box (owner 
   6. Wait for the pushed copy (same conversation, `send_by_yourself`, same text).
 
   Any failed check → `{ ok: false, error: 'layout_changed' | 'wrong_chat' | 'text_mismatch' }` before Enter (safe to retry). After Enter with no pushed copy within 15 s → `unknown` (never retried).
-- [ ] One send at a time per shop. The owner's visible page is never touched.
-- [ ] Captcha or verification shown → `verification_required` and a session change.
-- [ ] Tests with a fake page.
-- [ ] Commit per step.
+- [x] One send at a time per shop. The owner's visible page is never touched.
+- [x] Captcha or verification shown → `verification_required` and a session change.
+- [x] Tests with a fake page.
+- [x] Commit per step.
 
 ### Task 4b: `sendText` and `canSend`
 
-- [ ] `ShopeeConnector.sendText` uses the sender. Shopee shops may send (`canSend`). Kimcook still starts in Chạy thử.
-- [ ] Contract test without `readOnly`.
-- [ ] Commit.
+- [x] `ShopeeConnector.sendText` uses the sender. Shopee shops may send (`canSend`). Kimcook still starts in Chạy thử.
+- [x] Contract test without `readOnly`.
+- [x] Commit.
 
 ### Task 5: Real check on Kimcook (buyer account only)
 
