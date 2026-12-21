@@ -15,18 +15,18 @@ shop pages; never forge platform signatures; Lazada stays web-only).
 
 ## Task 1: Probe for any platform
 
-- [ ] `SHOPDESK_CHAT_PROBE_MATCH` (a regex) chooses which fetch/XHR paths are recorded; the default stays
+- [x] `SHOPDESK_CHAT_PROBE_MATCH` (a regex) chooses which fetch/XHR paths are recorded; the default stays
       Shopee's `/webchat/api/`.
-- [ ] The probe also wraps `WebSocket`: host and path, direction, frame kind (text/binary) and size, and the key
+- [x] The probe also wraps `WebSocket`: host and path, direction, frame kind (text/binary) and size, and the key
       shape of JSON text frames. Binary frames are never decoded.
-- [ ] Tests; commit.
+- [x] Tests; commit.
 
 ## Task 2: Watch-only recon of the seller center
 
-- [ ] With the probe on for the TikTok shop, open the seller center home, the order list, the product list and
+- [x] With the probe on for the TikTok shop, open the seller center home, the order list, the product list and
       the chat list (no conversation opened). Record: login check, shop identity, chat list and unread calls,
       the live channel, order and product calls, and which ones are signed.
-- [ ] Write `docs/platforms/tiktok.md` (hosts, login, chat, orders, products, bot detection). Commit.
+- [x] Write `docs/platforms/tiktok.md` (hosts, login, chat, orders, products, bot detection). Commit.
 
 ## Task 3: Buyer messages (our buyer account)
 
