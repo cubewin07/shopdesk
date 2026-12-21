@@ -42,3 +42,23 @@ test('a quiet shadow day says so, without a Claude line when Claude did not run'
   expect(text).toContain('Hôm nay chưa có khách nhắn');
   expect(text).not.toContain('lượt Claude');
 });
+
+test('the approve-all digest shows how drafts were handled and the share sent unchanged', () => {
+  const text = tg.approvalDigest({ drafts: 10, sentAsIs: 6, edited: 2, ignored: 1, expired: 0, waiting: 1, sent: 9, holdingSent: 2, failed: 1 }, { runs: 12, usd: 0.3 });
+  expect(text).toContain('Duyệt hết');
+  expect(text).toContain('10 nháp mới');
+  expect(text).toContain('6/9 nháp gửi nguyên văn');
+  expect(text).toContain('2 nháp bạn sửa rồi gửi');
+  expect(text).toContain('1 nháp bỏ qua');
+  expect(text).toContain('1 nháp đang chờ bạn');
+  expect(text).toContain('9 tin đã gửi cho khách');
+  expect(text).toContain('2 tin giữ khách');
+  expect(text).toContain('1 tin gửi lỗi');
+  expect(text).toContain('12 lượt Claude');
+  expect(text).not.toContain('hết hạn');
+});
+
+test('a day with no drafts says so', () => {
+  const text = tg.approvalDigest({ drafts: 0, sentAsIs: 0, edited: 0, ignored: 0, expired: 0, waiting: 0, sent: 0, holdingSent: 0, failed: 0 }, null);
+  expect(text).toContain('Hôm nay không có nháp nào');
+});

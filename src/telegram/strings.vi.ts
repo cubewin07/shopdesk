@@ -1,3 +1,4 @@
+import type { ApprovalDigest } from '../core/shadow/approval-digest';
 import type { ShadowDigest } from '../core/shadow/shadow-digest';
 
 /** The shadow week's daily Telegram summary (docs/superpowers/plans/2026-12-21-shopmanager-shadow-week.md). */
@@ -12,13 +13,38 @@ function shadowDigest(d: ShadowDigest, claude: { runs: number; usd: number } | n
     lines.push(`📋 ${d.templates} câu trả lời mẫu`);
   }
   if (d.unmatched > 0) lines.push(`❓ ${d.unmatched} tin ShopManager không tìm thấy (thường là TikTok chưa đồng bộ)`);
-  if (claude && claude.runs > 0) lines.push(`💸 ${claude.runs} lượt Claude, khoảng $${claude.usd.toFixed(2)}`);
+  lines.push(...claudeLine(claude));
+  return lines.join('\n');
+}
+
+function claudeLine(claude: { runs: number; usd: number } | null): string[] {
+  return claude && claude.runs > 0 ? [`💸 ${claude.runs} lượt Claude, khoảng $${claude.usd.toFixed(2)}`] : [];
+}
+
+/** Approve-all's daily summary (docs/superpowers/plans/2026-12-21-shopmanager-approve-all.md). */
+function approvalDigest(d: ApprovalDigest, claude: { runs: number; usd: number } | null): string {
+  const lines = ['✅ <b>Duyệt hết — tổng kết hôm nay</b>', 'Chỉ tin bạn duyệt hoặc tự viết mới được gửi cho khách.', ''];
+  const decided = d.sentAsIs + d.edited + d.ignored + d.expired;
+  if (d.drafts === 0 && decided === 0 && d.waiting === 0) lines.push('Hôm nay không có nháp nào.');
+  else {
+    lines.push(`📝 ${d.drafts} nháp mới`);
+    if (decided > 0) lines.push(`👍 ${d.sentAsIs}/${decided} nháp gửi nguyên văn`);
+    if (d.edited > 0) lines.push(`✏️ ${d.edited} nháp bạn sửa rồi gửi`);
+    if (d.ignored > 0) lines.push(`❌ ${d.ignored} nháp bỏ qua`);
+    if (d.expired > 0) lines.push(`⌛ ${d.expired} nháp hết hạn chưa trả lời`);
+    if (d.waiting > 0) lines.push(`🙋 ${d.waiting} nháp đang chờ bạn`);
+  }
+  lines.push(`📤 ${d.sent} tin đã gửi cho khách`);
+  if (d.holdingSent > 0) lines.push(`⏳ ${d.holdingSent} tin giữ khách`);
+  if (d.failed > 0) lines.push(`❗ ${d.failed} tin gửi lỗi — xem trong ShopDesk`);
+  lines.push(...claudeLine(claude));
   return lines.join('\n');
 }
 
 /** Telegram bot strings (Vietnamese). */
 export const tg = {
   shadowDigest,
+  approvalDigest,
   buttons: { send: '✅ Gửi', edit: '✏️ Sửa', instruct: '🤖 Bảo Claude', ignore: '❌ Bỏ qua', remember: '📌 Ghi nhớ' },
   card: {
     buyerSaid: '💬 <b>Khách nhắn:</b>',
