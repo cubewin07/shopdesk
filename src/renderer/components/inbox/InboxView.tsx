@@ -40,6 +40,7 @@ export function InboxView({
   const [view, setView] = useState<View>('all');
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
+  const [panelOpen, setPanelOpen] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
   const { items, loaded } = useInbox(view);
   const counts = useInboxCounts();
@@ -110,9 +111,9 @@ export function InboxView({
         onSelect={(id) => setPicked(items.find((i) => i.id === id) ?? null)}
       />
       {selected ? (
-        <>
+        <div className="relative flex min-w-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col bg-sheet">
-            <div className="flex items-center gap-3 border-b border-line px-6 py-3">
+            <div className="flex h-[66px] shrink-0 items-center gap-3 border-b border-line px-6">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <h1 className="truncate font-display text-xl font-bold tracking-tight">{selected.buyerName}</h1>
                 {shop && (
@@ -130,6 +131,16 @@ export function InboxView({
                   <Kbd>⌘J</Kbd>
                 </button>
               )}
+              <button
+                type="button"
+                data-testid="toggle-buyer-panel"
+                aria-expanded={panelOpen}
+                aria-controls="buyer-panel"
+                onClick={() => setPanelOpen((v) => !v)}
+                className="btn-secondary min-h-9 px-3 text-sm xl:hidden"
+              >
+                {panelOpen ? vi.inbox.buyerPanel.hide : vi.inbox.buyerPanel.show}
+              </button>
             </div>
             <Thread
               key={selected.id}
@@ -175,10 +186,14 @@ export function InboxView({
             item={selected}
             shop={shop}
             onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)}
-            onInsertProduct={(line) => composerRef.current?.insert(line)}
+            onInsertProduct={(line) => {
+              setPanelOpen(false);
+              composerRef.current?.insert(line);
+            }}
             onOpenShop={onOpenShop}
+            open={panelOpen}
           />
-        </>
+        </div>
       ) : (
         loaded && toApprove.loaded && toAnswer.loaded && (
           <NextUp queue={queue} shops={shops} hasConversations={items.length > 0 || counts.all > 0} onOpen={setPicked} />
