@@ -1,5 +1,6 @@
 import { NotImplementedError, NotLoggedInError } from '../registry';
 import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import { sendViaChatBox } from './chat-box';
 import { decodePush } from './map';
 import { listShopeeOrders } from './orders';
 import { pageFetch, type PageRequest, type PageResponse } from './page-api';
@@ -18,11 +19,22 @@ const DRAIN_MS = 1500;
 const SESSION_MS = 5 * 60_000;
 const JOIN_AFTER_MS = 20_000;
 const GIVE_UP_AFTER_MS = 60_000;
+/** How long after pressing Enter the pushed copy of our own message may take. */
+const CONFIRM_MS = 15_000;
 
 export interface ShopeeConnectorOptions {
   every?: (fn: () => void, ms: number) => () => void;
   now?: () => number;
   log?: (msg: string, details?: Record<string, unknown>) => void;
+  sleep?: (ms: number) => Promise<void>;
+  /** Poll step for the chat-box sender (tests use 0). */
+  stepMs?: number;
+}
+
+interface OwnWaiter {
+  conversationId: string;
+  text: string;
+  resolve: (platformMessageId: string | null) => void;
 }
 
 const defaultEvery = (fn: () => void, ms: number) => {
@@ -31,8 +43,9 @@ const defaultEvery = (fn: () => void, ms: number) => {
 };
 
 /**
- * Reads Kimcook-style Shopee shops from their own logged-in session, in the shop's hidden worker view.
- * No DevTools, no preload, no synthetic input (docs/platforms/shopee.md → Bot detection). Phase 9: reading only.
+ * Reads and answers Shopee shops from their own logged-in session. Reading happens in the hidden worker
+ * view (Phase 9); sending types into Seller Center's chat box in a hidden sender view (Phase 10), with
+ * trusted Electron input. Never a debugger (docs/platforms/shopee.md → Bot detection).
  */
 export class ShopeeConnector implements PlatformConnector {
   readonly platform = 'shopee' as const;
@@ -54,11 +67,18 @@ export class ShopeeConnector implements PlatformConnector {
   private readonly every: NonNullable<ShopeeConnectorOptions['every']>;
   private readonly now: () => number;
   private readonly log: NonNullable<ShopeeConnectorOptions['log']>;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly stepMs: number | undefined;
+  /** One send at a time per shop: the chat box is a single shared input. */
+  private sendChain: Promise<unknown> = Promise.resolve();
+  private readonly ownWaiters = new Set<OwnWaiter>();
 
   constructor(opts: ShopeeConnectorOptions = {}) {
     this.every = opts.every ?? defaultEvery;
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? (() => {});
+    this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.stepMs = opts.stepMs;
   }
 
   async attach(ctx: ShopContext): Promise<void> {
@@ -105,8 +125,60 @@ export class ShopeeConnector implements PlatformConnector {
     return opts.limit ? list.slice(-opts.limit) : [...list];
   }
 
-  async sendText(): Promise<SendResult> {
-    return { ok: false, error: 'not_supported_yet' };
+  /**
+   * Types the reply into Seller Center's own chat box in the hidden sender page (Shopee signs sends;
+   * decision log 2026-12-21), then waits for Shopee's pushed copy of our own message as proof.
+   * Failures before Enter are safe to retry. After Enter, no copy means `unconfirmed`, never retried.
+   * Only the outbox calls this.
+   */
+  sendText(conversationId: string, text: string): Promise<SendResult> {
+    const run = this.sendChain.then(() => this.sendOnce(conversationId, text));
+    this.sendChain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async sendOnce(conversationId: string, text: string): Promise<SendResult> {
+    if (!this.ctx) return { ok: false, error: 'not_attached' };
+    if (this.lastState !== 'ok') return { ok: false, error: 'logged_out' };
+    const conv = this.seenConversations.get(conversationId);
+    if (!conv) return { ok: false, error: 'chat_not_found' };
+    if (!this.ctx.openSender) return { ok: false, error: 'not_supported_yet' };
+    const page = this.ctx.openSender();
+
+    let waiter: OwnWaiter | undefined;
+    const confirmed = new Promise<string | null>((resolve) => {
+      waiter = { conversationId, text, resolve };
+      this.ownWaiters.add(waiter);
+    });
+    const settle = (id: string | null) => {
+      if (!waiter || !this.ownWaiters.has(waiter)) return;
+      this.ownWaiters.delete(waiter);
+      waiter.resolve(id);
+    };
+
+    const r = await sendViaChatBox(page, conv.buyerName, text, { sleep: this.sleep, stepMs: this.stepMs }).catch(() => ({ stage: 'not_sent' as const, error: 'layout_changed' as const }));
+    if (r.stage === 'not_sent') {
+      settle(null);
+      if (r.error === 'verification_required') this.noteVerification();
+      else this.log('shopee send not attempted', { error: r.error });
+      return { ok: false, error: r.error };
+    }
+    const timer = this.sleep(CONFIRM_MS).then(() => settle(null));
+    const id = await confirmed;
+    void timer;
+    if (id) return { ok: true, platformMessageId: id };
+    if (r.verification) {
+      this.noteVerification();
+      return { ok: false, error: 'verification_required' };
+    }
+    this.log('shopee send unconfirmed', {});
+    return { ok: false, error: 'unconfirmed' };
+  }
+
+  private noteVerification(): void {
+    if (this.lastState === 'verification_required') return;
+    this.lastState = 'verification_required';
+    this.emit({ type: 'session.changed', state: 'verification_required' });
   }
 
   async listOrders(): Promise<Order[]> {
@@ -187,9 +259,21 @@ export class ShopeeConnector implements PlatformConnector {
     this.checkTap(d);
   }
 
+  /** A pushed copy of our own message confirms a pending send: same chat, exactly the same text. */
+  private matchOwn(m: Message): void {
+    for (const w of this.ownWaiters) {
+      if (w.conversationId === m.platformConversationId && w.text === m.text) {
+        this.ownWaiters.delete(w);
+        w.resolve(m.platformMessageId);
+        return;
+      }
+    }
+  }
+
   private handle(frame: unknown): void {
     const r = decodePush(frame);
     if (r.kind === 'message') {
+      if (r.message.sender === 'seller_human') this.matchOwn(r.message);
       this.remember(r.conversation, r.message);
       this.emit({ type: 'conversation.updated', conversation: r.conversation });
       this.emit({ type: r.message.sender === 'seller_human' ? 'message.sent' : 'message.received', message: r.message });

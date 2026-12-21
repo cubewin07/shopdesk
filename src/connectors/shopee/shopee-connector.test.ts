@@ -3,12 +3,47 @@ import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
 import { NotLoggedInError } from '../registry';
-import type { ConnectorEvent, PageHandle } from '../types';
+import type { ConnectorEvent, InputPage, PageHandle } from '../types';
 import { runConnectorContract } from '../contract';
 import { ShopeeConnector } from './shopee-connector';
 import { DRAIN_SCRIPT, INSTALL_SCRIPT, type TapDrain } from './tap-script';
 
 const SHOP_INFO = { status: 200, redirected: false, finalUrl: '', json: { code: 0, data: { shop_id: 1000001, name: 'Shop Test' } } };
+
+/** A pushed frame for a message in the fixture chat; `own` is a copy of the shop's own message. */
+function pushFrame(t: string, own = false, id = `m-${Math.random()}`) {
+  const c = JSON.parse(text.payload.message_content) as Record<string, unknown>;
+  const mine = own ? { from_id: 2000002, to_id: 2000001, from_user_name: 'shop_test', to_user_name: 'khach_test_01', from_shop_id: 1000001, to_shop_id: 0, send_by_yourself: true } : {};
+  return { ...text.payload, message_content: JSON.stringify({ ...c, ...mine, id, content: { text: t } }) };
+}
+
+/** Seller Center's chat box: any buyer opens, typed text shows, Enter hands the text to `onEnter`. */
+function senderPage(onEnter: (text: string) => void, o: { header?: boolean } = {}) {
+  let input = '';
+  let focus = '';
+  const typed: string[] = [];
+  const page: InputPage = {
+    url: () => 'https://banhang.shopee.vn/new-webchat/conversations',
+    loadURL: async () => {},
+    onDomReady: () => () => {},
+    executeJavaScript: async <T,>(code: string): Promise<T> => {
+      if (code.startsWith('/*sd:find:')) return { x: 1, y: code.includes('find:input') ? 2 : 1 } as T;
+      if (code.startsWith('/*sd:state*/')) return { header: o.header ?? true, inputValue: input, verification: false } as T;
+      return null as T;
+    },
+    click: async (_x, y) => void (focus = y === 2 ? 'input' : 'search'),
+    pressKey: async (k) => {
+      if (k === 'Backspace' && focus === 'input') input = '';
+      if (k === 'Enter') {
+        typed.push(input);
+        onEnter(input);
+        input = '';
+      }
+    },
+    insertText: async (t) => void (focus === 'input' && (input += t)),
+  };
+  return { page, typed };
+}
 
 function harness(opts: { url?: string } = {}) {
   let url = opts.url ?? 'https://banhang.shopee.vn/';
@@ -38,9 +73,26 @@ function harness(opts: { url?: string } = {}) {
   const timers: { fn: () => void; ms: number }[] = [];
   let now = 0;
   const logs: [string, unknown][] = [];
-  const connector = new ShopeeConnector({ every: (fn, ms) => (timers.push({ fn, ms }), () => {}), now: () => now, log: (m, d) => logs.push([m, d]) });
+  const connector = new ShopeeConnector({
+    every: (fn, ms) => (timers.push({ fn, ms }), () => {}),
+    now: () => now,
+    log: (m, d) => logs.push([m, d]),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms >= 15_000 ? 30 : 0)),
+    stepMs: 0,
+  });
   const events: ConnectorEvent[] = [];
-  const ctx = { shopId: 's1', worker: page, emit: (e: ConnectorEvent) => void events.push(e) };
+  /** What Shopee does when Enter is pressed: by default, push a copy of our own message. */
+  let onEnter = (t: string) => {
+    drains.push({ frames: [pushFrame(t, true)], seen: { url: 'u', name: 'n' }, own: null, dropped: 0 });
+    timers.find((x) => x.ms === 1500)?.fn();
+  };
+  const sender = senderPage((t) => onEnter(t));
+  const ctx: { shopId: string; worker: PageHandle; emit: (e: ConnectorEvent) => void; openSender?: () => InputPage } = {
+    shopId: 's1',
+    worker: page,
+    emit: (e: ConnectorEvent) => void events.push(e),
+    openSender: () => sender.page,
+  };
   const tick = async (ms: number) => {
     timers.find((t) => t.ms === ms)!.fn();
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
@@ -60,8 +112,71 @@ function harness(opts: { url?: string } = {}) {
     ctx,
     attach: () => connector.attach(ctx),
     domReady: () => domReady.forEach((cb) => cb()),
+    sender,
+    setOnEnter: (f: (t: string) => void) => void (onEnter = f),
+    /** Makes the fixture chat known. `own` seeds it with an earlier reply of ours instead of a buyer message. */
+    seedChat: async (own = false) => {
+      drains.push({ frames: [pushFrame(own ? 'Dạ shop chào bạn ạ' : 'Shop ơi còn hàng không ạ?', own)], seen: { url: 'u', name: 'n' }, own: null, dropped: 0 });
+      await tick(1500);
+    },
   };
 }
+
+describe('ShopeeConnector sending', () => {
+  test('types into the chat box and is confirmed by the pushed copy', async () => {
+    const h = harness();
+    await h.attach();
+    await h.seedChat();
+    const r = await h.connector.sendText('3000000000000001', 'Dạ còn hàng ạ');
+    expect(r).toMatchObject({ ok: true });
+    expect(h.sender.typed).toEqual(['Dạ còn hàng ạ']);
+    expect(h.events.filter((e) => e.type === 'message.sent' && e.message.text === 'Dạ còn hàng ạ')).toHaveLength(1);
+  });
+
+  test('no pushed copy after Enter is unconfirmed, never retried', async () => {
+    const h = harness();
+    await h.attach();
+    await h.seedChat();
+    h.setOnEnter(() => {});
+    expect(await h.connector.sendText('3000000000000001', 'Dạ ạ')).toEqual({ ok: false, error: 'unconfirmed' });
+    expect(h.sender.typed).toEqual(['Dạ ạ']);
+  });
+
+  test('a copy with different text does not confirm', async () => {
+    const h = harness();
+    await h.attach();
+    await h.seedChat();
+    h.setOnEnter((t) => {
+      h.drains.push({ frames: [pushFrame(`${t} khác`, true)], seen: { url: 'u', name: 'n' }, own: null, dropped: 0 });
+      h.timers.find((x) => x.ms === 1500)!.fn();
+    });
+    expect(await h.connector.sendText('3000000000000001', 'Dạ ạ')).toEqual({ ok: false, error: 'unconfirmed' });
+  });
+
+  test('an unknown chat, a logged-out shop or no sender page are refused before typing', async () => {
+    const h = harness();
+    await h.attach();
+    expect(await h.connector.sendText('nope', 'x')).toEqual({ ok: false, error: 'chat_not_found' });
+    await h.seedChat();
+    delete h.ctx.openSender;
+    expect(await h.connector.sendText('3000000000000001', 'x')).toEqual({ ok: false, error: 'not_supported_yet' });
+    const out = harness();
+    out.api['/api/selleraccount/shop_info/'] = { status: 401, redirected: false, finalUrl: '', json: null };
+    await out.attach();
+    expect(await out.connector.sendText('3000000000000001', 'x')).toEqual({ ok: false, error: 'logged_out' });
+    expect(h.sender.typed).toEqual([]);
+  });
+
+  test('sends run one at a time', async () => {
+    const h = harness();
+    await h.attach();
+    await h.seedChat();
+    const [a, b] = await Promise.all([h.connector.sendText('3000000000000001', 'một'), h.connector.sendText('3000000000000001', 'hai')]);
+    expect(a).toMatchObject({ ok: true });
+    expect(b).toMatchObject({ ok: true });
+    expect(h.sender.typed).toEqual(['một', 'hai']);
+  });
+});
 
 describe('ShopeeConnector', () => {
   test('attaching loads Seller Center in the worker view, installs the tap and reports the session', async () => {
@@ -152,13 +267,12 @@ describe('ShopeeConnector', () => {
     expect(h.logs.map((l) => l[0])).toContain('shopee orders present; details are not readable yet');
   });
 
-  test('identity, products and a refused send', async () => {
+  test('identity and products', async () => {
     const h = harness();
     await h.attach();
     expect(await h.connector.getShopIdentity()).toEqual({ platformShopId: '1000001', name: 'Shop Test' });
     h.api['/api/v3/opt/mpsku/list/v2/get_product_list'] = { status: 200, redirected: false, finalUrl: '', json: product };
     expect((await h.connector.listProducts({ limit: 10 })).map((p) => p.platformProductId)).toEqual(['5000001', '5000002']);
-    expect(await h.connector.sendText()).toEqual({ ok: false, error: 'not_supported_yet' });
     expect(await h.connector.listConversations()).toEqual([]);
   });
 
@@ -186,17 +300,25 @@ runConnectorContract('shopee (fixtures)', async () => {
   const h = harness();
   h.api['/api/v3/opt/mpsku/list/v2/get_product_list'] = { status: 200, redirected: false, finalUrl: '', json: product };
   h.api['/api/v3/order/get_order_list_meta_v2'] = { status: 200, redirected: false, finalUrl: '', json: meta };
-  const frame = (t: string) => {
-    const c = JSON.parse(text.payload.message_content) as Record<string, unknown>;
-    return { ...text.payload, message_content: JSON.stringify({ ...c, id: `m-${t.length}-${Math.random()}`, content: { text: t } }) };
+  // The contract lists conversations right after attach: Shopee only knows chats seen since connecting.
+  const attach = h.connector.attach.bind(h.connector);
+  h.connector.attach = async (ctx) => {
+    await attach(ctx);
+    await h.seedChat(true);
   };
+  let delivered = true;
+  h.setOnEnter((t) => {
+    if (!delivered) return;
+    h.drains.push({ frames: [pushFrame(t, true)], seen: { url: 'u', name: 'n' }, own: null, dropped: 0 });
+    h.timers.find((x) => x.ms === 1500)!.fn();
+  });
   return {
     connector: h.connector,
     ctx: h.ctx,
     events: h.events,
-    readOnly: true,
+    simulateUncertainSend: (d: boolean) => void (delivered = d),
     simulateBuyerMessage: async (t: string) => {
-      h.drains.push({ frames: [frame(t)], seen: { url: 'u', name: 'n' }, own: null, dropped: 0 });
+      h.drains.push({ frames: [pushFrame(t)], seen: { url: 'u', name: 'n' }, own: null, dropped: 0 });
       await h.tick(1500);
     },
   };
