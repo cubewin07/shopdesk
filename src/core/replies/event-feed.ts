@@ -39,7 +39,10 @@ export class EventFeed {
       inbox: InboxStore;
       escalations: EscalationsStore;
       now?: () => Date;
-      /** True when the conversation's latest buyer message was already answered (the quick-reply template layer). */
+      /**
+       * True when the conversation's latest buyer message is already taken care of: answered by the
+       * quick-reply template layer, or a reply to it is still being sent (slow platform sends).
+       */
       skipBuyerMessage?: (conversationId: string) => boolean;
     },
     private readonly capacity = 500,

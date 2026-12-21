@@ -4,6 +4,7 @@ import { TemplateResponder } from './template-responder';
 
 let f: ReturnType<typeof replyFixture>;
 let responder: TemplateResponder;
+let pending = 0;
 
 /** A live buyer message, as ConnectorHost reports it. */
 const arrive = (text: string, sender: 'buyer' | 'seller_human' | 'platform_bot' = 'buyer') => {
@@ -18,7 +19,16 @@ const arrive = (text: string, sender: 'buyer' | 'seller_human' | 'platform_bot' 
 
 beforeEach(() => {
   f = replyFixture();
-  responder = new TemplateResponder(f.bus, { inbox: f.inbox, escalations: f.escalations, orders: f.orders, replies: f.replies, audit: f.audit, shopOf: (id) => f.repo.get(id) });
+  pending = 0;
+  responder = new TemplateResponder(f.bus, {
+    inbox: f.inbox,
+    escalations: f.escalations,
+    orders: f.orders,
+    replies: f.replies,
+    audit: f.audit,
+    shopOf: (id) => f.repo.get(id),
+    pendingCount: () => pending,
+  });
 });
 
 describe('TemplateResponder', () => {
@@ -48,6 +58,16 @@ describe('TemplateResponder', () => {
     expect(f.sent).toEqual([]);
     expect(f.escalations.pendingFor(b.conversationId)).toBeNull();
     expect(responder.handled(b.conversationId)).toBe(false);
+  });
+
+  // Real platforms take seconds to send (Shopee types into its chat box). Approving a draft resolves it
+  // at once, so until the reply lands the buyer's message is still the latest: no second draft then.
+  test('does not draft again while a reply to the conversation is still being sent', () => {
+    f.repo.update(f.shop.id, { mode: 'draft_only' });
+    pending = 1;
+    const b = arrive('nồi này dùng bếp từ được không');
+    expect(f.escalations.pendingFor(b.conversationId)).toBeNull();
+    expect(f.sent).toEqual([]);
   });
 
   test('does not answer seller or platform_bot messages', () => {
