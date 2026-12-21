@@ -198,3 +198,28 @@ describe('InboxStore conversation state', () => {
     expect(inbox.buyerMessagesSinceShopReply(conversationId)).toHaveLength(2);
   });
 });
+
+describe('non-buyer conversations', () => {
+  const promo = { platformConversationId: 'c9', buyerId: 'shop_x', buyerName: 'HAHA Official Store', lastMessageAt: '2026-12-05T10:00:00.000Z', lastMessageFrom: 'buyer' as const, unreadCount: 1, counterpart: 'non_buyer' as const };
+
+  test('are handled and never need a reply, even when they write again', () => {
+    const id = inbox.ingestConversation(shopId, promo);
+    inbox.ingestMessage(shopId, msg({ platformConversationId: 'c9', text: 'Giảm 50% hôm nay!' }));
+    inbox.ingestMessage(shopId, msg({ platformConversationId: 'c9', text: 'Còn 2 giờ nữa!' }));
+    expect(inbox.get(id)).toMatchObject({ counterpart: 'non_buyer', state: 'handled', needsReply: false });
+    expect(inbox.list({ view: 'needs_reply' })).toEqual([]);
+    expect(inbox.list({ view: 'all' }).map((c) => c.id)).toContain(id);
+  });
+
+  test('a conversation learned to be non-buyer after its first message stops needing a reply', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg({ platformConversationId: 'c9' }));
+    expect(inbox.get(conversationId)?.needsReply).toBe(true);
+    inbox.ingestConversation(shopId, promo);
+    expect(inbox.get(conversationId)).toMatchObject({ counterpart: 'non_buyer', needsReply: false, state: 'handled' });
+  });
+
+  test('conversations are buyers unless the connector says otherwise', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    expect(inbox.get(conversationId)?.counterpart).toBe('buyer');
+  });
+});

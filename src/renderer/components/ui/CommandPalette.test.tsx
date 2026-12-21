@@ -36,6 +36,7 @@ const conversations: InboxItem[] = [
     unreadCount: 1,
     needsReply: true,
     state: 'open',
+    counterpart: 'buyer',
   },
   {
     id: 'c2',
@@ -49,6 +50,7 @@ const conversations: InboxItem[] = [
     unreadCount: 0,
     needsReply: true,
     state: 'open',
+    counterpart: 'buyer',
   },
 ];
 

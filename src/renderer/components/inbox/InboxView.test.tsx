@@ -23,6 +23,7 @@ const item: InboxItem = {
   unreadCount: 1,
   needsReply: true,
   state: 'open',
+  counterpart: 'buyer',
 };
 
 let listed: InboxItem[];

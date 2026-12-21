@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Conversation, Message, MessageKind, Sender } from '../../connectors/types';
+import type { Conversation, Counterpart, Message, MessageKind, Sender } from '../../connectors/types';
 import type { Database } from '../store/db';
 
 export type InboxView = 'all' | 'unread' | 'needs_reply' | 'waiting_owner';
@@ -22,6 +22,7 @@ export interface InboxItem {
   unreadCount: number;
   needsReply: boolean;
   state: ConversationState;
+  counterpart: Counterpart;
 }
 
 export interface StoredMessage {
@@ -55,6 +56,7 @@ interface ItemRow {
   unread_count: number;
   needs_reply: number;
   state: InboxItem['state'];
+  counterpart: Counterpart;
 }
 
 const ITEM_SELECT = `
@@ -73,6 +75,7 @@ const toItem = (r: ItemRow): InboxItem => ({
   unreadCount: r.unread_count,
   needsReply: r.needs_reply === 1,
   state: r.state,
+  counterpart: r.counterpart,
 });
 
 /** Unified inbox storage (spec §6.3). Pure: no Electron, no connector calls. */
@@ -82,6 +85,11 @@ export class InboxStore {
   ingestConversation(shopId: string, c: Conversation): string {
     const id = this.ensureConversation(shopId, c.platformConversationId);
     this.db.prepare('UPDATE conversations SET buyer_id = ?, buyer_name = ? WHERE id = ?').run(c.buyerId, c.buyerName, id);
+    if (c.counterpart === 'non_buyer') {
+      // Never answered by Claude, never waiting for a reply (decision 2026-12-21).
+      this.db.prepare("UPDATE conversations SET counterpart = 'non_buyer', state = 'handled' WHERE id = ?").run(id);
+      this.recompute(id);
+    }
     return id;
   }
 
@@ -98,7 +106,9 @@ export class InboxStore {
       if (inserted) {
         if (m.sender === 'buyer') {
           // A buyer writing again after "no reply needed" needs an answer again (Review Focus 2).
-          this.db.prepare("UPDATE conversations SET unread_count = unread_count + 1, state = CASE WHEN state = 'handled' THEN 'open' ELSE state END WHERE id = ?").run(conversationId);
+          this.db
+            .prepare("UPDATE conversations SET unread_count = unread_count + 1, state = CASE WHEN state = 'handled' AND counterpart = 'buyer' THEN 'open' ELSE state END WHERE id = ?")
+            .run(conversationId);
         }
         this.recompute(conversationId);
       }
@@ -235,7 +245,7 @@ export class InboxStore {
     this.db
       .prepare(
         `UPDATE conversations SET last_message_at = ?, last_message_from = ?,
-           needs_reply = CASE WHEN state = 'open' AND ? = 'buyer' THEN 1 ELSE 0 END
+           needs_reply = CASE WHEN state = 'open' AND counterpart = 'buyer' AND ? = 'buyer' THEN 1 ELSE 0 END
          WHERE id = ?`,
       )
       .run(last?.sent_at ?? null, last?.sender ?? null, lastReal?.sender ?? null, conversationId);

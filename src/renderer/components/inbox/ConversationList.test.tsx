@@ -24,6 +24,7 @@ const item: InboxItem = {
   unreadCount: 2,
   needsReply: true,
   state: 'open',
+  counterpart: 'buyer',
 };
 
 test('filter buttons switch the view', () => {
