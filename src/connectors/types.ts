@@ -82,9 +82,24 @@ export interface PageHandle {
   onDomReady(cb: () => void): () => void;
 }
 
+/** Keys a connector may press on its own hidden page. */
+export type InputKey = 'Enter' | 'Backspace' | 'SelectAll';
+
+/**
+ * A hidden page that also takes trusted input from Electron (never a debugger), for platforms whose
+ * send can only go through their own page code (Shopee signs sends; decision log 2026-12-21).
+ */
+export interface InputPage extends PageHandle {
+  click(x: number, y: number): Promise<void>;
+  pressKey(key: InputKey): Promise<void>;
+  insertText(text: string): Promise<void>;
+}
+
 export interface ShopContext {
   shopId: string;
   worker: PageHandle;
+  /** Opens (once) the shop's hidden sender page. Absent where the host has none (tests, standalone). */
+  openSender?: () => InputPage;
   emit: (e: ConnectorEvent) => void;
 }
 

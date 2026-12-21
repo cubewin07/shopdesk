@@ -18,7 +18,7 @@ export interface ConnectorHostDeps {
   orders: OrdersStore;
   products: ProductsStore;
   bus: EventBus;
-  views: Pick<ViewHost, 'workerPage'>;
+  views: Pick<ViewHost, 'workerPage' | 'senderPage'>;
   /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
   connectorFor?: (shop: Shop) => PlatformConnector;
   sleep?: (ms: number) => Promise<void>;
@@ -75,7 +75,13 @@ export class ConnectorHost {
     if (this.connectors.has(shop.id)) return;
     const connector = this.deps.connectorFor ? this.deps.connectorFor(shop) : defaultConnectorFor(shop.platform);
     this.connectors.set(shop.id, connector);
-    await connector.attach({ shopId: shop.id, worker: this.deps.views.workerPage(shop.id), emit: (e) => this.onEvent(shop.id, e) });
+    const views = this.deps.views;
+    await connector.attach({
+      shopId: shop.id,
+      worker: views.workerPage(shop.id),
+      ...(views.senderPage ? { openSender: () => views.senderPage!(shop.id) } : {}),
+      emit: (e) => this.onEvent(shop.id, e),
+    });
     await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
     await this.syncCatalog(shop, connector);
     void this.kick(shop.id); // replies queued before a restart

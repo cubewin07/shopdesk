@@ -176,6 +176,18 @@ describe('ConnectorHost', () => {
     expect(logs).toContain('products sync skipped: not logged in');
   });
 
+  test('the sender page is offered lazily, only when the host has one', async () => {
+    const none = setup();
+    await none.host.attach(none.shop);
+    expect(none.attachSpy.mock.calls[0]![0].openSender).toBeUndefined();
+    const senderPage = vi.fn(() => ({ ...page, click: vi.fn(), pressKey: vi.fn(), insertText: vi.fn() }));
+    const s = setup('fake', { views: { workerPage: () => page, senderPage } });
+    await s.host.attach(s.shop);
+    expect(senderPage).not.toHaveBeenCalled();
+    s.attachSpy.mock.calls[0]![0].openSender!();
+    expect(senderPage).toHaveBeenCalledWith(s.shop.id);
+  });
+
   test('connector errors are logged as well as announced', async () => {
     const logs: [string, unknown][] = [];
     const s = setup('fake', { log: (m, d) => logs.push([m, d]) });

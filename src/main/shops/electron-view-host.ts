@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
-import type { PageHandle } from '../../connectors/types';
+import type { InputPage, PageHandle } from '../../connectors/types';
 import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
 import { uniqueDownloadPath, type DownloadRegistry } from '../browser/downloads';
 import { popupAction, type PopupSource } from '../browser/popup-policy';
@@ -20,6 +20,10 @@ interface ShopViews {
   partition: string;
   workspace: WebContentsView;
   worker: WebContentsView;
+  /** Hidden page for sends that must go through the platform's own page (Shopee); made on first use. */
+  sender?: WebContentsView;
+  make: () => WebContentsView;
+  shop: Shop;
   popups: Set<BrowserWindow>;
 }
 
@@ -94,7 +98,7 @@ export class ElectronViewHost implements ViewHost {
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading', 'page-title-updated'] as const) {
       workspace.webContents.on(ev as 'did-navigate', report);
     }
-    this.views.set(shop.id, { partition: shop.partition, workspace, worker, popups });
+    this.views.set(shop.id, { partition: shop.partition, workspace, worker, make, shop, popups });
   }
 
   /** Downloads (order exports, labels) go straight to the Downloads folder, never overwriting. */
@@ -206,7 +210,7 @@ export class ElectronViewHost implements ViewHost {
     if (!v) return;
     if (this.visible === shopId) this.show(null);
     for (const win of v.popups) win.destroy();
-    for (const view of [v.workspace, v.worker]) {
+    for (const view of [v.workspace, v.worker, ...(v.sender ? [v.sender] : [])]) {
       this.partitionByWebContents.delete(view.webContents.id);
       view.webContents.close();
     }
@@ -224,7 +228,46 @@ export class ElectronViewHost implements ViewHost {
   workerPage(shopId: string): PageHandle {
     const v = this.views.get(shopId);
     if (!v) throw new Error(`no views for shop ${shopId}`);
-    const wc = v.worker.webContents;
+    return this.pageOf(v.worker.webContents);
+  }
+
+  senderPage(shopId: string): InputPage {
+    const v = this.views.get(shopId);
+    if (!v) throw new Error(`no views for shop ${shopId}`);
+    if (!v.sender) {
+      const view = v.make();
+      // Never attached to the window; a fixed size so the platform's page lays out as on a laptop.
+      view.setBounds({ x: 0, y: 0, width: 1280, height: 800 });
+      this.partitionByWebContents.set(view.webContents.id, v.partition);
+      this.opts.onShopWebContents?.(v.shop, view.webContents, 'sender');
+      view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      v.sender = view;
+    }
+    const wc = v.sender.webContents;
+    const base = this.pageOf(wc);
+    return {
+      ...base,
+      click: async (x, y) => {
+        const at = { x: Math.round(x), y: Math.round(y), button: 'left' as const, clickCount: 1 };
+        wc.sendInputEvent({ type: 'mouseDown', ...at });
+        wc.sendInputEvent({ type: 'mouseUp', ...at });
+      },
+      pressKey: async (key) => {
+        if (key === 'SelectAll') {
+          const mod = process.platform === 'darwin' ? 'meta' : 'control';
+          wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers: [mod] });
+          wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers: [mod] });
+          return;
+        }
+        wc.sendInputEvent({ type: 'keyDown', keyCode: key === 'Enter' ? 'Return' : 'Backspace' });
+        if (key === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r' });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: key === 'Enter' ? 'Return' : 'Backspace' });
+      },
+      insertText: async (text) => wc.insertText(text),
+    };
+  }
+
+  private pageOf(wc: Electron.WebContents): PageHandle {
     return {
       executeJavaScript: <T>(code: string) => wc.executeJavaScript(code) as Promise<T>,
       url: () => wc.getURL(),
