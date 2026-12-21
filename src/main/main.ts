@@ -40,8 +40,8 @@ import { ElectronViewHost } from './shops/electron-view-host';
 import { CHANNELS } from '../shared/ipc';
 import { wireSapo, type SapoWiring } from './sapo/wiring';
 import { wireShopManager, type ShopManagerWiring } from './shopmanager/wiring';
-import { scheduleShadowDigest } from './shopmanager/shadow-digest-job';
-import { shadowDigest } from '../core/shadow/shadow-digest';
+import { scheduleDailyDigest } from './shopmanager/daily-digest-job';
+import { composeRolloutDigest } from './shopmanager/compose-digest';
 import { RunsStore } from '../autopilot/runs-store';
 import { estimateUsd } from '../autopilot/pricing';
 import { ShopManager } from './shops/shop-manager';
@@ -267,17 +267,20 @@ app.whenReady().then(async () => {
   await manager.start();
   await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
-  // The shadow week's daily digest (docs/superpowers/plans/2026-12-21-shopmanager-shadow-week.md).
+  // The ShopManager rollout's daily digest (shadow week, then approve-all), docs/superpowers/plans/.
   const runs = new RunsStore(db);
-  stopShadowDigest = scheduleShadowDigest({
-    active: () => sm.config.enabled && sm.config.dryRun && repo.list().some((s) => s.shopManagerId !== null),
-    digest: (since, until) => shadowDigest(db, since, until),
-    claude: (since) => {
-      const s = runs.summarySince(since);
-      return { runs: s.runs, usd: estimateUsd(s.usageByModel) };
-    },
+  stopShadowDigest = scheduleDailyDigest({
+    compose: composeRolloutDigest({
+      db,
+      repo,
+      config: sm.config,
+      claude: (since) => {
+        const s = runs.summarySince(since);
+        return { runs: s.runs, usd: estimateUsd(s.usageByModel) };
+      },
+    }),
     send: (text) => alertOwner(text),
-    audit: (details) => audit.record({ actor: 'system', action: 'shopmanager.shadow_digest', details }),
+    audit: (action, details) => audit.record({ actor: 'system', action, details }),
   });
 });
 

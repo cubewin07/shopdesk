@@ -58,7 +58,7 @@ Today a ShopManager timeout throws `unreachable`, and the processor retries thre
 
   Tests with a seeded DB.
 - [x] Vietnamese text, `tg.approvalDigest`. It opens with "Duyệt hết". When there were drafts, it shows the share sent unchanged: "x/y nháp gửi nguyên văn". Tests.
-- [ ] The job's `active` and `compose` choose by stage:
+- [x] The job's `active` and `compose` choose by stage:
   - shadow week while dry run is on
   - approve-all while dry run is off and ShopManager serves shops
 
