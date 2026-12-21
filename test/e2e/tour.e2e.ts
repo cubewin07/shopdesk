@@ -19,8 +19,11 @@ test('visual tour of every page', async () => {
   const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT } });
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForSelector('[data-testid="shop-rail"]');
-  const shot = (name: string) => page.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' });
+  await page.waitForSelector('[data-testid="welcome"]');
+  const shot = async (name: string) => {
+    await page.mouse.move(700, 899); // off every control, so no tooltip or hover state is in the picture
+    await page.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' });
+  };
 
   await shot('00-empty');
   await page.getByTestId('add-shop').click();
@@ -41,6 +44,7 @@ test('visual tour of every page', async () => {
   const call = async (name: string, args: Json = {}) => data(await claude.callTool({ name, arguments: args }));
 
   await page.getByTestId('tab-inbox').click();
+  await expect(page.getByTestId('next-up-start')).toBeVisible();
   await shot('05-inbox');
   await page.getByTestId('conversation-Khách Hà').click();
   await shot('06-inbox-thread');
@@ -60,6 +64,12 @@ test('visual tour of every page', async () => {
   await expect(page.getByTestId('inline-draft').getByTestId('esc-send')).toContainText('Gửi bản đã sửa');
   await shot('07b-inbox-inline-draft-edited');
   await page.getByTestId('inline-draft').getByTestId('esc-revert').click();
+
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await shot('07c-inbox-narrow');
+  await page.getByTestId('toggle-buyer-panel').click();
+  await shot('07d-inbox-narrow-panel');
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.getByTestId('tab-approvals').click();
   await shot('08-approvals');
