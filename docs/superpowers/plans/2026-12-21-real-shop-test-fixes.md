@@ -85,6 +85,6 @@ A reply that ShopDesk hasn't delivered must never vanish. Design:
 
 - [x] Processor: permanent errors fail at once with their own reason. Tests. Commit.
 - [x] Outbox `unsent(conversationId)` and `dismiss(id)`, migration 012, IPC + preload. Tests. Commit.
-- [ ] Thread bubbles with Thử lại / Bỏ. Tests. Commit.
+- [x] Thread bubbles with Thử lại / Bỏ. Tests. Commit.
 - [ ] Nhật ký actor and reason. Tests. Commit.
 - [ ] Checks, e2e, and the locked fake chat in the running app.

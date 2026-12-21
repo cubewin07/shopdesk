@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
+import type { UnsentMessage } from '../../../core/outbox/outbox';
 import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { useEscalations } from '../../state/useEscalations';
-import { useConversation, useInbox, useInboxCounts } from '../../state/useInbox';
+import { useConversation, useInbox, useInboxCounts, useUnsent } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
 import { Composer, type ComposerHandle } from './Composer';
 import { ConversationList } from './ConversationList';
 import { InlineDraft } from './InlineDraft';
+import { refusalLines } from './send-result';
 import { Thread } from './Thread';
+import { UnsentMessages, type RetryResult } from './UnsentMessages';
 
 export function InboxView({
   shops,
@@ -38,6 +41,19 @@ export function InboxView({
     if (item) setPicked((cur) => (cur?.id === openConversationId ? cur : item));
   }, [openConversationId, items]);
   const { messages } = useConversation(selectedId);
+  const { unsent, refresh: refreshUnsent } = useUnsent(selectedId);
+  const latestMessageId = messages.at(-1)?.platformMessageId ?? null;
+
+  /** Thử lại: the same text as a new owner reply through the whole pipeline; the failed one is put aside. */
+  const retry = async (item: UnsentMessage): Promise<RetryResult> => {
+    if (!selected) return { ok: false, message: vi.inbox.invalid };
+    const res = await api.inbox.send({ conversationId: selected.id, text: item.text, basedOnMessageId: latestMessageId });
+    const refusal = refusalLines(res);
+    if (refusal) return { ok: false, message: refusal.join(' · ') };
+    await api.inbox.dismiss(item.id);
+    void refreshUnsent();
+    return { ok: true };
+  };
   // Fresh data while it is listed; the last known copy once it drops out of the filter
   // (e.g. replied to under "Chưa trả lời"), so the open thread never vanishes.
   const selected = items.find((i) => i.id === selectedId) ?? picked;
@@ -82,7 +98,18 @@ export function InboxView({
                 </span>
               )}
             </div>
-            <Thread key={selected.id} messages={messages} buyerName={selected.buyerName} />
+            <Thread
+              key={selected.id}
+              messages={messages}
+              buyerName={selected.buyerName}
+              footer={
+                <UnsentMessages
+                  items={unsent}
+                  onRetry={retry}
+                  onDismiss={(item) => void api.inbox.dismiss(item.id).then(refreshUnsent)}
+                />
+              }
+            />
             {pendingEscalation && (
               <InlineDraft
                 key={pendingEscalation.id}
@@ -94,10 +121,14 @@ export function InboxView({
             <Composer
               key={selected.id}
               ref={composerRef}
-              latestMessageId={messages.at(-1)?.platformMessageId ?? null}
+              latestMessageId={latestMessageId}
               maxLength={maxLength}
               pendingDraftNote={pendingEscalation ? vi.inbox.inlineDraft.composerNote : null}
-              send={(text, basedOnMessageId) => api.inbox.send({ conversationId: selected.id, text, basedOnMessageId })}
+              send={async (text, basedOnMessageId) => {
+                const res = await api.inbox.send({ conversationId: selected.id, text, basedOnMessageId });
+                void refreshUnsent();
+                return res;
+              }}
             />
           </div>
           <BuyerPanel

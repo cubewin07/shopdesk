@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { messageBody } from './message-body';
 import type { Sender } from '../../../connectors/types';
 import type { StoredMessage } from '../../../core/inbox/inbox-store';
@@ -49,7 +49,7 @@ function SenderIcon({ sender }: { sender: Sender }) {
   );
 }
 
-export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]; buyerName: string; now?: number }) {
+export function Thread({ messages, buyerName, now, footer }: { messages: StoredMessage[]; buyerName: string; now?: number; footer?: ReactNode }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
@@ -161,6 +161,7 @@ export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]
             </div>
           );
         })}
+        {footer}
         <div ref={end} />
       </div>
       {hasNewMessages && (

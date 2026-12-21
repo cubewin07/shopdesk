@@ -101,6 +101,21 @@ export const vi = {
       yesterday: 'Hôm qua',
       newMessages: 'Tin mới ↓',
     },
+    /** Replies ShopDesk hasn't delivered yet (decision 2026-12-21: they never vanish). */
+    unsent: {
+      sending: 'Đang gửi…',
+      failed: (cause: string) => `Chưa gửi được: ${cause}`,
+      retry: 'Thử lại',
+      dismiss: 'Bỏ',
+      causes: {
+        conversation_locked: 'sàn đã khóa cuộc trò chuyện này',
+        stale: 'khách vừa nhắn thêm, đọc lại rồi gửi',
+        interrupted: 'ShopDesk tắt giữa chừng, khách có thể đã nhận, xem trên sàn trước khi gửi lại',
+        shop_removed: 'shop đã bị xóa khỏi ShopDesk',
+        send_failed: 'sàn không nhận tin',
+      } as Record<string, string>,
+      unknownCause: 'sàn không nhận tin',
+    },
     /** What a non-text message is; cards keep their title after a colon. */
     messageKind: {
       image: 'Hình ảnh',

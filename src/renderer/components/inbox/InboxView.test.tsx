@@ -42,6 +42,8 @@ beforeEach(() => {
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
+      unsent: vi.fn(async () => []),
+      dismiss: vi.fn(async () => {}),
     },
     escalations: {
       list: vi.fn(async () => [...escalationsList]),
@@ -75,6 +77,21 @@ test('the open conversation stays open when it drops out of the current filter',
   act(() => emit({ type: 'outbox.sent', shopId: 's1', conversationId: 'c1', outboxId: 'o1' }));
   await waitFor(() => expect(screen.queryByTestId('conversation-Khách Hà')).toBeNull());
   expect(screen.getByTestId('composer-input')).toBeTruthy();
+});
+
+test('a failed reply stays in the chat; Thử lại sends it again against the newest message and puts the old one aside', async () => {
+  const api = window.shopdesk.inbox;
+  vi.mocked(api.messages).mockResolvedValue([{ id: 'x1', platformMessageId: 'm9', sender: 'buyer', kind: 'text', text: 'Nồi bị móp', sentAt: '2026-12-21T08:00:00.000Z', origin: 'observed' }]);
+  vi.mocked(api.unsent).mockResolvedValue([{ id: 'o7', text: 'Dạ em xem ngay ạ', origin: 'human_app', status: 'failed', error: 'conversation_locked', createdAt: '2026-12-21T08:01:00.000Z' }]);
+  renderInbox();
+  (await screen.findByTestId('conversation-Khách Hà')).click();
+  const bubble = await screen.findByTestId('unsent-o7');
+  expect(bubble.textContent).toContain('Chưa gửi được: sàn đã khóa cuộc trò chuyện này');
+  vi.mocked(api.unsent).mockResolvedValue([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  await waitFor(() => expect(api.dismiss).toHaveBeenCalledWith('o7'));
+  expect(api.send).toHaveBeenCalledWith({ conversationId: 'c1', text: 'Dạ em xem ngay ạ', basedOnMessageId: 'm9' });
+  await waitFor(() => expect(screen.queryByTestId('unsent-o7')).toBeNull());
 });
 
 test('inserting a product from ProductLookup appends the formatted line into the composer', async () => {

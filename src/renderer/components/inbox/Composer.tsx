@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { EnqueueResult } from '../../../core/outbox/outbox';
 import { vi } from '../../i18n/vi';
+import { refusalLines } from './send-result';
 
 const MIN_ROWS = 2;
 const MAX_ROWS = 6;
@@ -68,10 +69,9 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, r
     setError(null);
     try {
       const res = await send(text, latestMessageId);
-      if (res.status === 'queued') setText('');
-      else if (res.status === 'blocked') setError([vi.inbox.blockedTitle, ...res.reasons.map((r) => vi.inbox.reasons[r])]);
-      else if (res.status === 'stale') setError([vi.inbox.stale]);
-      else setError([vi.inbox.invalid]);
+      const refusal = refusalLines(res);
+      if (refusal) setError(refusal);
+      else setText('');
     } catch {
       setError([vi.inbox.failed]);
     } finally {

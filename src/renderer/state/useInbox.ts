@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InboxItem, InboxView, StoredMessage } from '../../core/inbox/inbox-store';
+import type { UnsentMessage } from '../../core/outbox/outbox';
 
-const REFRESH_ON = new Set(['inbox.updated', 'outbox.sent', 'outbox.failed', 'escalation.changed', 'shop.removed', 'shop.updated']);
+const REFRESH_ON = new Set(['inbox.updated', 'outbox.sent', 'outbox.failed', 'outbox.dismissed', 'escalation.changed', 'shop.removed', 'shop.updated']);
 
 /** Latest-wins loader: a slow older response never overwrites a newer one. */
 function useLatest<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {
@@ -62,4 +63,21 @@ export function useConversation(conversationId: string | null) {
     });
   }, [conversationId, refresh]);
   return { messages, refresh };
+}
+
+/** Replies of one conversation not delivered yet; refreshed whenever the outbox or the chat changes. */
+export function useUnsent(conversationId: string | null) {
+  const { value: unsent, refresh } = useLatest(
+    () => (conversationId ? window.shopdesk.inbox.unsent(conversationId) : Promise.resolve([])),
+    [] as UnsentMessage[],
+    [conversationId],
+  );
+  useEffect(() => {
+    void refresh();
+    if (!conversationId) return;
+    return window.shopdesk.onEvent((e) => {
+      if ((e.type === 'inbox.updated' || e.type.startsWith('outbox.')) && 'conversationId' in e && e.conversationId === conversationId) void refresh();
+    });
+  }, [conversationId, refresh]);
+  return { unsent, refresh };
 }
