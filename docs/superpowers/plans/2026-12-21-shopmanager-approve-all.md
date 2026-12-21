@@ -27,7 +27,7 @@
 
 Today a ShopManager timeout throws `unreachable`, and the processor retries three times. If the first call did reach the buyer, they get the reply up to four times.
 
-- [ ] The connector splits send failures into two kinds:
+- [x] The connector splits send failures into two kinds:
   - **Definite:** `unauthorized`, `tool_not_allowed`, `tool_error`. Nothing was sent, so they keep their error and the usual retries.
   - **Uncertain:** `unreachable`, `bad_response`, `http_error`. The connector re-reads the conversation from ShopManager:
     - If the shop's newest message is our text (whitespace-normalised) and arrived since the send started, it's a success.

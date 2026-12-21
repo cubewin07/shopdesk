@@ -1,8 +1,13 @@
 import { NotImplementedError } from '../registry';
 import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
-import type { ShopManagerClient } from './client';
+import { ShopManagerError, type ShopManagerClient } from './client';
 import { toConversation, toMessage, toOrder, toProduct } from './map';
 import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
+
+
+/** Failures that say nothing about whether ShopManager sent the reply. */
+const UNCERTAIN = new Set<ShopManagerError['code']>(['unreachable', 'bad_response', 'http_error']);
+const squash = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
 
 export interface SmShopRef {
   platform: 'shopee' | 'tiktok';
@@ -166,14 +171,35 @@ export class ShopManagerConnector implements PlatformConnector {
       return { ok: false, error: 'dry_run' };
     }
     if (!row) return { ok: false, error: 'unknown_conversation' };
+    const seenBefore = new Set(this.seen);
     try {
       if (this.platform === 'shopee') await this.client.call('sm_shopee_chat_reply', { shopId: this.shop.smShopId, conversationId: row.conversationId, text }, SmReplyResultSchema);
       else await this.client.call('sm_tiktok_chat_reply', { id: row.localId, shopId: this.shop.smShopId, text }, SmReplyResultSchema);
     } catch (e) {
+      if (e instanceof ShopManagerError && UNCERTAIN.has(e.code)) return this.confirm(conversationId, text, seenBefore);
       return { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
     await this.emitNew(conversationId).catch(() => {}); // pick up the real echo; the poll catches it otherwise
     return { ok: true, platformMessageId: `sm-send:${Date.now()}` };
+  }
+
+  /**
+   * The reply call failed in a way that says nothing about delivery (timeout, unreadable answer).
+   * Retrying could reach the buyer twice, so look instead: our text as the shop's newest message,
+   * new since the send, means it went out. Anything else is `unconfirmed`, which is never retried.
+   */
+  private async confirm(conversationId: string, text: string, seenBefore: Set<string>): Promise<SendResult> {
+    try {
+      const msgs = await this.readThread(conversationId, PAGE);
+      await this.emitNew(conversationId, msgs);
+      const lastShop = msgs.filter((m) => m.sender === 'seller_human' || m.sender === 'seller_ai').at(-1);
+      if (lastShop && !seenBefore.has(lastShop.platformMessageId) && squash(lastShop.text) === squash(text)) {
+        return { ok: true, platformMessageId: lastShop.platformMessageId };
+      }
+    } catch {
+      // ShopManager still can't be read: delivery stays unknown.
+    }
+    return { ok: false, error: 'unconfirmed' };
   }
 
   /**
