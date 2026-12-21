@@ -40,10 +40,15 @@ they carry no anti-bot signature, only the chat login token Seller Center keeps 
   merges by message ID. A mismatch emits `connector.error`; a missing chat session or network failure
   falls back to what pushes delivered and logs once. Fetched conversations are remembered, so
   `sendText` finds older chats.
-- [ ] **4. Real check on Kimcook:** restart ShopDesk; the cubewin chat and its history (buyer
-  questions as buyer, shop replies as shop) appear in Hộp thư without any new message; Seller Center's
-  unread count is unchanged; one reply to cubewin after the restart is delivered once.
-- [ ] **5. Docs and checks:** `docs/platforms/shopee.md` Q4 answered; lint, typecheck, test, e2e.
+- [x] **4. Real check on Kimcook (2026-12-22):** after a restart, 20 conversations and 101 history
+  messages loaded; cubewin gained the 4 messages ShopDesk had never seen, labelled correctly. The first
+  run failed safely (a message's own `shop_id` isn't our shop; fixed to Shopee's rule, shop marked
+  degraded until then). A reply to cubewin right after the restart got past the connector (the chat was
+  known) but **the chat-box step failed twice with `chat_not_found`**: searching "cubewin" in the hidden
+  Seller Center chat page showed no result ShopDesk recognises. That step worked in Phase 10 and isn't
+  touched here; it's a follow-up. Nothing reached the buyer; Kimcook is back in Chạy thử.
+- [x] **5. Docs and checks:** `docs/platforms/shopee.md` Q4/Q11 answered; lint, typecheck, 1147 unit
+  tests, 12/12 e2e.
 
 ## Not in this step
 

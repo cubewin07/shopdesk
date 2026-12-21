@@ -172,6 +172,9 @@ and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <t
   how a Shopee holiday auto-reply looks in history (only `faq_info.is_faq_reply` /
   `msg_tag.is_chatbot_session` mark the bot today); whether `to_shop_id` on a listed conversation reliably
   tells another shop from a buyer (see below).
+- **Reply after restart (2026-12-22):** the connector now knows the chat, but the chat-box sender failed
+  twice with `chat_not_found`: searching the buyer's name in the hidden Seller Center chat page showed no
+  list item the sender recognises (it worked in Phase 10). Open: see what that page shows now.
 - **Other shops in the list:** Kimcook's list includes other brands' shops (promotions). The connector
   doesn't mark any chat `non_buyer` yet, so they count as buyers waiting for a reply (also true for live
   pushes). Backfilled chats never wake Claude (only live messages do).
