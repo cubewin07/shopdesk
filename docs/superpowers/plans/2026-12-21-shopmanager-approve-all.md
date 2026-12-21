@@ -49,7 +49,7 @@ Today a ShopManager timeout throws `unreachable`, and the processor retries thre
 
 ## Task 3: the digest during approve-all
 
-- [ ] Core `approvalDigest(db, since, until)` covers ShopManager and Sapo shops only:
+- [x] Core `approvalDigest(db, since, until)` covers ShopManager and Sapo shops only:
   - drafts made (escalations opened)
   - sent as-is (`sent_draft`), edited (`sent_edited`), ignored, expired, still waiting
   - replies the owner wrote himself (outbox `human_app` sent)

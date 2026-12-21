@@ -14,7 +14,8 @@ export interface ShadowDigest {
   templates: number;
 }
 
-const ENGINE_SHOPS = "SELECT id FROM shops WHERE shopmanager_id IS NOT NULL OR source = 'sapo'";
+/** ShopDesk shops whose chats come from ShopManager or Sapo. */
+export const ENGINE_SHOPS = "SELECT id FROM shops WHERE shopmanager_id IS NOT NULL OR source = 'sapo'";
 
 /** Counts the shadow week's traffic in [since, until). ISO timestamps. */
 export function shadowDigest(db: Database, since: string, until: string): ShadowDigest {
