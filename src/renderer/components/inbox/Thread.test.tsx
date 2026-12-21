@@ -4,6 +4,30 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { StoredMessage } from '../../../core/inbox/inbox-store';
 import { Thread } from './Thread';
 
+test('when a draft card shrinks the thread, the newest message stays in view unless the owner scrolled up', () => {
+  let resized = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(fn: () => void) {
+        resized = fn;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(<Thread messages={[]} buyerName="Khách Hà" />);
+  const el = screen.getByTestId('thread');
+  Object.defineProperties(el, { scrollHeight: { value: 900 }, clientHeight: { value: 300 } });
+  resized();
+  expect(el.scrollTop).toBe(900);
+  el.scrollTop = 100;
+  fireEvent.scroll(el);
+  resized();
+  expect(el.scrollTop).toBe(100);
+  vi.unstubAllGlobals();
+});
+
 afterEach(cleanup);
 
 const NOW = new Date(2026, 11, 12, 15, 0, 0).getTime();

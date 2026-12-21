@@ -91,6 +91,17 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
     prevLastIdRef.current = lastId;
   }, [messages]);
 
+  // A draft card or a taller reply box shrinks the thread: keep the newest message, the one being answered, in view.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (nearBottomRef.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   function jumpToBottom() {
     nearBottomRef.current = true;
     setHasNewMessages(false);
