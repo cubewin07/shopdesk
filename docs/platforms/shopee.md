@@ -178,7 +178,8 @@ and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <t
   neither is inside `.ReactVirtualized__List` any more (only the "Tất cả cuộc trò chuyện" tab still is).
   The sender now also accepts the exact buyer name in the search box's column, below it. Header
   (`.shopee-react-dropdown`) and message box (placeholder "Nhập nội dung tin nhắn") are unchanged.
-  Checked read-only in the visible Kimcook window; a real send is still to do.
+  Checked read-only in the visible Kimcook window, then a real reply to cubewin after restart went out
+  once and was confirmed by Shopee's pushed copy (2026-12-22).
 - **Other shops in the list:** Kimcook's list includes other brands' shops (promotions). The connector
   doesn't mark any chat `non_buyer` yet, so they count as buyers waiting for a reply (also true for live
   pushes). Backfilled chats never wake Claude (only live messages do).
