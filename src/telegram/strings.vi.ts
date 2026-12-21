@@ -77,7 +77,9 @@ export const tg = {
     verification_required: (shop: string) => `🔐 ${shop} cần xác minh — mở ShopDesk để xác minh`,
     unknown: (shop: string) => `⚠️ ${shop} không rõ trạng thái đăng nhập — mở ShopDesk để kiểm tra`,
     connector: (shop: string) => `⚠️ ${shop} đang lỗi kết nối`,
-    sendFailed: (buyer: string, shop: string) => `❗ Gửi tin cho ${buyer} (${shop}) thất bại`,
+    sendFailed: (buyer: string, shop: string, cause?: string) => `❗ Gửi tin cho ${buyer} (${shop}) thất bại${cause ? `: ${cause}` : ''}`,
+    /** Failure causes the owner has to act on; others keep the short alert. */
+    sendFailedCause: { unconfirmed: 'chưa chắc đã gửi — xem trên sàn trước khi gửi lại', conversation_locked: 'sàn đã khóa cuộc trò chuyện này' } as Record<string, string>,
     dryRunRecorded: (buyer: string, shop: string) => `🧪 Chạy thử: tin cho ${buyer} (${shop}) đã được ghi lại, chưa gửi cho khách`,
     dutyStopped: (minutes: number) => `😴 Claude đã ngừng trực hơn ${minutes} phút — mở Claude Code và chạy /mcp__shopdesk__on_duty`,
     dutyBack: '✅ Claude đã trực lại',

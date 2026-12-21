@@ -117,6 +117,7 @@ export const vi = {
         shop_removed: 'shop đã bị xóa khỏi ShopDesk',
         send_failed: 'sàn không nhận tin',
         dry_run: 'chạy thử, chưa gửi cho khách',
+        unconfirmed: 'chưa chắc đã gửi — xem trên sàn trước khi gửi lại',
       } as Record<string, string>,
       unknownCause: 'sàn không nhận tin',
     },

@@ -147,3 +147,11 @@ test('shadow week: a dry-run send raises no failure alert; an owner approval fro
   await t.notifier.idle();
   expect(t.alerts().filter((a) => a.startsWith('42:'))).toEqual(['42:🧪 Chạy thử: tin cho Khách Hà (Shop Hà) đã được ghi lại, chưa gửi cho khách']);
 });
+
+test('a failed send names its cause when it is one the owner must act on', async () => {
+  const t = await setup();
+  const b = t.buyer('hi');
+  t.bus.emit({ type: 'outbox.failed', shopId: t.shop.id, conversationId: b.conversationId, outboxId: 'o1', reason: 'unconfirmed', origin: 'owner_telegram' });
+  await t.notifier.idle();
+  expect(t.alerts().filter((a) => a.startsWith('42:'))).toEqual(['42:❗ Gửi tin cho Khách Hà (Shop Hà) thất bại: chưa chắc đã gửi — xem trên sàn trước khi gửi lại']);
+});

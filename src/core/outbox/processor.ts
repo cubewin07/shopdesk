@@ -21,9 +21,10 @@ const TYPING_MS_PER_CHAR = 40;
 const MAX_TYPING_MS = 6000;
 /**
  * Outcomes that no retry changes; the item fails at once with that cause. `dry_run` is the shadow
- * week (ShopManager or Sapo in dry run): the reply is recorded and never sent.
+ * week (ShopManager or Sapo in dry run): the reply is recorded and never sent. `unconfirmed`: it may
+ * have reached the buyer, so a retry could send it twice.
  */
-const PERMANENT_ERRORS = new Set(['conversation_locked', 'dry_run']);
+const PERMANENT_ERRORS = new Set(['conversation_locked', 'dry_run', 'unconfirmed']);
 const BACKOFF_MS = 2000;
 
 /** Delivers queued replies one at a time per shop, paced like a human (spec §6.4 steps 3–5). */

@@ -37,3 +37,7 @@ test('a failed send names its cause in plain Vietnamese', () => {
 test('a shadow-week dry run reads as recorded, not sent', () => {
   expect(shortDetails({ cause: 'dry_run' })).toBe('chạy thử, chưa gửi cho khách');
 });
+
+test('an unconfirmed send tells the owner to look on the platform before resending', () => {
+  expect(shortDetails({ cause: 'unconfirmed' })).toBe('chưa chắc đã gửi — xem trên sàn trước khi gửi lại');
+});

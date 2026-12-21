@@ -80,6 +80,15 @@ describe('OutboxProcessor', () => {
     expect(s.events).toContainEqual(expect.objectContaining({ type: 'outbox.failed', reason: 'conversation_locked' }));
   });
 
+  test('an unconfirmed send (it may have reached the buyer) fails at once and is never retried', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'unconfirmed' }));
+    const s = setup(send);
+    s.enqueue('Dạ ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledOnce();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'unconfirmed' });
+  });
+
   test('a dry-run send (shadow week) is recorded at once as dry_run, without retrying', async () => {
     const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'dry_run' }));
     const s = setup(send);

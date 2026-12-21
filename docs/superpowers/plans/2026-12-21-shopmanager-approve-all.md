@@ -35,8 +35,8 @@ Today a ShopManager timeout throws `unreachable`, and the processor retries thre
     - If the re-read fails too, it also returns `unconfirmed`.
 
   Tests with a fake client.
-- [ ] Processor: `unconfirmed` is permanent, so it fails at once and isn't retried. Chat cause: "chưa chắc đã gửi — xem trên sàn trước khi gửi lại". Telegram's send-failed alert names the cause. Tests.
-- [ ] Commit per step.
+- [x] Processor: `unconfirmed` is permanent, so it fails at once and isn't retried. Chat cause: "chưa chắc đã gửi — xem trên sàn trước khi gửi lại". Telegram's send-failed alert names the cause. Tests.
+- [x] Commit per step.
 
 ## Task 2: Settings says approve-all plainly
 
