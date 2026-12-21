@@ -20,7 +20,7 @@ test('nothing to report without a connected real shop in Chạy thử or Duyệt
   const s = setup(false);
   expect(s.compose(SINCE, UNTIL)).toBeNull();
   s.repo.create({ platform: 'fake', displayName: 'Fake' }); // fake shops never count
-  s.repo.create({ platform: 'shopee', displayName: 'Web only' }); // web-only reads nothing
+  s.repo.create({ platform: 'tiktok', displayName: 'Web only' }); // web-only reads nothing
   expect(s.compose(SINCE, UNTIL)).toBeNull();
   const a = s.shop('A', 'sm-a');
   s.repo.update(a.id, stagePatch('auto'));

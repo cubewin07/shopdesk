@@ -8,12 +8,20 @@ export type ShopMode = 'auto' | 'draft_only' | 'off';
  * Whether ShopDesk reads this shop's chats, orders and products (and can send). Otherwise the shop is
  * "web only": its seller site works in the shop view, but ShopDesk reads and sends nothing
  * (decision 2026-12-21). Mirrors how main.ts picks a connector: ShopManager (Shopee, TikTok), Sapo,
- * or the fake platform. Native Shopee/TikTok/Lazada connectors don't exist yet.
+ * the fake platform, or ShopDesk's own Shopee connector (phase 9). TikTok and Lazada have no native one yet.
  */
 export function hasDataConnector(shop: Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId'>): boolean {
   if (shop.platform === 'fake') return true;
   if (shop.shopManagerId && (shop.platform === 'shopee' || shop.platform === 'tiktok')) return true;
-  return shop.source === 'sapo' && shop.sapoPageId !== null;
+  if (shop.source === 'sapo') return shop.sapoPageId !== null;
+  // Phase 9: ShopDesk reads Shopee shops itself, in their own logged-in session.
+  return shop.platform === 'shopee';
+}
+
+/** Whether ShopDesk can send for this shop. The native Shopee connector reads only until Phase 10. */
+export function canSend(shop: Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId'>): boolean {
+  if (!hasDataConnector(shop)) return false;
+  return !(shop.platform === 'shopee' && shop.source !== 'sapo' && !shop.shopManagerId);
 }
 /**
  * The rollout stage the owner picks per shop (phase 7): Chạy thử (dry run: nothing reaches buyers),

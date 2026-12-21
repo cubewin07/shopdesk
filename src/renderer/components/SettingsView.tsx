@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SHOP_STAGES, shopStage, type Shop, type ShopStage } from '../../core/domain';
+import { canSend, SHOP_STAGES, shopStage, type Shop, type ShopStage } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
@@ -30,13 +30,13 @@ const SECTIONS = [
 export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
   const t = vi.settings;
   const toast = useToast();
-  // Web-only shops read nothing: only Chạy thử and Tắt. Tự động is never one step from Chạy thử.
-  const stageOptions = (webOnly: boolean, current: ShopStage) =>
+  // Shops ShopDesk can't send for (web-only, or read-only): only Chạy thử and Tắt. Tự động is never one step from Chạy thử.
+  const stageOptions = (noSend: boolean, current: ShopStage) =>
     SHOP_STAGES.map((st) => ({
       value: st,
       label: vi.stage[st],
       hint: t.stageHints[st],
-      disabled: (webOnly && (st === 'approve_all' || st === 'auto')) || (st === 'auto' && current === 'shadow'),
+      disabled: (noSend && (st === 'approve_all' || st === 'auto')) || (st === 'auto' && current === 'shadow'),
     }));
   return (
     <section className="flex flex-col gap-4">
@@ -51,6 +51,7 @@ export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
           {shops.map((s) => {
             const shown = displayStatus(s);
             const webOnly = shown === 'web_only';
+            const readOnly = !webOnly && !canSend(s);
             const current = shopStage(s);
             return (
             <li key={s.id} className="flex flex-col gap-3 border-b border-line-soft px-[18px] py-4 last:border-b-0">
@@ -76,7 +77,7 @@ export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
                 testId={`mode-${s.id}`}
                 ariaLabel={t.mode}
                 value={current}
-                options={stageOptions(webOnly, current)}
+                options={stageOptions(webOnly || readOnly, current)}
                 onChange={(stage: ShopStage) => {
                   if (stage === current) return;
                   onSetStage(s.id, stage);
@@ -84,7 +85,8 @@ export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
                 }}
               />
               {webOnly && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.webOnlyHint}</p>}
-              {!webOnly && current === 'shadow' && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.stageSkipHint}</p>}
+              {readOnly && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.readOnlyHint}</p>}
+              {!webOnly && !readOnly && current === 'shadow' && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.stageSkipHint}</p>}
             </li>
             );
           })}

@@ -54,7 +54,7 @@ describe('MCP tools', () => {
 
   test('get_overview marks shops without a data connector as web_only', async () => {
     f = mcpFixture();
-    const shopee = f.repo.create({ platform: 'shopee', displayName: 'Kimcook' });
+    const shopee = f.repo.create({ platform: 'tiktok', displayName: 'TikTok shop' });
     const { data } = await call('get_overview');
     expect((data as { shops: { id: string; dataAccess: string }[] }).shops.find((s) => s.id === shopee.id)).toMatchObject({ dataAccess: 'web_only' });
   });

@@ -48,7 +48,7 @@ test('a web-only shop shows "Chỉ xem web" and can only be in Chạy thử or T
   const onSetStage = vi.fn();
   render(
     <ToastProvider>
-      <ShopsSection shops={[{ ...shop, platform: 'shopee', dryRun: true }]} onSetStage={onSetStage} onRemove={() => {}} />
+      <ShopsSection shops={[{ ...shop, platform: 'tiktok', dryRun: true }]} onSetStage={onSetStage} onRemove={() => {}} />
     </ToastProvider>,
   );
   expect(screen.getByTestId('shop-status-s1').textContent).toBe('Chỉ xem web');
@@ -59,6 +59,18 @@ test('a web-only shop shows "Chỉ xem web" and can only be in Chạy thử or T
   expect(screen.getByText(/chưa đọc được tin/)).toBeTruthy();
   fireEvent.click(stage('Tắt'));
   expect(onSetStage).toHaveBeenCalledWith('s1', 'off');
+});
+
+test('a Shopee shop ShopDesk reads but cannot send for yet shows its status and only Chạy thử or Tắt', () => {
+  render(
+    <ToastProvider>
+      <ShopsSection shops={[{ ...shop, platform: 'shopee', dryRun: true }]} onSetStage={() => {}} onRemove={() => {}} />
+    </ToastProvider>,
+  );
+  expect(screen.getByTestId('shop-status-s1').textContent).not.toBe('Chỉ xem web');
+  expect(stage('Duyệt hết').disabled).toBe(true);
+  expect(stage('Tự động').disabled).toBe(true);
+  expect(screen.getByText(/đang đọc tin của shop này, chưa gửi được/)).toBeTruthy();
 });
 
 test('the section menu highlights the section whose heading the owner is reading', () => {

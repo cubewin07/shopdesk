@@ -1,6 +1,6 @@
 import type { AuditLog } from '../../core/audit';
 import type { NavCommand, NavState } from '../../core/browser';
-import { hasDataConnector, NewShopInputSchema, shopStage, stagePatch, type NewShopInput, type Shop, type ShopStage } from '../../core/domain';
+import { canSend, hasDataConnector, NewShopInputSchema, shopStage, stagePatch, type NewShopInput, type Shop, type ShopStage } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
@@ -87,7 +87,7 @@ export class ShopManager {
   setMode(shopId: string, mode: Shop['mode']): Shop {
     const current = this.deps.repo.get(shopId);
     // Nothing is read from a web-only shop, so "answer automatically" would be a promise we can't keep.
-    if (current && mode === 'auto' && !hasDataConnector(current)) throw new Error('web_only');
+    if (current && mode === 'auto' && !canSend(current)) throw new Error(hasDataConnector(current) ? 'read_only' : 'web_only');
     const shop = this.deps.repo.update(shopId, { mode });
     this.deps.bus.emit({ type: 'shop.updated', shop });
     this.deps.audit.record({ actor: 'operator', action: 'shop.set_mode', shopId, details: { mode } });
@@ -101,11 +101,11 @@ export class ShopManager {
   setStage(shopId: string, stage: ShopStage): Shop {
     const current = this.deps.repo.get(shopId);
     if (!current) throw new Error(`unknown shop ${shopId}`);
-    const connected = hasDataConnector(current);
-    if (!connected && stage !== 'shadow' && stage !== 'off') throw new Error('web_only');
+    const sends = canSend(current);
+    // A shop ShopDesk can't send for (web-only, or read-only like native Shopee in phase 9) stays in Chạy thử or Tắt.
+    if (!sends && stage !== 'shadow' && stage !== 'off') throw new Error(hasDataConnector(current) ? 'read_only' : 'web_only');
     if (stage === 'auto' && shopStage(current) === 'shadow') throw new Error('stage_skip');
-    // Without a connector Claude has nothing to act on; keep the web-only shop out of auto.
-    const patch = stage === 'shadow' && !connected ? { mode: 'draft_only' as const, dryRun: true } : stagePatch(stage);
+    const patch = stage === 'shadow' && !sends ? { mode: 'draft_only' as const, dryRun: true } : stagePatch(stage);
     const shop = this.deps.repo.update(shopId, patch);
     this.deps.bus.emit({ type: 'shop.updated', shop });
     this.deps.audit.record({ actor: 'operator', action: 'shop.stage_set', shopId, details: { stage } });

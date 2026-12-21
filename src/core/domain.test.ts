@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { hasDataConnector, NewShopInputSchema, partitionFor, PLATFORMS, SHOP_STAGES, shopStage, stagePatch, type Shop } from './domain';
+import { canSend, hasDataConnector, NewShopInputSchema, partitionFor, PLATFORMS, SHOP_STAGES, shopStage, stagePatch, type Shop } from './domain';
 
 describe('partitionFor', () => {
   test('builds a persistent per-shop partition name', () => {
@@ -44,8 +44,15 @@ describe('hasDataConnector', () => {
     ...over,
   });
 
-  test('a shop logged in only in its own view is web only; the fake shop is connected', () => {
-    expect(PLATFORMS.filter((platform) => hasDataConnector(shop({ platform })))).toEqual(['fake']);
+  test('a shop logged in only in its own view is web only, except Shopee, which ShopDesk reads itself (phase 9)', () => {
+    expect(PLATFORMS.filter((platform) => hasDataConnector(shop({ platform })))).toEqual(['shopee', 'fake']);
+  });
+
+  test('a Shopee shop read by ShopDesk itself cannot send yet; other connected shops can', () => {
+    expect(canSend(shop({ platform: 'shopee' }))).toBe(false);
+    expect(canSend(shop({ platform: 'fake' }))).toBe(true);
+    expect(canSend(shop({ platform: 'shopee', shopManagerId: 'sm1' }))).toBe(true);
+    expect(canSend(shop({ platform: 'tiktok' }))).toBe(false);
   });
 
   test('a Shopee or TikTok shop read through AutoShopee ShopManager is connected; Lazada has no ShopManager connector', () => {

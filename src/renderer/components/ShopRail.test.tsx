@@ -95,7 +95,7 @@ describe('ShopRail', () => {
   });
 
   test('a shop without a data connector says "Chỉ xem web" with a grey dot', () => {
-    render(<ShopRail shops={[{ ...base, platform: 'shopee', mode: 'draft_only' }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopRail shops={[{ ...base, platform: 'tiktok', mode: 'draft_only' }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
     expect(item.textContent).toContain('Chỉ xem web');
     expect(item.textContent).not.toContain('Chỉ soạn nháp');

@@ -34,7 +34,7 @@ test('asks for a new login when the shop is logged out', () => {
 });
 
 test('a web-only shop gets a quiet note that its chats are not read yet', () => {
-  render(<ShopStatusBanner shop={{ ...shop, platform: 'shopee' }} />);
+  render(<ShopStatusBanner shop={{ ...shop, platform: 'tiktok' }} />);
   expect(screen.queryByTestId('shop-status-banner')).toBeNull();
   expect(screen.getByTestId('shop-web-only-note').textContent).toContain('chưa đọc tin');
 });
@@ -52,7 +52,7 @@ test('a connected shop in Chạy thử says replies are recorded, not sent; a we
   const { rerender } = render(<ShopStatusBanner shop={{ ...shop, dryRun: true }} />);
   expect(screen.getByTestId('shop-dry-run-note').textContent).toContain('chưa gửi cho khách');
   expect(screen.getByTestId('shop-dry-run-note').textContent).not.toContain('ShopManager');
-  rerender(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', dryRun: true }} />);
+  rerender(<ShopStatusBanner shop={{ ...shop, platform: 'tiktok', dryRun: true }} />);
   expect(screen.queryByTestId('shop-dry-run-note')).toBeNull();
   expect(screen.getByTestId('shop-web-only-note')).toBeTruthy();
 });

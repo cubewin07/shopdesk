@@ -228,7 +228,7 @@ describe('ShopManager connector hooks', () => {
 
 describe('ShopManager.setMode', () => {
   test('a web-only shop (no data connector yet) cannot be set to auto', async () => {
-    const shop = await manager.add({ platform: 'shopee', displayName: 'Kimcook' });
+    const shop = await manager.add({ platform: 'tiktok', displayName: 'TikTok shop' });
     expect(() => manager.setMode(shop.id, 'auto')).toThrow('web_only');
     expect(repo.get(shop.id)?.mode).toBe('draft_only');
     expect(manager.setMode(shop.id, 'off').mode).toBe('off');
@@ -295,11 +295,21 @@ describe('ShopManager.setStage', () => {
   });
 
   test('a web-only shop can only be in Chạy thử or Tắt', async () => {
-    const shop = await manager.add({ platform: 'shopee', displayName: 'Kimcook' });
+    const shop = await manager.add({ platform: 'tiktok', displayName: 'TikTok shop' });
     expect(shopStage(shop)).toBe('shadow');
     expect(() => manager.setStage(shop.id, 'approve_all')).toThrow('web_only');
     expect(() => manager.setStage(shop.id, 'auto')).toThrow('web_only');
     expect(shopStage(manager.setStage(shop.id, 'off'))).toBe('off');
     expect(shopStage(manager.setStage(shop.id, 'shadow'))).toBe('shadow');
+  });
+
+  test('a Shopee shop ShopDesk only reads (phase 9) can only be in Chạy thử or Tắt, and never auto', async () => {
+    const shop = await manager.add({ platform: 'shopee', displayName: 'Kimcook' });
+    expect(shopStage(shop)).toBe('shadow');
+    expect(() => manager.setStage(shop.id, 'approve_all')).toThrow('read_only');
+    expect(() => manager.setStage(shop.id, 'auto')).toThrow('read_only');
+    expect(() => manager.setMode(shop.id, 'auto')).toThrow('read_only');
+    expect(shopStage(manager.setStage(shop.id, 'off'))).toBe('off');
+    expect(manager.setStage(shop.id, 'shadow')).toMatchObject({ mode: 'draft_only', dryRun: true });
   });
 });
