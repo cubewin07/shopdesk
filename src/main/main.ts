@@ -134,10 +134,12 @@ app.whenReady().then(async () => {
   // Shopee/TikTok through AutoShopee ShopManager's MCP (docs/2026-12-13-chat-autopilot-discovery.md).
   // Dry run unless shopmanager.local.json says otherwise. Telegram is wired later, so alerts bind late.
   let alertOwner: (text: string) => void = () => {};
+  const settings = new Settings(db, bus);
   const sm = wireShopManager({
     userDataDir: app.getPath('userData'),
     homeDir: app.getPath('home'),
     secrets,
+    settings,
     repo,
     audit,
     adopt: (shop) => manager?.adoptExternalShop(shop) ?? Promise.resolve(),
@@ -171,7 +173,6 @@ app.whenReady().then(async () => {
   const escalations = new EscalationsStore(db, inbox);
   const handbooks = new HandbookStore(db);
   handbooks.ensureDefaults(globalHandbook, { shopee: shopeeHandbook, tiktok: tiktokHandbook, lazada: lazadaHandbook });
-  const settings = new Settings(db, bus);
   const answers = new AnswersStore(db);
   const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
   // Quick replies run first (they listen by event type); the feed then skips what they answered.

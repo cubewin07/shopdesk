@@ -43,7 +43,7 @@ Today `sendText` returns `dry_run`. The processor retries it 3 times, then marks
 
 ## Task 3: leaving the shadow week never auto-sends
 
-- [ ] While dry run is on, the engine remembers it (setting `shopmanager.shadowSeen`). On the first start with dry run off after that:
+- [x] While dry run is on, the engine remembers it (setting `shopmanager.shadowSeen`). On the first start with dry run off after that:
   - every ShopManager shop in `auto` goes back to `draft_only`
   - this is audited as `shopmanager.shadow_ended`
   - the owner gets a Telegram note ("Đã tắt chạy thử … bật Tự động từng shop khi sẵn sàng")

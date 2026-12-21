@@ -1,5 +1,6 @@
 import type { AuditLog } from '../../core/audit';
 import type { Shop } from '../../core/domain';
+import type { Settings } from '../../core/settings';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
 import type { Detection } from '../../connectors/sapo/detection';
@@ -34,6 +35,8 @@ export interface ShopManagerStatus {
   shops: number;
 }
 
+const SHADOW_SEEN = 'shopmanager.shadowSeen';
+
 const PLATFORM_NAME = { shopee: 'Shopee', tiktok: 'TikTok' } as const;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
 
@@ -46,6 +49,8 @@ export function wireShopManager(d: {
   userDataDir: string;
   homeDir: string;
   secrets: SecretStore;
+  /** Remembers that a shadow week ran, so leaving it can be made safe. */
+  settings: Pick<Settings, 'get' | 'set'>;
   repo: ShopsRepo;
   audit: AuditLog;
   adopt: (shop: Shop) => Promise<void>;
@@ -77,6 +82,23 @@ export function wireShopManager(d: {
       d.alert(tg.alerts.shopManagerUnmatched(PLATFORM_NAME[det.platform], hhmm(det.at)));
     },
   });
+
+  /**
+   * Leaving the shadow week never starts auto-sending (rollout: approve-all before auto-send). The
+   * first live start after a dry-run week puts every ShopManager shop in auto back to draft_only.
+   */
+  const endShadowWeekSafely = () => {
+    if (config.dryRun) {
+      d.settings.set(SHADOW_SEEN, '1');
+      return;
+    }
+    if (d.settings.get(SHADOW_SEEN) !== '1') return;
+    const reset = d.repo.list().filter((s) => s.shopManagerId !== null && s.mode === 'auto');
+    for (const s of reset) d.repo.update(s.id, { mode: 'draft_only' });
+    d.settings.set(SHADOW_SEEN, '0');
+    d.audit.record({ actor: 'system', action: 'shopmanager.shadow_ended', details: { resetToDraftOnly: reset.map((s) => s.id) } });
+    d.alert(tg.alerts.shopManagerShadowEnded);
+  };
 
   return {
     config,
@@ -111,6 +133,7 @@ export function wireShopManager(d: {
         const { shop, created } = d.repo.upsertShopManagerShop({ smShopId: s.id, platform: s.platform, name: s.name, sellerId });
         if (created) await d.adopt(shop).catch((e: unknown) => d.log('shopmanager shop adopt failed', { error: String(e) }));
       }
+      endShadowWeekSafely();
       d.log('shopmanager engine started', { dryRun: config.dryRun, shops: live.size });
     },
     stop() {
