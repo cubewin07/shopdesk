@@ -66,6 +66,21 @@ Today a ShopManager timeout throws `unreachable`, and the processor retries thre
 
 ## Task 4: verify
 
-- [ ] `pnpm lint && pnpm typecheck && pnpm test` and `pnpm e2e` are green.
-- [ ] Settings shows the right line on the dev Mac.
-- [ ] Write down the owner's steps to move from the shadow week to approve-all, and what to watch for in the first days.
+- [x] `pnpm lint && pnpm typecheck && pnpm test` and `pnpm e2e` are green.
+- [x] Settings line: the dev Mac has no ShopManager token, so it can only show "Chưa có mã kết nối". The approve-all lines are covered by unit tests and need checking on the shop's computer.
+- [x] Write down the owner's steps to move from the shadow week to approve-all, and what to watch for in the first days.
+
+Verified 2026-12-21: lint and typecheck are clean, 962 unit tests pass, and e2e passes 11/11.
+
+## Moving from the shadow week to approve-all (on the shop's computer)
+
+1. **Read the last digests first.** "Tin Claude sẽ tự gửi" and the drafts should look right, and "tin ShopManager không tìm thấy" should be near zero for the shops being switched on.
+2. **Switch to approve-all.** In `shopmanager.local.json`, set `"dryRun": false` and restart ShopDesk.
+   - Telegram should say "Đã tắt chạy thử ShopManager … Chỉ soạn nháp".
+   - Settings → ShopManager should read "Duyệt hết — chỉ gửi khi bạn bấm Gửi hoặc tự trả lời".
+3. **Leave every ShopManager shop in Chỉ soạn nháp.** Choosing Tự động for a shop is step 4, not this one.
+4. **The holding message still goes out.** If a draft waits past the delay in Settings → Duyệt tin (10 min by default), the handbook's holding message is sent. Set it to "Không gửi" there if no message should go without a tap.
+5. **First days, watch for:**
+   - **"chưa chắc đã gửi — xem trên sàn trước khi gửi lại"** on Telegram or in the chat. ShopManager didn't confirm the send. Look in Seller Center before resending, since the buyer may already have it.
+   - **"Gửi tin … thất bại"** alerts. Look in Nhật ký for the cause.
+   - **The evening digest.** The share of drafts sent unchanged ("x/y nháp gửi nguyên văn") is the number that says when a shop is ready for Tự động.
