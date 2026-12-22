@@ -253,7 +253,7 @@ export function HistoryView({ shops, onOpenConversation }: { shops: Shop[]; onOp
 
   return (
     <div className="flex h-full min-h-0 max-w-[1040px] flex-col gap-4 px-8 pt-7 pb-6">
-      <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.history}</h1>
+      <h1 className="page-title">{vi.tabs.history}</h1>
       <div className="flex flex-wrap gap-2">
         <Select data-testid="history-shop" aria-label={t.allShops} value={shopId} onChange={(e) => setShopId(e.target.value)}>
           <option value="">{t.allShops}</option>

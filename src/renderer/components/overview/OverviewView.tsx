@@ -29,7 +29,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop }: Pro
     <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-8 pt-7 pb-10 max-xl:px-6">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex flex-col gap-0.5">
-          <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.overview}</h1>
+          <h1 className="page-title">{vi.tabs.overview}</h1>
           {report && (
             <p className="text-sm text-muted">
               <span className="inline-block first-letter:uppercase">{vnLongDate(report.generatedAt)}</span>. {t.updated(vnTime(report.generatedAt))}

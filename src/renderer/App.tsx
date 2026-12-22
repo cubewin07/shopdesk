@@ -134,7 +134,7 @@ function AppShell() {
   });
 
   return (
-    <div className="flex h-screen overflow-hidden bg-paper text-ink">
+    <div className="flex h-screen overflow-hidden bg-table text-ink">
       <Rail
         shops={shops}
         activeTab={tab}
@@ -146,7 +146,8 @@ function AppShell() {
         onAddShop={() => setAdding(true)}
         onOpenPalette={() => setPaletteOpen(true)}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* A shop's own page is a native view with square corners, so the tray gives it square ones at the bottom. */}
+      <div className={`tray my-2.5 mr-2.5 flex min-w-0 flex-1 flex-col overflow-hidden ${activeShopId ? 'rounded-t-[26px] rounded-b-[4px]' : 'rounded-[26px]'}`}>
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} overlay={<ToastStrip />} />}
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} shopManagerDryRun={shopManagerDryRun} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">

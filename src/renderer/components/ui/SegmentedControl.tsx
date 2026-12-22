@@ -58,7 +58,7 @@ export function SegmentedControl<T extends string>({
         role="radiogroup"
         aria-label={ariaLabel}
         data-testid={testId}
-        className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-line bg-paper p-1"
+        className="inline-flex max-w-full flex-wrap items-center gap-0.5"
       >
         {options.map((opt, idx) => {
           const active = opt.value === value;
@@ -75,10 +75,10 @@ export function SegmentedControl<T extends string>({
               disabled={disabled || opt.disabled}
               onClick={() => !disabled && !opt.disabled && onChange(opt.value)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`min-h-8 rounded-[7px] px-3 py-1 text-[13.5px] font-semibold transition-all duration-[var(--dur-fast)] ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-45 ${
+              className={`min-h-9 rounded-full px-4 py-1 text-[14px] font-semibold transition-all duration-[var(--dur-fast)] ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-45 ${
                 active
-                  ? 'bg-sheet text-ink shadow-raise'
-                  : 'text-muted hover:text-ink'
+                  ? 'bg-cobalt text-white'
+                  : 'text-quiet hover:bg-cobalt-tint hover:text-cobalt'
               }`}
             >
               {opt.label}

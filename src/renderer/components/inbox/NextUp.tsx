@@ -27,7 +27,7 @@ export function NextUp({ queue, shops, hasConversations, onOpen }: { queue: Inbo
             <path d="m8.2 12.3 2.6 2.6 5-5.4" />
           </svg>
         )}
-        <h1 className="font-display text-2xl font-bold tracking-tight">{hasConversations ? t.allDone : t.noneYet}</h1>
+        <h1 className="page-title">{hasConversations ? t.allDone : t.noneYet}</h1>
         <p className="max-w-[44ch] text-muted">{hasConversations ? t.allDoneHint : t.noneYetHint}</p>
       </div>
     );
@@ -38,7 +38,7 @@ export function NextUp({ queue, shops, hasConversations, onOpen }: { queue: Inbo
       <div className="m-auto flex w-full max-w-[620px] flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h1 className="font-display text-3xl font-bold tracking-tight">{t.title(queue.length)}</h1>
+            <h1 className="page-title">{t.title(queue.length)}</h1>
             <p className="text-muted">{drafts > 0 ? t.withDrafts(drafts) : t.order}</p>
           </div>
           <button type="button" data-testid="next-up-start" onClick={() => onOpen(first)} className="btn-primary min-h-11">

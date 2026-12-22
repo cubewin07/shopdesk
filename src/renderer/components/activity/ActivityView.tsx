@@ -69,7 +69,7 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
     <div className="flex h-full min-h-0 flex-col gap-4 px-8 pt-7 pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.activity}</h1>
+          <h1 className="page-title">{vi.tabs.activity}</h1>
           <p className="text-muted">{t.subtitle}</p>
         </div>
         <button onClick={() => void refresh()} className="btn-secondary">

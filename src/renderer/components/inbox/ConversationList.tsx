@@ -82,8 +82,8 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
   }
 
   return (
-    <div className="flex w-[320px] shrink-0 flex-col border-r border-line">
-      <div className="border-b border-line px-4 pt-3 pb-2.5">
+    <div className="flex w-[328px] shrink-0 flex-col border-r border-line pt-2">
+      <div className="px-4 pt-3 pb-3">
         <div className="relative flex items-center">
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-3 h-4 w-4 text-muted">
             <circle cx="9" cy="9" r="6" />
@@ -102,7 +102,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
                 setQuery('');
               }
             }}
-            className="min-h-9 w-full rounded-[9px] border border-control bg-white py-1.5 pr-8 pl-9 text-sm text-ink transition-colors duration-[var(--dur-fast)] placeholder:text-muted focus:border-jade focus:outline-none"
+            className="field w-full py-1.5 pr-8 pl-9 text-sm"
           />
           {query.length > 0 && (
             <button
@@ -117,7 +117,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
           )}
         </div>
       </div>
-      <div className="flex border-b border-line px-1.5">
+      <div className="flex gap-1 border-b border-line px-3 pb-3">
         {VIEWS.map((v) => {
           const active = view === v;
           const count = chipCounts[v];
@@ -132,17 +132,17 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
               aria-pressed={active}
               title={label}
               aria-label={`${label} (${count})`}
-              className={`flex min-h-[54px] flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${
-                active ? 'shadow-[inset_0_-3px_0_var(--color-ink)]' : 'hover:bg-sheet'
+              className={`flex min-h-[52px] flex-1 rounded-[16px] flex-col items-center justify-center gap-1 whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${
+                active ? 'bg-cobalt-tint' : 'hover:bg-paper'
               }`}
             >
-              <span className={`font-display text-lg leading-none font-bold tabular-nums ${tone}`}>{count}</span>
-              <span className={`text-xs leading-none ${active ? 'font-bold text-ink' : 'font-medium text-muted'}`}>{label}</span>
+              <span className={`font-display text-xl leading-none font-bold tabular-nums ${tone}`}>{count}</span>
+              <span className={`text-xs leading-none ${active ? 'font-bold text-cobalt' : 'font-medium text-muted'}`}>{label}</span>
             </button>
           );
         })}
       </div>
-      <ul data-testid="inbox-list" tabIndex={0} onKeyDown={onListKeyDown} className="flex-1 overflow-y-auto focus:outline-none">
+      <ul data-testid="inbox-list" tabIndex={0} onKeyDown={onListKeyDown} className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2 focus:outline-none">
         {items.length === 0 && <li className="p-5 text-muted">{vi.inbox.empty}</li>}
         {items.length > 0 && visible.length === 0 && (
           <li className="flex flex-col items-start gap-2 p-5 text-sm text-muted">
@@ -173,8 +173,8 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
                 data-testid={`conversation-${it.buyerName}`}
                 onClick={() => onSelect(it.id)}
                 aria-current={selected ? 'true' : undefined}
-                className={`flex w-full min-w-0 flex-col gap-1 border-b border-line-soft px-4 py-2.5 text-left transition-colors duration-[var(--dur-fast)] active:bg-paper/70 ${
-                  selected ? 'bg-white shadow-[inset_3px_0_0_var(--color-ink)]' : 'hover:bg-sheet'
+                className={`flex w-full min-w-0 flex-col gap-1 rounded-[20px] border-2 px-3.5 py-2.5 text-left transition-colors duration-[var(--dur-fast)] ${
+                  selected ? 'border-cobalt bg-white' : 'border-transparent hover:bg-paper'
                 }`}
               >
                 <span className="flex min-w-0 items-center justify-between gap-2">

@@ -20,7 +20,7 @@ export function ShopInfoForm({ value, onChange, disabled = false, hasExtraMarkdo
   return (
     <div data-testid="shop-info-form" className="min-h-0 flex-1 overflow-y-auto pr-1">
       <div className="mb-4 rounded-2xl border border-jade/25 bg-jade-tint/70 px-5 py-3.5">
-        <h2 className="font-display text-[16px] font-bold text-ink">{t.introTitle}</h2>
+        <h2 className="font-display text-lg font-bold text-cobalt">{t.introTitle}</h2>
         <p className="mt-1 text-[13.5px] leading-relaxed text-jade-deep">{t.introBody}</p>
       </div>
 

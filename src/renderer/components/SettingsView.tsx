@@ -41,7 +41,7 @@ export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-3xl font-bold tracking-tight">{t.shopsTitle}</h2>
+        <h2 className="page-title">{t.shopsTitle}</h2>
         <p className="text-muted">{t.shopsIntro}</p>
       </div>
       {shops.length === 0 ? (

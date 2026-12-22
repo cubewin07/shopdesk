@@ -120,7 +120,7 @@ export function OrdersView({
   return (
     <div data-testid="orders" className="flex h-full min-h-0 flex-col gap-4 px-8 pt-7 pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.orders}</h1>
+        <h1 className="page-title">{vi.tabs.orders}</h1>
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-[270px]">
             <svg
@@ -180,7 +180,7 @@ export function OrdersView({
           onClick={() => setStatus('')}
           className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold ${CHIP_TRANSITION} ${
             status === ''
-              ? 'border-ink bg-ink text-white'
+              ? 'border-cobalt bg-cobalt text-white'
               : 'border-line bg-sheet text-ink-soft hover:border-control hover:bg-white'
           }`}
         >
@@ -203,7 +203,7 @@ export function OrdersView({
                 active
                   ? alert
                     ? 'border-lacquer bg-lacquer text-white'
-                    : 'border-ink bg-ink text-white'
+                    : 'border-cobalt bg-cobalt text-white'
                   : alert
                     ? 'border-lacquer-line bg-lacquer-tint text-lacquer hover:border-lacquer/50'
                     : 'border-line bg-sheet text-ink-soft hover:border-control hover:bg-white'

@@ -22,20 +22,17 @@ function WarnIcon() {
   );
 }
 
-function statusDotClass(status: DisplayStatus, active: boolean): string {
+function statusDotClass(status: DisplayStatus): string {
   if (status === 'active') return 'bg-jade';
-  if (status === 'needs_login') return active ? 'bg-turmeric' : 'bg-turmeric-bright';
+  if (status === 'needs_login') return 'bg-turmeric-bright';
   if (status === 'degraded') return 'bg-lacquer';
-  return 'bg-rail-muted';
+  return 'bg-control';
 }
 
 /** Rail is 232px with 12px inset: tooltips stay inside it, since a shop's native view covers the rest. */
 const RAIL_TOOLTIP_MAX = 200;
 
-/**
- * The shops, on ink. The open shop's row is drawn in the page colour and runs into the
- * content area, like an index tab pulled out of a ledger.
- */
+/** The shops, each with its dish. The open one gets the tray's own rim, like an open page. */
 export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) {
   return (
     <ul aria-label={vi.rail.label} className="flex flex-col gap-1">
@@ -46,7 +43,7 @@ export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) 
           const count = unread[s.id] ?? 0;
           const stage = vi.stage[shopStage(s)];
           const sub = warn || shown === 'web_only' ? vi.status[shown] : stage;
-          const subColor = warn ? (on ? 'text-turmeric' : 'text-turmeric-bright') : on ? 'text-muted' : 'text-rail-muted';
+          const subColor = warn ? 'font-semibold text-turmeric' : 'text-muted';
           const tooltipText = `${vi.platform[s.platform]} · ${stage} · ${vi.status[shown]}`;
           return (
             <li key={s.id}>
@@ -56,17 +53,10 @@ export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) 
                   data-testid={`shop-item-${s.displayName}`}
                   onClick={() => onSelect(s.id)}
                   aria-current={on ? 'page' : undefined}
-                  className={`relative flex min-h-11 w-full items-center gap-2.5 rounded-l-[10px] py-2 pr-3.5 pl-2.5 text-left transition-colors duration-[var(--dur-fast)] ${
-                    on ? 'bg-paper' : 'hover:bg-ink-soft active:bg-ink-soft/80'
+                  className={`relative flex min-h-11 w-full items-center gap-2.5 rounded-[24px] border-2 py-1.5 pr-2.5 pl-2 text-left transition-colors duration-[var(--dur-fast)] ${
+                    on ? 'border-cobalt bg-sheet' : 'border-transparent hover:bg-table-deep'
                   }`}
                 >
-                  {on && (
-                    <span
-                      data-testid="shop-active-bar"
-                      aria-hidden="true"
-                      className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-jade"
-                    />
-                  )}
                   <span className="relative shrink-0">
                     <PlatformBadge platform={s.platform} />
                     <span
@@ -74,12 +64,12 @@ export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) 
                       data-status={shown}
                       aria-hidden="true"
                       className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ${
-                        on ? 'ring-paper' : 'ring-ink'
-                      } ${statusDotClass(shown, on)}`}
+                        on ? 'ring-sheet' : 'ring-table'
+                      } ${statusDotClass(shown)}`}
                     />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={`truncate text-[14.5px] font-semibold ${on ? 'text-ink' : 'text-rail-text'}`}>{s.displayName}</span>
+                    <span className={`truncate text-[14.5px] font-semibold ${on ? 'text-cobalt' : 'text-ink'}`}>{s.displayName}</span>
                     <span className={`flex min-w-0 items-center gap-1 text-[12.5px] ${subColor}`}>
                       {warn && <WarnIcon />}
                       <span className="sr-only">{vi.platform[s.platform]},</span>
@@ -92,7 +82,7 @@ export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) 
                     <span
                       data-testid={`shop-unread-${s.displayName}`}
                       aria-label={vi.rail.unread(count)}
-                      className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold ${on ? 'bg-ink text-paper' : 'bg-paper text-ink'}`}
+                      className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold ${on ? 'bg-cobalt text-white' : 'bg-sheet text-cobalt'}`}
                     >
                       {count}
                     </span>

@@ -24,7 +24,7 @@ const ICONS: Record<TabId, string> = {
 /** Approvals wait for the owner, so their count is lacquer; other counts are quiet. */
 const URGENT: ReadonlySet<TabId> = new Set(['approvals']);
 
-/** A group of pages in the rail. The open page's row runs into the content area, like an open shop's. */
+/** A group of pages in the rail. The open one gets the tray's own rim. */
 export function PageNav({ label, tabs, active, onSelect, badges = {}, compact = false }: { label: string; tabs: readonly TabId[]; active: TabId | null; onSelect: (t: TabId) => void; badges?: Partial<Record<TabId, number>>; compact?: boolean }) {
   const approvals = badges.approvals ?? 0;
   const before = useRef(approvals);
@@ -50,8 +50,8 @@ export function PageNav({ label, tabs, active, onSelect, badges = {}, compact = 
                 onClick={() => onSelect(id)}
                 aria-current={on ? 'page' : undefined}
                 aria-keyshortcuts={`Meta+${TAB_IDS.indexOf(id) + 1}`}
-                className={`group relative flex w-full items-center gap-3 rounded-l-[10px] pr-3.5 pl-3 text-left transition-colors duration-[var(--dur-fast)] ${compact ? 'min-h-9 text-[13.5px]' : 'min-h-10 text-[14.5px]'} ${
-                  on ? 'bg-paper font-bold text-ink' : `font-medium hover:bg-ink-soft hover:text-paper ${compact ? 'text-rail-muted' : 'text-rail-text'}`
+                className={`group relative flex w-full items-center gap-3 rounded-full border-2 pr-2.5 pl-3 text-left transition-colors duration-[var(--dur-fast)] ${compact ? 'min-h-9 text-[14px]' : 'min-h-[42px] text-[15px]'} ${
+                  on ? 'border-cobalt bg-sheet font-bold text-cobalt' : `border-transparent font-medium hover:bg-table-deep ${compact ? 'text-quiet' : 'text-ink'}`
                 }`}
               >
                 <svg aria-hidden="true" width={compact ? 16 : 18} height={compact ? 16 : 18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
@@ -60,7 +60,7 @@ export function PageNav({ label, tabs, active, onSelect, badges = {}, compact = 
                 <span className="min-w-0 flex-1 truncate">{vi.tabs[id]}</span>
                 {!on && (
                   <span aria-hidden="true" className="hidden group-hover:flex group-focus-visible:flex">
-                    <Kbd dark>{`⌘${TAB_IDS.indexOf(id) + 1}`}</Kbd>
+                    <Kbd>{`⌘${TAB_IDS.indexOf(id) + 1}`}</Kbd>
                   </span>
                 )}
                 {count > 0 && (
@@ -69,7 +69,7 @@ export function PageNav({ label, tabs, active, onSelect, badges = {}, compact = 
                     data-testid={`${id}-badge`}
                     data-pulsing={pulsing ? 'true' : undefined}
                     className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-[7px] text-xs font-bold ${
-                      URGENT.has(id) ? 'bg-lacquer text-white' : on ? 'bg-ink text-paper' : 'bg-paper text-ink'
+                      URGENT.has(id) ? 'bg-lacquer text-white' : on ? 'bg-cobalt text-white' : 'bg-sheet text-cobalt'
                     } ${pulsing ? 'animate-[badge-pulse_420ms_var(--ease-out)_1]' : ''}`}
                   >
                     {count}

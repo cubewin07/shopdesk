@@ -42,11 +42,10 @@ describe('ShopList', () => {
     expect(item.textContent).not.toContain('Tự động');
   });
 
-  test('marks the open shop as the current page with an active indicator bar', () => {
+  test('marks the open shop as the current page', () => {
     render(<ShopList shops={[base]} activeShopId="s1" onSelect={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
     expect(item.getAttribute('aria-current')).toBe('page');
-    expect(item.querySelector('[data-testid="shop-active-bar"]')).toBeTruthy();
   });
 
   test('shows status dot per shop (jade ok, turmeric needs_login, lacquer degraded)', () => {
@@ -113,7 +112,7 @@ describe('ShopList', () => {
     expect(item.textContent).not.toContain('Chỉ soạn nháp');
     const dot = screen.getByTestId('shop-status-dot-Áo Len Mộc');
     expect(dot.getAttribute('data-status')).toBe('web_only');
-    expect(dot.className).toContain('bg-rail-muted');
+    expect(dot.className).toContain('bg-control');
   });
 
   test('a web-only shop that needs login still says so', () => {

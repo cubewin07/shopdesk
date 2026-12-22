@@ -125,9 +125,9 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           const ai = m.sender === 'seller_ai';
           const bubble = mine
             ? ai
-              ? 'rounded-[14px_14px_4px_14px] bg-jade-tint'
-              : 'rounded-[14px_14px_4px_14px] bg-ink text-white'
-            : 'rounded-[14px_14px_14px_4px] border border-line bg-white';
+              ? 'rounded-[20px_20px_6px_20px] bg-jade-tint'
+              : 'rounded-[20px_20px_6px_20px] bg-cobalt text-white'
+            : 'rounded-[20px_20px_20px_6px] border-2 border-line bg-white';
 
           return (
             <div key={m.id} className="flex flex-col">
@@ -164,7 +164,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
                       <span className="font-normal tabular-nums">· {time(m.sentAt)}</span>
                     </span>
                   )}
-                  <div title={time(m.sentAt)} className={`max-w-full px-3.5 py-2.5 leading-normal whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>
+                  <div title={time(m.sentAt)} className={`max-w-full px-4 py-2.5 leading-normal whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>
                     {body}
                   </div>
                 </div>
@@ -180,7 +180,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           type="button"
           data-testid="new-messages-pill"
           onClick={jumpToBottom}
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-control bg-ink px-3.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-raise)] transition-colors duration-[var(--dur-fast)] hover:bg-ink-soft active:scale-[0.98]"
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-control bg-ink px-3.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-raise)] transition-colors duration-[var(--dur-fast)] hover:bg-cobalt-deep active:scale-[0.98]"
         >
           {vi.inbox.thread.newMessages}
         </button>

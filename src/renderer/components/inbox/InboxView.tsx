@@ -115,7 +115,7 @@ export function InboxView({
           <div className="flex min-w-0 flex-1 flex-col bg-sheet">
             <div className="flex h-[66px] shrink-0 items-center gap-3 border-b border-line px-6">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <h1 className="truncate font-display text-xl font-bold tracking-tight">{selected.buyerName}</h1>
+                <h1 className="truncate font-display text-[22px] leading-tight font-bold text-cobalt">{selected.buyerName}</h1>
                 {shop && (
                   <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
                     <PlatformBadge platform={shop.platform} size="xs" />

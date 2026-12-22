@@ -128,8 +128,8 @@ function ToastItem({
 
   const containerClass =
     variant === 'floating'
-      ? `pointer-events-auto flex shrink-0 flex-wrap items-start gap-x-2 gap-y-1.5 rounded-xl border py-2.5 pr-2 pl-3 shadow-raise animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
-      : `pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 rounded-[9px] border px-2.5 text-[13px] shadow-raise animate-[toast-slide-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`;
+      ? `pointer-events-auto flex shrink-0 flex-wrap items-start gap-x-2 gap-y-1.5 rounded-[18px] border-2 py-2.5 pr-2 pl-3 shadow-raise animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
+      : `pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 rounded-full border-2 px-2.5 text-[13px] shadow-raise animate-[toast-slide-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`;
 
   return (
     <div
@@ -261,7 +261,7 @@ export function ToastSlot() {
   useLayoutEffect(() => registerSlot(), [registerSlot]);
   if (inStrip || toasts.length === 0) return null;
   return (
-    <div data-testid="toast-viewport" className="mt-2 flex min-h-0 flex-col-reverse gap-2 overflow-hidden pr-3 [@media(max-height:760px)]:[&>*:not(:first-child)]:hidden">
+    <div data-testid="toast-viewport" className="mt-2 flex min-h-0 flex-col-reverse gap-2 overflow-hidden [@media(max-height:760px)]:[&>*:not(:first-child)]:hidden">
       {[...toasts].reverse().map((toast) => (
         <ToastItem key={toast.id} toast={toast} variant="floating" onDismiss={dismiss} />
       ))}

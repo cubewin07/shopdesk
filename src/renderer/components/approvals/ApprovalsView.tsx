@@ -75,7 +75,7 @@ function EscalationCard({
                   {item.lastBuyerTexts.map((line, i) => (
                     <p
                       key={i}
-                      className="min-w-0 max-w-[92%] self-start rounded-[14px_14px_14px_4px] border border-line bg-white px-3.5 py-2 leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]"
+                      className="min-w-0 max-w-[92%] self-start rounded-[20px_20px_20px_6px] border-2 border-line bg-white px-3.5 py-2 leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]"
                     >
                       {line}
                     </p>
@@ -98,7 +98,7 @@ function EscalationCard({
                   {item.orders.map((o) => (
                     <div
                       key={o.platformOrderId}
-                      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[10px] border border-line bg-white/60 px-3 py-2.5 text-[13.5px]"
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[16px] border-2 border-line bg-white px-3 py-2.5 text-[13.5px]"
                     >
                       <span className="font-mono text-[12.5px]">#{o.platformOrderId}</span>
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o.items}</span>
@@ -208,7 +208,7 @@ export function ApprovalsView({
   return (
     <div className="flex max-w-[1120px] flex-col gap-5 px-8 pt-7 pb-10">
       <div className="flex flex-col gap-1">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.approvals}</h1>
+        <h1 className="page-title">{vi.tabs.approvals}</h1>
         {items.length > 0 && <p className="text-muted">{t.summary(items.length)}</p>}
       </div>
       {visibleCards.length > 0 ? (

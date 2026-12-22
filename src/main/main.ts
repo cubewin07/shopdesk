@@ -89,7 +89,7 @@ const createWindow = () => {
     height: 900,
     minWidth: 1040,
     minHeight: 640,
-    backgroundColor: '#eef1ec', // paper: no white flash before the first paint
+    backgroundColor: '#e3eaf4', // table: no white flash before the first paint
     title: 'ShopDesk',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

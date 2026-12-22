@@ -9,10 +9,10 @@ export interface KbdProps {
 
 /** Compact macOS-style keyboard shortcut keycap. */
 export function Kbd({ children, className = '', dark = false }: KbdProps) {
-  const tone = dark ? 'border-rail-line bg-ink-soft text-paper' : 'border-control bg-sheet text-quiet shadow-[0_1px_0_var(--color-control)]';
+  const tone = dark ? 'border-white/30 bg-white/15 text-white' : 'border-line bg-white text-muted';
   return (
     <kbd
-      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border px-1.5 font-mono text-[11px] leading-none font-medium ${tone} ${className}`}
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1.5 font-mono text-[11px] leading-none font-medium ${tone} ${className}`}
     >
       {children}
     </kbd>

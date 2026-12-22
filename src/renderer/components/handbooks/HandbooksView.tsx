@@ -161,7 +161,7 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
       </nav>
       <section className="flex min-w-0 flex-1 flex-col px-8 pt-7 pb-6">
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl font-bold tracking-tight">{labelOf(scope)}</h1>
+          <h1 className="page-title">{labelOf(scope)}</h1>
           <span data-testid="handbook-version" className="text-xs text-muted">
             {t.version(doc?.version ?? 0)}
           </span>
