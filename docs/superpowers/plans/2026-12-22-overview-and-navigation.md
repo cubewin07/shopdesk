@@ -49,4 +49,4 @@ The page always says which shops the revenue covers. A shop with no figures show
 - [x] The page, opened first. Each to-do goes to the page where it is done.
 
 ### Task 7: Verify
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, all e2e, and the tour at 1440×900 and 1040×640.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test`, all e2e, and the tour at 1440×900 and 1040×640.
