@@ -132,11 +132,22 @@ test('a first run opens on the welcome, whose button starts adding a shop', asyn
   expect(screen.getByRole('dialog')).toBeTruthy();
 });
 
-test('with shops, the app opens on the inbox', async () => {
+test('with shops, the app opens on Tổng quan', async () => {
   shops = [shop];
   render(<App />);
-  expect(await screen.findByTestId('inbox')).toBeTruthy();
+  expect(await screen.findByTestId('overview')).toBeTruthy();
+  expect(screen.getByTestId('tab-overview').getAttribute('aria-current')).toBe('page');
   expect(screen.queryByTestId('welcome')).toBeNull();
+});
+
+test('orders to ship open from Tổng quan already filtered; the rail opens them all', async () => {
+  shops = [shop];
+  api.overview.get = vi.fn(async (period) => emptyReport(period, { todo: { needsReply: 0, waitingOwner: 0, toShip: 3, toShipOnPlatform: 0, cancelRequested: 0 } }));
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('todo-toShip'));
+  expect(screen.getByTestId('status-chip-to_ship').getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByTestId('tab-orders'));
+  expect(screen.getByTestId('status-chip-all').getAttribute('aria-pressed')).toBe('true');
 });
 
 test('removing the only shop falls back to the welcome', async () => {

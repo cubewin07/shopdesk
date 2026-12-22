@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { OrderStatus } from '../connectors/types';
 import type { Shop } from '../core/domain';
 import { ActivityView } from './components/activity/ActivityView';
 import { AddShopDialog } from './components/AddShopDialog';
@@ -10,6 +11,7 @@ import { HandbooksView } from './components/handbooks/HandbooksView';
 import { HistoryView } from './components/history/HistoryView';
 import { InboxView } from './components/inbox/InboxView';
 import { OrdersView } from './components/orders/OrdersView';
+import { OverviewView } from './components/overview/OverviewView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { Rail } from './components/Rail';
@@ -39,7 +41,7 @@ export function App() {
 function AppShell() {
   const api = window.shopdesk;
   const { shops, loaded } = useShops();
-  const [tab, setTab] = useState<TabId | null>('inbox');
+  const [tab, setTab] = useState<TabId | null>('overview');
   const [activeShopId, setActiveShopId] = useState<string | null>(null);
   const firstRun = loaded && shops.length === 0;
   const [adding, setAdding] = useState(false);
@@ -51,6 +53,8 @@ function AppShell() {
   useEffect(() => {
     void api.shopManager.status().then((s) => setShopManagerDryRun(s.enabled && s.dryRun));
   }, [api]);
+  /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
+  const [ordersStart, setOrdersStart] = useState<{ status: OrderStatus | ''; seq: number }>({ status: '', seq: 0 });
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
   const escalations = useEscalations();
@@ -94,6 +98,11 @@ function AppShell() {
   const openTab = (t: TabId) => {
     setTab(t);
     setActiveShopId(null);
+    if (t === 'orders') setOrdersStart((cur) => (cur.status === '' ? cur : { status: '', seq: cur.seq + 1 }));
+  };
+  const openOrders = (status: OrderStatus) => {
+    openTab('orders');
+    setOrdersStart((cur) => ({ status, seq: cur.seq + 1 }));
   };
   const openConversationInInbox = (id: string) => {
     setOpenConversation((cur) => ({ id, seq: (cur?.seq ?? 0) + 1 }));
@@ -142,7 +151,8 @@ function AppShell() {
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} shopManagerDryRun={shopManagerDryRun} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => void api.shops.setStage(id, stage)} onRemove={setRemoving} />}
-          {firstRun && (tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
+          {firstRun && (tab === 'overview' || tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
+          {tab === 'overview' && loaded && !firstRun && <OverviewView shops={shops} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} />}
           {tab === 'inbox' && loaded && !firstRun && (
             <InboxView
               shopManagerDryRun={shopManagerDryRun}
@@ -153,7 +163,7 @@ function AppShell() {
               onOpenApprovals={() => openTab('approvals')}
             />
           )}
-          {tab === 'orders' && <OrdersView shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
+          {tab === 'orders' && <OrdersView key={ordersStart.seq} initialStatus={ordersStart.status} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}

@@ -46,7 +46,7 @@ The page always says which shops the revenue covers. A shop with no figures show
 - [x] Pages, shops and Tạm dừng Claude in the rail; the top tab bar goes. Toasts take their own space in the rail and cover nothing.
 
 ### Task 6: Tổng quan
-- [ ] The page, opened first. Each to-do goes to the page where it is done.
+- [x] The page, opened first. Each to-do goes to the page where it is done.
 
 ### Task 7: Verify
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, all e2e, and the tour at 1440×900 and 1040×640.

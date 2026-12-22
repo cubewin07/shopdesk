@@ -39,15 +39,18 @@ const CHIP_TRANSITION = 'transition-colors duration-150 ease-[cubic-bezier(.2,.8
 
 export function OrdersView({
   shops,
+  initialStatus = '',
   onOpenConversation,
   onOpenShop,
 }: {
   shops: Shop[];
+  /** Opened from Tổng quan: start with only these orders. */
+  initialStatus?: OrderStatus | '';
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
 }) {
   const [shopId, setShopId] = useState('');
-  const [status, setStatus] = useState<OrderStatus | ''>('');
+  const [status, setStatus] = useState<OrderStatus | ''>(initialStatus);
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<Period>('all');
   const [from, setFrom] = useState('');
