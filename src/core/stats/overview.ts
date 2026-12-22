@@ -1,4 +1,5 @@
 import type { OrderItem, OrderStatus, ProductVariant } from '../../connectors/types';
+import { hasDataConnector, type Platform, type ShopSource } from '../domain';
 import { normalizeVi } from '../policy/normalize';
 import type { Database } from '../store/db';
 import { DAY_MS, HOUR_MS, vnDayStart } from './vn-time';
@@ -41,6 +42,15 @@ export interface OverviewShop {
   needsReply: number;
   /** Set when orders before this moment are missing from the period. */
   completeFrom: string | null;
+  /** The period hour by hour or day by day, in step with `series`. */
+  activity: OverviewActivity[];
+}
+
+/** Null where ShopDesk doesn't read it, and for time still to come. */
+export interface OverviewActivity {
+  orders: number | null;
+  /** Messages from buyers. */
+  messages: number | null;
 }
 
 export interface OverviewReport {
@@ -72,6 +82,14 @@ export interface OverviewReport {
     /** Every variant with no stock, sold recently or not. */
     outOfStock: number;
   };
+}
+
+interface ShopRow {
+  id: string;
+  platform: Platform;
+  source: ShopSource;
+  sapo_page_id: string | null;
+  shopmanager_id: string | null;
 }
 
 interface OrderRow {
@@ -167,18 +185,25 @@ export class Overview {
   report(period: OverviewPeriod): OverviewReport {
     const now = this.now().getTime();
     const w = windowOf(period, now);
-    const shopIds = (this.db.prepare('SELECT id FROM shops WHERE deleted_at IS NULL ORDER BY created_at, rowid').all() as { id: string }[]).map((r) => r.id);
+    const everyShop = this.db.prepare('SELECT id, platform, source, sapo_page_id, shopmanager_id FROM shops WHERE deleted_at IS NULL ORDER BY created_at, rowid').all() as ShopRow[];
+    // A test shop's made-up sales must never sit among real ones.
+    const real = everyShop.filter((s) => s.platform !== 'fake');
+    const shown = real.length > 0 ? real : everyShop;
+    const shopIds = shown.map((s) => s.id);
+    const showing = new Set(shopIds);
     const complete = new Map((this.db.prepare('SELECT shop_id, complete_from FROM order_sync').all() as { shop_id: string; complete_from: string }[]).map((r) => [r.shop_id, r.complete_from]));
 
     const earliest = Math.min(w.from - w.shift, now - OPEN_ORDER_DAYS * DAY_MS);
     // A shop is only counted once a sync recorded what its orders cover.
-    const all = this.ordersSince(earliest).filter((o) => complete.has(o.shopId));
+    const stored = this.ordersSince(earliest).filter((o) => complete.has(o.shopId));
+    const all = stored.filter((o) => showing.has(o.shopId));
     const between = (from: number, to: number) => all.filter((o) => o.at >= from && o.at < to);
     const current = between(w.from, w.to);
     const comparable = shopIds.some((id) => complete.has(id)) && shopIds.every((id) => !complete.has(id) || complete.get(id)! <= iso(w.from - w.shift));
-    const open = between(now - OPEN_ORDER_DAYS * DAY_MS, now + 1);
+    // To-dos count what the page they open lists, test orders included.
+    const open = stored.filter((o) => o.at >= now - OPEN_ORDER_DAYS * DAY_MS && o.at <= now);
 
-    const shops = this.shops(shopIds, { period, w, now, current, open, complete });
+    const shops = this.shops(shown, { period, w, now, current, open, complete });
     const onPlatform = shops.filter((s) => s.source === 'counts').reduce((sum, s) => sum + (s.toShip ?? 0), 0);
     return {
       period,
@@ -190,14 +215,14 @@ export class Overview {
       series: { unit: w.step === HOUR_MS ? 'hour' : 'day', points: this.points(all, w, now, comparable) },
       shops,
       todo: {
-        needsReply: shops.reduce((sum, s) => sum + s.needsReply, 0),
+        needsReply: this.needsReply(),
         waitingOwner: this.waitingOwner(),
         toShip: open.filter((o) => o.status === 'to_ship').length + onPlatform,
         toShipOnPlatform: onPlatform,
         cancelRequested: open.filter((o) => o.status === 'cancel_requested').length,
       },
       topProducts: topProducts(current),
-      stock: this.stock(between(now - SOLD_RECENTLY_DAYS * DAY_MS, now + 1)),
+      stock: this.stock(between(now - SOLD_RECENTLY_DAYS * DAY_MS, now + 1), showing),
     };
   }
 
@@ -229,21 +254,41 @@ export class Overview {
     });
   }
 
-  private shops(ids: string[], x: { period: OverviewPeriod; w: Window; now: number; current: OrderRow[]; open: OrderRow[]; complete: Map<string, string> }): OverviewShop[] {
+  private activity(shop: ShopRow, orders: OrderRow[] | null, w: Window, now: number): OverviewActivity[] {
+    const n = Math.round((w.chartTo - w.from) / w.step);
+    const reads = hasDataConnector({ platform: shop.platform, source: shop.source, sapoPageId: shop.sapo_page_id, shopManagerId: shop.shopmanager_id });
+    const slot = (at: number) => Math.floor((at - w.from) / w.step);
+    const out = Array.from({ length: n }, (_, i): OverviewActivity => {
+      const future = w.from + i * w.step > now;
+      return { orders: orders && !future ? 0 : null, messages: reads && !future ? 0 : null };
+    });
+    const add = (at: number, key: keyof OverviewActivity) => {
+      const p = out[slot(at)];
+      if (p && p[key] !== null) p[key] += 1;
+    };
+    for (const o of orders ?? []) if (isSale(o)) add(o.at, 'orders');
+    const sent = this.db.prepare("SELECT sent_at FROM messages WHERE shop_id = ? AND sender = 'buyer' AND sent_at >= ? AND sent_at < ?").all(shop.id, iso(w.from), iso(w.to)) as { sent_at: string }[];
+    for (const m of sent) add(Date.parse(m.sent_at), 'messages');
+    return out;
+  }
+
+  private shops(shops: ShopRow[], x: { period: OverviewPeriod; w: Window; now: number; current: OrderRow[]; open: OrderRow[]; complete: Map<string, string> }): OverviewShop[] {
     const waiting = new Map(
       (this.db.prepare('SELECT shop_id, COUNT(*) AS n FROM conversations WHERE needs_reply = 1 GROUP BY shop_id').all() as { shop_id: string; n: number }[]).map((r) => [r.shop_id, r.n]),
     );
     const today = new Map(
       (this.db.prepare('SELECT * FROM shop_today').all() as { shop_id: string; orders: number | null; visitors: number | null; to_ship: number | null; updated_at: string }[]).map((r) => [r.shop_id, r]),
     );
-    return ids.map((shopId): OverviewShop => {
+    return shops.map((shop): OverviewShop => {
+      const shopId = shop.id;
       const needsReply = waiting.get(shopId) ?? 0;
       const counts = today.get(shopId);
       const isToday = x.period === 'today' && counts !== undefined && counts.updated_at >= iso(x.w.from);
       const visitors = isToday ? counts.visitors : null;
       const from = x.complete.get(shopId);
       if (from !== undefined) {
-        const t = totalsOf(x.current.filter((o) => o.shopId === shopId));
+        const mine = x.current.filter((o) => o.shopId === shopId);
+        const t = totalsOf(mine);
         return {
           shopId,
           source: 'orders',
@@ -254,10 +299,16 @@ export class Overview {
           visitors,
           needsReply,
           completeFrom: from > iso(x.w.from) ? from : null,
+          activity: this.activity(shop, mine, x.w, x.now),
         };
       }
-      return { shopId, source: counts ? 'counts' : 'none', revenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null };
+      return { shopId, source: counts ? 'counts' : 'none', revenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, activity: this.activity(shop, null, x.w, x.now) };
     });
+  }
+
+  private needsReply(): number {
+    const sql = 'SELECT COUNT(*) AS n FROM conversations c JOIN shops s ON s.id = c.shop_id AND s.deleted_at IS NULL WHERE c.needs_reply = 1';
+    return (this.db.prepare(sql).get() as { n: number }).n;
   }
 
   private waitingOwner(): number {
@@ -266,7 +317,7 @@ export class Overview {
     return (this.db.prepare(sql).get() as { n: number }).n;
   }
 
-  private stock(sold: OrderRow[]): OverviewReport['stock'] {
+  private stock(sold: OrderRow[], showing: ReadonlySet<string>): OverviewReport['stock'] {
     const names = new Map<string, Set<string>>();
     for (const o of sold.filter(isSale)) {
       const set = names.get(o.shopId) ?? new Set<string>();
@@ -275,9 +326,9 @@ export class Overview {
     }
     // Some sources put the variant in the item name ("Chảo vân đá (24cm)"), so the product's name may be only its start.
     const soldRecently = (shopId: string, product: string) => [...(names.get(shopId) ?? [])].some((n) => n === product || n.startsWith(`${product} `));
-    const rows = this.db
+    const rows = (this.db
       .prepare('SELECT p.shop_id, p.name, p.variants_json FROM products p JOIN shops s ON s.id = p.shop_id AND s.deleted_at IS NULL')
-      .all() as { shop_id: string; name: string; variants_json: string | null }[];
+      .all() as { shop_id: string; name: string; variants_json: string | null }[]).filter((p) => showing.has(p.shop_id));
     const low: OverviewReport['stock']['low'] = [];
     let outOfStock = 0;
     let known = 0;

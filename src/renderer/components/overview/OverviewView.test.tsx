@@ -14,7 +14,7 @@ const shop = (id: string, displayName: string, over: Partial<Shop> = {}): Shop =
   id, displayName, platform: 'fake', partition: `persist:${id}`, proxy: null, mode: 'auto', dryRun: false, status: 'active', platformShopId: null, color: '#000',
   createdAt: '2026-12-05T00:00:00.000Z', source: 'native', sapoPageId: null, shopManagerId: null, ...over,
 });
-const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => ({ shopId, source: 'orders', revenue: 0, orders: 0, lost: 0, toShip: 0, visitors: null, needsReply: 0, completeFrom: null, ...over });
+const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => ({ shopId, source: 'orders', revenue: 0, orders: 0, lost: 0, toShip: 0, visitors: null, needsReply: 0, completeFrom: null, activity: [], ...over });
 
 function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bếp Xinh')]) {
   let emit: (e: AppEvent) => void = () => {};

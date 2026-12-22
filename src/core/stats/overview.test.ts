@@ -128,6 +128,21 @@ describe('what is known', () => {
     expect(overview.report('7d').shops.find((s) => s.shopId === sp)).toMatchObject({ orders: null, visitors: null, toShip: 3 });
   });
 
+  test('once a real shop exists, a test shop sells nothing: it is no row, no revenue and no stock', () => {
+    put(a, { total: 300_000 });
+    products.replaceAll(a, [product('p1', 'CHẢO VÂN ĐÁ', [0])]);
+    expect(overview.report('today').shops).toHaveLength(2); // only test shops: they are all there is to show
+    const sp = repo.create({ platform: 'shopee', displayName: 'SP' }).id;
+    const r = overview.report('today');
+    expect(r.shops.map((s) => s.shopId)).toEqual([sp]);
+    expect(r.totals).toMatchObject({ revenue: 0, orders: 0 });
+    expect(r.previous).toBeNull();
+    expect(r.topProducts).toEqual([]);
+    expect(r.stock).toMatchObject({ low: [], variants: 0 });
+    // To-dos match the pages they open, and those list test orders too.
+    expect(r.todo.toShip).toBe(1);
+  });
+
   test("yesterday's platform counts are not shown as today's", () => {
     const sp = repo.create({ platform: 'shopee', displayName: 'SP' }).id;
     sync.recordToday(sp, { orders: 4, visitors: 90 }, ago(DAY));
@@ -153,6 +168,37 @@ describe('chart', () => {
     expect(s.unit).toBe('day');
     expect(s.points.map((p) => p.at.slice(0, 10))).toEqual(['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21']); // midnights in Vietnam, in UTC
     expect(s.points[6]!.revenue).toBe(250_000);
+  });
+});
+
+describe('activity', () => {
+  const says = (shopId: string, id: string, sentAt: string, sender: 'buyer' | 'seller_human' = 'buyer') => {
+    const inbox = new InboxStore(db);
+    inbox.ingestConversation(shopId, { platformConversationId: 'c', buyerId: 'x', buyerName: 'X', lastMessageAt: sentAt, lastMessageFrom: sender, unreadCount: 0 });
+    inbox.ingestMessage(shopId, { platformMessageId: id, platformConversationId: 'c', sender, kind: 'text', text: 'chào shop', sentAt });
+  };
+
+  test("each shop's orders and buyer messages per hour; hours still to come are empty", () => {
+    put(a, { createdAt: '2026-12-22T02:30:00.000Z' }); // 9:30 in Vietnam
+    put(a, { createdAt: '2026-12-22T02:40:00.000Z', status: 'cancelled' });
+    says(a, 'm1', '2026-12-22T02:10:00.000Z');
+    says(a, 'm2', '2026-12-22T02:20:00.000Z');
+    says(a, 'm3', '2026-12-22T02:25:00.000Z', 'seller_human');
+    says(a, 'm4', '2026-12-20T02:25:00.000Z');
+    const s = overview.report('today').shops.find((x) => x.shopId === a)!;
+    expect(s.activity).toHaveLength(24);
+    expect(s.activity[9]).toEqual({ orders: 1, messages: 2 });
+    expect(s.activity[8]).toEqual({ orders: 0, messages: 0 });
+    expect(s.activity[16]).toEqual({ orders: null, messages: null });
+    expect(overview.report('7d').shops.find((x) => x.shopId === a)!.activity.map((p) => p.messages)).toEqual([0, 0, 0, 0, 1, 0, 2]);
+  });
+
+  test('what ShopDesk does not read is empty, never 0', () => {
+    const sp = repo.create({ platform: 'shopee', displayName: 'SP' }).id;
+    const lz = repo.create({ platform: 'lazada', displayName: 'LZ' }).id;
+    const shops = overview.report('today').shops;
+    expect(shops.find((s) => s.shopId === sp)!.activity[9]).toEqual({ orders: null, messages: 0 });
+    expect(shops.find((s) => s.shopId === lz)!.activity[9]).toEqual({ orders: null, messages: null });
   });
 });
 
