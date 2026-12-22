@@ -30,7 +30,7 @@ The page always says which shops the revenue covers. A shop with no figures show
 ## Tasks
 
 ### Task 1: Statistics from stored orders
-- [ ] `src/core/stats/overview.ts`: totals, comparison, chart series, per shop, best sellers, low stock, to-do counts.
+- [x] `src/core/stats/overview.ts`: totals, comparison, chart series, per shop, best sellers, low stock, to-do counts.
 
 ### Task 2: Complete, fresh orders
 - [ ] The host re-reads recent orders every 10 minutes and the last 60 days every 6 hours, and records from when a shop's orders are complete (`order_sync`).

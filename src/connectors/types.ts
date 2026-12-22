@@ -63,6 +63,17 @@ export interface Product {
   variants: ProductVariant[];
 }
 
+/** The platform's own figures for a shop right now. A missing field was not reported; it is never 0 by default. */
+export interface ShopToday {
+  /** Orders placed today (Vietnam time). */
+  orders?: number;
+  visitors?: number;
+  /** Open orders per state, whenever placed. */
+  unpaid?: number;
+  toShip?: number;
+  shipping?: number;
+}
+
 export type SendResult = { ok: true; platformMessageId: string } | { ok: false; error: string };
 
 export type ConnectorEvent =
