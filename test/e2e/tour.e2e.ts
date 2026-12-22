@@ -65,14 +65,14 @@ test('visual tour of every page', async () => {
   await shot('07b-inbox-inline-draft-edited');
   await page.getByTestId('inline-draft').getByTestId('esc-revert').click();
 
-  // The smallest window, with the widest tab bar: a badge, and Claude paused.
+  // The smallest window, with Claude paused: the whole rail still fits.
   await page.setViewportSize({ width: 1040, height: 640 });
   await page.evaluate(() => window.shopdesk.claude.setPaused(true));
   await expect(page.getByTestId('pause-toggle')).toContainText('Tiếp tục');
-  const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-  const [settings, palette, pause] = [await box('tab-settings'), await box('open-command-palette'), await box('pause-toggle')];
-  expect(settings.x + settings.width).toBeLessThanOrEqual(palette.x);
-  expect(pause.x + pause.width).toBeLessThanOrEqual(1040);
+  for (const id of ['tab-overview', 'tab-orders', 'add-shop', 'tab-settings', 'pause-toggle']) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.y + box.height, id).toBeLessThanOrEqual(640);
+  }
   await shot('07c-inbox-narrow');
   await page.evaluate(() => window.shopdesk.claude.setPaused(false));
   await page.getByTestId('toggle-buyer-panel').click();
@@ -124,5 +124,55 @@ test('visual tour of every page', async () => {
   await expect(page.getByTestId('command-palette').getByText('Khách Hà')).toBeVisible();
   await shot('13-command-palette');
   await page.keyboard.press('Escape');
+  await app.close();
+});
+
+/** Tổng quan over three fake shops with 60 days of made-up orders. */
+test('visual tour of Tổng quan', async () => {
+  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-tour-'));
+  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_DEMO_ORDERS: '1', SHOPDESK_MCP_PORT: PORT } });
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForSelector('[data-testid="welcome"]');
+  const shot = async (name: string) => {
+    await page.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' });
+  };
+  for (const name of ['Bếp Xinh', 'Gia dụng An Tâm', 'Kho nồi chảo']) {
+    await page.getByTestId('add-shop').click();
+    await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
+    await page.getByLabel('Tên shop').fill(name);
+    await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
+    await expect(page.getByTestId(`shop-item-${name}`)).toBeVisible();
+  }
+  await page.getByTestId('tab-overview').click();
+  await expect(page.getByTestId('overview-revenue')).toContainText('₫');
+  await expect(page.getByTestId('overview-shop-Kho nồi chảo')).toContainText('₫');
+  await page.mouse.move(700, 899);
+  await shot('20-overview-today');
+  for (const [label, name] of [['7 ngày', '21-overview-7d'], ['30 ngày', '22-overview-30d']] as const) {
+    await page.getByRole('radio', { name: label }).click();
+    await expect(page.locator('[aria-busy="false"]')).toBeVisible();
+    await shot(name);
+  }
+  await page.getByTestId('chart-slot-20').hover();
+  await expect(page.getByTestId('chart-tooltip')).toBeVisible();
+  await shot('23-overview-tooltip');
+  await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 9999));
+  await page.mouse.move(100, 899);
+  await shot('24-overview-bottom');
+  await page.setViewportSize({ width: 1040, height: 640 });
+  await page.getByRole('radio', { name: 'Hôm nay' }).click();
+  await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 0));
+  // Three toasts in the smallest window must not push the pause switch out of it.
+  await expect(page.getByTestId('toast-viewport')).toBeVisible();
+  const pause = (await page.getByTestId('pause-toggle').boundingBox())!;
+  expect(pause.y + pause.height).toBeLessThanOrEqual(640);
+  await shot('25-overview-narrow');
+  expect(await page.getByTestId('overview').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByTestId('todo-toShip').click();
+  await expect(page.getByTestId('status-chip-to_ship')).toHaveAttribute('aria-pressed', 'true');
+  await shot('26-orders-to-ship');
   await app.close();
 });
