@@ -13,7 +13,7 @@ export function emptyReport(period: OverviewPeriod = 'today', over: Partial<Over
     shops: [],
     todo: { needsReply: 0, waitingOwner: 0, toShip: 0, toShipOnPlatform: 0, cancelRequested: 0 },
     topProducts: [],
-    stock: { low: [], lowTotal: 0, outOfStock: 0 },
+    stock: { low: [], lowTotal: 0, variants: 0, outOfStock: 0 },
     ...over,
   };
 }

@@ -1,5 +1,6 @@
 import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
+import type { OverviewPeriod } from '../../core/stats/overview';
 import type { GuardReason } from '../../core/policy/guard';
 
 import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
@@ -85,6 +86,64 @@ export const vi = {
     confirm: 'Xóa shop',
     confirmWithData: 'Xóa shop và dữ liệu',
     cancel: 'Hủy',
+  },
+  overview: {
+    updated: (time: string) => `Cập nhật lúc ${time}`,
+    periodLabel: 'Khoảng thời gian',
+    periods: { today: 'Hôm nay', yesterday: 'Hôm qua', '7d': '7 ngày', '30d': '30 ngày' } satisfies Record<OverviewPeriod, string>,
+    noData: 'Chưa có số liệu',
+    todo: {
+      label: 'Việc đang chờ',
+      needsReply: 'Khách chờ trả lời',
+      waitingOwner: 'Tin cần duyệt',
+      toShip: 'Đơn chờ lấy hàng',
+      cancelRequested: 'Yêu cầu hủy',
+      onPlatform: (n: number) => `${n} đơn xem trên trang shop`,
+    },
+    revenue: 'Doanh thu',
+    revenueHint: 'Tính theo ngày khách đặt, giờ Việt Nam. Không tính đơn chờ thanh toán, đã hủy và trả hàng.',
+    up: (pct: string, than: string) => `Tăng ${pct} so với ${than}`,
+    down: (pct: string, than: string) => `Giảm ${pct} so với ${than}`,
+    same: (than: string) => `Bằng ${than}`,
+    noneBefore: (than: string) => `Chưa có doanh thu ${than}`,
+    before: { today: 'cùng giờ hôm qua', yesterday: 'hôm kia', '7d': '7 ngày trước đó', '30d': '30 ngày trước đó' } satisfies Record<OverviewPeriod, string>,
+    notComparable: 'Chưa đủ đơn cũ để so sánh',
+    covers: (n: number, all: number) => `Gồm ${n} trong ${all} shop.`,
+    missing: (names: string) => `Chưa có doanh thu của ${names}.`,
+    facts: { orders: 'Đơn hàng', averageOrder: 'Trung bình một đơn', units: 'Sản phẩm bán được', lost: 'Hủy / trả hàng' },
+    chart: {
+      label: { hour: 'Doanh thu theo giờ', day: 'Doanh thu theo ngày' },
+      keys: 'Dùng phím mũi tên để xem từng cột.',
+      current: { today: 'Hôm nay', yesterday: 'Hôm qua', '7d': '7 ngày này', '30d': '30 ngày này' } satisfies Record<OverviewPeriod, string>,
+      previous: { today: 'Hôm qua', yesterday: 'Hôm kia', '7d': '7 ngày trước', '30d': '30 ngày trước' } satisfies Record<OverviewPeriod, string>,
+      time: { hour: 'Giờ', day: 'Ngày' },
+      orders: (n: number) => `${n} đơn`,
+      hours: (h: number) => `${h}h–${h + 1}h`,
+      empty: 'Chưa có đơn nào trong khoảng này',
+    },
+    shops: {
+      title: 'Theo shop',
+      columns: { shop: 'Shop', revenue: 'Doanh thu', orders: 'Đơn hàng', toShip: 'Chờ lấy hàng', lost: 'Hủy / trả', needsReply: 'Khách chờ' },
+      open: (name: string) => `Mở trang bán hàng của ${name}`,
+      visitors: (n: string) => `${n} khách ghé`,
+      countsOnly: 'Chưa đọc được doanh thu',
+      since: (date: string) => `Có đơn từ ${date}`,
+      unknown: 'Chưa có số liệu',
+    },
+    top: {
+      title: 'Bán chạy',
+      empty: 'Chưa bán được sản phẩm nào trong khoảng này.',
+      units: (n: string) => `${n} sản phẩm`,
+    },
+    stock: {
+      title: 'Hàng đang bán sắp hết',
+      empty: 'Chưa thấy hàng nào bán trong 30 ngày qua mà sắp hết.',
+      noProducts: 'Chưa đọc được kho của shop nào.',
+      out: 'Hết hàng',
+      left: (n: number) => `Còn ${n}`,
+      more: (n: number) => `Còn ${n} phân loại khác cũng sắp hết.`,
+      outTotal: (n: string) => `Toàn bộ kho có ${n} phân loại hết hàng.`,
+    },
   },
   inbox: {
     filters: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa trả lời', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,

@@ -196,7 +196,7 @@ describe('products', () => {
       ['CHẢO VÂN ĐÁ', '24cm', 0],
       ['CHẢO VÂN ĐÁ', '22cm', 3],
     ]);
-    expect(stock.outOfStock).toBe(2);
+    expect(stock).toMatchObject({ outOfStock: 2, variants: 4, lowTotal: 2 });
   });
 });
 

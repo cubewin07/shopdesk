@@ -46,6 +46,9 @@
   --color-turmeric-tint: #f7efdc;
   --color-turmeric-line: #e8d3a3;
 
+  /* The earlier period in charts: quiet, but 3:1 on sheet. */
+  --color-chart-before: #7d8d87;
+
   --color-shopee: #ee4d2d;
   --color-tiktok: #111111;
   --color-lazada: #1a2bb8;

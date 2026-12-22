@@ -67,6 +67,8 @@ export interface OverviewReport {
     /** Variants of recently sold products that are out or nearly out, emptiest first. */
     low: { shopId: string; product: string; variant: string; stock: number }[];
     lowTotal: number;
+    /** Every variant ShopDesk knows of; 0 when no shop's products are read. */
+    variants: number;
     /** Every variant with no stock, sold recently or not. */
     outOfStock: number;
   };
@@ -278,14 +280,16 @@ export class Overview {
       .all() as { shop_id: string; name: string; variants_json: string | null }[];
     const low: OverviewReport['stock']['low'] = [];
     let outOfStock = 0;
+    let known = 0;
     for (const p of rows) {
       const variants = p.variants_json ? (JSON.parse(p.variants_json) as ProductVariant[]) : [];
+      known += variants.length;
       const short = variants.filter((v) => v.stock <= LOW_STOCK);
       outOfStock += short.filter((v) => v.stock <= 0).length;
       if (short.length === 0 || !soldRecently(p.shop_id, normalizeVi(p.name))) continue;
       low.push(...short.map((v) => ({ shopId: p.shop_id, product: p.name, variant: v.name === p.name ? '' : v.name, stock: Math.max(0, v.stock) })));
     }
     low.sort((x, y) => x.stock - y.stock || x.product.localeCompare(y.product, 'vi'));
-    return { low: low.slice(0, LOW_SHOWN), lowTotal: low.length, outOfStock };
+    return { low: low.slice(0, LOW_SHOWN), lowTotal: low.length, variants: known, outOfStock };
   }
 }
