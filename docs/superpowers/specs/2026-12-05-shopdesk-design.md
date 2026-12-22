@@ -400,22 +400,21 @@ The prompt text lives in the repo (`src/mcp/prompts/on-duty.md`) so it can be re
 The UI is in Vietnamese. One rail on the left holds the pages, the shops and Tạm dừng Claude:
 
 ```
-┌──────────────┬──────────────────────────────────────────────────────────────┐
-│ ShopDesk   ⌕ │ Tổng quan                  [Hôm nay|Hôm qua|7 ngày|30 ngày]   │
-│ Tổng quan    │ 5 khách chờ │ 2 cần duyệt │ 18 chờ lấy hàng │ 1 yêu cầu hủy │…  │
-│ Hộp thư    5 │ ┌──────────────────────────────────────────────────────────┐ │
-│ Cần duyệt  2 │ │ Doanh thu 18.420.000 ₫      ▂▅▇▃▆█▅  theo giờ / ngày      │ │
-│ Đơn hàng     │ └──────────────────────────────────────────────────────────┘ │
-│ Shop       + │ Theo shop    Doanh thu   Đơn   Chờ lấy   Hủy/Trả  Khách chờ   │
-│ 🟠 S1     •3 │ 🟠 S1        ▇▇▇▇ 9,2tr   21     8         1        3          │
-│ 🔵 LZ1    ⚠  │ 🔵 LZ1       Chưa có số liệu                                  │
-│ Sổ tay …     │ Bán chạy                    │ Hàng đang bán sắp hết           │
-│ ⏸ Tạm dừng   │                                                              │
-└──────────────┴──────────────────────────────────────────────────────────────┘
+  ShopDesk   ⌕  ╭───────────────────────────────────────────────────────────────╮
+ (Tổng quan   ) │ Thứ Ba, 22/12              (Hôm nay) Hôm qua  7 ngày  30 ngày   │
+  Hộp thư    5  │ 18.420.000 ₫                         2  tin cần duyệt         › │
+  Cần duyệt  2  │ Từ 42 đơn… Tăng 15% so với…          5  khách chờ trả lời     › │
+  Đơn hàng      │              0h    6h    12h   18h   24h  Doanh thu  Đơn  Chờ… │
+  4 shop  +Thêm │ Tất cả shop  ▁▂▅▇▃▂                      18.420.000   42   18   │
+  (S) S1     3  │ (S) S1       ──▂─▅─▇──────               9.200.000   21    8   │
+  (L) LZ1       │ (L) LZ1      · · · · · · · · · ·          Chưa đọc được    –    │
+  Sổ tay …      │ Bán chạy                      Sắp hết hàng                      │
+ (⏸ Tạm dừng  ) ╰───────────────────────────────────────────────────────────────╯
 ```
 
 - **Rail:** pages first, then shops, then the less used pages (Lịch sử trả lời, Sổ tay, Nhật ký, Cài đặt) and the global pause. Each shop shows its platform, name, unread badge, status (⚠ needs login) and stage. Clicking a shop opens its **workspace view** (the real Seller Center) in the main area.
-- **Tổng quan (Overview):** the app opens here. All shops together: what needs doing now (each item opens the page where it is done), revenue with a comparison and a chart, one row per shop, best sellers, and products that are selling but nearly out. Revenue is the total of orders placed in the period, except unpaid, cancelled and returned ones; days are Vietnam time. The page says which shops the revenue covers, and a shop without figures says so and never shows 0.
+- **Look:** white enamelware with a cobalt rim. Pages are served on one tray, on a light table; there is no dark sidebar. Text, headings, buttons and charts use one cobalt ink, so any other colour means something: green is Claude (and good news), red needs the owner, yellow needs a login or an answer. A platform's colour is only the rim of its shops' dishes.
+- **Tổng quan (Overview):** the app opens here, on all shops together. Sales are said in words: revenue, the orders behind it and the change; without readable orders, today's order count instead, and never "0 ₫" for what isn't known. Next to it is only the work that is really waiting; each item opens the page where it is done. Below is the **board**: each shop's day (or week, or month) as one line, orders up and buyers' messages down on one scale shared by all shops, with its revenue, orders, orders to ship and waiting buyers. A dotted line is a shop ShopDesk can't read. Then best sellers, and products that are selling but nearly out. Revenue is the total of orders placed in the period, except unpaid, cancelled and returned ones; days are Vietnam time. Once a real shop exists, test shops are left out of sales, the board and stock.
 - **Hộp thư (Inbox):** a three-pane unified inbox. Messages show who sent them: 🤖 Claude, 👤 human, platform bot. With no conversation open it lists who to answer next: drafts to approve, then buyers of the last 24 hours with the longest wait first, then older chats, newest first. **Khách tiếp theo** (⌘J) walks down that list.
 - **Đơn hàng (Orders):** a cross-shop table with filters by shop, status and date.
 - **Cần duyệt (Approvals):** pending escalations, oldest first, with the same four actions as Telegram. Each card shows the reason in plain words, the buyer's messages, linked orders, the editable draft, and a countdown to the holding message.
@@ -569,3 +568,4 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-21 | **Shopee replies are sent by typing into Seller Center's own chat box** in the shop's hidden worker page (trusted input events from Electron, never a debugger), because Shopee signs every send with anti-bot headers and a device fingerprint that ShopDesk never forges. This replaces the Phase 8 rule "no automated clicking or typing in Seller Center": the verification prompt turned out to come from an attached debugger, not from input. Before pressing Enter, ShopDesk checks that the open chat's buyer and the typed text match exactly; any mismatch or unknown layout stops the send and alerts the owner. The pushed copy of our own message confirms delivery. | Owner |
 | 2026-12-22 | ShopDesk replaces Sapo's statistics too: a **Tổng quan** page over all shops, and navigation in one rail | User |
 | 2026-12-22 | The app opens on Tổng quan; revenue counts orders when placed (not when delivered, as Sapo does), except unpaid, cancelled and returned; days are Vietnam time. Shopee shops read by ShopDesk itself show counts only, because their order list is signed and the unit of Shopee's own sales figure is unconfirmed | Builder (open to change) |
+| 2026-12-23 | Redesign: enamelware look, light rail, and Tổng quan built around each shop's day instead of Sapo's counters, money card, chart and table. The user found the first version "a cheap copy" | User (direction by Claude) |
