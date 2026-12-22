@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Shop } from '../../core/domain';
-import { ShopRail } from './ShopRail';
+import { ShopList } from './ShopList';
 import { TOOLTIP_DELAY_MS } from './ui/Tooltip';
 
 const base: Shop = {
@@ -27,23 +27,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('ShopRail', () => {
+describe('ShopList', () => {
   test('shows the unread count per shop, and none when there is nothing unread', () => {
     const other: Shop = { ...base, id: 's2', displayName: 'Gia Dụng Minh Phát' };
-    render(<ShopRail shops={[base, other]} unread={{ s1: 3 }} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopList shops={[base, other]} unread={{ s1: 3 }} activeShopId={null} onSelect={() => {}} />);
     expect(screen.getByTestId('shop-unread-Áo Len Mộc').textContent).toBe('3');
     expect(screen.queryByTestId('shop-unread-Gia Dụng Minh Phát')).toBeNull();
   });
 
   test('a shop that needs login says so instead of its mode', () => {
-    render(<ShopRail shops={[{ ...base, status: 'needs_login' }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopList shops={[{ ...base, status: 'needs_login' }]} activeShopId={null} onSelect={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
     expect(item.textContent).toContain('Cần đăng nhập');
     expect(item.textContent).not.toContain('Tự động');
   });
 
   test('marks the open shop as the current page with an active indicator bar', () => {
-    render(<ShopRail shops={[base]} activeShopId="s1" onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopList shops={[base]} activeShopId="s1" onSelect={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
     expect(item.getAttribute('aria-current')).toBe('page');
     expect(item.querySelector('[data-testid="shop-active-bar"]')).toBeTruthy();
@@ -51,7 +51,7 @@ describe('ShopRail', () => {
 
   test('shows status dot per shop (jade ok, turmeric needs_login, lacquer degraded)', () => {
     render(
-      <ShopRail
+      <ShopList
         shops={[
           base,
           { ...base, id: 's2', displayName: 'Shop 2', status: 'needs_login' },
@@ -59,7 +59,7 @@ describe('ShopRail', () => {
         ]}
         activeShopId={null}
         onSelect={() => {}}
-        onAdd={() => {}}
+       
       />,
     );
 
@@ -76,14 +76,14 @@ describe('ShopRail', () => {
   });
 
   test('the subtitle is the stage alone, so it never gets cut; the platform stays readable by screen readers', () => {
-    render(<ShopRail shops={[base]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopList shops={[base]} activeShopId={null} onSelect={() => {}} />);
     expect(screen.getByTestId('shop-sub-Áo Len Mộc').textContent).toBe('Tự động');
     expect(screen.getByTestId('shop-item-Áo Len Mộc').textContent).toContain('Thử nghiệm');
   });
 
   test('shows hover tooltip with platform, mode and status', () => {
     vi.useFakeTimers();
-    render(<ShopRail shops={[base]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopList shops={[base]} activeShopId={null} onSelect={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
 
     fireEvent.mouseEnter(item);
@@ -100,14 +100,14 @@ describe('ShopRail', () => {
   });
 
   test('a connected shop shows its rollout stage, Chạy thử included', () => {
-    render(<ShopRail shops={[{ ...base, mode: 'auto', dryRun: true }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopList shops={[{ ...base, mode: 'auto', dryRun: true }]} activeShopId={null} onSelect={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
     expect(item.textContent).toContain('Chạy thử');
     expect(item.textContent).not.toContain('Tự động');
   });
 
   test('a shop without a data connector says "Chỉ xem web" with a grey dot', () => {
-    render(<ShopRail shops={[{ ...base, platform: 'tiktok', mode: 'draft_only' }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopList shops={[{ ...base, platform: 'tiktok', mode: 'draft_only' }]} activeShopId={null} onSelect={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
     expect(item.textContent).toContain('Chỉ xem web');
     expect(item.textContent).not.toContain('Chỉ soạn nháp');
@@ -117,16 +117,7 @@ describe('ShopRail', () => {
   });
 
   test('a web-only shop that needs login still says so', () => {
-    render(<ShopRail shops={[{ ...base, platform: 'shopee', status: 'needs_login' }]} activeShopId={null} onSelect={() => {}} onAdd={() => {}} />);
+    render(<ShopList shops={[{ ...base, platform: 'shopee', status: 'needs_login' }]} activeShopId={null} onSelect={() => {}} />);
     expect(screen.getByTestId('shop-item-Áo Len Mộc').textContent).toContain('Cần đăng nhập');
-  });
-
-  test('add-shop is a button that invokes onAdd', () => {
-    const onAdd = vi.fn();
-    render(<ShopRail shops={[]} activeShopId={null} onSelect={() => {}} onAdd={onAdd} />);
-    const addBtn = screen.getByTestId('add-shop');
-    expect(addBtn.getAttribute('type')).toBe('button');
-    fireEvent.click(addBtn);
-    expect(onAdd).toHaveBeenCalledTimes(1);
   });
 });

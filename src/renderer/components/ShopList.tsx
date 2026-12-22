@@ -8,7 +8,6 @@ interface Props {
   shops: Shop[];
   activeShopId: string | null;
   onSelect: (id: string) => void;
-  onAdd: () => void;
   /** Unread buyer messages per shop id. */
   unread?: Record<string, number>;
 }
@@ -30,22 +29,16 @@ function statusDotClass(status: DisplayStatus, active: boolean): string {
   return 'bg-rail-muted';
 }
 
-/**
- * The shop list, on ink. The open shop's row is drawn in the page colour and runs into the
- * content area, like an index tab pulled out of a ledger.
- */
 /** Rail is 232px with 12px inset: tooltips stay inside it, since a shop's native view covers the rest. */
 const RAIL_TOOLTIP_MAX = 200;
 
-export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: Props) {
-  const platforms = new Set(shops.map((s) => s.platform)).size;
+/**
+ * The shops, on ink. The open shop's row is drawn in the page colour and runs into the
+ * content area, like an index tab pulled out of a ledger.
+ */
+export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) {
   return (
-    <nav data-testid="shop-rail" aria-label={vi.rail.label} className="flex w-[232px] shrink-0 flex-col bg-ink pt-5 pb-4 pl-3 text-rail-text">
-      <div className="flex flex-col gap-0.5 pr-4 pl-1.5">
-        <div className="font-display text-[22px] font-bold tracking-tight text-paper">{vi.appName}</div>
-        {shops.length > 0 && <div className="text-[12.5px] text-rail-muted">{vi.rail.summary(shops.length, platforms)}</div>}
-      </div>
-      <ul className="mt-5 flex flex-1 flex-col gap-1 overflow-y-auto">
+    <ul aria-label={vi.rail.label} className="flex flex-col gap-1">
         {shops.map((s) => {
           const on = activeShopId === s.id;
           const shown = displayStatus(s);
@@ -109,15 +102,6 @@ export function ShopRail({ shops, activeShopId, onSelect, onAdd, unread = {} }: 
             </li>
           );
         })}
-      </ul>
-      <button
-        type="button"
-        data-testid="add-shop"
-        onClick={onAdd}
-        className="mt-4 mr-3 flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border border-rail-line/70 bg-ink-soft px-3 text-sm font-semibold text-paper shadow-raise transition-colors duration-[var(--dur-fast)] hover:border-rail-muted hover:bg-[#324551] active:translate-y-px"
-      >
-        {vi.addShop.open}
-      </button>
-    </nav>
+    </ul>
   );
 }

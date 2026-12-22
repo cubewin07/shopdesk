@@ -8,7 +8,9 @@ import { escalationCategories, escalationReasons, orderStatus, platformBadge, pl
 export const vi = {
   appName: 'ShopDesk',
   tabsLabel: 'Các mục',
+  moreTabsLabel: 'Các mục khác',
   tabs: {
+    overview: 'Tổng quan',
     inbox: 'Hộp thư',
     orders: 'Đơn hàng',
     approvals: 'Cần duyệt',
@@ -17,7 +19,7 @@ export const vi = {
     activity: 'Nhật ký',
     settings: 'Cài đặt',
   },
-  noShops: 'Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.',
+  noShops: 'Chưa có shop nào. Bấm “+ Thêm” để bắt đầu.',
   /** First run, before any shop is added. */
   welcome: {
     title: 'Mọi shop của bạn, trong một cửa sổ',
@@ -44,11 +46,12 @@ export const vi = {
   },
   rail: {
     label: 'Danh sách shop',
-    summary: (shops: number, platforms: number) => `${shops} shop · ${platforms} sàn`,
+    shops: (n: number) => (n > 0 ? `${n} shop` : 'Shop'),
     unread: (n: number) => `${n} tin chưa đọc`,
   },
   addShop: {
     open: '+ Thêm shop',
+    openShort: '+ Thêm',
     title: 'Thêm shop',
     platform: 'Sàn',
     platformHints: {
@@ -600,8 +603,6 @@ export const vi = {
   pause: {
     pause: 'Tạm dừng Claude',
     resume: 'Tiếp tục Claude',
-    pauseShort: 'Tạm dừng',
-    resumeShort: 'Tiếp tục',
     paused: 'Claude đang tạm dừng',
     confirmTitle: 'Tạm dừng Claude ở mọi shop?',
     confirmBody: 'Claude sẽ ngừng gửi tin trả lời tự động cho tới khi bạn bấm Tiếp tục.',

@@ -5,7 +5,7 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { normalizeVi } from '../../text/normalize';
 import { PlatformBadge } from '../PlatformBadge';
-import { TAB_IDS, type TabId } from '../TopTabs';
+import { TAB_IDS, type TabId } from '../PageNav';
 import { focusInitialElement, prefersReducedMotion, trapTabKey } from './focus';
 import { Kbd } from './Kbd';
 import { useOverlayStore, useRegisterOverlay } from './overlay';

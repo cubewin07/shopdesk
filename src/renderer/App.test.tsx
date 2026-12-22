@@ -217,6 +217,8 @@ test('toasts render inside the browser toolbar without changing content bounds w
 
   fireEvent.click(screen.getByTestId('tab-settings'));
   expect(screen.queryByTestId('toast-strip')).toBeNull();
+  // Elsewhere toasts take their own space in the rail, so they cover nothing.
+  expect(screen.getByTestId('shop-rail').contains(screen.getByTestId('toast-viewport'))).toBe(true);
   expect(screen.getByTestId('toast-viewport').textContent).toContain('Đã tải xuống “export.csv”');
 });
 

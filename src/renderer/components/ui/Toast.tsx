@@ -47,6 +47,9 @@ interface ToastStateValue {
   toasts: ToastRecord[];
   dismiss: (id: string) => void;
   registerStrip: () => () => void;
+  registerSlot: () => () => void;
+  /** A toolbar strip is showing the toasts, so nothing else should. */
+  inStrip: boolean;
 }
 
 const MAX_TOASTS = 3;
@@ -190,6 +193,7 @@ function ToastItem({
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const [stripCount, setStripCount] = useState(0);
+  const [slotCount, setSlotCount] = useState(0);
   const nextIdRef = useRef(0);
 
   const dismiss = useCallback((id: string) => {
@@ -217,18 +221,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => setStripCount((n) => Math.max(0, n - 1));
   }, []);
 
+  const registerSlot = useCallback(() => {
+    setSlotCount((n) => n + 1);
+    return () => setSlotCount((n) => Math.max(0, n - 1));
+  }, []);
+
   const api = useMemo<ToastApi>(() => ({ show, dismiss }), [show, dismiss]);
-  const state = useMemo<ToastStateValue>(() => ({ toasts, dismiss, registerStrip }), [toasts, dismiss, registerStrip]);
+  const state = useMemo<ToastStateValue>(() => ({ toasts, dismiss, registerStrip, registerSlot, inStrip: stripCount > 0 }), [toasts, dismiss, registerStrip, registerSlot, stripCount]);
 
   return (
     <ToastApiContext.Provider value={api}>
       <ToastStateContext.Provider value={state}>
         {children}
-        {stripCount === 0 && toasts.length > 0 && (
+        {stripCount === 0 && slotCount === 0 && toasts.length > 0 && (
           <div
-            /* Inside the 232px shop rail, above "+ Thêm shop": it covers no control and no conversation. */
+            /* Only where no rail is on screen: in the app, toasts sit in the rail's ToastSlot. */
             data-testid="toast-viewport"
-            className="pointer-events-none fixed bottom-[72px] left-3 z-40 flex w-[208px] flex-col gap-2"
+            className="pointer-events-none fixed bottom-3 left-3 z-40 flex w-[208px] flex-col gap-2"
           >
             {toasts.map((toast) => (
               <ToastItem key={toast.id} toast={toast} variant="floating" onDismiss={dismiss} />
@@ -237,6 +246,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         )}
       </ToastStateContext.Provider>
     </ToastApiContext.Provider>
+  );
+}
+
+/** The rail's own space for toasts: the shop list gives way, so a toast covers no control and no conversation. */
+export function ToastSlot() {
+  const ctx = useContext(ToastStateContext);
+  if (!ctx) throw new Error('ToastSlot must be used inside ToastProvider');
+  const { toasts, dismiss, registerSlot, inStrip } = ctx;
+  useLayoutEffect(() => registerSlot(), [registerSlot]);
+  if (inStrip || toasts.length === 0) return null;
+  return (
+    <div data-testid="toast-viewport" className="mt-2 flex shrink-0 flex-col gap-2 pr-3">
+      {toasts.map((toast) => (
+        <ToastItem key={toast.id} toast={toast} variant="floating" onDismiss={dismiss} />
+      ))}
+    </div>
   );
 }
 

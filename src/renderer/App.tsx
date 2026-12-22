@@ -12,17 +12,17 @@ import { InboxView } from './components/inbox/InboxView';
 import { OrdersView } from './components/orders/OrdersView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
-import { ShopRail } from './components/ShopRail';
+import { Rail } from './components/Rail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
 import { WelcomeView } from './components/WelcomeView';
-import { TAB_IDS, TopTabs, type TabId } from './components/TopTabs';
+import { TAB_IDS, type TabId } from './components/PageNav';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { OverlayProvider, useOverlayOpen, useOverlayStore } from './components/ui/overlay';
 import { ToastProvider, ToastStrip } from './components/ui/Toast';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
 import { useHotkeys } from './state/useHotkeys';
-import { useInbox } from './state/useInbox';
+import { useInbox, useInboxCounts } from './state/useInbox';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
 
@@ -55,6 +55,7 @@ function AppShell() {
   const navState = useNavState(activeShopId);
   const escalations = useEscalations();
   const unreadItems = useInbox('unread').items;
+  const waiting = useInboxCounts().needs_reply;
   const unread: Record<string, number> = {};
   for (const it of unreadItems) unread[it.shopId] = (unread[it.shopId] ?? 0) + it.unreadCount;
 
@@ -125,9 +126,18 @@ function AppShell() {
 
   return (
     <div className="flex h-screen bg-paper text-ink">
-      <ShopRail shops={shops} unread={unread} activeShopId={activeShopId} onSelect={openShop} onAdd={() => setAdding(true)} />
+      <Rail
+        shops={shops}
+        activeTab={tab}
+        activeShopId={activeShopId}
+        badges={{ inbox: waiting, approvals: escalations.items.length }}
+        unread={unread}
+        onSelectTab={openTab}
+        onSelectShop={openShop}
+        onAddShop={() => setAdding(true)}
+        onOpenPalette={() => setPaletteOpen(true)}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopTabs active={tab} onSelect={openTab} badges={{ approvals: escalations.items.length }} onOpenPalette={() => setPaletteOpen(true)} />
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} overlay={<ToastStrip />} />}
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} shopManagerDryRun={shopManagerDryRun} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
