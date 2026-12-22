@@ -87,7 +87,7 @@ function EscalationCard({
                   type="button"
                   data-testid="esc-open-conversation"
                   onClick={() => onOpenConversation(item.conversationId)}
-                  className="self-start rounded text-[13.5px] font-semibold text-jade hover:text-jade-deep hover:underline"
+                  className="self-start rounded text-[13.5px] font-semibold text-cobalt hover:underline"
                 >
                   {t.openConversation}
                 </button>

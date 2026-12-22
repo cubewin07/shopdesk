@@ -147,7 +147,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
         {items.length > 0 && visible.length === 0 && (
           <li className="flex flex-col items-start gap-2 p-5 text-sm text-muted">
             <span>{vi.inbox.noSearchResults}</span>
-            <button type="button" onClick={() => setQuery('')} className="text-[13px] font-semibold text-jade-deep hover:underline">
+            <button type="button" onClick={() => setQuery('')} className="text-[13px] font-semibold text-cobalt hover:underline">
               {vi.inbox.clearSearch}
             </button>
           </li>
@@ -185,7 +185,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
                 <span className="flex min-w-0 items-center gap-2">
                   <span className={`min-w-0 flex-1 truncate text-sm ${unread ? 'font-semibold' : 'text-quiet'}`}>{messageBody(it.lastKind, it.lastText)}</span>
                   {unread && (
-                    <span data-testid={`unread-${it.id}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ink px-1.5 text-xs font-bold text-white">
+                    <span data-testid={`unread-${it.id}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-cobalt px-1.5 text-xs font-bold text-white">
                       {it.unreadCount}
                     </span>
                   )}

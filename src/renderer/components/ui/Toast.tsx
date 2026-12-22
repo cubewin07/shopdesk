@@ -170,7 +170,7 @@ function ToastItem({
             toast.action!.onClick();
             onDismiss(toast.id);
           }}
-          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-bold text-jade transition-colors hover:bg-jade-tint hover:text-jade-deep ${variant === 'floating' ? 'order-last ml-[18px]' : ''}`}
+          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-bold text-cobalt transition-colors hover:bg-cobalt-tint ${variant === 'floating' ? 'order-last ml-[18px]' : ''}`}
         >
           {toast.action.label}
         </button>

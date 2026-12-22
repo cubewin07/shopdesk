@@ -37,7 +37,7 @@ export const itemLabel = (i: OrderItem): string => `${i.name}${i.variant ? ` (${
 const STATUS_CLASS: Record<OrderStatus, string> = {
   unpaid: 'bg-turmeric-tint text-turmeric',
   to_ship: 'bg-line-soft text-ink-soft',
-  shipping: 'bg-jade-tint text-jade-deep',
+  shipping: 'bg-cobalt-tint text-cobalt',
   delivered: 'bg-line-soft text-quiet',
   completed: 'bg-line-soft text-quiet',
   cancelled: 'bg-paper text-muted',

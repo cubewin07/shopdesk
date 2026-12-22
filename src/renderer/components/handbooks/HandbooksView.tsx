@@ -150,7 +150,7 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
               data-testid={`handbook-scope-${s.scope}`}
               onClick={() => pick(s.scope)}
               className={`flex min-h-[42px] w-full items-center gap-2 rounded-[9px] px-3 text-left text-[14.5px] transition-colors duration-150 motion-reduce:transition-none ${
-                s.scope === scope ? 'bg-sheet font-bold text-ink shadow-raise' : 'font-medium text-quiet hover:bg-sheet hover:text-ink'
+                s.scope === scope ? 'bg-cobalt-tint font-bold text-cobalt' : 'font-medium text-quiet hover:bg-paper hover:text-ink'
               }`}
             >
               {shop && <PlatformBadge platform={shop.platform} size="xs" />}
@@ -208,7 +208,7 @@ export function HandbooksView({ shops }: { shops: Shop[] }) {
               setStatus(null);
             }}
             placeholder={t.placeholder}
-            className="min-h-0 flex-1 resize-none rounded-2xl border border-line bg-white p-4 font-mono text-[13.5px] leading-relaxed transition-colors duration-150 focus:border-jade focus:outline-none motion-reduce:transition-none"
+            className="min-h-0 flex-1 resize-none rounded-[18px] border-2 border-line bg-white p-4 font-mono text-[13.5px] leading-relaxed transition-colors duration-150 focus:border-cobalt focus:outline-none motion-reduce:transition-none"
           />
         )}
 

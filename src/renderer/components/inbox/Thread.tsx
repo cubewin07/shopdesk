@@ -180,7 +180,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           type="button"
           data-testid="new-messages-pill"
           onClick={jumpToBottom}
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-control bg-ink px-3.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-raise)] transition-colors duration-[var(--dur-fast)] hover:bg-cobalt-deep active:scale-[0.98]"
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-cobalt px-3.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-raise)] transition-colors duration-[var(--dur-fast)] hover:bg-cobalt-deep active:scale-[0.98]"
         >
           {vi.inbox.thread.newMessages}
         </button>

@@ -300,7 +300,7 @@ export function CommandPalette({
                         onClose();
                       }}
                       className={`flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left transition-colors duration-[var(--dur-fast)] ${
-                        active ? 'bg-jade-tint/75 text-ink' : 'text-ink hover:bg-paper'
+                        active ? 'bg-cobalt-tint text-ink' : 'text-ink hover:bg-paper'
                       }`}
                     >
                       {item.shop && <PlatformBadge platform={item.shop.platform} size="sm" />}

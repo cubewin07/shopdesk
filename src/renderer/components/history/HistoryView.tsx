@@ -119,7 +119,7 @@ function AnswerRow({
       {expanded && (
         <div className="space-y-3 border-t border-line-soft bg-paper/35 px-5 py-4">
           {a.question.length > 0 && (
-            <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm">
+            <div className="rounded-[18px] border-2 border-line bg-white px-3.5 py-2.5 text-sm">
               <div className="mb-1 text-xs font-semibold text-muted">{t.buyerAsked}</div>
               {a.question.map((q, i) => (
                 <p key={i} className="leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -179,7 +179,7 @@ function AnswerRow({
       >
         <div className="space-y-4">
           {a.question.length > 0 && (
-            <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm">
+            <div className="rounded-[18px] border-2 border-line bg-white px-3.5 py-2.5 text-sm">
               <div className="mb-1 text-xs font-semibold text-muted">{t.buyerAsked}</div>
               {a.question.map((q, i) => (
                 <p key={i} className="leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -211,7 +211,7 @@ function AnswerRow({
                 }
               }}
               placeholder={t.correctPlaceholder}
-              className="w-full resize-y rounded-xl border border-control bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-ink transition-colors duration-150 placeholder:text-muted focus:border-jade focus:outline-none disabled:opacity-60 motion-reduce:transition-none"
+              className="w-full resize-y rounded-[18px] border-2 border-line bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-ink transition-colors duration-150 placeholder:text-muted focus:border-cobalt focus:outline-none disabled:opacity-60 motion-reduce:transition-none"
             />
           </div>
           {error && (

@@ -58,7 +58,7 @@ export function OrdersTable({ orders, shops, links, emptyText, selectedOrderKey,
               }}
               className={`border-t border-line-soft transition-colors duration-150 motion-reduce:transition-none ${
                 onSelectOrder ? 'cursor-pointer' : ''
-              } ${selected ? 'bg-jade-tint/45' : 'hover:bg-white'}`}
+              } ${selected ? 'bg-cobalt-tint' : 'hover:bg-white'}`}
             >
               <td className={td}>
                 <span className="flex items-center gap-2">
@@ -71,7 +71,7 @@ export function OrdersTable({ orders, shops, links, emptyText, selectedOrderKey,
                 {link ? (
                   <button
                     type="button"
-                    className="text-left font-semibold text-jade hover:text-jade-deep hover:underline"
+                    className="text-left font-semibold text-cobalt hover:underline"
                     onClick={(e) => {
                       e.stopPropagation();
                       onOpenConversation(link.conversationId);

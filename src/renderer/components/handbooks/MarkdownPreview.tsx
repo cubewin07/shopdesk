@@ -110,7 +110,7 @@ export function MarkdownPreview({ content }: { content: string }) {
   return (
     <div
       data-testid="handbook-preview"
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-2xl border border-line bg-white p-6 text-[15px] leading-relaxed text-ink-soft [overflow-wrap:anywhere]"
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-[18px] border-2 border-line bg-white p-6 text-[15px] leading-relaxed text-ink-soft [overflow-wrap:anywhere]"
     >
       {blocks.length === 0 ? (
         <p className="text-muted">{vi.handbooks.previewEmpty}</p>

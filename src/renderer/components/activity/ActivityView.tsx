@@ -86,7 +86,7 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
             aria-pressed={filter === f}
             onClick={() => setFilter(f)}
             className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors duration-[var(--dur-fast)] ${
-              filter === f ? 'border-ink bg-ink text-paper' : 'border-line bg-sheet text-ink hover:border-control'
+              filter === f ? 'border-cobalt bg-cobalt text-white' : 'border-line bg-sheet text-ink hover:border-control'
             }`}
           >
             {t.filters[f]}

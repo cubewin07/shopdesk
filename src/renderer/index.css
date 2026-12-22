@@ -18,7 +18,7 @@
 /*
  * ShopDesk design tokens: white enamelware with a cobalt rim (spec 6.8).
  * Everything is printed in one cobalt ink on white enamel, so any other colour means something:
- * jade = Claude, lacquer = needs the owner, turmeric = needs login or unanswered.
+ * jade = Claude (and good news), lacquer = needs the owner, turmeric = needs login or unanswered.
  * Platform colours appear only on the shops' dishes.
  */
 @theme {
@@ -228,10 +228,9 @@
 @utility card {
   @apply rounded-[20px] border-2 border-line bg-white;
 }
-/* The one big tray every page is served on. The pale second line is the glaze's edge. */
+/* The one big tray every page is served on. */
 @utility tray {
   @apply border-[3px] border-cobalt bg-sheet;
-  box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 5px var(--color-line-soft);
 }
 @utility page-title {
   @apply font-display text-[34px] leading-tight font-bold tracking-tight text-cobalt;

@@ -154,7 +154,7 @@ export function SettingsView(props: Props) {
               document.getElementById(s.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
             }}
             className={`relative flex min-h-[42px] items-center rounded-[9px] px-3 text-left text-[14.5px] font-semibold transition-colors duration-[var(--dur-fast)] ${
-              current === s.id ? 'bg-sheet text-ink shadow-raise' : 'text-quiet hover:bg-sheet hover:text-ink'
+              current === s.id ? 'bg-cobalt-tint text-cobalt' : 'text-quiet hover:bg-paper hover:text-ink'
             }`}
           >
             {s.label}

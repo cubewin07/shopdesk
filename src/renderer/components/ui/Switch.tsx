@@ -36,7 +36,7 @@ export function Switch({ checked, onChange, label, description, disabled = false
           }
         }}
         className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-45 ${
-          checked ? 'border-jade bg-jade' : 'border-control bg-line-soft'
+          checked ? 'border-cobalt bg-cobalt' : 'border-control bg-line-soft'
         }`}
       >
         <span

@@ -32,7 +32,7 @@ export function InlineDraft({
     <section
       data-testid="inline-draft"
       aria-label={vi.inbox.inlineDraft.title}
-      className="mx-6 mb-2 overflow-hidden rounded-2xl border border-lacquer-line bg-sheet shadow-[var(--shadow-raise)]"
+      className="mx-6 mb-2 overflow-hidden rounded-[20px] border-2 border-lacquer-line bg-sheet shadow-[var(--shadow-raise)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lacquer-line/60 bg-lacquer-tint px-4 py-2.5">
         <div className="min-w-0 flex-1">

@@ -19,12 +19,12 @@ export function ShopInfoForm({ value, onChange, disabled = false, hasExtraMarkdo
 
   return (
     <div data-testid="shop-info-form" className="min-h-0 flex-1 overflow-y-auto pr-1">
-      <div className="mb-4 rounded-2xl border border-jade/25 bg-jade-tint/70 px-5 py-3.5">
+      <div className="mb-4 rounded-[20px] bg-cobalt-tint px-5 py-3.5">
         <h2 className="font-display text-lg font-bold text-cobalt">{t.introTitle}</h2>
-        <p className="mt-1 text-[13.5px] leading-relaxed text-jade-deep">{t.introBody}</p>
+        <p className="mt-1 text-[13.5px] leading-relaxed text-quiet">{t.introBody}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-line bg-white p-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 rounded-[18px] border-2 border-line bg-white p-5 md:grid-cols-2">
         {SHOP_INFO_KEYS.map((key) => {
           const field = t.fields[key];
           const fieldValue = value[key] ?? '';
@@ -45,7 +45,7 @@ export function ShopInfoForm({ value, onChange, disabled = false, hasExtraMarkdo
                   value={fieldValue}
                   onChange={(e) => update(key, e.target.value)}
                   placeholder={field.placeholder}
-                  className="field min-w-0 transition-colors duration-150 focus:border-jade focus:outline-none motion-reduce:transition-none"
+                  className="field min-w-0 transition-colors duration-150 focus:border-cobalt focus:outline-none motion-reduce:transition-none"
                 />
               ) : (
                 <textarea
@@ -56,7 +56,7 @@ export function ShopInfoForm({ value, onChange, disabled = false, hasExtraMarkdo
                   value={fieldValue}
                   onChange={(e) => update(key, e.target.value)}
                   placeholder={field.placeholder}
-                  className="min-w-0 resize-y rounded-[9px] border border-control bg-white px-3 py-2 text-[0.95rem] leading-relaxed text-ink transition-colors duration-150 placeholder:text-muted focus:border-jade focus:outline-none disabled:opacity-50 motion-reduce:transition-none"
+                  className="min-w-0 resize-y rounded-[18px] border-2 border-line bg-white px-4 py-2.5 text-[0.95rem] leading-relaxed text-ink transition-colors duration-150 placeholder:text-muted focus:border-cobalt focus:outline-none disabled:opacity-50 motion-reduce:transition-none"
                 />
               )}
             </div>
