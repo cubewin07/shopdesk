@@ -134,7 +134,7 @@ function AppShell() {
   });
 
   return (
-    <div className="flex h-screen bg-paper text-ink">
+    <div className="flex h-screen overflow-hidden bg-paper text-ink">
       <Rail
         shops={shops}
         activeTab={tab}

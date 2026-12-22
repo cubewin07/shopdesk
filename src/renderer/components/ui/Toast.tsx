@@ -128,7 +128,7 @@ function ToastItem({
 
   const containerClass =
     variant === 'floating'
-      ? `pointer-events-auto flex flex-wrap items-start gap-x-2 gap-y-1.5 rounded-xl border py-2.5 pr-2 pl-3 shadow-raise animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
+      ? `pointer-events-auto flex shrink-0 flex-wrap items-start gap-x-2 gap-y-1.5 rounded-xl border py-2.5 pr-2 pl-3 shadow-raise animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
       : `pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 rounded-[9px] border px-2.5 text-[13px] shadow-raise animate-[toast-slide-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`;
 
   return (
@@ -249,7 +249,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The rail's own space for toasts: the shop list gives way, so a toast covers no control and no conversation. */
+/**
+ * The rail's own space for toasts: the shop list gives way, so a toast covers no control and no
+ * conversation. When even that is not enough the oldest is cut off, never the pause switch below;
+ * a short window shows only the newest.
+ */
 export function ToastSlot() {
   const ctx = useContext(ToastStateContext);
   if (!ctx) throw new Error('ToastSlot must be used inside ToastProvider');
@@ -257,8 +261,8 @@ export function ToastSlot() {
   useLayoutEffect(() => registerSlot(), [registerSlot]);
   if (inStrip || toasts.length === 0) return null;
   return (
-    <div data-testid="toast-viewport" className="mt-2 flex shrink-0 flex-col gap-2 pr-3">
-      {toasts.map((toast) => (
+    <div data-testid="toast-viewport" className="mt-2 flex min-h-0 flex-col-reverse gap-2 overflow-hidden pr-3 [@media(max-height:760px)]:[&>*:not(:first-child)]:hidden">
+      {[...toasts].reverse().map((toast) => (
         <ToastItem key={toast.id} toast={toast} variant="floating" onDismiss={dismiss} />
       ))}
     </div>

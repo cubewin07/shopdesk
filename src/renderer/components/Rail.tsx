@@ -25,8 +25,8 @@ interface Props {
  */
 export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectTab, onSelectShop, onAddShop, onOpenPalette }: Props) {
   return (
-    <div data-testid="shop-rail" className="flex w-[232px] shrink-0 flex-col bg-ink pt-4 pb-3 pl-3 text-rail-text">
-      <div className="flex items-center justify-between pr-3 pl-1.5">
+    <div data-testid="shop-rail" className="flex w-[232px] shrink-0 flex-col overflow-hidden bg-ink pt-4 pb-3 pl-3 text-rail-text">
+      <div className="flex shrink-0 items-center justify-between pr-3 pl-1.5">
         <span className="font-display text-[22px] font-bold tracking-tight text-paper">{vi.appName}</span>
         <button
           type="button"
@@ -43,11 +43,11 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
         </button>
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3 shrink-0">
         <PageNav label={vi.tabsLabel} tabs={MAIN_TABS} active={activeTab} onSelect={onSelectTab} badges={badges} />
       </div>
 
-      <div className="mt-4 flex items-center justify-between pr-3 pl-3">
+      <div className="mt-4 flex shrink-0 items-center justify-between pr-3 pl-3">
         <h2 className="text-[13px] font-semibold text-rail-muted">{vi.rail.shops(shops.length)}</h2>
         <button
           type="button"
@@ -59,16 +59,16 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
           {vi.addShop.openShort}
         </button>
       </div>
-      <div className="mt-1 min-h-[52px] flex-1 overflow-y-auto">
+      <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
         <ShopList shops={shops} activeShopId={activeShopId} onSelect={onSelectShop} unread={unread} />
       </div>
 
       <ToastSlot />
 
-      <div className="mt-2 border-t border-ink-soft pt-2">
+      <div className="mt-2 shrink-0 border-t border-ink-soft pt-2">
         <PageNav label={vi.moreTabsLabel} tabs={MORE_TABS} active={activeTab} onSelect={onSelectTab} compact />
       </div>
-      <div className="mt-2 pr-3">
+      <div className="mt-2 shrink-0 pr-3">
         <PauseToggle />
       </div>
     </div>
