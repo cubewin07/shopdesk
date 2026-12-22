@@ -145,23 +145,24 @@ test('visual tour of Tổng quan', async () => {
     await expect(page.getByTestId(`shop-item-${name}`)).toBeVisible();
   }
   await page.getByTestId('tab-overview').click();
-  await expect(page.getByTestId('overview-revenue')).toContainText('₫');
-  await expect(page.getByTestId('overview-shop-Kho nồi chảo')).toContainText('₫');
+  await expect(page.getByTestId('overview-revenue')).not.toBeEmpty(); // just after midnight in Vietnam, today has no orders yet
   await page.mouse.move(700, 899);
   await shot('20-overview-today');
-  for (const [label, name] of [['7 ngày', '21-overview-7d'], ['30 ngày', '22-overview-30d']] as const) {
+  for (const [label, name] of [['Hôm qua', '20b-overview-yesterday'], ['7 ngày', '21-overview-7d'], ['30 ngày', '22-overview-30d']] as const) {
     await page.getByRole('radio', { name: label }).click();
     await expect(page.locator('[aria-busy="false"]')).toBeVisible();
+    await expect(page.getByTestId('overview-revenue')).toContainText('₫');
+    await expect(page.getByTestId('overview-shop-Kho nồi chảo')).toContainText('₫');
     await shot(name);
   }
-  await page.getByTestId('chart-slot-20').hover();
-  await expect(page.getByTestId('chart-tooltip')).toBeVisible();
+  await page.getByTestId('slot-0-20').hover();
+  await expect(page.getByTestId('board-readout')).toContainText('đơn');
   await shot('23-overview-tooltip');
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 9999));
   await page.mouse.move(100, 899);
   await shot('24-overview-bottom');
   await page.setViewportSize({ width: 1040, height: 640 });
-  await page.getByRole('radio', { name: 'Hôm nay' }).click();
+  await page.getByRole('radio', { name: 'Hôm qua' }).click();
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 0));
   // Three toasts in the smallest window must not push the pause switch out of it.
   await expect(page.getByTestId('toast-viewport')).toBeVisible();
