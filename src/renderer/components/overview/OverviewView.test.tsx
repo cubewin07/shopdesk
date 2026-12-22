@@ -95,6 +95,12 @@ test('the chart is read with the arrow keys, and has a table for screen readers'
 test('low stock names the product, the variant and what is left', async () => {
   setup({ stock: { low: [{ shopId: 'a', product: 'CHẢO VÂN ĐÁ', variant: '28cm', stock: 0 }, { shopId: 'a', product: 'NỒI INOX', variant: '', stock: 4 }], lowTotal: 9, variants: 40, outOfStock: 12 } });
   const rows = await screen.findAllByTestId('low-stock');
-  expect(rows.map((r) => r.textContent)).toEqual(['TNBếp XinhCHẢO VÂN ĐÁ (28cm)Hết hàng', 'TNBếp XinhNỒI INOXCòn 4']);
+  expect(rows.map((r) => r.textContent)).toEqual(['TNCHẢO VÂN ĐÁ (28cm)Bếp XinhHết hàng', 'TNNỒI INOXBếp XinhCòn 4']);
   expect(screen.getByText('Còn 7 phân loại khác cũng sắp hết. Toàn bộ kho có 12 phân loại hết hàng.')).toBeTruthy();
+});
+
+test('when the figures cannot be read it says so, instead of an empty page', async () => {
+  window.shopdesk = { overview: { get: vi.fn(async () => Promise.reject(new Error('no handler'))) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
+  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} />);
+  expect((await screen.findByRole('alert')).textContent).toContain('Không đọc được số liệu mới');
 });

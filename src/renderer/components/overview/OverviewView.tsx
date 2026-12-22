@@ -24,7 +24,7 @@ interface Props {
 /** Every shop at once: what is waiting, what was sold, where, and what is running out (spec §6.8). */
 export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop }: Props) {
   const [period, setPeriod] = useState<OverviewPeriod>('today');
-  const { report, loading } = useOverview(period);
+  const { report, loading, failed } = useOverview(period);
   return (
     <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-8 pt-7 pb-10 max-xl:px-6">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -38,6 +38,11 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop }: Pro
         </div>
         <SegmentedControl testId="overview-period" ariaLabel={t.periodLabel} value={period} options={PERIOD_OPTIONS} onChange={setPeriod} />
       </header>
+      {failed && (
+        <p role="alert" className="card px-5 py-4 font-semibold text-lacquer">
+          {t.failed}
+        </p>
+      )}
       {report && (
         <div aria-busy={loading} className={`flex flex-col gap-6 transition-opacity duration-[var(--dur-med)] ${loading ? 'opacity-60' : ''}`}>
           <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} />
@@ -178,15 +183,13 @@ function Stock({ report, shops }: { report: OverviewReport; shops: Shop[] }) {
           const shop = shops.find((s) => s.id === v.shopId);
           return (
             <li key={`${v.shopId}|${v.product}|${v.variant}`} data-testid="low-stock" className="flex items-center gap-3 border-b border-line py-2.5">
-              {shop && (
-                <span title={shop.displayName} className="flex">
-                  <PlatformBadge platform={shop.platform} size="sm" />
-                  <span className="sr-only">{shop.displayName}</span>
+              {shop && <PlatformBadge platform={shop.platform} />}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate" title={v.product}>
+                  {v.product}
+                  {v.variant && <span className="text-muted"> ({v.variant})</span>}
                 </span>
-              )}
-              <span className="min-w-0 flex-1 truncate" title={v.product}>
-                {v.product}
-                {v.variant && <span className="text-muted"> ({v.variant})</span>}
+                {shop && <span className="truncate text-[13px] text-muted">{shop.displayName}</span>}
               </span>
               <span className={`shrink-0 font-semibold tabular-nums ${v.stock === 0 ? 'text-lacquer' : 'text-turmeric'}`}>{v.stock === 0 ? t.stock.out : t.stock.left(v.stock)}</span>
             </li>

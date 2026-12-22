@@ -34,7 +34,7 @@ export function ShopTable({ rows, shops, onOpenShop }: { rows: OverviewShop[]; s
     <div className="card overflow-x-auto">
       <table data-testid="overview-shops" className="w-full border-collapse text-[14.5px]">
         <thead>
-          <tr className="border-b border-line text-[13px] text-muted">
+          <tr className="border-b border-line text-[13px] whitespace-nowrap text-muted">
             <th scope="col" className="py-2.5 pr-3 pl-5 text-left font-semibold">{t.columns.shop}</th>
             <th scope="col" className="px-3 py-2.5 text-left font-semibold">{t.columns.revenue}</th>
             <th scope="col" className={`${num} font-semibold`}>{t.columns.orders}</th>

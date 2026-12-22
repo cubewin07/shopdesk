@@ -92,6 +92,7 @@ export const vi = {
     periodLabel: 'Khoảng thời gian',
     periods: { today: 'Hôm nay', yesterday: 'Hôm qua', '7d': '7 ngày', '30d': '30 ngày' } satisfies Record<OverviewPeriod, string>,
     noData: 'Chưa có số liệu',
+    failed: 'Không đọc được số liệu mới. Tắt ShopDesk rồi mở lại; nếu vẫn vậy, xem trang Hoạt động.',
     todo: {
       label: 'Việc đang chờ',
       needsReply: 'Khách chờ trả lời',
