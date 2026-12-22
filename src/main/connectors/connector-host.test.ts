@@ -273,5 +273,25 @@ describe('ConnectorHost', () => {
       await s.tick();
       expect(s.repo.get(s.shop.id)!.status).toBe('active');
     });
+
+    test("the platform's own counts are stored; an unreadable order list is not taken for complete", async () => {
+      const s = withTimers();
+      Object.assign(s.fake, { ordersUnreadable: true, getShopToday: vi.fn(async () => ({ toShip: 3, orders: 4 })) });
+      vi.spyOn(s.fake, 'listOrders').mockResolvedValue([]);
+      await s.host.attach(s.shop);
+      expect(completeFrom(s)).toBeUndefined();
+      const row = () => s.db.prepare('SELECT orders, visitors, to_ship FROM shop_today').get();
+      expect(row()).toEqual({ orders: 4, visitors: null, to_ship: 3 });
+      Object.assign(s.fake, { getShopToday: async () => ({ toShip: 2, orders: 5 }) });
+      await s.tick();
+      expect(row()).toEqual({ orders: 5, visitors: null, to_ship: 2 });
+    });
+
+    test('counts that cannot be read never mark the shop as broken', async () => {
+      const s = setup();
+      Object.assign(s.fake, { getShopToday: async () => Promise.reject(new Error('HTTP 500')) });
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    });
   });
 });

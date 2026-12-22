@@ -99,6 +99,7 @@ export class ConnectorHost {
   /** Orders, then products with a re-sync timer once a listing works. Also re-run after a login. */
   private async syncCatalog(shop: Shop, connector: PlatformConnector): Promise<void> {
     if (await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector, ORDER_BACKFILL_DAYS))) this.keepOrdersFresh(shop, connector);
+    await this.syncToday(shop.id, connector);
     if ((await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) && !this.productTimers.has(shop.id)) {
       const every = this.deps.every ?? defaultEvery;
       this.productTimers.set(
@@ -122,6 +123,7 @@ export class ConnectorHost {
         const days = ++runs % ORDER_FULL_RESYNC_EVERY === 0 ? ORDER_BACKFILL_DAYS : ORDER_RESYNC_DAYS;
         // A refresh that fails is tried again in 10 minutes: no reason to mark the shop as broken.
         this.syncOrders(shop.id, connector, days)
+          .then(() => this.syncToday(shop.id, connector))
           .then(() => this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id }))
           .catch((e: unknown) => this.log('orders refresh failed', { shopId: shop.id, error: String(e) }));
       }, ORDER_RESYNC_MS),
@@ -187,6 +189,17 @@ export class ConnectorHost {
     // Lists are newest first, so one cut short is complete back to its oldest order.
     const from = truncated ? list.reduce((min, o) => (o.createdAt < min ? o.createdAt : min), startedAt.toISOString()) : since.toISOString();
     this.deps.sync.recordOrders(shopId, from, startedAt.toISOString());
+  }
+
+  /** Extra figures only: a failure is logged and the last reading stays, with its time. */
+  private async syncToday(shopId: string, connector: PlatformConnector): Promise<void> {
+    if (!connector.getShopToday) return;
+    try {
+      const today = await connector.getShopToday();
+      if (this.connectors.get(shopId) === connector) this.deps.sync.recordToday(shopId, today, new Date().toISOString());
+    } catch (e) {
+      this.log('counts for today not read', { shopId, error: String(e) });
+    }
   }
 
   private async syncProducts(shopId: string, connector: PlatformConnector): Promise<void> {

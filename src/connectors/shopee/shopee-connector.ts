@@ -1,10 +1,11 @@
 import { NotImplementedError, NotLoggedInError } from '../registry';
-import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext, ShopToday } from '../types';
 import { chatFetch, type ChatRequest, type ChatResponse } from './chat-api';
 import { sendViaChatBox } from './chat-box';
 import { mapConversationList, mapHistory } from './history';
 import { decodePush } from './map';
 import { listShopeeOrders } from './orders';
+import { MetricsRefusedError, shopeeKeyMetrics, shopeeOpenOrders } from './today';
 import { pageFetch, type PageRequest, type PageResponse } from './page-api';
 import { listShopeeProducts } from './products';
 import { identityOf, sessionStateOf, SHOP_INFO } from './session';
@@ -61,6 +62,7 @@ const defaultEvery = (fn: () => void, ms: number) => {
 export class ShopeeConnector implements PlatformConnector {
   readonly platform = 'shopee' as const;
   readonly urls = { login: HOME, home: HOME, chat: HOME };
+  readonly ordersUnreadable = true as const;
 
   private ctx: ShopContext | null = null;
   private stops: (() => void)[] = [];
@@ -73,6 +75,8 @@ export class ShopeeConnector implements PlatformConnector {
   private reportedErrors = new Set<string>();
   private reportedChatProblems = new Set<string>();
   private loggedOrderShape = false;
+  /** Shopee refused the metrics call: asking again and again would look like a bot. */
+  private metricsRefused = false;
   /** What arrived since connecting; history calls are not known yet (Q4). */
   private readonly seenConversations = new Map<string, Conversation>();
   /** New chats waiting for the list read that tells buyers from other shops, with their pushes in order. */
@@ -239,6 +243,20 @@ export class ShopeeConnector implements PlatformConnector {
         this.log(msg, details);
       },
     );
+  }
+
+  async getShopToday(): Promise<ShopToday> {
+    const shopId = this.requireLoggedIn('getShopToday');
+    const fetch = (req: PageRequest) => this.fetch(req);
+    const open = await shopeeOpenOrders(fetch, shopId);
+    if (this.metricsRefused) return open;
+    try {
+      return { ...open, ...(await shopeeKeyMetrics(fetch)) };
+    } catch (e) {
+      this.metricsRefused = e instanceof MetricsRefusedError;
+      this.log('shopee key metrics not read', { error: String(e), askingAgain: !this.metricsRefused });
+      return open;
+    }
   }
 
   async getOrder(): Promise<Order> {

@@ -37,7 +37,7 @@ The page always says which shops the revenue covers. A shop with no figures show
 - [x] ShopManager's order list reads every page, and reports when it could not.
 
 ### Task 3: Shopee's own counts
-- [ ] Optional `getShopToday()` on connectors; the Shopee connector reads order tab counts and today's key metrics. A failure never marks the shop as broken.
+- [x] Optional `getShopToday()` on connectors; the Shopee connector reads order tab counts and today's key metrics. A failure never marks the shop as broken.
 
 ### Task 4: IPC
 - [ ] `overview:get`, and `useOverview` in the renderer.

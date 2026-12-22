@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import list from '../../../test/fixtures/shopee/conversation-list.json';
 import history from '../../../test/fixtures/shopee/history.json';
+import metrics from '../../../test/fixtures/shopee/key-metrics.json';
 import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
@@ -395,6 +396,38 @@ describe('ShopeeConnector', () => {
     expect(h.scripts.some((s) => s.includes('get_order_list_meta_v2') && s.includes('1000001'))).toBe(true);
     expect(h.scripts.some((s) => s.includes('search_order_list_index'))).toBe(false);
     expect(h.logs.map((l) => l[0])).toContain('shopee orders present; details are not readable yet');
+  });
+
+  describe('counts for today', () => {
+    const META = '/api/v3/order/get_order_list_meta_v2';
+    const METRICS = '/api/mydata/v2/homepage/key-metrics/';
+    const ok = (json: unknown) => ({ status: 200, redirected: false, finalUrl: '', json });
+
+    test('order counts and today\'s orders and visitors, never the sales figure', async () => {
+      const h = harness();
+      h.api[META] = ok(meta);
+      h.api[METRICS] = ok(metrics);
+      await h.attach();
+      expect(await h.connector.getShopToday()).toEqual({ unpaid: 0, toShip: 1, shipping: 1, orders: 4, visitors: 57 });
+      expect(h.connector.ordersUnreadable).toBe(true);
+    });
+
+    test('when Shopee refuses the metrics, the order counts stay and it is not asked again', async () => {
+      const h = harness();
+      h.api[META] = ok(meta);
+      h.api[METRICS] = { status: 403, redirected: false, finalUrl: '', json: null };
+      await h.attach();
+      expect(await h.connector.getShopToday()).toEqual({ unpaid: 0, toShip: 1, shipping: 1 });
+      await h.connector.getShopToday();
+      expect(h.scripts.filter((s) => s.includes('key-metrics'))).toHaveLength(1);
+    });
+
+    test('logged out, nothing is asked', async () => {
+      const h = harness({ url: 'https://accounts.shopee.vn/seller/login' });
+      await h.attach();
+      await expect(h.connector.getShopToday()).rejects.toBeInstanceOf(NotLoggedInError);
+      expect(h.scripts.some((s) => s.includes('key-metrics'))).toBe(false);
+    });
   });
 
   test('identity and products', async () => {
