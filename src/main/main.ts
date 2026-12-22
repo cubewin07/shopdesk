@@ -72,6 +72,10 @@ app.on('second-instance', () => {
   }
 });
 
+// Tests open many windows while someone is using the Mac: they must not take the keyboard from them.
+const inBackground = !app.isPackaged && process.env.SHOPDESK_BACKGROUND === '1';
+if (inBackground && process.platform === 'darwin') app.setActivationPolicy('accessory');
+
 const ESCALATION_MAX_AGE_MS = 12 * 3_600_000;
 
 let manager: ShopManager | null = null;
@@ -91,6 +95,7 @@ const createWindow = () => {
     minHeight: 640,
     backgroundColor: '#e3eaf4', // table: no white flash before the first paint
     title: 'ShopDesk',
+    show: !inBackground,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -98,6 +103,8 @@ const createWindow = () => {
       nodeIntegration: false,
     },
   });
+
+  if (inBackground) mainWindow.showInactive();
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     lockToAppUrl(mainWindow.webContents, MAIN_WINDOW_VITE_DEV_SERVER_URL);
