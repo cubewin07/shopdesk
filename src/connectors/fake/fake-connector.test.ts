@@ -136,3 +136,16 @@ test('like a real inbox, the fake has a non-buyer chat, a locked chat and non-te
   expect(await c.sendText('conv-buyer_6', 'Dạ em xem ngay ạ')).toEqual({ ok: false, error: 'conversation_locked' });
   expect(await c.sendText('conv-buyer_4', 'Dạ còn ạ')).toMatchObject({ ok: true });
 });
+
+test('demo orders are the same on every launch, and none is in the future', async () => {
+  const list = async () => {
+    const c = new FakeConnector({ demoOrders: true });
+    await c.attach({ shopId: 'shop-1', worker: { executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {}, onDomReady: () => () => {} }, emit: () => {} });
+    return c.listOrders({});
+  };
+  const [a, b] = [await list(), await list()];
+  expect(a.length).toBeGreaterThan(200);
+  expect(new Set(a.map((o) => o.platformOrderId)).size).toBe(a.length);
+  expect(b.map((o) => o.platformOrderId).slice(-200)).toEqual(a.map((o) => o.platformOrderId).slice(-200));
+  expect(a.every((o) => Date.parse(o.createdAt) <= Date.now())).toBe(true);
+});

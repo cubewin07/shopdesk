@@ -40,7 +40,7 @@ The page always says which shops the revenue covers. A shop with no figures show
 - [x] Optional `getShopToday()` on connectors; the Shopee connector reads order tab counts and today's key metrics. A failure never marks the shop as broken.
 
 ### Task 4: IPC
-- [ ] `overview:get`, and `useOverview` in the renderer.
+- [x] `overview:get`, and `useOverview` in the renderer.
 
 ### Task 5: One rail
 - [ ] Pages, shops and Tạm dừng Claude in the rail; the top tab bar goes. Toasts take their own space in the rail and cover nothing.

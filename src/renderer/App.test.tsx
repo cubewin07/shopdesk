@@ -5,6 +5,7 @@ import type { Shop } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { ShopDeskApi } from '../shared/ipc';
 import { App } from './App';
+import { emptyReport } from './components/overview/test-helpers';
 
 const shop: Shop = {
   id: 's1',
@@ -64,6 +65,7 @@ beforeEach(() => {
       dismiss: vi.fn(async () => {}),
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
+    overview: { get: vi.fn(async (period) => emptyReport(period)) },
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },

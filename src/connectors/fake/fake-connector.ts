@@ -5,6 +5,7 @@ interface SeedMessage {
   text: string | null;
   payload?: unknown;
 }
+import { demoOrders } from './demo-orders';
 import { FAKE_SELLER_ORIGIN } from './fake-origin';
 
 /**
@@ -73,7 +74,7 @@ export class FakeConnector implements PlatformConnector {
     fakeOrder('2795', 'buyer_3', 'unpaid', 0.1, [{ name: 'BỘ NỒI INOX 5 MÓN', variant: 'Mặc định', quantity: 1, price: 1290000 }]),
   ];
 
-  constructor() {
+  constructor(private readonly opts: { demoOrders?: boolean } = {}) {
     this.seedConversation('buyer_1', 'Khách Hà', 'Chảo vân đá 28cm dùng được bếp từ không shop?');
     this.seedConversation('buyer_2', 'Khách Minh', 'Nồi inox 3 đáy rửa máy rửa bát được không ạ');
     this.seedConversation('buyer_3', 'Chị Lan', 'Shop ơi đơn của chị bao giờ giao vậy?');
@@ -96,6 +97,7 @@ export class FakeConnector implements PlatformConnector {
 
   async attach(ctx: ShopContext): Promise<void> {
     this.ctx = ctx;
+    if (this.opts.demoOrders) this.orders.push(...demoOrders(ctx.shopId, this.products));
   }
 
   async detach(): Promise<void> {

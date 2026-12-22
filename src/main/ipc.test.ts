@@ -6,6 +6,7 @@ import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { MemorySecretStore } from '../core/secrets';
+import { Overview, type OverviewReport } from '../core/stats/overview';
 import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
@@ -77,7 +78,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products });
+  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db) });
 });
 
 describe('registerIpc', () => {
@@ -250,6 +251,14 @@ describe('orders and products ipc', () => {
   test('orders:list filters by status', async () => {
     await addFake();
     expect(((await ipc.invoke(CHANNELS.ordersList, { status: 'return_refund' })) as { platformOrderId: string }[]).map((o) => o.platformOrderId)).toEqual(['2790']);
+  });
+
+  test('overview:get reports over every shop and refuses an unknown period', async () => {
+    const id = await addFake();
+    const r = (await ipc.invoke(CHANNELS.overviewGet, '30d')) as OverviewReport;
+    expect(r.totals).toMatchObject({ orders: 2, revenue: 557_000, returned: 1 });
+    expect(r.shops.map((s) => [s.shopId, s.source])).toEqual([[id, 'orders']]);
+    await expect(ipc.invoke(CHANNELS.overviewGet, 'forever')).rejects.toThrow();
   });
 
   test('bad filters are rejected', async () => {

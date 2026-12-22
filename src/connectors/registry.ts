@@ -44,8 +44,8 @@ function stubConnector(platform: Exclude<Platform, 'fake'>): PlatformConnector {
   };
 }
 
-export function connectorFor(platform: Platform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void } = {}): PlatformConnector {
-  if (platform === 'fake') return new FakeConnector();
+export function connectorFor(platform: Platform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void; demoOrders?: boolean } = {}): PlatformConnector {
+  if (platform === 'fake') return new FakeConnector({ demoOrders: opts.demoOrders });
   if (platform === 'shopee') return new ShopeeConnector({ log: opts.log });
   return stubConnector(platform);
 }
