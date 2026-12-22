@@ -118,6 +118,8 @@ export interface ShopContext {
 export interface PlatformConnector {
   readonly platform: Platform;
   readonly urls: { login: string; home: string; chat: string };
+  /** The order list can't be read, so an empty one doesn't mean "no orders" (Shopee signs it). */
+  readonly ordersUnreadable?: true;
 
   attach(ctx: ShopContext): Promise<void>;
   detach(): Promise<void>;
@@ -129,7 +131,10 @@ export interface PlatformConnector {
   getMessages(conversationId: string, opts?: { before?: string; limit?: number }): Promise<Message[]>;
   sendText(conversationId: string, text: string): Promise<SendResult>;
 
-  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number }): Promise<Order[]>;
+  /** Newest first. Calls `onTruncated` when it knows that more orders match than it returns. */
+  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: () => void }): Promise<Order[]>;
   getOrder(platformOrderId: string): Promise<Order>;
   listProducts(opts: { query?: string; limit?: number }): Promise<Product[]>;
+  /** The platform's own counts for today, where it has some ShopDesk can read. */
+  getShopToday?(): Promise<ShopToday>;
 }

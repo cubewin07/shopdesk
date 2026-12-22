@@ -222,11 +222,26 @@ export class ShopManagerConnector implements PlatformConnector {
     return { ok: true, platformMessageId: `sm-card:${Date.now()}` };
   }
 
-  async listOrders(opts: { since?: Date; limit?: number }): Promise<Order[]> {
+  async listOrders(opts: { since?: Date; limit?: number; onTruncated?: () => void }): Promise<Order[]> {
     const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
     if (opts.since) filter.timeOrder = { $gte: opts.since.toISOString() };
-    const r = await this.client.call(this.orderTool(), { filter, limit: Math.min(opts.limit ?? MAX_ROWS, MAX_ROWS) }, SmOrderSearchSchema);
-    return r.items.map((o) => toOrder(this.platform, o));
+    const want = opts.limit ?? MAX_ROWS;
+    const out = new Map<string, Order>();
+    let total: number | undefined;
+    for (let skip = 0; ; ) {
+      const r = await this.client.call(this.orderTool(), { filter, limit: Math.min(want, MAX_ROWS), ...(skip ? { skip } : {}) }, SmOrderSearchSchema);
+      const before = out.size;
+      for (const row of r.items) {
+        const o = toOrder(this.platform, row);
+        out.set(o.platformOrderId, o);
+      }
+      total = r.total ?? total;
+      skip += r.items.length;
+      // No new order means the end, or a list that ignores `skip` and would repeat itself forever.
+      if (out.size === before || out.size >= want || (total !== undefined && out.size >= total)) break;
+    }
+    if (out.size > want || (total !== undefined && total > Math.min(out.size, want))) opts.onTruncated?.();
+    return [...out.values()].slice(0, want);
   }
 
   /** Accepts the visible order code or the platform order id. */

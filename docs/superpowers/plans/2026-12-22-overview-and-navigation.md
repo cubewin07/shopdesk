@@ -33,8 +33,8 @@ The page always says which shops the revenue covers. A shop with no figures show
 - [x] `src/core/stats/overview.ts`: totals, comparison, chart series, per shop, best sellers, low stock, to-do counts.
 
 ### Task 2: Complete, fresh orders
-- [ ] The host re-reads recent orders every 10 minutes and the last 60 days every 6 hours, and records from when a shop's orders are complete (`order_sync`).
-- [ ] ShopManager's order list reads every page, and reports when it could not.
+- [x] The host re-reads recent orders every 10 minutes and the last 60 days every 6 hours, and records from when a shop's orders are complete (`order_sync`).
+- [x] ShopManager's order list reads every page, and reports when it could not.
 
 ### Task 3: Shopee's own counts
 - [ ] Optional `getShopToday()` on connectors; the Shopee connector reads order tab counts and today's key metrics. A failure never marks the shop as broken.

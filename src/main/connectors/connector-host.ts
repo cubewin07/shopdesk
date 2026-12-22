@@ -6,6 +6,7 @@ import type { ProductsStore } from '../../core/orders/products-store';
 import type { EnqueueInput, EnqueueResult, Outbox, UnsentMessage } from '../../core/outbox/outbox';
 import { OutboxProcessor } from '../../core/outbox/processor';
 import { loadPolicy } from '../../core/policy/config';
+import type { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import type { ShopsRepo } from '../../core/store/shops-repo';
 import { connectorFor as defaultConnectorFor, NotImplementedError, NotLoggedInError } from '../../connectors/registry';
 import type { ConnectorEvent, PlatformConnector } from '../../connectors/types';
@@ -17,6 +18,8 @@ export interface ConnectorHostDeps {
   outbox: Outbox;
   orders: OrdersStore;
   products: ProductsStore;
+  /** What each shop's figures in Tổng quan are based on. */
+  sync: ShopSyncStore;
   bus: EventBus;
   views: Pick<ViewHost, 'workerPage' | 'senderPage'>;
   /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
@@ -32,8 +35,13 @@ export interface ConnectorHostDeps {
 
 const BACKFILL_CONVERSATIONS = 50;
 const BACKFILL_MESSAGES = 30;
-const ORDER_BACKFILL_DAYS = 30;
-const ORDER_BACKFILL_LIMIT = 200;
+/** Two 30-day periods, so Tổng quan can compare them. */
+const ORDER_BACKFILL_DAYS = 60;
+const ORDER_BACKFILL_LIMIT = 5000;
+/** Not every connector pushes order changes: re-read recent orders often, and all of them every 6 hours. */
+const ORDER_RESYNC_MS = 10 * 60_000;
+const ORDER_RESYNC_DAYS = 3;
+const ORDER_FULL_RESYNC_EVERY = 36;
 const PRODUCT_BACKFILL_LIMIT = 500;
 /** Products have no live events: re-read them so Claude never quotes stock or prices for long. */
 const PRODUCT_RESYNC_MS = 30 * 60_000;
@@ -48,6 +56,7 @@ export class ConnectorHost {
   private readonly connectors = new Map<string, PlatformConnector>();
   private readonly processor: OutboxProcessor;
   private readonly productTimers = new Map<string, () => void>();
+  private readonly orderTimers = new Map<string, () => void>();
   private readonly log: (msg: string, details?: unknown) => void;
 
   constructor(private readonly deps: ConnectorHostDeps) {
@@ -89,7 +98,7 @@ export class ConnectorHost {
 
   /** Orders, then products with a re-sync timer once a listing works. Also re-run after a login. */
   private async syncCatalog(shop: Shop, connector: PlatformConnector): Promise<void> {
-    await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector));
+    if (await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector, ORDER_BACKFILL_DAYS))) this.keepOrdersFresh(shop, connector);
     if ((await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) && !this.productTimers.has(shop.id)) {
       const every = this.deps.every ?? defaultEvery;
       this.productTimers.set(
@@ -102,11 +111,30 @@ export class ConnectorHost {
     this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
   }
 
+  private keepOrdersFresh(shop: Shop, connector: PlatformConnector): void {
+    if (this.orderTimers.has(shop.id)) return;
+    const every = this.deps.every ?? defaultEvery;
+    let runs = 0;
+    this.orderTimers.set(
+      shop.id,
+      every(() => {
+        if (this.connectors.get(shop.id) !== connector) return;
+        const days = ++runs % ORDER_FULL_RESYNC_EVERY === 0 ? ORDER_BACKFILL_DAYS : ORDER_RESYNC_DAYS;
+        // A refresh that fails is tried again in 10 minutes: no reason to mark the shop as broken.
+        this.syncOrders(shop.id, connector, days)
+          .then(() => this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id }))
+          .catch((e: unknown) => this.log('orders refresh failed', { shopId: shop.id, error: String(e) }));
+      }, ORDER_RESYNC_MS),
+    );
+  }
+
   async detach(shopId: string): Promise<void> {
     // Synchronously first: nothing queued for this shop may reach the platform any more.
     this.deps.outbox.dropShop(shopId, 'shop_removed');
     this.productTimers.get(shopId)?.();
     this.productTimers.delete(shopId);
+    this.orderTimers.get(shopId)?.();
+    this.orderTimers.delete(shopId);
     const connector = this.connectors.get(shopId);
     this.connectors.delete(shopId);
     await connector?.detach();
@@ -148,9 +176,17 @@ export class ConnectorHost {
     }
   }
 
-  private async syncOrders(shopId: string, connector: PlatformConnector): Promise<void> {
-    const since = new Date(Date.now() - ORDER_BACKFILL_DAYS * 86_400_000);
-    for (const o of await connector.listOrders({ since, limit: ORDER_BACKFILL_LIMIT })) this.deps.orders.upsert(shopId, o);
+  private async syncOrders(shopId: string, connector: PlatformConnector, days: number): Promise<void> {
+    const startedAt = new Date();
+    const since = new Date(startedAt.getTime() - days * 86_400_000);
+    let truncated = false;
+    const list = await connector.listOrders({ since, limit: ORDER_BACKFILL_LIMIT, onTruncated: () => (truncated = true) });
+    if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
+    for (const o of list) this.deps.orders.upsert(shopId, o);
+    if (connector.ordersUnreadable) return;
+    // Lists are newest first, so one cut short is complete back to its oldest order.
+    const from = truncated ? list.reduce((min, o) => (o.createdAt < min ? o.createdAt : min), startedAt.toISOString()) : since.toISOString();
+    this.deps.sync.recordOrders(shopId, from, startedAt.toISOString());
   }
 
   private async syncProducts(shopId: string, connector: PlatformConnector): Promise<void> {

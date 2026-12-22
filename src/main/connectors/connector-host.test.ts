@@ -6,6 +6,7 @@ import { InboxStore } from '../../core/inbox/inbox-store';
 import { OrdersStore } from '../../core/orders/orders-store';
 import { ProductsStore } from '../../core/orders/products-store';
 import { Outbox } from '../../core/outbox/outbox';
+import { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
@@ -35,6 +36,7 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
     outbox,
     orders,
     products,
+    sync: new ShopSyncStore(db),
     bus,
     views: { workerPage: () => page },
     connectorFor: (s) => (s.platform === 'fake' ? fake : connectorFor(s.platform)),
@@ -44,6 +46,9 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
   });
   return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, host };
 }
+
+const PRODUCT_RESYNC = 30 * 60_000;
+const ORDER_RESYNC = 10 * 60_000;
 
 const flush = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
@@ -145,19 +150,18 @@ describe('ConnectorHost', () => {
     };
     const s = setup('fake', { every });
     await s.host.attach(s.shop);
-    expect(timers).toHaveLength(1);
-    expect(timers[0]!.ms).toBe(30 * 60_000);
+    const productTimer = timers.find((t) => t.ms === PRODUCT_RESYNC)!;
 
     vi.spyOn(s.fake, 'listProducts').mockResolvedValueOnce([{ platformProductId: 'p1', name: 'ÁO THUN BASIC', variants: [{ name: 'M', price: 139000, stock: 0 }] }]);
-    timers[0]!.fn();
+    productTimer.fn();
     await flush();
     expect(s.products.search({ query: '' }).map((p) => [p.platformProductId, p.variants[0]!.price, p.variants[0]!.stock])).toEqual([['p1', 139000, 0]]);
 
     await s.host.detach(s.shop.id);
-    expect(timers[0]!.cleared).toBe(true);
+    expect(timers.every((t) => t.cleared)).toBe(true);
   });
 
-  test('a stub platform schedules no product re-sync', async () => {
+  test('a stub platform schedules no re-sync', async () => {
     const timers: unknown[] = [];
     const s = setup('tiktok', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
     await s.host.attach(s.shop);
@@ -213,13 +217,61 @@ describe('ConnectorHost', () => {
     const s = setup('fake', { every: (_fn, ms) => (timers.push({ ms }), () => {}) });
     const list = vi.spyOn(s.fake, 'listProducts').mockRejectedValueOnce(new NotLoggedInError('x'));
     await s.host.attach(s.shop);
-    expect(timers).toHaveLength(0);
+    expect(timers.filter((t) => t.ms === PRODUCT_RESYNC)).toHaveLength(0);
     list.mockResolvedValueOnce([{ platformProductId: 'p9', name: 'CHẢO', variants: [{ name: '26cm', price: 219000, stock: 3 }] }]);
     const emit = s.attachSpy.mock.calls[0]![0].emit;
     emit({ type: 'session.changed', state: 'logged_out' });
     emit({ type: 'session.changed', state: 'ok' });
     await flush();
     expect(s.products.search({ query: '' }).map((p) => p.platformProductId)).toEqual(['p9']);
-    expect(timers).toHaveLength(1);
+    expect(timers.filter((t) => t.ms === PRODUCT_RESYNC)).toHaveLength(1);
+  });
+
+  describe('orders for Tổng quan', () => {
+    const DAY = 86_400_000;
+    const completeFrom = (s: ReturnType<typeof setup>) => (s.db.prepare('SELECT complete_from FROM order_sync WHERE shop_id = ?').get(s.shop.id) as { complete_from: string } | undefined)?.complete_from;
+    const order = (id: string, daysAgo: number) => {
+      const at = new Date(Date.now() - daysAgo * DAY).toISOString();
+      return { platformOrderId: id, buyerId: '', status: 'to_ship' as const, platformStatus: '', total: 1, currency: 'VND', items: [], createdAt: at, updatedAt: at };
+    };
+    const withTimers = () => {
+      const timers: { fn: () => void; ms: number }[] = [];
+      const s = setup('fake', { every: (fn, ms) => (timers.push({ fn, ms }), () => {}) });
+      return { ...s, tick: async () => (timers.find((t) => t.ms === ORDER_RESYNC)!.fn(), await flush()) };
+    };
+
+    test('a full read covers the last 60 days', async () => {
+      const s = setup();
+      await s.host.attach(s.shop);
+      expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+    });
+
+    test('a read that was cut short covers only what it got', async () => {
+      const s = setup();
+      const got = [order('1', 1), order('2', 4)];
+      vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => (o.onTruncated?.(), got));
+      await s.host.attach(s.shop);
+      expect(completeFrom(s)).toBe(got[1]!.createdAt);
+    });
+
+    test('recent orders are read again every 10 minutes, and announced', async () => {
+      const s = withTimers();
+      await s.host.attach(s.shop);
+      const list = vi.spyOn(s.fake, 'listOrders').mockResolvedValue([order('new', 0)]);
+      const announced = s.events.filter((e) => e.type === 'orders.synced').length;
+      await s.tick();
+      expect(Math.round((Date.now() - list.mock.calls[0]![0].since!.getTime()) / DAY)).toBe(3);
+      expect(s.orders.get(s.shop.id, 'new')).not.toBeNull();
+      expect(s.events.filter((e) => e.type === 'orders.synced')).toHaveLength(announced + 1);
+      expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+    });
+
+    test('a failed refresh is logged and leaves the shop as it was', async () => {
+      const s = withTimers();
+      await s.host.attach(s.shop);
+      vi.spyOn(s.fake, 'listOrders').mockRejectedValue(new Error('timeout'));
+      await s.tick();
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    });
   });
 });

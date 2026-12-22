@@ -20,6 +20,7 @@ import { InboxStore } from '../core/inbox/inbox-store';
 import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
+import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
@@ -188,6 +189,7 @@ app.whenReady().then(async () => {
     outbox,
     orders,
     products,
+    sync: new ShopSyncStore(db),
     bus,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),

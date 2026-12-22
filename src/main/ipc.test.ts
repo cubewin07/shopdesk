@@ -6,6 +6,7 @@ import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { MemorySecretStore } from '../core/secrets';
+import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { CHANNELS } from '../shared/ipc';
@@ -59,7 +60,7 @@ beforeEach(() => {
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
-  const host = new ConnectorHost({ repo, inbox, outbox, orders, products, bus, views: noopViews, sleep: () => new Promise(() => {}) });
+  const host = new ConnectorHost({ repo, inbox, outbox, orders, products, sync: new ShopSyncStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
   const manager = new ShopManager({
     repo,
     bus,

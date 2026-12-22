@@ -46,6 +46,44 @@ describe('ShopManagerConnector orders, products, health', () => {
     expect(h.calls[0]).toEqual({ tool: 'sm_tiktok_order_search', args: { filter: { shopDoc: 'sm-shop-tiktok-1', timeOrder: { $gte: since.toISOString() } }, limit: 100 } });
   });
 
+  describe('more orders than one page', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ ...orders.tiktok, orderId: `9${i}`, orderSn: `9${i}` }));
+    const paged = (all: unknown[], serve: (skip: number) => unknown[]) => {
+      const h = setup(TIKTOK);
+      const skips: number[] = [];
+      vi.spyOn(h.connector['client'], 'call').mockImplementation((async (_t: AllowedTool, a: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => {
+        skips.push((a.skip as number) ?? 0);
+        return schema.parse({ items: serve((a.skip as number) ?? 0), total: all.length });
+      }) as never);
+      return { ...h, skips };
+    };
+
+    test('every page is read', async () => {
+      const all = rows(250);
+      const h = paged(all, (skip) => all.slice(skip, skip + 100));
+      const onTruncated = vi.fn();
+      expect(await h.connector.listOrders({ limit: 2000, onTruncated })).toHaveLength(250);
+      expect(h.skips).toEqual([0, 100, 200]);
+      expect(onTruncated).not.toHaveBeenCalled();
+    });
+
+    test('a list that repeats its first page stops, and says it was cut short', async () => {
+      const all = rows(250);
+      const h = paged(all, () => all.slice(0, 100));
+      const onTruncated = vi.fn();
+      expect(await h.connector.listOrders({ limit: 2000, onTruncated })).toHaveLength(100);
+      expect(onTruncated).toHaveBeenCalledTimes(1);
+    });
+
+    test('stopping at the limit is cut short too', async () => {
+      const all = rows(250);
+      const h = paged(all, (skip) => all.slice(skip, skip + 100));
+      const onTruncated = vi.fn();
+      expect(await h.connector.listOrders({ limit: 150, onTruncated })).toHaveLength(150);
+      expect(onTruncated).toHaveBeenCalledTimes(1);
+    });
+  });
+
   test('getOrder throws when no row matches', async () => {
     const h = setup(SHOPEE);
     await expect(h.connector.getOrder('123')).rejects.toThrow(/not found/);
