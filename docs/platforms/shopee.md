@@ -67,6 +67,7 @@ Locked and non-buyer conversations: Kimcook's list labels some chats "Đã bị 
 
 - `POST /api/v3/order/search_order_list_index`: body `{order_list_tab, entity_type, pagination{from_page_number, page_number, page_size: 40}, filter{…}, sort{sort_type, ascending}}`; response `{code, data{index_list[], pagination{total, page_number, page_size}}}`. `index_list` was empty because Kimcook has no orders.
 - `POST /api/v3/order/get_order_list_meta_v2`: body `{shop_list[{shop_id, region_id}], current_time}`; response `data.OrderListTabMeta[]` per shop (`shop_id`, `region_id`): `all_tab_meta`, `unpaid_tab_meta`, `to_ship_tab_meta`, `shipping_tab_meta`, `completed_tab_meta`, each with an integer `l1_meta` (tab count) and, for most tabs, `order.l2_*` sub-counts (e.g. `to_ship_tab_meta.order.l2_to_process`).
+- `GET /api/mydata/v2/homepage/key-metrics/?order_type=confirmed`: the home page's key metrics. Response `{code, data{sales, orders, uv, pv, conversion_rate, …, *_pct_diff}}`. Shopee's own label: real-time data for **today**, changes compared with **yesterday**. Seller Center's request has `af-ac-enc-*` headers but no `x-sap-*`; whether it answers without them is **not checked live yet**. The unit of `sales` is **unconfirmed**: every recorded value was 0. ShopDesk uses `orders` and `uv` only.
 - Not seen yet: the call that turns `index_list` entries into order cards, order detail, status values, and the push event for a new order.
 
 ## Decision (for Phases 9 and 10)
@@ -199,3 +200,4 @@ and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <t
 - Q12: multi-line replies through the chat box (Enter sends; a line break needs Shift+Enter, untested).
 - Q8: order details (the list is signed; see Phase 9 findings). Q9: answered.
 - Q10: limits and warnings.
+- Q14: does key-metrics answer an unsigned request, and is `sales` in đồng? Needs a shop with real sales today.

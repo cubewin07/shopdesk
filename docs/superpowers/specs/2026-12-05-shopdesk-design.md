@@ -397,24 +397,26 @@ The prompt text lives in the repo (`src/mcp/prompts/on-duty.md`) so it can be re
 
 ### 6.8 UI (renderer)
 
-The UI is in Vietnamese, with the layout inspired by AutoShopee:
+The UI is in Vietnamese. One rail on the left holds the pages, the shops and Tạm dừng Claude:
 
 ```
-┌──────┬───────────────────────────────────────────────────────────────────┐
-│ SHOPS│ [Hộp thư] [Đơn hàng] [Cần duyệt 2] [Sổ tay] [Nhật ký] [Cài đặt]  ⏸ │
-│      ├───────────────────┬──────────────────────────────┬────────────────┤
-│ 🟠 S1 •3 │ Tất cả|Chưa đọc|  │ nguyen.thanh_21 · 🟠 shop1   │ Khách hàng      │
-│ 🟠 S2    │ Chưa TL|Cần duyệt │                              │ Ghi chú         │
-│ 🟠 S3 •1 │───────────────────│  buyer: size M còn không ạ   │ Đơn của khách   │
-│ ⚫ TT1   │ ● nguyen.thanh_21 │  🤖 Dạ còn ạ ...             │  #2781 Đang giao│
-│ 🔵 LZ1 ⚠ │   shop1 · 2 phút  │                              │ Trạng thái AI:  │
-│          │ ○ lethimai_05     │                              │  Tự động        │
-│ + Thêm   │   shop2 · 5 phút  │ [ nhập tin nhắn...    ][Gửi] │                │
-└──────────┴───────────────────┴──────────────────────────────┴────────────────┘
+┌──────────────┬──────────────────────────────────────────────────────────────┐
+│ ShopDesk   ⌕ │ Tổng quan                  [Hôm nay|Hôm qua|7 ngày|30 ngày]   │
+│ Tổng quan    │ 5 khách chờ │ 2 cần duyệt │ 18 chờ lấy hàng │ 1 yêu cầu hủy │…  │
+│ Hộp thư    5 │ ┌──────────────────────────────────────────────────────────┐ │
+│ Cần duyệt  2 │ │ Doanh thu 18.420.000 ₫      ▂▅▇▃▆█▅  theo giờ / ngày      │ │
+│ Đơn hàng     │ └──────────────────────────────────────────────────────────┘ │
+│ Shop       + │ Theo shop    Doanh thu   Đơn   Chờ lấy   Hủy/Trả  Khách chờ   │
+│ 🟠 S1     •3 │ 🟠 S1        ▇▇▇▇ 9,2tr   21     8         1        3          │
+│ 🔵 LZ1    ⚠  │ 🔵 LZ1       Chưa có số liệu                                  │
+│ Sổ tay …     │ Bán chạy                    │ Hàng đang bán sắp hết           │
+│ ⏸ Tạm dừng   │                                                              │
+└──────────────┴──────────────────────────────────────────────────────────────┘
 ```
 
-- **Shop rail:** platform colour or icon, name, unread badge, status (⚠ needs login), and mode. Clicking a shop opens its **workspace view** (the real Seller Center) in the main area.
-- **Hộp thư (Inbox):** a three-pane unified inbox. Messages show who sent them: 🤖 Claude, 👤 human, platform bot. The app opens here. With no conversation open it lists who to answer next: drafts to approve, then buyers of the last 24 hours with the longest wait first, then older chats, newest first. **Khách tiếp theo** (⌘J) walks down that list.
+- **Rail:** pages first, then shops, then the less used pages (Lịch sử trả lời, Sổ tay, Nhật ký, Cài đặt) and the global pause. Each shop shows its platform, name, unread badge, status (⚠ needs login) and stage. Clicking a shop opens its **workspace view** (the real Seller Center) in the main area.
+- **Tổng quan (Overview):** the app opens here. All shops together: what needs doing now (each item opens the page where it is done), revenue with a comparison and a chart, one row per shop, best sellers, and products that are selling but nearly out. Revenue is the total of orders placed in the period, except unpaid, cancelled and returned ones; days are Vietnam time. The page says which shops the revenue covers, and a shop without figures says so and never shows 0.
+- **Hộp thư (Inbox):** a three-pane unified inbox. Messages show who sent them: 🤖 Claude, 👤 human, platform bot. With no conversation open it lists who to answer next: drafts to approve, then buyers of the last 24 hours with the longest wait first, then older chats, newest first. **Khách tiếp theo** (⌘J) walks down that list.
 - **Đơn hàng (Orders):** a cross-shop table with filters by shop, status and date.
 - **Cần duyệt (Approvals):** pending escalations, oldest first, with the same four actions as Telegram. Each card shows the reason in plain words, the buyer's messages, linked orders, the editable draft, and a countdown to the holding message.
 - **Lịch sử trả lời (Answer history):** every answer Claude got to a buyer, newest first, with how it went out: sent directly (**Tự động**), owner approved the draft (**Bố duyệt**), owner edited it (**Bố sửa**), or Claude followed the owner's instruction (**Theo lời bố**). Holding messages and replies the operator types in the inbox are not answers. Filters by shop, kind and period; a row opens its conversation. **Chưa đúng** lets the owner type the right answer, which becomes a handbook proposal for that shop. Nothing is sent to the buyer from this page.
@@ -565,3 +567,5 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-21 | Approve-all (rollout step 3) keeps the delayed holding message; the 21:30 digest continues with approval stats. A send whose outcome is unknown is never retried blindly: confirmed from ShopManager or failed as `unconfirmed` | User |
 | 2026-12-21 | **ShopDesk builds its own Shopee and TikTok connectors** (inside the owner's logged-in shop sessions) and stops depending on AutoShopee ShopManager and Sapo. Both keep running until the own connectors are live, then are removed. Lazada stays web-only. Every shop gets a rollout stage in Settings (Chạy thử / Duyệt hết / Tự động / Tắt); dry run moves to the outbox. Supersedes the 2026-12-13 ShopManager-only decision | User |
 | 2026-12-21 | **Shopee replies are sent by typing into Seller Center's own chat box** in the shop's hidden worker page (trusted input events from Electron, never a debugger), because Shopee signs every send with anti-bot headers and a device fingerprint that ShopDesk never forges. This replaces the Phase 8 rule "no automated clicking or typing in Seller Center": the verification prompt turned out to come from an attached debugger, not from input. Before pressing Enter, ShopDesk checks that the open chat's buyer and the typed text match exactly; any mismatch or unknown layout stops the send and alerts the owner. The pushed copy of our own message confirms delivery. | Owner |
+| 2026-12-22 | ShopDesk replaces Sapo's statistics too: a **Tổng quan** page over all shops, and navigation in one rail | User |
+| 2026-12-22 | The app opens on Tổng quan; revenue counts orders when placed (not when delivered, as Sapo does), except unpaid, cancelled and returned; days are Vietnam time. Shopee shops read by ShopDesk itself show counts only, because their order list is signed and the unit of Shopee's own sales figure is unconfirmed | Builder (open to change) |
