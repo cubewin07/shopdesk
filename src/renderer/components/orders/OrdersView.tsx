@@ -64,7 +64,13 @@ export function OrdersView({
     ...(period === 'custom' && to && { to: localDayEnd(to) }),
     ...(period in PERIOD_DAYS && { from: daysAgoStart(PERIOD_DAYS[period as keyof typeof PERIOD_DAYS] - 1) }),
   };
-  const orders = useOrders(filter);
+  const newest = useOrders(filter);
+  // The newest orders are not every order: one still waiting to ship may be older. Ask for the chosen status itself.
+  const ofStatus = useOrders(status ? { ...filter, status } : null);
+  const orders = useMemo(() => {
+    const seen = new Set(newest.map((o) => `${o.shopId}|${o.platformOrderId}`));
+    return [...newest, ...ofStatus.filter((o) => !seen.has(`${o.shopId}|${o.platformOrderId}`))];
+  }, [newest, ofStatus]);
 
   const [links, setLinks] = useState<ConversationLinks>(new Map());
   useEffect(() => {
@@ -210,7 +216,7 @@ export function OrdersView({
         })}
       </div>
 
-      {orders.length >= ORDERS_PAGE_LIMIT && (
+      {(status ? ofStatus : newest).length >= ORDERS_PAGE_LIMIT && (
         <p role="status" className="rounded-xl border border-turmeric-line bg-turmeric-tint px-4 py-2.5 text-[13.5px] text-turmeric">
           {vi.orders.truncated(ORDERS_PAGE_LIMIT)}
         </p>

@@ -48,6 +48,18 @@ test('no notice when everything fits', async () => {
   expect(screen.queryByText(/đơn mới nhất/)).toBeNull();
 });
 
+test('a chosen status also finds orders older than the newest ones loaded', async () => {
+  const newest = Array.from({ length: ORDERS_PAGE_LIMIT }, (_, i) => order(i));
+  const old = order(9999, { status: 'to_ship', createdAt: '2026-10-20T00:00:00.000Z' });
+  const list = vi.fn(async (f: { status?: string }) => (f.status === 'to_ship' ? [old] : newest));
+  window.shopdesk = { orders: { list }, inbox: { list: vi.fn(async () => []) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
+  render(<OrdersView shops={shops} initialStatus="to_ship" onOpenConversation={() => {}} />);
+  expect(await screen.findByTestId('order-9999')).toBeTruthy();
+  expect(screen.getByTestId('status-chip-to_ship').textContent).toContain('1');
+  // Every order of this status is shown, so nothing is cut off.
+  expect(screen.queryByText(/đơn mới nhất/)).toBeNull();
+});
+
 test('status chips show counts, replace status select, and filter orders', async () => {
   mountWithOrders([
     order(2781, { status: 'shipping' }),
