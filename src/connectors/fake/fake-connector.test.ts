@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { runConnectorContract } from '../contract';
 import { connectorFor, NotImplementedError } from '../registry';
 import type { ConnectorEvent } from '../types';
@@ -14,6 +14,18 @@ runConnectorContract('fake', async () => {
     emit: (e: ConnectorEvent) => events.push(e),
   };
   return { connector, ctx, events, simulateBuyerMessage: (text) => connector.simulateBuyerMessage(text), simulateUncertainSend: (delivered) => connector.simulateUncertainSend(delivered) };
+});
+
+test('the seeded chats come in the same order even when the clock ticks while they are made', async () => {
+  let now = Date.parse('2026-12-05T00:00:00.000Z');
+  const clock = vi.spyOn(Date.prototype, 'toISOString').mockImplementation(function (this: Date) {
+    return `2026-12-05T00:00:00.${String(now++ % 1000).padStart(3, '0')}Z`;
+  });
+  try {
+    expect((await new FakeConnector().listConversations({}))[0]!.platformConversationId).toBe('conv-buyer_1');
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test('fake connector is seeded with cookware conversations and 5 cookware products', async () => {

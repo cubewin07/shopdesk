@@ -26,6 +26,8 @@ export class FakeConnector implements PlatformConnector {
   private readonly conversations = new Map<string, Conversation>();
   /** Conversations the platform no longer lets the shop write to (Shopee shows "Đã bị khóa"). */
   private readonly locked = new Set<string>();
+  /** One time for every seeded chat, so their order never depends on how fast they were made. */
+  private readonly seededAt = new Date().toISOString();
   /** Test hook: the next send's outcome is unknown; `delivered` is what really happened. */
   private uncertainSend: { delivered: boolean } | null = null;
   private readonly messages = new Map<string, Message[]>();
@@ -187,7 +189,7 @@ export class FakeConnector implements PlatformConnector {
       platformConversationId: id,
       buyerId,
       buyerName,
-      lastMessageAt: new Date().toISOString(),
+      lastMessageAt: this.seededAt,
       lastMessageFrom: 'buyer',
       unreadCount: 0,
       ...(counterpart ? { counterpart } : {}),
@@ -213,7 +215,7 @@ export class FakeConnector implements PlatformConnector {
       kind: seed?.kind ?? 'text',
       text,
       ...(seed?.payload === undefined ? {} : { payload: seed.payload }),
-      sentAt: new Date().toISOString(),
+      sentAt: seed ? this.seededAt : new Date().toISOString(),
     };
     this.messages.get(conversationId)!.push(msg);
     const conv = this.conversations.get(conversationId)!;
