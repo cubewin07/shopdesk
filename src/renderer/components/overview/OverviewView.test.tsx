@@ -27,12 +27,25 @@ function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bế
 const text = (id: string) => screen.getByTestId(id).textContent;
 const totals = { revenue: 18_420_000, orders: 42, averageOrder: 438_571, units: 61, cancelled: 3, returned: 1 };
 
-test('sales in one sentence, against the same hours yesterday', async () => {
-  setup({ shops: [row('a')], totals, previous: { ...totals, revenue: 16_000_000 } });
+test('revenue first, against the same hours yesterday, then the figures behind it', async () => {
+  setup({ shops: [row('a')], totals, previous: { ...totals, revenue: 16_000_000, orders: 40, averageOrder: 450_000 } });
   await screen.findByTestId('overview-revenue');
   expect(text('overview-revenue')).toBe('18.420.000 ₫');
-  expect(screen.getByText(/Từ 42 đơn, 61 sản phẩm, trung bình 438.571 ₫ một đơn./).textContent).toContain('Hủy 3 đơn. Trả hàng 1 đơn.');
-  expect(text('overview-change')).toBe('Tăng 15% so với cùng giờ hôm qua.');
+  expect(text('overview-change')).toBe('Tăng 15% so với cùng giờ hôm qua (16.000.000 ₫).');
+  expect(text('figure-orders')).toBe('Đơn hàng42Tăng 5%');
+  expect(text('figure-units')).toBe('Sản phẩm bán ra61'); // no change: nothing to say
+  expect(text('figure-average')).toBe('Trung bình một đơn438.571 ₫Giảm 3%');
+  // of the 46 orders placed
+  expect(text('figure-cancelled')).toBe('Đơn hủy36,5% số đơn đặt');
+  expect(text('figure-returned')).toBe('Đơn trả hàng12,2% số đơn đặt');
+});
+
+test('a day with only cancelled orders still says so', async () => {
+  setup({ shops: [row('a')], totals: { revenue: 0, orders: 0, averageOrder: null, units: 0, cancelled: 2, returned: 0 } });
+  await screen.findByTestId('overview-revenue');
+  expect(text('overview-revenue')).toBe('Chưa có đơn hôm nay');
+  expect(text('figure-cancelled')).toBe('Đơn hủy2100% số đơn đặt');
+  expect(text('figure-average')).toBe('Trung bình một đơn–');
 });
 
 test('without the earlier orders nothing is compared', async () => {
@@ -86,6 +99,23 @@ test('only what is waiting is listed, and each opens the page where it is done',
   expect(text('todo-toShip')).toContain('3 đơn xem trên trang shop');
 });
 
+test('orders to ship that ShopDesk can only count open the shop they are in, not an empty list', async () => {
+  const counts = (id: string, toShip: number) => row(id, { source: 'counts', revenue: null, toShip });
+  const s = setup({ shops: [counts('k', 1), counts('m', 2)], todo: { ...emptyReport().todo, toShip: 3, toShipOnPlatform: 3 } }, [shop('k', 'Kimcook', { platform: 'shopee' }), shop('m', 'Bếp Xinh', { platform: 'shopee' })]);
+  fireEvent.click(await screen.findByTestId('todo-toShip'));
+  expect(s.onOpenShop.mock.calls).toEqual([['m']]);
+  expect(s.onOpenOrders).not.toHaveBeenCalled();
+});
+
+test('orders under way are said quietly, and open only what Đơn hàng can list', async () => {
+  const s = setup({ todo: { ...emptyReport().todo, shipping: 40, shippingOnPlatform: 2, unpaid: 3, unpaidOnPlatform: 3 } });
+  expect((await screen.findByTestId('underway-shipping')).textContent).toBe('40 đơn đang giao (2 đơn xem trên trang shop)');
+  expect(text('underway-unpaid')).toBe('3 đơn chờ thanh toán (xem trên trang shop)');
+  expect(within(screen.getByTestId('underway-unpaid')).queryByRole('button')).toBeNull();
+  fireEvent.click(within(screen.getByTestId('underway-shipping')).getByRole('button'));
+  expect(s.onOpenOrders.mock.calls).toEqual([['shipping']]);
+});
+
 test('nothing waiting is said in words', async () => {
   setup({});
   expect((await screen.findByTestId('todo-none')).textContent).toBe('Không còn việc gì chờ bạn.');
@@ -111,6 +141,7 @@ test('the board: orders up, messages down on one scale, read with the arrow keys
     series: { unit: 'hour', points: [0, 1, 2].map((h) => ({ at: at(h), revenue: h === 2 ? null : h * 250_000, orders: h === 2 ? null : h * 8, previousRevenue: 100_000 })) },
   });
   const board = await screen.findByTestId('day-board');
+  expect(text('board-readout')).toBe('Bán tốt nhất từ 1h đến 2h: 250.000 ₫');
   const px = (id: string) => parseFloat(screen.getByTestId(id).style.height);
   expect(px('bar-orders')).toBe(2 * px('bar-messages'));
   expect(screen.getByRole('img', { name: 'Bếp Xinh: 8 đơn, 4 tin khách nhắn' })).toBeTruthy();
@@ -121,6 +152,12 @@ test('the board: orders up, messages down on one scale, read with the arrow keys
   expect(text('board-readout')).toBe('Bếp Xinh, 1h đến 2h: 8 đơn, 4 tin khách nhắn');
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   expect(text('board-readout')).toBe('Bếp Xinh, 2h đến 3h: chưa tới');
+});
+
+test("each shop's own change stands under its revenue, when it is known", async () => {
+  setup({ shops: [row('a', { revenue: 120_000, previousRevenue: 100_000 }), row('b', { revenue: 50_000 })] }, [shop('a', 'Bếp Xinh'), shop('b', 'Kho Nồi')]);
+  expect((await screen.findByTestId('overview-shop-Bếp Xinh')).textContent).toContain('120.000 ₫Tăng 20%');
+  expect(text('overview-shop-Kho Nồi')).not.toMatch(/Tăng|Giảm/);
 });
 
 test('low stock names the product, the variant and what is left', async () => {

@@ -98,8 +98,11 @@ export const vi = {
       needsReply: 'khách chờ trả lời',
       cancelRequested: 'yêu cầu hủy đơn',
       toShip: 'đơn chờ lấy hàng',
-      onPlatform: (n: number) => `${n} đơn xem trên trang shop`,
+      onPlatform: (n: number, of: number) => (n === of ? 'xem trên trang shop' : `${n} đơn xem trên trang shop`),
       none: 'Không còn việc gì chờ bạn.',
+      /** Orders under way that need nothing from the owner. */
+      shipping: (n: string) => `${n} đơn đang giao`,
+      unpaid: (n: string) => `${n} đơn chờ thanh toán`,
     },
     /** Sales said in words: a headline, then what is behind it. */
     sales: {
@@ -107,13 +110,12 @@ export const vi = {
       noOrdersAt: (shop: string) => `${shop} chưa có đơn hôm nay`,
       ordersToday: (n: string) => `${n} đơn hôm nay`,
       noFigures: 'Chưa có số liệu',
-      from: (orders: string, units: string, average: string) => `Từ ${orders} đơn, ${units} sản phẩm, trung bình ${average} một đơn.`,
       up: (pct: string) => `Tăng ${pct}`,
       down: (pct: string) => `Giảm ${pct}`,
-      than: (than: string) => ` so với ${than}.`,
+      than: (than: string, before: string) => ` so với ${than} (${before}).`,
       same: (than: string) => `Bằng ${than}.`,
-      cancelled: (n: string) => `Hủy ${n} đơn.`,
-      returned: (n: string) => `Trả hàng ${n} đơn.`,
+      figures: { orders: 'Đơn hàng', units: 'Sản phẩm bán ra', average: 'Trung bình một đơn', cancelled: 'Đơn hủy', returned: 'Đơn trả hàng' },
+      share: (pct: string) => `${pct} số đơn đặt`,
       visitors: (n: string) => `${n} khách ghé hôm nay.`,
       before: { today: 'cùng giờ hôm qua', yesterday: 'hôm kia', '7d': '7 ngày trước đó', '30d': '30 ngày trước đó' } satisfies Record<OverviewPeriod, string>,
       missing: (names: string) => `Chưa đọc được doanh thu của ${names}.`,
@@ -137,6 +139,7 @@ export const vi = {
       open: (name: string) => `Mở trang bán hàng của ${name}`,
       visitors: (n: string) => `${n} khách ghé`,
       since: (date: string) => `Có đơn từ ${date}`,
+      best: { hour: (when: string, sold: string) => `Bán tốt nhất từ ${when}: ${sold}`, day: (when: string, sold: string) => `Bán tốt nhất ngày ${when}: ${sold}` },
     },
     top: { title: 'Bán chạy', empty: 'Chưa bán được sản phẩm nào trong khoảng này.', unread: 'Hiện khi ShopDesk đọc được đơn hàng của shop.' },
     stock: {

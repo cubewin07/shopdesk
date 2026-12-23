@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { OrderStatus } from '../../../connectors/types';
 import type { Shop } from '../../../core/domain';
 import { OVERVIEW_PERIODS, type OverviewPeriod, type OverviewReport } from '../../../core/stats/overview';
@@ -8,8 +8,10 @@ import type { TabId } from '../PageNav';
 import { PlatformBadge } from '../PlatformBadge';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { DayBoard } from './DayBoard';
+import { List, ShareBar } from './List';
+import { TONE } from './tone';
 import { formatCount, vnLongDate, vnTime } from './format';
-import { salesOf } from './sales';
+import { readsOrders, salesOf } from './sales';
 
 const t = vi.overview;
 const PERIOD_OPTIONS = OVERVIEW_PERIODS.map((value) => ({ value, label: t.periods[value] }));
@@ -48,15 +50,16 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop }: Pro
         <div aria-busy={loading} className={`transition-opacity duration-[var(--dur-med)] ${loading ? 'opacity-60' : ''}`}>
           <div className="mt-5 grid grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)] items-start gap-x-14 gap-y-6 max-xl:gap-x-8">
             <SalesWords report={report} shops={shops} />
-            <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} />
+            <Todo report={report} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} />
           </div>
           <div className="mt-9">
             <DayBoard report={report} shops={shops} onOpenShop={onOpenShop} />
           </div>
-          <div className="mt-10 grid grid-cols-2 items-start gap-x-14 gap-y-8 max-lg:grid-cols-1">
+          <div className="mt-10 grid grid-cols-2 items-start gap-x-14 gap-y-8 max-xl:grid-cols-1">
             <TopProducts report={report} />
             <Stock report={report} shops={shops} />
           </div>
+          {readsOrders(report) && <p className="mt-9 text-[13.5px] text-muted">{t.sales.rule}</p>}
         </div>
       )}
     </div>
@@ -70,31 +73,90 @@ function SalesWords({ report, shops }: { report: OverviewReport; shops: Shop[] }
       <p data-testid="overview-revenue" className={`font-display leading-[1.08] font-bold tracking-tight text-balance text-cobalt ${s.money ? 'text-[60px] whitespace-nowrap max-xl:text-[48px]' : 'text-[42px] max-xl:text-[34px]'}`}>
         {s.headline}
       </p>
-      <p className="mt-2 max-w-[56ch] text-[16.5px] leading-relaxed text-quiet">
-        {s.detail}{' '}
-        {s.change && (
-          <span data-testid="overview-change">
-            <strong className={`font-bold ${s.change.tone === 'up' ? 'text-jade' : s.change.tone === 'down' ? 'text-lacquer' : ''}`}>{s.change.text}</strong>
-            {s.change.than}
-          </span>
-        )}{' '}
-        {s.lost}
-      </p>
-      <p data-testid="overview-coverage" className="mt-2 max-w-[70ch] text-[13.5px] leading-relaxed text-muted">
-        {s.missing && <span className="font-semibold text-turmeric">{s.missing} </span>}
-        {s.money && t.sales.rule}
-      </p>
+      {(s.detail || s.change) && (
+        <p className="mt-2 text-[16.5px] leading-relaxed text-quiet">
+          {s.detail}
+          {s.change && (
+            <span data-testid="overview-change">
+              <strong className={`${TONE[s.change.tone]}`}>{s.change.text}</strong>
+              {s.change.than}
+            </span>
+          )}
+        </p>
+      )}
+      {s.missing && (
+        <p data-testid="overview-coverage" className="mt-2 max-w-[70ch] text-[13.5px] leading-relaxed font-semibold text-turmeric">
+          {s.missing}
+        </p>
+      )}
+      {s.figures.length > 0 && (
+        <dl className="mt-5 grid grid-cols-[repeat(5,auto)] justify-between gap-x-6 gap-y-4 max-xl:grid-cols-3">
+          {s.figures.map((f) => (
+            <div key={f.id} data-testid={`figure-${f.id}`} className="flex flex-col">
+              <dt className="text-[13.5px] whitespace-nowrap text-muted">{t.sales.figures[f.id]}</dt>
+              <dd className="font-display text-[25px] leading-tight font-bold whitespace-nowrap">{f.value}</dd>
+              {f.note && <dd className={`text-[13px] whitespace-nowrap ${TONE[f.note.tone]}`}>{f.note.text}</dd>}
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }
 
+function Todo({ report, onOpenTab, onOpenOrders, onOpenShop }: { report: OverviewReport } & Omit<Props, 'shops'>) {
+  const { todo } = report;
+  // Đơn hàng lists only orders ShopDesk holds. When it can just count them, they are on the shop's own page.
+  const openToShip = () => {
+    const [most] = report.shops.filter((s) => s.source === 'counts').toSorted((a, b) => (b.toShip ?? 0) - (a.toShip ?? 0));
+    if (most && todo.toShipOnPlatform === todo.toShip) onOpenShop(most.shopId);
+    else onOpenOrders('to_ship');
+  };
+  return (
+    <section aria-label={t.todo.label} className="flex flex-col gap-3">
+      <Waiting todo={todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenToShip={openToShip} />
+      <UnderWay todo={todo} onOpenOrders={onOpenOrders} />
+    </section>
+  );
+}
+
+/** Orders on their way: said quietly, because they need nothing from the owner. */
+function UnderWay({ todo, onOpenOrders }: { todo: OverviewReport['todo']; onOpenOrders: Props['onOpenOrders'] }) {
+  const items = [
+    { status: 'shipping', n: todo.shipping, onPlatform: todo.shippingOnPlatform },
+    { status: 'unpaid', n: todo.unpaid, onPlatform: todo.unpaidOnPlatform },
+  ] as const;
+  const shown = items.filter((it) => it.n > 0);
+  if (shown.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-muted">
+      {shown.map((it) => {
+        const text = t.todo[it.status](formatCount(it.n));
+        return (
+          <li key={it.status} data-testid={`underway-${it.status}`}>
+            {/* Orders ShopDesk can only count are not in Đơn hàng, so there is nothing to open. */}
+            {it.onPlatform < it.n ? (
+              <button type="button" onClick={() => onOpenOrders(it.status)} className="rounded underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
+                {text}
+              </button>
+            ) : (
+              text
+            )}
+            {it.onPlatform > 0 && ` (${t.todo.onPlatform(it.onPlatform, it.n)})`}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Only what is really waiting, each the way to where it is done. Nothing waiting is said in words, not as zeros. */
-function Todo({ todo, onOpenTab, onOpenOrders }: { todo: OverviewReport['todo']; onOpenTab: Props['onOpenTab']; onOpenOrders: Props['onOpenOrders'] }) {
+function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip }: { todo: OverviewReport['todo']; onOpenTab: Props['onOpenTab']; onOpenOrders: Props['onOpenOrders']; onOpenToShip: () => void }) {
   const items = [
     { id: 'waitingOwner', n: todo.waitingOwner, urgent: true, open: () => onOpenTab('approvals') },
     { id: 'cancelRequested', n: todo.cancelRequested, urgent: true, open: () => onOpenOrders('cancel_requested') },
     { id: 'needsReply', n: todo.needsReply, urgent: false, open: () => onOpenTab('inbox') },
-    { id: 'toShip', n: todo.toShip, urgent: false, open: () => onOpenOrders('to_ship') },
+    { id: 'toShip', n: todo.toShip, urgent: false, open: onOpenToShip },
   ] as const;
   const waiting = items.filter((it) => it.n > 0);
   if (waiting.length === 0) {
@@ -109,14 +171,14 @@ function Todo({ todo, onOpenTab, onOpenOrders }: { todo: OverviewReport['todo'];
     );
   }
   return (
-    <ul aria-label={t.todo.label} className="border-t border-line">
+    <ul className="border-t border-line">
       {waiting.map((it) => (
         <li key={it.id} className="border-b border-line">
           <button type="button" data-testid={`todo-${it.id}`} onClick={it.open} className="group flex min-h-[50px] w-full items-center gap-3.5 py-1 text-left font-semibold transition-colors duration-[var(--dur-fast)] hover:text-cobalt">
             <span className={`min-w-[44px] text-right font-display text-[30px] leading-none font-bold ${it.urgent ? 'text-lacquer' : 'text-cobalt'}`}>{formatCount(it.n)}</span>
             <span className="flex min-w-0 flex-1 flex-col">
               {t.todo[it.id]}
-              {it.id === 'toShip' && todo.toShipOnPlatform > 0 && <span className="text-[13px] font-normal text-muted">{t.todo.onPlatform(todo.toShipOnPlatform)}</span>}
+              {it.id === 'toShip' && todo.toShipOnPlatform > 0 && <span className="text-[13px] font-normal text-muted">{t.todo.onPlatform(todo.toShipOnPlatform, todo.toShip)}</span>}
             </span>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mr-1 text-control transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5 group-hover:text-cobalt">
               <path d="M9 6l6 6-6 6" />
@@ -128,31 +190,15 @@ function Todo({ todo, onOpenTab, onOpenOrders }: { todo: OverviewReport['todo'];
   );
 }
 
-function List({ title, empty, children }: { title: string; empty: string | null; children: ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2">
-      <h2 className="section-title">{title}</h2>
-      {empty ? <p className="border-t border-line pt-3 text-muted">{empty}</p> : <ul className="border-t border-line">{children}</ul>}
-    </section>
-  );
-}
-
-const readsOrders = (r: OverviewReport) => r.shops.some((s) => s.source === 'orders');
-
 function TopProducts({ report }: { report: OverviewReport }) {
-  const best = report.topProducts.units[0]?.units ?? 0;
+  const list = report.topProducts.units;
   return (
-    <List title={t.top.title} empty={report.topProducts.units.length > 0 ? null : readsOrders(report) ? t.top.empty : t.top.unread}>
-      {report.topProducts.units.map((p) => (
+    <List title={t.top.title} empty={list.length > 0 ? null : readsOrders(report) ? t.top.empty : t.top.unread}>
+      {list.map((p) => (
         <li key={p.name} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line">
           <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
-          <span aria-hidden="true" className="h-2.5 w-[120px] shrink-0 rounded-full bg-line-soft">
-            <span className="block h-full rounded-full bg-cobalt" style={{ width: `${(p.units / best) * 100}%` }} />
-          </span>
-          <span className="w-10 shrink-0 text-right font-bold tabular-nums">
-            {formatCount(p.units)}
-           
-          </span>
+          <ShareBar share={p.units / list[0]!.units} />
+          <span className="w-10 shrink-0 text-right font-bold tabular-nums">{formatCount(p.units)}</span>
         </li>
       ))}
     </List>

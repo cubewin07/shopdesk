@@ -4,6 +4,8 @@ import type { OverviewActivity, OverviewPoint, OverviewReport, OverviewShop } fr
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { displayStatus } from '../shop-display';
+import { TONE } from './tone';
+import { changeNote } from './sales';
 import { axisTop, formatCount, formatShort, formatVnd, vnDate, vnHour } from './format';
 
 const t = vi.overview.board;
@@ -93,7 +95,7 @@ export function DayBoard({ report, shops, onOpenShop }: { report: OverviewReport
           )}
         </span>
         <span role="status" data-testid="board-readout" className="font-semibold text-ink">
-          {spot && readout(spot, points, unit, rows, report)}
+          {spot ? readout(spot, points, unit, rows, report) : money && best(points, unit)}
         </span>
       </div>
       <table data-testid="overview-shops" className="w-full border-collapse text-[15px]">
@@ -105,7 +107,7 @@ export function DayBoard({ report, shops, onOpenShop }: { report: OverviewReport
             <td aria-hidden="true" className="pb-2">
               <Axis points={points} unit={unit} />
             </td>
-            <th scope="col" className={th}>{t.columns.revenue}</th>
+            <th scope="col" className={`${th} pl-9`}>{t.columns.revenue}</th>
             <th scope="col" className={th}>{t.columns.orders}</th>
             <th scope="col" className={th}>{t.columns.toShip}</th>
             <th scope="col" className={th}>{t.columns.needsReply}</th>
@@ -128,6 +130,7 @@ export function DayBoard({ report, shops, onOpenShop }: { report: OverviewReport
           {rows.map((x, i) => {
             const { row, shop } = x;
             const n = note(shop, row);
+            const change = changeNote(row.revenue, row.previousRevenue);
             return (
               <tr key={shop.id} data-testid={`overview-shop-${shop.displayName}`}>
                 <th scope="row" className="border-t border-line py-2 pr-5 text-left font-normal">
@@ -140,7 +143,10 @@ export function DayBoard({ report, shops, onOpenShop }: { report: OverviewReport
                   </button>
                 </th>
                 {lane(i, 2 * REACH + 20, <ShopLane activity={row.activity} busiest={busiest} />, laneLabel(x))}
-                <td className={num}>{row.revenue === null ? <span className="text-[13.5px] font-normal text-muted">{t.unread}</span> : formatVnd(row.revenue)}</td>
+                <td className={num}>
+                  {row.revenue === null ? <span className="text-[13.5px] font-normal text-muted">{t.unread}</span> : formatVnd(row.revenue)}
+                  {change && <span className={`block text-[13px] ${TONE[change.tone]}`}>{change.text}</span>}
+                </td>
                 <td className={num}><Count value={row.orders} /></td>
                 <td className={num}><Count value={row.toShip} /></td>
                 <td className={num}><Count value={waitingAt(x)} /></td>
@@ -199,6 +205,12 @@ function readout({ slot, line }: Spot, points: OverviewPoint[], unit: Unit, rows
   const a = x.row.activity[slot];
   const what = p.revenue === null ? t.later : [a?.orders != null ? t.ordersIn(a.orders) : t.noOrders, a?.messages != null && t.messagesIn(a.messages)].filter(Boolean).join(', ');
   return `${x.shop.displayName}, ${when}: ${what}`;
+}
+
+/** What the line above the board says while no column is pointed at. */
+function best(points: OverviewPoint[], unit: Unit): string {
+  const top = points.reduce<OverviewPoint | null>((a, p) => ((p.revenue ?? 0) > (a?.revenue ?? 0) ? p : a), null);
+  return top ? t.best[unit](slotName(unit, top.at), formatVnd(top.revenue!)) : '';
 }
 
 function Axis({ points, unit }: { points: OverviewPoint[]; unit: Unit }) {
