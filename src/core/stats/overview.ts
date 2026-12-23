@@ -33,6 +33,8 @@ export interface OverviewShop {
   shopId: string;
   source: OverviewSource;
   revenue: number | null;
+  /** One period earlier; null when this shop's orders of that time are not all known. */
+  previousRevenue: number | null;
   orders: number | null;
   /** Cancelled plus returned. */
   lost: number | null;
@@ -53,6 +55,19 @@ export interface OverviewActivity {
   messages: number | null;
 }
 
+export interface ProductSales {
+  name: string;
+  units: number;
+  /** Null when some of it was sold in orders that don't say what each line cost. */
+  revenue: number | null;
+  /** Units in returned orders, which are not in `units`. */
+  returned: number;
+  shopIds: string[];
+}
+
+export const PRODUCT_RANKINGS = ['units', 'revenue', 'returned'] as const;
+export type ProductRanking = (typeof PRODUCT_RANKINGS)[number];
+
 export interface OverviewReport {
   period: OverviewPeriod;
   from: string;
@@ -71,8 +86,14 @@ export interface OverviewReport {
     /** Of those, orders ShopDesk can only count: they are handled on the shop's own page. */
     toShipOnPlatform: number;
     cancelRequested: number;
+    /** Under way, with nothing for the owner to do. `…OnPlatform` as above. */
+    unpaid: number;
+    unpaidOnPlatform: number;
+    shipping: number;
+    shippingOnPlatform: number;
   };
-  topProducts: { name: string; units: number; revenue: number | null; shopIds: string[] }[];
+  /** The first few products by each measure; `revenueUnknown` counts the sold ones with no known revenue. */
+  topProducts: Record<ProductRanking, ProductSales[]> & { revenueUnknown: number };
   stock: {
     /** Variants of recently sold products that are out or nearly out, emptiest first. */
     low: { shopId: string; product: string; variant: string; stock: number }[];
@@ -98,6 +119,16 @@ interface OrderRow {
   total: number;
   items: OrderItem[];
   at: number;
+}
+
+interface ShopTodayRow {
+  shop_id: string;
+  orders: number | null;
+  visitors: number | null;
+  unpaid: number | null;
+  to_ship: number | null;
+  shipping: number | null;
+  updated_at: string;
 }
 
 const LOW_STOCK = 5;
@@ -157,22 +188,38 @@ function lineRevenue(o: OrderRow, i: OrderItem): number | null {
 }
 
 function topProducts(rows: OrderRow[]): OverviewReport['topProducts'] {
-  const by = new Map<string, { name: string; units: number; revenue: number | null; shopIds: Set<string> }>();
-  for (const o of rows.filter(isSale)) {
+  const by = new Map<string, Omit<ProductSales, 'shopIds'> & { shopIds: Set<string> }>();
+  for (const o of rows) {
+    const returned = o.status === 'return_refund';
+    if (!returned && !isSale(o)) continue;
     for (const i of o.items) {
       const key = normalizeVi(i.name);
-      const cur = by.get(key) ?? { name: i.name, units: 0, revenue: 0, shopIds: new Set<string>() };
+      const cur = by.get(key) ?? { name: i.name, units: 0, revenue: 0, returned: 0, shopIds: new Set<string>() };
+      by.set(key, cur);
+      cur.shopIds.add(o.shopId);
+      if (returned) {
+        cur.returned += i.quantity;
+        continue;
+      }
       const r = lineRevenue(o, i);
       cur.units += i.quantity;
       cur.revenue = cur.revenue === null || r === null ? null : cur.revenue + r;
-      cur.shopIds.add(o.shopId);
-      by.set(key, cur);
     }
   }
-  return [...by.values()]
-    .sort((x, y) => y.units - x.units || (y.revenue ?? 0) - (x.revenue ?? 0) || x.name.localeCompare(y.name, 'vi'))
-    .slice(0, TOP_PRODUCTS)
-    .map((p) => ({ ...p, shopIds: [...p.shopIds] }));
+  const all = [...by.values()].map((p): ProductSales => ({ ...p, shopIds: [...p.shopIds] }));
+  const sold = all.filter((p) => p.units > 0);
+  const top = (list: ProductSales[], ...keys: ((p: ProductSales) => number)[]) =>
+    list
+      .toSorted((x, y) => keys.map((k) => k(y) - k(x)).find((d) => d !== 0) ?? x.name.localeCompare(y.name, 'vi'))
+      .slice(0, TOP_PRODUCTS);
+  const units = (p: ProductSales) => p.units;
+  const revenue = (p: ProductSales) => p.revenue ?? -1;
+  return {
+    units: top(sold, units, revenue),
+    revenue: top(sold, revenue, units),
+    returned: top(all.filter((p) => p.returned > 0), (p) => p.returned, units),
+    revenueUnknown: sold.filter((p) => p.revenue === null).length,
+  };
 }
 
 /** Tổng quan: figures over every shop, from what ShopDesk has stored (spec §6.8). Read-only. */
@@ -203,23 +250,31 @@ export class Overview {
     // To-dos count what the page they open lists, test orders included.
     const open = stored.filter((o) => o.at >= now - OPEN_ORDER_DAYS * DAY_MS && o.at <= now);
 
-    const shops = this.shops(shown, { period, w, now, current, open, complete });
-    const onPlatform = shops.filter((s) => s.source === 'counts').reduce((sum, s) => sum + (s.toShip ?? 0), 0);
+    const earlier = between(w.from - w.shift, w.to - w.shift);
+    const today = this.shopToday();
+    const shops = this.shops(shown, { period, w, now, current, earlier, open, complete, today });
+    const counted = shops.filter((s) => s.source === 'counts').map((s) => today.get(s.shopId)!);
+    const onPlatform = (key: 'to_ship' | 'unpaid' | 'shipping') => counted.reduce((sum, c) => sum + (c[key] ?? 0), 0);
+    const inState = (status: OrderStatus) => open.filter((o) => o.status === status).length;
     return {
       period,
       from: iso(w.from),
       to: iso(w.to),
       generatedAt: iso(now),
       totals: totalsOf(current),
-      previous: comparable ? totalsOf(between(w.from - w.shift, w.to - w.shift)) : null,
+      previous: comparable ? totalsOf(earlier) : null,
       series: { unit: w.step === HOUR_MS ? 'hour' : 'day', points: this.points(all, w, now, comparable) },
       shops,
       todo: {
         needsReply: this.needsReply(),
         waitingOwner: this.waitingOwner(),
-        toShip: open.filter((o) => o.status === 'to_ship').length + onPlatform,
-        toShipOnPlatform: onPlatform,
-        cancelRequested: open.filter((o) => o.status === 'cancel_requested').length,
+        toShip: inState('to_ship') + onPlatform('to_ship'),
+        toShipOnPlatform: onPlatform('to_ship'),
+        cancelRequested: inState('cancel_requested'),
+        unpaid: inState('unpaid') + onPlatform('unpaid'),
+        unpaidOnPlatform: onPlatform('unpaid'),
+        shipping: inState('shipping') + onPlatform('shipping'),
+        shippingOnPlatform: onPlatform('shipping'),
       },
       topProducts: topProducts(current),
       stock: this.stock(between(now - SOLD_RECENTLY_DAYS * DAY_MS, now + 1), showing),
@@ -272,17 +327,22 @@ export class Overview {
     return out;
   }
 
-  private shops(shops: ShopRow[], x: { period: OverviewPeriod; w: Window; now: number; current: OrderRow[]; open: OrderRow[]; complete: Map<string, string> }): OverviewShop[] {
+  /** Each platform's own latest counts. */
+  private shopToday(): Map<string, ShopTodayRow> {
+    return new Map((this.db.prepare('SELECT * FROM shop_today').all() as ShopTodayRow[]).map((r) => [r.shop_id, r]));
+  }
+
+  private shops(
+    shops: ShopRow[],
+    x: { period: OverviewPeriod; w: Window; now: number; current: OrderRow[]; earlier: OrderRow[]; open: OrderRow[]; complete: Map<string, string>; today: Map<string, ShopTodayRow> },
+  ): OverviewShop[] {
     const waiting = new Map(
       (this.db.prepare('SELECT shop_id, COUNT(*) AS n FROM conversations WHERE needs_reply = 1 GROUP BY shop_id').all() as { shop_id: string; n: number }[]).map((r) => [r.shop_id, r.n]),
-    );
-    const today = new Map(
-      (this.db.prepare('SELECT * FROM shop_today').all() as { shop_id: string; orders: number | null; visitors: number | null; to_ship: number | null; updated_at: string }[]).map((r) => [r.shop_id, r]),
     );
     return shops.map((shop): OverviewShop => {
       const shopId = shop.id;
       const needsReply = waiting.get(shopId) ?? 0;
-      const counts = today.get(shopId);
+      const counts = x.today.get(shopId);
       const isToday = x.period === 'today' && counts !== undefined && counts.updated_at >= iso(x.w.from);
       const visitors = isToday ? counts.visitors : null;
       const from = x.complete.get(shopId);
@@ -293,6 +353,7 @@ export class Overview {
           shopId,
           source: 'orders',
           revenue: t.revenue,
+          previousRevenue: from <= iso(x.w.from - x.w.shift) ? totalsOf(x.earlier.filter((o) => o.shopId === shopId)).revenue : null,
           orders: t.orders,
           lost: t.cancelled + t.returned,
           toShip: x.open.filter((o) => o.shopId === shopId && o.status === 'to_ship').length,
@@ -302,7 +363,7 @@ export class Overview {
           activity: this.activity(shop, mine, x.w, x.now),
         };
       }
-      return { shopId, source: counts ? 'counts' : 'none', revenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, activity: this.activity(shop, null, x.w, x.now) };
+      return { shopId, source: counts ? 'counts' : 'none', revenue: null, previousRevenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, activity: this.activity(shop, null, x.w, x.now) };
     });
   }
 

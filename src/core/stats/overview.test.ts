@@ -122,9 +122,9 @@ describe('what is known', () => {
     const sp = repo.create({ platform: 'shopee', displayName: 'SP' }).id;
     sync.recordToday(sp, { orders: 4, visitors: 90, unpaid: 1, toShip: 3, shipping: 2 }, ago(HOUR));
     const today = overview.report('today');
-    expect(today.shops.find((s) => s.shopId === sp)).toMatchObject({ source: 'counts', revenue: null, orders: 4, visitors: 90, toShip: 3 });
+    expect(today.shops.find((s) => s.shopId === sp)).toMatchObject({ source: 'counts', revenue: null, orders: 4, visitors: 90, toShip: 3, previousRevenue: null });
     expect(today.totals.orders).toBe(0);
-    expect(today.todo).toMatchObject({ toShip: 3, toShipOnPlatform: 3 });
+    expect(today.todo).toMatchObject({ toShip: 3, toShipOnPlatform: 3, unpaid: 1, unpaidOnPlatform: 1, shipping: 2, shippingOnPlatform: 2 });
     expect(overview.report('7d').shops.find((s) => s.shopId === sp)).toMatchObject({ orders: null, visitors: null, toShip: 3 });
   });
 
@@ -137,7 +137,7 @@ describe('what is known', () => {
     expect(r.shops.map((s) => s.shopId)).toEqual([sp]);
     expect(r.totals).toMatchObject({ revenue: 0, orders: 0 });
     expect(r.previous).toBeNull();
-    expect(r.topProducts).toEqual([]);
+    expect(r.topProducts).toEqual({ units: [], revenue: [], returned: [], revenueUnknown: 0 });
     expect(r.stock).toMatchObject({ low: [], variants: 0 });
     // To-dos match the pages they open, and those list test orders too.
     expect(r.todo.toShip).toBe(1);
@@ -202,7 +202,31 @@ describe('activity', () => {
   });
 });
 
+describe('each shop against its own earlier period', () => {
+  const previous = (id: string, p: 'today' | '7d') => overview.report(p).shops.find((s) => s.shopId === id)!.previousRevenue;
+
+  test('up to the same hour, and only when its own earlier orders are complete', () => {
+    put(a, { total: 100_000, createdAt: ago(DAY + HOUR) });
+    put(a, { total: 700_000, createdAt: ago(DAY - HOUR) }); // yesterday, but later than now
+    put(b, { total: 200_000, createdAt: ago(8 * DAY) });
+    db.prepare('UPDATE order_sync SET complete_from = ? WHERE shop_id = ?').run(ago(10 * DAY), a);
+    expect(previous(a, 'today')).toBe(100_000);
+    expect(previous(b, 'today')).toBe(0);
+    expect(previous(a, '7d')).toBeNull();
+    expect(previous(b, '7d')).toBe(200_000);
+  });
+});
+
 describe('to do', () => {
+  test('unpaid and shipping orders are counted now, stored and platform counts together', () => {
+    put(a, { createdAt: ago(5 * DAY), status: 'unpaid' });
+    put(a, { createdAt: ago(5 * DAY), status: 'shipping' });
+    put(b, { createdAt: ago(90 * DAY), status: 'shipping' }); // too old to still be tracked
+    const sp = repo.create({ platform: 'shopee', displayName: 'SP' }).id;
+    sync.recordToday(sp, { shipping: 2 }, ago(HOUR));
+    expect(overview.report('today').todo).toMatchObject({ unpaid: 1, unpaidOnPlatform: 0, shipping: 3, shippingOnPlatform: 2 });
+  });
+
   test('counts open work now, whatever the period', () => {
     put(a, { createdAt: ago(5 * DAY) });
     put(a, { createdAt: ago(5 * DAY), status: 'cancel_requested' });
@@ -221,16 +245,36 @@ describe('products', () => {
     put(a, { items: [{ name: 'CHẢO VÂN ĐÁ', variant: '26cm', quantity: 2, price: 200_000 }] });
     put(b, { items: [{ name: 'Chảo vân đá', quantity: 1, price: 190_000 }] });
     put(b, { items: [{ name: 'NỒI INOX', quantity: 1, price: 300_000 }] });
-    expect(overview.report('today').topProducts).toEqual([
-      { name: 'CHẢO VÂN ĐÁ', units: 3, revenue: 590_000, shopIds: [a, b] },
-      { name: 'NỒI INOX', units: 1, revenue: 300_000, shopIds: [b] },
+    expect(overview.report('today').topProducts.units).toEqual([
+      { name: 'CHẢO VÂN ĐÁ', units: 3, revenue: 590_000, returned: 0, shopIds: [a, b] },
+      { name: 'NỒI INOX', units: 1, revenue: 300_000, returned: 0, shopIds: [b] },
     ]);
+  });
+
+  test('ranked by revenue, a product whose revenue is not known comes last and is counted', () => {
+    put(a, { items: [{ name: 'VUNG', quantity: 5, price: 20_000 }] });
+    put(a, { items: [{ name: 'NỒI INOX', quantity: 1, price: 300_000 }] });
+    put(a, { total: 900_000, items: [{ name: 'CHẢO', quantity: 2, price: 0 }, { name: 'VUNG', quantity: 1, price: 20_000 }] });
+    const { topProducts } = overview.report('today');
+    expect(topProducts.revenue.map((p) => [p.name, p.revenue])).toEqual([['NỒI INOX', 300_000], ['VUNG', 120_000], ['CHẢO', null]]);
+    expect(topProducts.revenueUnknown).toBe(1);
+  });
+
+  test('returned products are ranked apart: they are not sales, and cancelled orders are not returns', () => {
+    const line = (name: string, quantity: number) => [{ name, quantity, price: 100_000 }];
+    put(a, { items: line('CHẢO', 4) });
+    put(a, { status: 'return_refund', items: line('CHẢO', 1) });
+    put(b, { status: 'return_refund', items: line('NỒI', 2) });
+    put(b, { status: 'cancelled', items: line('VUNG', 9) });
+    const { topProducts } = overview.report('today');
+    expect(topProducts.returned.map((p) => [p.name, p.returned, p.units])).toEqual([['NỒI', 2, 0], ['CHẢO', 1, 4]]);
+    expect(topProducts.units.map((p) => p.name)).toEqual(['CHẢO']);
   });
 
   test('without line prices the revenue is unknown, unless the order has one line', () => {
     put(a, { total: 500_000, items: [{ name: 'NỒI', quantity: 1, price: 0 }, { name: 'CHẢO', quantity: 1, price: 0 }] });
     put(a, { total: 80_000, items: [{ name: 'VUNG', quantity: 1, price: 0 }] });
-    const by = Object.fromEntries(overview.report('today').topProducts.map((p) => [p.name, p.revenue]));
+    const by = Object.fromEntries(overview.report('today').topProducts.units.map((p) => [p.name, p.revenue]));
     expect(by).toEqual({ NỒI: null, CHẢO: null, VUNG: 80_000 });
   });
 

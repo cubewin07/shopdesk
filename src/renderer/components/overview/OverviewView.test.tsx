@@ -14,7 +14,7 @@ const shop = (id: string, displayName: string, over: Partial<Shop> = {}): Shop =
   id, displayName, platform: 'fake', partition: `persist:${id}`, proxy: null, mode: 'auto', dryRun: false, status: 'active', platformShopId: null, color: '#000',
   createdAt: '2026-12-05T00:00:00.000Z', source: 'native', sapoPageId: null, shopManagerId: null, ...over,
 });
-const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => ({ shopId, source: 'orders', revenue: 0, orders: 0, lost: 0, toShip: 0, visitors: null, needsReply: 0, completeFrom: null, activity: [], ...over });
+const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => ({ shopId, source: 'orders', revenue: 0, previousRevenue: null, orders: 0, lost: 0, toShip: 0, visitors: null, needsReply: 0, completeFrom: null, activity: [], ...over });
 
 function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bếp Xinh')]) {
   let emit: (e: AppEvent) => void = () => {};
@@ -76,7 +76,7 @@ test('with nothing readable the headline is not 0 ₫', async () => {
 });
 
 test('only what is waiting is listed, and each opens the page where it is done', async () => {
-  const s = setup({ todo: { needsReply: 5, waitingOwner: 2, toShip: 18, toShipOnPlatform: 3, cancelRequested: 0 } });
+  const s = setup({ todo: { ...emptyReport().todo, needsReply: 5, waitingOwner: 2, toShip: 18, toShipOnPlatform: 3 } });
   fireEvent.click(await screen.findByTestId('todo-needsReply'));
   fireEvent.click(screen.getByTestId('todo-waitingOwner'));
   fireEvent.click(screen.getByTestId('todo-toShip'));

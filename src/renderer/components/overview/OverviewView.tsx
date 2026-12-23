@@ -140,10 +140,10 @@ function List({ title, empty, children }: { title: string; empty: string | null;
 const readsOrders = (r: OverviewReport) => r.shops.some((s) => s.source === 'orders');
 
 function TopProducts({ report }: { report: OverviewReport }) {
-  const best = report.topProducts[0]?.units ?? 0;
+  const best = report.topProducts.units[0]?.units ?? 0;
   return (
-    <List title={t.top.title} empty={report.topProducts.length > 0 ? null : readsOrders(report) ? t.top.empty : t.top.unread}>
-      {report.topProducts.map((p) => (
+    <List title={t.top.title} empty={report.topProducts.units.length > 0 ? null : readsOrders(report) ? t.top.empty : t.top.unread}>
+      {report.topProducts.units.map((p) => (
         <li key={p.name} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line">
           <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
           <span aria-hidden="true" className="h-2.5 w-[120px] shrink-0 rounded-full bg-line-soft">

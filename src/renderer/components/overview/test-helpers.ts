@@ -11,8 +11,8 @@ export function emptyReport(period: OverviewPeriod = 'today', over: Partial<Over
     previous: null,
     series: { unit: 'hour', points: [] },
     shops: [],
-    todo: { needsReply: 0, waitingOwner: 0, toShip: 0, toShipOnPlatform: 0, cancelRequested: 0 },
-    topProducts: [],
+    todo: { needsReply: 0, waitingOwner: 0, toShip: 0, toShipOnPlatform: 0, cancelRequested: 0, unpaid: 0, unpaidOnPlatform: 0, shipping: 0, shippingOnPlatform: 0 },
+    topProducts: { units: [], revenue: [], returned: [], revenueUnknown: 0 },
     stock: { low: [], lowTotal: 0, variants: 0, outOfStock: 0 },
     ...over,
   };

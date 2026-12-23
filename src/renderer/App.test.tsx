@@ -142,7 +142,7 @@ test('with shops, the app opens on Tổng quan', async () => {
 
 test('orders to ship open from Tổng quan already filtered; the rail opens them all', async () => {
   shops = [shop];
-  api.overview.get = vi.fn(async (period) => emptyReport(period, { todo: { needsReply: 0, waitingOwner: 0, toShip: 3, toShipOnPlatform: 0, cancelRequested: 0 } }));
+  api.overview.get = vi.fn(async (period) => emptyReport(period, { todo: { ...emptyReport().todo, toShip: 3 } }));
   render(<App />);
   fireEvent.click(await screen.findByTestId('todo-toShip'));
   expect(screen.getByTestId('status-chip-to_ship').getAttribute('aria-pressed')).toBe('true');
