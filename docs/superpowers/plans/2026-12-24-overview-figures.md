@@ -29,9 +29,9 @@ From Sapo's public pages (its signed-in dashboard was not opened): [marketplace 
 
 ## Tasks
 
-- [ ] Task 1: `src/core/stats/overview.ts`: each shop's earlier revenue, unpaid and shipping orders, three product rankings.
-- [ ] Task 2: The line of figures; the revenue sentence keeps only the comparison.
-- [ ] Task 3: Unpaid and shipping under the to-do list, opening Đơn hàng.
-- [ ] Task 4: Board: each shop's change, and the best hour or day.
-- [ ] Task 5: Product rankings, and revenue per platform.
-- [ ] Task 6: Spec 6.8, full e2e, and a look at every page at 1440×900 and 1040×640.
+- [x] Task 1: `src/core/stats/overview.ts`: each shop's earlier revenue, unpaid and shipping orders, three product rankings.
+- [x] Task 2: The line of figures; the revenue sentence keeps only the comparison.
+- [x] Task 3: Unpaid and shipping under the to-do list, opening Đơn hàng.
+- [x] Task 4: Board: each shop's change, and the best hour or day.
+- [x] Task 5: Product rankings, and revenue per platform.
+- [x] Task 6: Spec 6.8, full e2e, and a look at every page at 1440×900 and 1040×640.
