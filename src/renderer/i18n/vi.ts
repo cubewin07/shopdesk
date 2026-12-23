@@ -1,6 +1,6 @@
 import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
-import type { OverviewPeriod } from '../../core/stats/overview';
+import type { OverviewPeriod, ProductRanking } from '../../core/stats/overview';
 import type { GuardReason } from '../../core/policy/guard';
 
 import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
@@ -141,7 +141,17 @@ export const vi = {
       since: (date: string) => `Có đơn từ ${date}`,
       best: { hour: (when: string, sold: string) => `Bán tốt nhất từ ${when}: ${sold}`, day: (when: string, sold: string) => `Bán tốt nhất ngày ${when}: ${sold}` },
     },
-    top: { title: 'Bán chạy', empty: 'Chưa bán được sản phẩm nào trong khoảng này.', unread: 'Hiện khi ShopDesk đọc được đơn hàng của shop.' },
+    products: {
+      title: 'Sản phẩm',
+      rankLabel: 'Xếp sản phẩm theo',
+      ranks: { units: 'Bán chạy', revenue: 'Doanh thu', returned: 'Bị trả' } satisfies Record<ProductRanking, string>,
+      empty: { units: 'Chưa bán được sản phẩm nào trong khoảng này.', revenue: 'Chưa bán được sản phẩm nào trong khoảng này.', returned: 'Không có sản phẩm nào bị trả trong khoảng này.' } satisfies Record<ProductRanking, string>,
+      unread: 'Hiện khi ShopDesk đọc được đơn hàng của shop.',
+      pieces: (n: string) => `${n} cái`,
+      sold: (n: string) => `bán ${n} cái`,
+      revenueUnknown: (n: string) => `${n} sản phẩm chưa rõ doanh thu, vì đơn nhiều món không ghi giá từng món.`,
+    },
+    platforms: { title: 'Doanh thu theo sàn' },
     stock: {
       title: 'Sắp hết hàng',
       empty: 'Chưa thấy hàng nào bán trong 30 ngày qua mà sắp hết.',

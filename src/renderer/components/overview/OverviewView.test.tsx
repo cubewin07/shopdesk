@@ -160,6 +160,31 @@ test("each shop's own change stands under its revenue, when it is known", async 
   expect(text('overview-shop-Kho Nồi')).not.toMatch(/Tăng|Giảm/);
 });
 
+test('products can be ranked by units, revenue or returns', async () => {
+  const p = (name: string, units: number, revenue: number | null, returned = 0) => ({ name, units, revenue, returned, shopIds: ['a'] });
+  const [pan, pot] = [p('CHẢO', 12, null, 1), p('NỒI', 4, 1_250_000)];
+  setup({ shops: [row('a')], topProducts: { units: [pan, pot], revenue: [pot, pan], returned: [pan], revenueUnknown: 1 } });
+  const rows = () => screen.getAllByTestId('top-product').map((r) => r.textContent);
+  await screen.findByTestId('product-rank');
+  expect(rows()).toEqual(['CHẢO12 cái–', 'NỒI4 cái1,3 tr ₫']);
+  fireEvent.click(screen.getByRole('radio', { name: 'Doanh thu' }));
+  expect(rows()).toEqual(['NỒI1,3 tr ₫4 cái', 'CHẢO–12 cái']);
+  expect(screen.getByText(/1 sản phẩm chưa rõ doanh thu/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'Bị trả' }));
+  expect(rows()).toEqual(['CHẢO1 cáibán 12 cái']);
+});
+
+test('revenue per platform, once there are two of them', async () => {
+  const shops = [shop('a', 'Kimcook', { platform: 'shopee' }), shop('b', 'Bếp Xinh', { platform: 'shopee' }), shop('c', 'Kimcook TikTok', { platform: 'tiktok' })];
+  setup({ totals: { ...totals, revenue: 1_000_000 }, shops: [row('a', { revenue: 500_000 }), row('b', { revenue: 200_000 }), row('c', { revenue: 300_000 })] }, shops);
+  expect((await screen.findByTestId('platform-shopee')).textContent).toBe('SShopee70%700.000 ₫');
+  expect(text('platform-tiktok')).toBe('TTikTok Shop30%300.000 ₫');
+  cleanup();
+  setup({ totals, shops: [row('a', { revenue: 500_000 })] }, shops);
+  await screen.findByTestId('overview-revenue');
+  expect(screen.queryByTestId('platform-shopee')).toBeNull();
+});
+
 test('low stock names the product, the variant and what is left', async () => {
   setup({ stock: { low: [{ shopId: 'a', product: 'CHẢO VÂN ĐÁ', variant: '28cm', stock: 0 }, { shopId: 'a', product: 'NỒI INOX', variant: '', stock: 4 }], lowTotal: 9, variants: 40, outOfStock: 12 } });
   const rows = await screen.findAllByTestId('low-stock');

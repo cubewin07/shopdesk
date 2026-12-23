@@ -8,7 +8,9 @@ import type { TabId } from '../PageNav';
 import { PlatformBadge } from '../PlatformBadge';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { DayBoard } from './DayBoard';
-import { List, ShareBar } from './List';
+import { List } from './List';
+import { Platforms } from './Platforms';
+import { Products } from './Products';
 import { TONE } from './tone';
 import { formatCount, vnLongDate, vnTime } from './format';
 import { readsOrders, salesOf } from './sales';
@@ -56,7 +58,10 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop }: Pro
             <DayBoard report={report} shops={shops} onOpenShop={onOpenShop} />
           </div>
           <div className="mt-10 grid grid-cols-2 items-start gap-x-14 gap-y-8 max-xl:grid-cols-1">
-            <TopProducts report={report} />
+            <div className="flex min-w-0 flex-col gap-8">
+              <Products report={report} />
+              <Platforms report={report} shops={shops} />
+            </div>
             <Stock report={report} shops={shops} />
           </div>
           {readsOrders(report) && <p className="mt-9 text-[13.5px] text-muted">{t.sales.rule}</p>}
@@ -187,21 +192,6 @@ function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip }: { todo: Overvi
         </li>
       ))}
     </ul>
-  );
-}
-
-function TopProducts({ report }: { report: OverviewReport }) {
-  const list = report.topProducts.units;
-  return (
-    <List title={t.top.title} empty={list.length > 0 ? null : readsOrders(report) ? t.top.empty : t.top.unread}>
-      {list.map((p) => (
-        <li key={p.name} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line">
-          <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
-          <ShareBar share={p.units / list[0]!.units} />
-          <span className="w-10 shrink-0 text-right font-bold tabular-nums">{formatCount(p.units)}</span>
-        </li>
-      ))}
-    </List>
   );
 }
 

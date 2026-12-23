@@ -161,6 +161,9 @@ test('visual tour of Tổng quan', async () => {
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 9999));
   await page.mouse.move(100, 899);
   await shot('24-overview-bottom');
+  await page.getByRole('radio', { name: 'Bị trả' }).click();
+  await expect(page.getByTestId('top-product').first()).toContainText('bán');
+  await shot('24b-overview-returned');
   await page.setViewportSize({ width: 1040, height: 640 });
   await page.getByRole('radio', { name: 'Hôm qua' }).click();
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 0));
