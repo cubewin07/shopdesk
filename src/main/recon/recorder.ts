@@ -133,7 +133,7 @@ export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, vie
             return b.base64Encoded ? `<base64 ${b.body.length} chars>` : redactBody(b.body);
           })
           .catch(() => '<unavailable>')
-          .then((body) => write({ type: 'http', view, ...(opts.page ? { page: opts.page() } : {}), ...r, body }));
+          .then((body) => write({ type: 'http', view, ...(opts.page ? { page: safeUrl(opts.page()) } : {}), ...r, body }));
         return;
       }
       case 'Network.webSocketCreated':
@@ -141,7 +141,7 @@ export function recordSession(dbg: Pick<DebuggerLike, 'sendCommand' | 'on'>, vie
           if (p.url) noteSkipped(p.url, target);
           return;
         }
-        sockets.set(key, p.url);
+        sockets.set(key, safeUrl(p.url));
         write({ type: 'ws_open', view, ...(target ? { target } : {}), url: safeUrl(p.url) });
         return;
       case 'Network.webSocketFrameReceived':

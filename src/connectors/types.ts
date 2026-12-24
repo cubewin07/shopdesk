@@ -111,6 +111,8 @@ export interface ShopContext {
   worker: PageHandle;
   /** Opens (once) the shop's hidden sender page. Absent where the host has none (tests, standalone). */
   openSender?: () => InputPage;
+  /** The shop is marked degraded only because a sync failed: a session that is still ok may announce itself again. */
+  syncFailed?: () => boolean;
   emit: (e: ConnectorEvent) => void;
 }
 

@@ -201,6 +201,32 @@ describe('ConnectorHost', () => {
     expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
   });
 
+  test('a failed sync asks for the ok session again and recovers; an error the connector reported does not', async () => {
+    const s = setup('fake');
+    vi.spyOn(s.fake, 'listProducts').mockRejectedValueOnce(new Error('timeout'));
+    await s.host.attach(s.shop);
+    const ctx = s.attachSpy.mock.calls[0]![0];
+    expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+    expect(ctx.syncFailed!()).toBe(true);
+    ctx.emit({ type: 'session.changed', state: 'ok' });
+    await flush();
+    expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    ctx.emit({ type: 'connector.error', error: 'boom' });
+    expect(ctx.syncFailed!()).toBe(false);
+  });
+
+  test('catching up after sleep fetches missed chats, and a failure leaves the shop as it is', async () => {
+    const s = setup('fake');
+    await s.host.attach(s.shop);
+    const status = s.repo.get(s.shop.id)!.status;
+    const listed = vi.spyOn(s.fake, 'listConversations');
+    await s.host.catchUp();
+    expect(listed).toHaveBeenCalledTimes(1);
+    listed.mockRejectedValueOnce(new Error('offline'));
+    await s.host.catchUp();
+    expect(s.repo.get(s.shop.id)!.status).toBe(status);
+  });
+
   test('after a login, conversations are backfilled again (a logged-out start loaded none)', async () => {
     const s = setup('fake');
     await s.host.attach(s.shop);

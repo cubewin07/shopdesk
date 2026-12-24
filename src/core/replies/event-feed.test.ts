@@ -49,6 +49,23 @@ describe('EventFeed', () => {
     skipping.dispose();
   });
 
+  test('a buyer message that arrives while a reply is being sent is announced once the reply is done', () => {
+    const holding = new EventFeed(f.bus, { inbox: f.inbox, escalations: f.escalations, outbox: f.outbox });
+    const got: unknown[] = [];
+    holding.subscribe((e) => got.push(e));
+    const a = f.buyer('size M còn không');
+    const res = f.outbox.enqueue({ conversationId: a.conversationId, text: 'Dạ còn ạ', origin: 'ai_auto', basedOnMessageId: a.messageId });
+    if (res.status !== 'queued') throw new Error(res.status);
+    // A second notice about the message being answered is not news.
+    f.bus.emit({ type: 'inbox.updated', shopId: f.shop.id, conversationId: a.conversationId, live: true });
+    f.outbox.markSending(res.outboxId);
+    buyerLive('còn màu đen không');
+    expect(got).toEqual([]);
+    f.outbox.markSent(res.outboxId, 'p1');
+    expect(got).toEqual([{ kind: 'buyer_message', shopId: f.shop.id, conversationId: a.conversationId }]);
+    holding.dispose();
+  });
+
   test('a push subscriber gets each event and counts as on duty while connected', () => {
     const got: unknown[] = [];
     expect(feed.onDuty()).toBe(false);

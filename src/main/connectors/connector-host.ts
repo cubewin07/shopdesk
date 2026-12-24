@@ -57,6 +57,8 @@ export class ConnectorHost {
   private readonly processor: OutboxProcessor;
   private readonly productTimers = new Map<string, () => void>();
   private readonly orderTimers = new Map<string, () => void>();
+  /** Shops degraded by a failed sync, not by an error the connector reported: the next ok session restores them. */
+  private readonly syncFailed = new Set<string>();
   private readonly log: (msg: string, details?: unknown) => void;
 
   constructor(private readonly deps: ConnectorHostDeps) {
@@ -89,11 +91,21 @@ export class ConnectorHost {
       shopId: shop.id,
       worker: views.workerPage(shop.id),
       ...(views.senderPage ? { openSender: () => views.senderPage!(shop.id) } : {}),
+      syncFailed: () => this.syncFailed.has(shop.id),
       emit: (e) => this.onEvent(shop.id, e),
     });
     await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
     await this.syncCatalog(shop, connector);
     void this.kick(shop.id); // replies queued before a restart
+  }
+
+  /** After sleep or an outage: fetch the chats that arrived meanwhile. A failure is only logged, the session check watches the shop. */
+  async catchUp(): Promise<void> {
+    await Promise.all(
+      [...this.connectors].map(([shopId, connector]) =>
+        this.backfill(shopId, connector).catch((e: unknown) => this.log('messages catch-up failed', { shopId, error: String(e) })),
+      ),
+    );
   }
 
   /** Orders, then products with a re-sync timer once a listing works. Also re-run after a login. */
@@ -139,6 +151,7 @@ export class ConnectorHost {
     this.orderTimers.delete(shopId);
     const connector = this.connectors.get(shopId);
     this.connectors.delete(shopId);
+    this.syncFailed.delete(shopId);
     await connector?.detach();
   }
 
@@ -173,7 +186,10 @@ export class ConnectorHost {
     } catch (e) {
       if (e instanceof NotImplementedError) this.log(`${part} sync not available for this platform yet`, { shopId: shop.id, platform: shop.platform });
       else if (e instanceof NotLoggedInError) this.log(`${part} sync skipped: not logged in`, { shopId: shop.id });
-      else this.fail(shop.id, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+      else {
+        if (this.deps.repo.get(shop.id)?.status !== 'degraded') this.syncFailed.add(shop.id);
+        this.fail(shop.id, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
       return false;
     }
   }
@@ -234,6 +250,7 @@ export class ConnectorHost {
       }
       case 'session.changed': {
         const before = this.deps.repo.get(shopId)?.status;
+        this.syncFailed.delete(shopId);
         const shop = this.deps.repo.update(shopId, { status: e.state === 'ok' ? 'active' : 'needs_login' });
         this.deps.bus.emit({ type: 'shop.updated', shop });
         this.deps.bus.emit({ type: 'session.changed', shopId, state: e.state });
@@ -245,6 +262,7 @@ export class ConnectorHost {
         return;
       }
       case 'connector.error':
+        this.syncFailed.delete(shopId);
         this.fail(shopId, e.error);
         return;
       case 'order.updated': {

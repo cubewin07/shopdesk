@@ -439,7 +439,7 @@ export class ShopeeConnector implements PlatformConnector {
       if (res) this.log('shopee session unclear', { status: res.status, redirect: Boolean(res.redirect), code: (res.json as { code?: unknown } | null)?.code ?? null });
       return;
     }
-    if (state === this.lastState) return;
+    if (state === this.lastState && !(state === 'ok' && this.ctx?.syncFailed?.())) return;
     this.lastState = state;
     this.emit({ type: 'session.changed', state });
   }

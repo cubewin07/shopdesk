@@ -32,6 +32,8 @@ export class EventFeed {
   private readonly subscribers = new Set<(e: FeedEvent) => void>();
   private readonly off: () => void;
   private lastActivity: string | null = null;
+  /** Conversations with a buyer message newer than the reply being sent: announced once that reply is done. */
+  private readonly held = new Set<string>();
 
   constructor(
     bus: EventBus,
@@ -41,15 +43,19 @@ export class EventFeed {
       now?: () => Date;
       /**
        * True when the conversation's latest buyer message is already taken care of: answered by the
-       * quick-reply template layer, or a reply to it is still being sent (slow platform sends).
+       * quick-reply template layer.
        */
       skipBuyerMessage?: (conversationId: string) => boolean;
+      /** Replies to the conversation still being sent, and whether the buyer wrote again after what they answer. */
+      outbox?: { pendingCount(conversationId: string): number; pendingOutdated(conversationId: string): boolean };
     },
     private readonly capacity = 500,
   ) {
     this.off = bus.onAny((e) => {
       const fe = this.translate(e);
       if (fe) this.push(fe);
+      if ((e.type === 'outbox.sent' || e.type === 'outbox.failed') && !this.deps.outbox?.pendingCount(e.conversationId) && this.held.delete(e.conversationId))
+        this.push({ kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId });
     });
   }
 
@@ -137,9 +143,12 @@ export class EventFeed {
     switch (e.type) {
       case 'inbox.updated': {
         const item = e.live ? this.deps.inbox.get(e.conversationId) : null;
-        return item?.lastMessageFrom === 'buyer' && item.counterpart === 'buyer' && !this.deps.skipBuyerMessage?.(e.conversationId)
-          ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId }
-          : null;
+        if (item?.lastMessageFrom !== 'buyer' || item.counterpart !== 'buyer' || this.deps.skipBuyerMessage?.(e.conversationId)) return null;
+        if (this.deps.outbox?.pendingCount(e.conversationId)) {
+          if (this.deps.outbox.pendingOutdated(e.conversationId)) this.held.add(e.conversationId);
+          return null;
+        }
+        return { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId };
       }
       case 'escalation.changed': {
         if (e.status === 'pending') return null;

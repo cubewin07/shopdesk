@@ -156,6 +156,14 @@ export class Outbox {
     return (this.deps.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending')").get(conversationId) as { n: number }).n;
   }
 
+  /** A reply is still waiting to be sent, but the buyer wrote again after the message it answers. */
+  pendingOutdated(conversationId: string): boolean {
+    const row = this.deps.db
+      .prepare("SELECT based_on_message_id AS id FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending') ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .get(conversationId) as { id: string | null } | undefined;
+    return row !== undefined && !isFresh(this.deps.inbox.messages(conversationId, 1000), row.id);
+  }
+
   /** Oldest queued item of a shop, or null. */
   next(shopId: string): OutboxItem | null {
     const row = this.deps.db.prepare(`${SELECT} WHERE c.shop_id = ? AND o.status = 'queued' ORDER BY o.created_at, o.rowid LIMIT 1`).get(shopId) as Row | undefined;

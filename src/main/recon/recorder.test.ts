@@ -71,7 +71,7 @@ test('records Shopee WebSocket frames, redacted, and navigation without auth pag
   const lines: Record<string, unknown>[] = [];
   const { dbg, wc } = fakeTarget();
   attachRecorder(wc, 'v', (l) => lines.push(l));
-  dbg.emit('message', {}, 'Network.webSocketCreated', { requestId: 'w', url: 'wss://seller-push-ws.shopee.vn/socket.io/' });
+  dbg.emit('message', {}, 'Network.webSocketCreated', { requestId: 'w', url: 'wss://seller-push-ws.shopee.vn/socket.io/?SPC_CDS_CHAT=T' });
   dbg.emit('message', {}, 'Network.webSocketFrameReceived', { requestId: 'w', response: { opcode: 1, payloadData: '42["msg",{"token":"T"}]' } });
   dbg.emit('message', {}, 'Network.webSocketFrameSent', { requestId: 'w', response: { opcode: 1, payloadData: '2' } });
   dbg.emit('message', {}, 'Network.webSocketCreated', { requestId: 'x', url: 'wss://other.example/ws' });
@@ -79,9 +79,9 @@ test('records Shopee WebSocket frames, redacted, and navigation without auth pag
   wc.emit('did-navigate', {}, 'https://banhang.shopee.vn/account/signin');
   wc.emit('did-navigate', {}, 'https://banhang.shopee.vn/portal/sale/order');
   expect(lines.filter((l) => l.type !== 'skipped').map(({ type, data, url }) => ({ type, data, url }))).toEqual([
-    { type: 'ws_open', data: undefined, url: 'wss://seller-push-ws.shopee.vn/socket.io/' },
-    { type: 'ws_recv', data: '42["msg",{"token":"<redacted>"}]', url: 'wss://seller-push-ws.shopee.vn/socket.io/' },
-    { type: 'ws_send', data: '2', url: 'wss://seller-push-ws.shopee.vn/socket.io/' },
+    { type: 'ws_open', data: undefined, url: 'wss://seller-push-ws.shopee.vn/socket.io/?SPC_CDS_CHAT=%3Credacted%3E' },
+    { type: 'ws_recv', data: '42["msg",{"token":"<redacted>"}]', url: 'wss://seller-push-ws.shopee.vn/socket.io/?SPC_CDS_CHAT=%3Credacted%3E' },
+    { type: 'ws_send', data: '2', url: 'wss://seller-push-ws.shopee.vn/socket.io/?SPC_CDS_CHAT=%3Credacted%3E' },
     { type: 'nav', data: undefined, url: '<auth page>' },
     { type: 'nav', data: undefined, url: 'https://banhang.shopee.vn/portal/sale/order' },
   ]);

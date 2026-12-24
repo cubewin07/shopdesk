@@ -379,6 +379,21 @@ describe('ShopeeConnector', () => {
     expect(h.events.at(-1)).toEqual({ type: 'session.changed', state: 'ok' });
   });
 
+  test('a session that stayed ok is announced again only while the shop is degraded by a failed sync', async () => {
+    const h = harness();
+    let failed = false;
+    await h.connector.attach({ ...h.ctx, syncFailed: () => failed });
+    const check = async () => {
+      h.timers.find((t) => t.ms === 5 * 60_000)!.fn();
+      await new Promise((r) => setTimeout(r, 5));
+    };
+    await check();
+    expect(h.events).toHaveLength(1);
+    failed = true;
+    await check();
+    expect(h.events).toEqual([{ type: 'session.changed', state: 'ok' }, { type: 'session.changed', state: 'ok' }]);
+  });
+
   test('an unknown session result never raises an alert, logs only its shape, and reading waits', async () => {
     const h = harness();
     h.api['/api/selleraccount/shop_info/'] = { status: 200, redirected: false, finalUrl: '', json: { code: 9, data: { secret: 'x' } } };
