@@ -123,7 +123,7 @@ export class Repair {
 
   /** The runner pushes, not Opus, and only to the repair's own branch. The repo is public. */
   private async push(copy: string, base: string, branch: string): Promise<boolean> {
-    const why = await this.blocked(copy, base);
+    const why = (await this.unshared(base)) ?? (await this.blocked(copy, base));
     if (why) {
       this.d.log(`không đẩy bản sửa lên GitHub: ${why}`);
       return false;
@@ -135,6 +135,12 @@ export class Repair {
       this.d.log('không đẩy được bản sửa lên GitHub');
       return false;
     }
+  }
+
+  /** A push also uploads every older commit GitHub doesn't have yet, and nobody chose to share those. */
+  private async unshared(base: string): Promise<string | null> {
+    const n = Number(await this.git(this.d.repoRoot, 'rev-list', '--count', base, '--not', '--remotes=origin'));
+    return n > 0 ? `máy Mac còn ${n} commit cũ chưa đẩy lên GitHub` : null;
   }
 
   /** Why these commits must stay on this Mac; looks at every commit, not just the end result. */

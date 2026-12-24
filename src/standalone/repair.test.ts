@@ -19,8 +19,9 @@ beforeEach(() => {
   git(repo, 'commit', '-qm', 'one');
   execFileSync('git', ['init', '-q', '--bare', path.join(dir, 'github')]);
   git(repo, 'remote', 'add', 'origin', path.join(dir, 'github'));
+  git(repo, 'push', '-q', 'origin', 'main');
 });
-const onGithub = () => git(path.join(dir, 'github'), 'branch', '--list').trim();
+const onGithub = () => git(path.join(dir, 'github'), 'branch', '--list', 'autofix/*').trim();
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const commitIn = (cwd: string, file: string, text: string) => {
@@ -77,6 +78,14 @@ describe('Repair', () => {
     await r.start('x');
     expect(onGithub()).toBe('');
     expect(git(repo, 'branch', '--list', 'autofix/*')).not.toBe('');
+    expect(d.tell.mock.calls.at(-1)![0]).toContain('CHƯA đẩy lên GitHub');
+  });
+
+  test('older commits that were never pushed keep the fix on this Mac', async () => {
+    commitIn(repo, 'src/private.ts', 'not shared yet');
+    const { d, r } = setup();
+    await r.start('x');
+    expect(onGithub()).toBe('');
     expect(d.tell.mock.calls.at(-1)![0]).toContain('CHƯA đẩy lên GitHub');
   });
 
