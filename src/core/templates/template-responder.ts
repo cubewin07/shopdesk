@@ -56,6 +56,7 @@ export class TemplateResponder {
     const { inbox, escalations, replies } = this.d;
     const conv = inbox.get(conversationId);
     if (!conv || conv.lastMessageFrom !== 'buyer' || escalations.pendingFor(conversationId)) return;
+    if (conv.counterpart === 'non_buyer') return; // another shop's promotion: replies refuse it anyway
     // A reply is on its way (an approved draft resolves before a slow platform send lands).
     if (this.d.pendingCount(conversationId) > 0) return;
     const shop = this.d.shopOf(conv.shopId);

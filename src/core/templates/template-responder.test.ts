@@ -70,6 +70,14 @@ describe('TemplateResponder', () => {
     expect(f.sent).toEqual([]);
   });
 
+  test("another shop's promotion is left alone: no reply, no draft, no log entry", () => {
+    const b = f.buyer('phí ship bao nhiêu vậy shop', 'c-promo', 'non_buyer');
+    f.bus.emit({ type: 'inbox.updated', shopId: f.shop.id, conversationId: b.conversationId, live: true });
+    expect(f.sent).toEqual([]);
+    expect(f.escalations.pendingFor(b.conversationId)).toBeNull();
+    expect(f.audit.recent(10).filter((e) => e.action === 'template.drafted')).toEqual([]);
+  });
+
   test('does not answer seller or platform_bot messages', () => {
     arrive('phí ship bao nhiêu', 'seller_human');
     arrive('phí ship bao nhiêu', 'platform_bot');
