@@ -16,6 +16,7 @@ import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { Rail } from './components/Rail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
+import { UpdateToast } from './components/UpdateSettings';
 import { WelcomeView } from './components/WelcomeView';
 import { TAB_IDS, type TabId } from './components/PageNav';
 import { CommandPalette } from './components/ui/CommandPalette';
@@ -27,6 +28,7 @@ import { useHotkeys } from './state/useHotkeys';
 import { useInbox, useInboxCounts } from './state/useInbox';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
+import { useUpdate } from './state/useUpdate';
 
 export function App() {
   return (
@@ -58,6 +60,7 @@ function AppShell() {
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
   const escalations = useEscalations();
+  const updateReady = useUpdate()?.phase.kind === 'available';
   const unreadItems = useInbox('unread').items;
   const waiting = useInboxCounts().needs_reply;
   const unread: Record<string, number> = {};
@@ -99,6 +102,11 @@ function AppShell() {
     setTab(t);
     setActiveShopId(null);
     if (t === 'orders') setOrdersStart((cur) => (cur.status === '' ? cur : { status: '', seq: cur.seq + 1 }));
+  };
+  const openUpdate = () => {
+    openTab('settings');
+    // Once Cài đặt is on screen.
+    requestAnimationFrame(() => document.getElementById('settings-update')?.scrollIntoView?.({ block: 'start' }));
   };
   const openOrders = (status: OrderStatus) => {
     openTab('orders');
@@ -145,6 +153,8 @@ function AppShell() {
         onSelectShop={openShop}
         onAddShop={() => setAdding(true)}
         onOpenPalette={() => setPaletteOpen(true)}
+        updateReady={updateReady}
+        onOpenUpdate={openUpdate}
       />
       {/* A shop's own page is a native view with square corners, so the tray gives it square ones at the bottom. */}
       <div className={`tray my-2.5 mr-2.5 flex min-w-0 flex-1 flex-col overflow-hidden ${activeShopId ? 'rounded-t-[26px] rounded-b-[4px]' : 'rounded-[26px]'}`}>
@@ -174,6 +184,7 @@ function AppShell() {
       </div>
       {adding && <AddShopDialog add={api.shops.add} onAdded={(s) => openShop(s.id)} onClose={() => setAdding(false)} />}
       <DownloadToast />
+      <UpdateToast />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

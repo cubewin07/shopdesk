@@ -10,6 +10,7 @@ import { PlatformBadge } from './PlatformBadge';
 import { displayStatus } from './shop-display';
 import { TelegramSettings } from './TelegramSettings';
 import { SegmentedControl } from './ui/SegmentedControl';
+import { UpdateSettings } from './UpdateSettings';
 import { useToast } from './ui/Toast';
 
 interface Props {
@@ -25,6 +26,7 @@ const SECTIONS = [
   { id: 'settings-telegram', label: vi.settings.nav.telegram },
   { id: 'settings-mcp', label: vi.settings.nav.mcp },
   { id: 'settings-shopmanager', label: vi.settings.nav.shopManager },
+  { id: 'settings-update', label: vi.settings.nav.update },
 ];
 
 export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
@@ -184,6 +186,9 @@ export function SettingsView(props: Props) {
         </div>
         <div id="settings-sapo" className="scroll-mt-6">
           <SapoSettings />
+        </div>
+        <div id="settings-update" className="scroll-mt-6">
+          <UpdateSettings />
         </div>
       </div>
     </div>

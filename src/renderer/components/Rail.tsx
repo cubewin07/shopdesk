@@ -17,13 +17,16 @@ interface Props {
   onSelectShop: (id: string) => void;
   onAddShop: () => void;
   onOpenPalette: () => void;
+  /** A newer ShopDesk is ready to install. */
+  updateReady: boolean;
+  onOpenUpdate: () => void;
 }
 
 /**
  * The one place to go anywhere: pages, shops, and the pause switch. A shop's native view never covers
  * it, so it looks and works the same whatever is open. Only the shop list scrolls.
  */
-export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectTab, onSelectShop, onAddShop, onOpenPalette }: Props) {
+export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectTab, onSelectShop, onAddShop, onOpenPalette, updateReady, onOpenUpdate }: Props) {
   return (
     <div data-testid="shop-rail" className="flex w-[232px] shrink-0 flex-col overflow-hidden px-3 pt-4 pb-3">
       <div className="flex shrink-0 items-center justify-between pl-3">
@@ -68,6 +71,16 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
       <div className="mt-2 shrink-0 border-t border-table-deep pt-2">
         <PageNav label={vi.moreTabsLabel} tabs={MORE_TABS} active={activeTab} onSelect={onSelectTab} compact />
       </div>
+      {updateReady && (
+        <button
+          type="button"
+          data-testid="rail-update"
+          onClick={onOpenUpdate}
+          className="mt-1 min-h-8 shrink-0 self-start rounded-full px-3 text-[13.5px] font-semibold text-cobalt transition-colors duration-[var(--dur-fast)] hover:bg-table-deep"
+        >
+          {vi.update.railLink}
+        </button>
+      )}
       <div className="mt-2 shrink-0">
         <PauseToggle />
       </div>
