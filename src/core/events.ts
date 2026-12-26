@@ -2,6 +2,7 @@ import type { OrderStatus } from '../connectors/types';
 import type { NavState } from './browser';
 import type { DutyHolder } from './duty';
 import type { SessionState, Shop } from './domain';
+import type { UpdateState } from './update/update-flow';
 import type { EscalationStatus } from './escalations/escalations-store';
 
 /** Why the autopilot needs the owner's attention (spec §6.11). */
@@ -34,7 +35,8 @@ export type AppEvent =
   | { type: 'telegram.changed' }
   | { type: 'duty.changed'; shopId: string; holder: DutyHolder }
   | { type: 'autopilot.alert'; kind: AutopilotAlert }
-  | { type: 'autopilot.changed' };
+  | { type: 'autopilot.changed' }
+  | { type: 'update.changed'; state: UpdateState };
 
 type Listener = (e: AppEvent) => void;
 

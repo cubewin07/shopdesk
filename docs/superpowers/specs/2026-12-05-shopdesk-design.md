@@ -421,13 +421,15 @@ The UI is in Vietnamese. One rail on the left holds the pages, the shops and T�
 - **Lịch sử trả lời (Answer history):** every answer Claude got to a buyer, newest first, with how it went out: sent directly (**Tự động**), owner approved the draft (**Bố duyệt**), owner edited it (**Bố sửa**), or Claude followed the owner's instruction (**Theo lời bố**). Holding messages and replies the operator types in the inbox are not answers. Filters by shop, kind and period; a row opens its conversation. **Chưa đúng** lets the owner type the right answer, which becomes a handbook proposal for that shop. Nothing is sent to the buyer from this page.
 - **Sổ tay (Handbooks):** a Markdown editor per scope, plus pending proposals from Claude.
 - **Nhật ký (Activity):** the audit log.
-- **Cài đặt (Settings):** shops (add, remove, mode, proxy), Telegram pairing, MCP connection info, policy limits, notifications, global pause.
+- **Cài đặt (Settings):** shops (add, remove, mode, proxy), Telegram pairing, MCP connection info, policy limits, notifications, global pause, and **Cập nhật**: the running commit, what is new on GitHub, and one button that builds it and restarts.
 
 ### 6.9 Reliability on the host
 
 - `powerSaveBlocker.start('prevent-app-suspension')`. The operations doc covers setting macOS to never sleep on power, auto-login, and "Open at Login".
 - **Startup:** restore shops, reattach connectors, then resync recent conversations and orders (backfill since the last known message per shop).
 - **Watchdog per worker view:** if no events arrive for a configurable time while the shop is `active`, check the session state and then reload the view. If it's still silent, mark the shop `degraded` and alert.
+- **Updates:** each Mac builds ShopDesk from GitHub's `main` in `~/.shopdesk/source`, only when asked (`pnpm app:install`, or the button). ShopDesk runs on while it builds. Before the restart Claude finishes what it is writing, replies on their way finish, queued ones wait for the next start, and the database is copied (newest three kept). Any failure leaves the running version as it was. The old app is kept in `~/.shopdesk/previous`.
+- **Development data:** `pnpm start` uses `ShopDesk Dev`, never the installed app's folder, because packaged builds encrypt the shop cookies one-way.
 - **Logging:** structured logs (`pino`) to a rotating file in the app's data folder.
 
 ### 6.10 Security and privacy
@@ -570,3 +572,4 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-22 | The app opens on Tổng quan; revenue counts orders when placed (not when delivered, as Sapo does), except unpaid, cancelled and returned; days are Vietnam time. Shopee shops read by ShopDesk itself show counts only, because their order list is signed and the unit of Shopee's own sales figure is unconfirmed | Builder (open to change) |
 | 2026-12-23 | Redesign: enamelware look, light rail, and Tổng quan built around each shop's day instead of Sapo's counters, money card, chart and table. The user found the first version "a cheap copy" | User (direction by Claude) |
 | 2026-12-24 | The user likes the redesign. Tổng quan takes over the figures of Sapo's overview, without its tiles. Left out: gross profit (no cost prices) and customer counts (ShopManager's orders do not say who bought) | User (choice of figures by Claude) |
+| 2026-12-26 | ShopDesk is installed in Applications and updates itself by pulling `main` and building on each Mac, because the only users are the builder's own two Macs. No Apple Developer account and no releases for now; signing and notarization stay in the packaging phase | User |

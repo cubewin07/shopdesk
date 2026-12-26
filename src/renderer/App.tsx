@@ -16,6 +16,7 @@ import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
 import { Rail } from './components/Rail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
+import { UpdateToast } from './components/UpdateSettings';
 import { WelcomeView } from './components/WelcomeView';
 import { TAB_IDS, type TabId } from './components/PageNav';
 import { CommandPalette } from './components/ui/CommandPalette';
@@ -27,6 +28,7 @@ import { useHotkeys } from './state/useHotkeys';
 import { useInbox, useInboxCounts } from './state/useInbox';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
+import { useUpdate } from './state/useUpdate';
 
 export function App() {
   return (
@@ -55,9 +57,12 @@ function AppShell() {
   }, [api]);
   /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
   const [ordersStart, setOrdersStart] = useState<{ status: OrderStatus | ''; seq: number }>({ status: '', seq: 0 });
+  /** The section Cài đặt opens at, when a link asked for one. */
+  const [settingsStart, setSettingsStart] = useState<{ section: string; seq: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
   const escalations = useEscalations();
+  const updateReady = useUpdate()?.phase.kind === 'available';
   const unreadItems = useInbox('unread').items;
   const waiting = useInboxCounts().needs_reply;
   const unread: Record<string, number> = {};
@@ -98,7 +103,12 @@ function AppShell() {
   const openTab = (t: TabId) => {
     setTab(t);
     setActiveShopId(null);
+    setSettingsStart(null);
     if (t === 'orders') setOrdersStart((cur) => (cur.status === '' ? cur : { status: '', seq: cur.seq + 1 }));
+  };
+  const openUpdate = () => {
+    openTab('settings');
+    setSettingsStart((cur) => ({ section: 'settings-update', seq: (cur?.seq ?? 0) + 1 }));
   };
   const openOrders = (status: OrderStatus) => {
     openTab('orders');
@@ -145,13 +155,15 @@ function AppShell() {
         onSelectShop={openShop}
         onAddShop={() => setAdding(true)}
         onOpenPalette={() => setPaletteOpen(true)}
+        updateReady={updateReady}
+        onOpenUpdate={openUpdate}
       />
       {/* A shop's own page is a native view with square corners, so the tray gives it square ones at the bottom. */}
       <div className={`tray my-2.5 mr-2.5 flex min-w-0 flex-1 flex-col overflow-hidden ${activeShopId ? 'rounded-t-[26px] rounded-b-[4px]' : 'rounded-[26px]'}`}>
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} overlay={<ToastStrip />} />}
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} shopManagerDryRun={shopManagerDryRun} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
-          {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} />}
+          {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} startAt={settingsStart} />}
           {firstRun && (tab === 'overview' || tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
           {tab === 'overview' && loaded && !firstRun && <OverviewView shops={shops} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} />}
           {tab === 'inbox' && loaded && !firstRun && (
@@ -174,6 +186,7 @@ function AppShell() {
       </div>
       {adding && <AddShopDialog add={api.shops.add} onAdded={(s) => openShop(s.id)} onClose={() => setAdding(false)} />}
       <DownloadToast />
+      <UpdateToast />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

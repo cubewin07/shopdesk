@@ -32,7 +32,8 @@ Read the spec section a task references before changing behaviour. If code and s
 ```bash
 pnpm install          # .npmrc uses node-linker=hoisted (needed by Electron Forge)
 pnpm rebuild:native   # rebuild better-sqlite3 for Electron (after install / Electron upgrade)
-pnpm start            # run the app in dev
+pnpm start            # run the app in dev, on its own data ("ShopDesk Dev"), never the real shops
+pnpm app:install      # build GitHub's main and put it in /Applications (the owner runs this, not an agent)
 pnpm test             # vitest, run under Electron's Node (ELECTRON_RUN_AS_NODE=1)
 pnpm test <path>      # single file
 pnpm lint && pnpm typecheck   # oxlint + tsc

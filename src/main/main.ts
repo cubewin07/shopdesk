@@ -26,6 +26,7 @@ import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerClaudeIpc } from './claude-ipc';
+import { dataFolder } from './data-folder';
 import { registerIpc } from './ipc';
 import { DownloadRegistry } from './browser/downloads';
 import { FAKE_SELLER_SCHEME } from './browser/fake-site';
@@ -48,12 +49,15 @@ import { RunsStore } from '../autopilot/runs-store';
 import { estimateUsd } from '../autopilot/pricing';
 import { ShopManager } from './shops/shop-manager';
 import { connectorFor } from '../connectors/registry';
+import { buildInfo } from './update/build-info';
+import { wireUpdate } from './update/wiring';
+import { workHold } from './update/work-hold';
 import { chromeUserAgent } from './shops/user-agent';
 import { chatProbeHook, combineHooks, reconHook, reconOn } from './recon/wiring';
 import { browserEndpoint, connectCdp, watchShopeeSharedWorkers } from './recon/shared-workers';
 
-// Tests and multiple profiles can point ShopDesk at a separate data folder.
-if (process.env.SHOPDESK_USER_DATA) app.setPath('userData', process.env.SHOPDESK_USER_DATA);
+const userData = dataFolder({ appData: app.getPath('appData'), packaged: app.isPackaged, override: process.env.SHOPDESK_USER_DATA });
+if (userData) app.setPath('userData', userData);
 // Recon only (dev, SHOPDESK_RECON_DIR): a DevTools port on 127.0.0.1, random, to reach Shopee's chat worker.
 if (reconOn(process.env, app.isPackaged)) app.commandLine.appendSwitch('remote-debugging-port', '0');
 
@@ -87,6 +91,7 @@ let viewHost: ElectronViewHost | null = null;
 let sapo: SapoWiring | null = null;
 let shopManagerEngine: ShopManagerWiring | null = null;
 let stopDigest: (() => void) | null = null;
+let update: ReturnType<typeof wireUpdate> | null = null;
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
@@ -259,6 +264,33 @@ app.whenReady().then(async () => {
   telegram = tg.host;
   alertOwner = (text) => void tg.notifier.alert(text);
   autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
+  const pilot = autopilot;
+  const work = workHold({
+    claude: { stop: () => pilot.stop(), idle: () => pilot.autopilot.idle(), start: () => pilot.start() },
+    sending: { hold: () => connectors.holdSending(), resume: () => connectors.resumeSending() },
+  });
+  update = wireUpdate({
+    ipc: ipcMain,
+    bus,
+    db,
+    settings,
+    userDataDir: app.getPath('userData'),
+    build: buildInfo(),
+    packaged: app.isPackaged,
+    inApplications: () => app.isInApplicationsFolder(),
+    resourcesDir: process.resourcesPath,
+    execPath: process.execPath,
+    holdWork: work.hold,
+    resumeWork: work.resume,
+    quit: () => {
+      viewHost?.closeExtraWindows();
+      app.quit();
+      // The new version waits for this process to end; a page that refuses to close must not stop it.
+      setTimeout(() => app.exit(0), 10_000);
+    },
+    log: (msg, details) => log.info(details ?? {}, msg),
+    fake: app.isPackaged ? undefined : process.env.SHOPDESK_FAKE_UPDATE,
+  });
   // Host alerts to the owner's phone: about to sleep, and network back after an outage.
   powerMonitor.on('suspend', () => void tg.notifier.host('suspending'));
   powerMonitor.on('resume', () => void connectors.catchUp());
@@ -307,6 +339,7 @@ app.whenReady().then(async () => {
   await manager.start();
   await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
+  update.start();
   // The evening digest for shops in Chạy thử or Duyệt hết (phase 7).
   const runs = new RunsStore(db);
   stopDigest = scheduleDailyDigest({
@@ -325,6 +358,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('will-quit', () => {
+  update?.stop();
   void mcp?.stop();
   void sapo?.stop();
   void shopManagerEngine?.stop();

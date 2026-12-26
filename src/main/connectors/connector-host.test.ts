@@ -64,6 +64,19 @@ describe('ConnectorHost', () => {
     expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
   });
 
+  test('replies written while sending is held go out once it resumes', async () => {
+    const s = setup();
+    await s.host.attach(s.shop);
+    const item = s.inbox.list({ view: 'all' }).find((i) => i.buyerName === 'Khách Hà')!;
+    await s.host.holdSending();
+    expect(s.host.send({ conversationId: item.id, text: 'Dạ còn ạ', origin: 'human_app', basedOnMessageId: s.inbox.stats(item.id).latestMessageId }).status).toBe('queued');
+    await flush();
+    expect(s.sendSpy).not.toHaveBeenCalled();
+    s.host.resumeSending();
+    await flush();
+    expect(s.sendSpy).toHaveBeenCalledOnce();
+  });
+
   test('a live buyer message is ingested and announced', async () => {
     const s = setup();
     await s.host.attach(s.shop);

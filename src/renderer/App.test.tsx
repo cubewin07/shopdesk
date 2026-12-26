@@ -82,6 +82,12 @@ beforeEach(() => {
     answers: { list: vi.fn(async () => []), correct: vi.fn(async () => {}) },
     replies: { holdingDelay: vi.fn(async () => '10' as const), setHoldingDelay: vi.fn(async () => {}) },
     sapo: { info: vi.fn(async () => ({ enabled: true, port: 47820, dryRun: true, token: 'st' })) },
+    update: {
+      state: vi.fn(async () => ({ current: { commit: null, date: null }, unsupported: 'dev' as const, phase: { kind: 'idle' as const, checkedAt: null } })),
+      check: vi.fn(async () => {}),
+      start: vi.fn(async () => {}),
+      takeNotice: vi.fn(async () => null),
+    },
     shopManager: { status: vi.fn(async () => ({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 })) },
     mcp: {
       info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
