@@ -135,6 +135,11 @@ describe('ShopManagerClient', () => {
     expect(await new ShopManagerClient({ url: URL, token: TOKEN, fetch: s.fetchFn }).health()).toBe(true);
   });
 
+  test('without a key yet, an error is still readable', async () => {
+    const c = new ShopManagerClient({ url: URL, token: '', fetch: (async () => Promise.reject(new Error('ECONNREFUSED'))) as unknown as typeof fetch });
+    await expect(c.call('sm_shopee_chat_search', {}, Any)).rejects.toThrow('ShopManager unreachable: ECONNREFUSED');
+  });
+
   test('Authorization header is never part of thrown messages', async () => {
     const s = fakeServer(() => ({ status: 500, body: `boom Bearer ${TOKEN}` }));
     const err = (await new ShopManagerClient({ url: URL, token: TOKEN, fetch: s.fetchFn }).call('sm_shopee_chat_search', {}, Any).catch((e: unknown) => e)) as Error;

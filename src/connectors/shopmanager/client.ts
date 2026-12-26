@@ -192,7 +192,7 @@ export class ShopManagerClient {
   }
 
   private scrub(text: string): string {
-    return text.split(this.token).join('<token>');
+    return this.token ? text.split(this.token).join('<token>') : text; // no key yet: nothing to hide
   }
 }
 
