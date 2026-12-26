@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { canSend, SHOP_STAGES, shopStage, type Shop, type ShopStage } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
@@ -17,6 +17,11 @@ interface Props {
   shops: Shop[];
   onSetStage: (id: string, stage: ShopStage) => void | Promise<unknown>;
   onRemove: (shop: Shop) => void;
+}
+
+interface ViewProps extends Props {
+  /** Open at this section; a new `seq` asks again. */
+  startAt?: { section: string; seq: number } | null;
 }
 
 const SECTIONS = [
@@ -144,8 +149,32 @@ function useSectionInView(ids: readonly string[]): [string, (id: string) => void
 
 const SECTION_IDS = SECTIONS.map((s) => s.id);
 
-export function SettingsView(props: Props) {
+const SETTLE_MS = 2000;
+
+/** Scrolls to a section and keeps it there while the sections above still load, unless the owner scrolls. */
+function useStartAt(startAt: ViewProps['startAt'], content: RefObject<HTMLElement | null>, pick: (id: string) => void) {
+  useEffect(() => {
+    if (!startAt || !content.current) return;
+    const go = () => document.getElementById(startAt.section)?.scrollIntoView?.({ block: 'start' });
+    pick(startAt.section);
+    go();
+    const grown = new ResizeObserver(go);
+    grown.observe(content.current);
+    const stop = () => {
+      grown.disconnect();
+      clearTimeout(timer);
+      for (const t of ['wheel', 'keydown', 'pointerdown'] as const) document.removeEventListener(t, stop, true);
+    };
+    const timer = setTimeout(stop, SETTLE_MS);
+    for (const t of ['wheel', 'keydown', 'pointerdown'] as const) document.addEventListener(t, stop, true);
+    return stop;
+  }, [startAt, content, pick]);
+}
+
+export function SettingsView({ startAt = null, ...props }: ViewProps) {
   const [current, pick] = useSectionInView(SECTION_IDS);
+  const content = useRef<HTMLDivElement>(null);
+  useStartAt(startAt, content, pick);
   return (
     <div className="flex min-h-full flex-wrap">
       <nav aria-label={vi.settings.navLabel} className="sticky top-0 flex w-[220px] shrink-0 flex-col gap-0.5 self-start py-6 pr-3 pl-5">
@@ -165,7 +194,7 @@ export function SettingsView(props: Props) {
           </button>
         ))}
       </nav>
-      <div className="flex max-w-[1040px] min-w-0 flex-[999_1_560px] flex-col gap-6 border-l border-line px-8 pt-7 pb-10">
+      <div ref={content} className="flex max-w-[1040px] min-w-0 flex-[999_1_560px] flex-col gap-6 border-l border-line px-8 pt-7 pb-10">
         <div id="settings-shops" className="scroll-mt-6">
           <ShopsSection {...props} />
         </div>

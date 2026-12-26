@@ -57,6 +57,8 @@ function AppShell() {
   }, [api]);
   /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
   const [ordersStart, setOrdersStart] = useState<{ status: OrderStatus | ''; seq: number }>({ status: '', seq: 0 });
+  /** The section Cài đặt opens at, when a link asked for one. */
+  const [settingsStart, setSettingsStart] = useState<{ section: string; seq: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const navState = useNavState(activeShopId);
   const escalations = useEscalations();
@@ -101,12 +103,12 @@ function AppShell() {
   const openTab = (t: TabId) => {
     setTab(t);
     setActiveShopId(null);
+    setSettingsStart(null);
     if (t === 'orders') setOrdersStart((cur) => (cur.status === '' ? cur : { status: '', seq: cur.seq + 1 }));
   };
   const openUpdate = () => {
     openTab('settings');
-    // Once Cài đặt is on screen.
-    requestAnimationFrame(() => document.getElementById('settings-update')?.scrollIntoView?.({ block: 'start' }));
+    setSettingsStart((cur) => ({ section: 'settings-update', seq: (cur?.seq ?? 0) + 1 }));
   };
   const openOrders = (status: OrderStatus) => {
     openTab('orders');
@@ -161,7 +163,7 @@ function AppShell() {
         {activeShopId && <BrowserToolbar state={navState} onCommand={(cmd) => api.browser.navigate(activeShopId, cmd)} overlay={<ToastStrip />} />}
         {activeShopId && <ShopStatusBanner shop={shops.find((s) => s.id === activeShopId)} shopManagerDryRun={shopManagerDryRun} />}
         <div ref={contentRef} className="relative flex-1 overflow-auto">
-          {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} />}
+          {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} startAt={settingsStart} />}
           {firstRun && (tab === 'overview' || tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
           {tab === 'overview' && loaded && !firstRun && <OverviewView shops={shops} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} />}
           {tab === 'inbox' && loaded && !firstRun && (
