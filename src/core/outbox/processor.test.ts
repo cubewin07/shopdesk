@@ -169,4 +169,56 @@ describe('OutboxProcessor', () => {
     await Promise.all([s.processor.kick(s.shop.id), s.processor.kick(s.shop.id)]);
     expect(sent).toEqual(['một', 'hai']);
   });
+
+  test('hold lets the reply on its way finish and leaves the next one queued', async () => {
+    let finish: (r: SendResult) => void = () => {};
+    const send = vi.fn(() => new Promise<SendResult>((r) => (finish = r)));
+    const s = setup(send, 0);
+    s.enqueue('Dạ một ạ');
+    s.enqueue('Dạ hai ạ');
+    const drained = s.processor.kick(s.shop.id);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+
+    let held = false;
+    const hold = s.processor.hold().then(() => (held = true));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(held).toBe(false);
+    finish({ ok: true, platformMessageId: 'p1' });
+    await hold;
+    await drained;
+    const statuses = () => s.db.prepare('SELECT status FROM outbox ORDER BY rowid').all().map((r) => (r as { status: string }).status);
+    expect(statuses()).toEqual(['sent', 'queued']);
+
+    s.processor.release();
+    const again = s.processor.kick(s.shop.id);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    finish({ ok: true, platformMessageId: 'p2' });
+    await again;
+    expect(statuses()).toEqual(['sent', 'sent']);
+  });
+
+  test('hold during the typing delay keeps the reply queued, not failed', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
+    const s = setup(send);
+    s.setOnSleep(() => void s.processor.hold());
+    s.enqueue('Dạ ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).not.toHaveBeenCalled();
+    expect(s.db.prepare('SELECT status FROM outbox').get()).toEqual({ status: 'queued' });
+  });
+
+  test('hold waits for the retries of a reply that already started', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'down' }));
+    const s = setup(send);
+    s.enqueue('Dạ ạ');
+    let hold: Promise<void> | null = null;
+    let sleeps = 0;
+    s.setOnSleep(() => {
+      if (++sleeps === 2) hold = s.processor.hold();
+    });
+    await s.processor.kick(s.shop.id);
+    await hold;
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(s.db.prepare('SELECT status FROM outbox').get()).toEqual({ status: 'failed' });
+  });
 });

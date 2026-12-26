@@ -162,6 +162,17 @@ export class ConnectorHost {
     return res;
   }
 
+  /** Before a restart for an update: resolves when no reply is on its way. New ones wait in the queue. */
+  holdSending(): Promise<void> {
+    return this.processor.hold();
+  }
+
+  /** The restart didn't happen: send what waited. */
+  resumeSending(): void {
+    this.processor.release();
+    for (const shopId of this.connectors.keys()) void this.kick(shopId);
+  }
+
   unsent(conversationId: string): UnsentMessage[] {
     return this.deps.outbox.unsent(conversationId);
   }

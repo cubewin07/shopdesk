@@ -38,6 +38,8 @@ const BACKOFF_MS = 2000;
 /** Delivers queued replies one at a time per shop, paced like a human (spec §6.4 steps 3–5). */
 export class OutboxProcessor {
   private readonly draining = new Map<string, Promise<void>>();
+  private readonly attempting = new Set<Promise<void>>();
+  private held = false;
 
   constructor(private readonly deps: OutboxProcessorDeps) {}
 
@@ -50,11 +52,25 @@ export class OutboxProcessor {
     return run;
   }
 
+  /**
+   * Before a restart: start no new send. Resolves once every reply already on its way has finished,
+   * retries included. The others stay queued, and go out after `release()` or the next start.
+   */
+  async hold(): Promise<void> {
+    this.held = true;
+    await Promise.allSettled(this.attempting);
+  }
+
+  /** The restart didn't happen. The caller kicks each shop again. */
+  release(): void {
+    this.held = false;
+  }
+
   private async drain(shopId: string): Promise<void> {
     await Promise.resolve(); // let kick() register this drain first
     try {
       for (;;) {
-        const item = this.deps.outbox.next(shopId);
+        const item = this.held ? null : this.deps.outbox.next(shopId);
         // Unregister in the same tick as the empty check, so a later kick starts a fresh drain.
         if (!item) return void this.draining.delete(shopId);
         await this.deliver(item);
@@ -66,17 +82,29 @@ export class OutboxProcessor {
   }
 
   private async deliver(item: OutboxItem): Promise<void> {
-    const { outbox, inbox, send, sleep } = this.deps;
+    const { outbox, inbox, sleep } = this.deps;
     const policy = this.deps.policyFor(item.shopId);
     const gap = policy.minGapMs + this.deps.random() * (policy.maxGapMs - policy.minGapMs);
     await sleep(Math.round(gap + Math.min((this.deps.typingMsPerChar ?? TYPING_MS_PER_CHAR) * item.text.length, MAX_TYPING_MS)));
 
+    if (this.held) return; // still queued
     if (outbox.get(item.id)?.status !== 'queued') return; // dropped while we waited
     if (!isFresh(inbox.messages(item.conversationId, 1000), item.basedOnMessageId)) {
       outbox.markFailed(item.id, 'stale');
       return;
     }
 
+    const attempt = this.attempt(item);
+    this.attempting.add(attempt);
+    try {
+      await attempt;
+    } finally {
+      this.attempting.delete(attempt);
+    }
+  }
+
+  private async attempt(item: OutboxItem): Promise<void> {
+    const { outbox, inbox, send, sleep } = this.deps;
     const maxAttempts = this.deps.maxAttempts ?? 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       if (attempt > 1) {
