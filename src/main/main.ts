@@ -26,6 +26,7 @@ import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerClaudeIpc } from './claude-ipc';
+import { dataFolder } from './data-folder';
 import { registerIpc } from './ipc';
 import { DownloadRegistry } from './browser/downloads';
 import { FAKE_SELLER_SCHEME } from './browser/fake-site';
@@ -52,8 +53,8 @@ import { chromeUserAgent } from './shops/user-agent';
 import { chatProbeHook, combineHooks, reconHook, reconOn } from './recon/wiring';
 import { browserEndpoint, connectCdp, watchShopeeSharedWorkers } from './recon/shared-workers';
 
-// Tests and multiple profiles can point ShopDesk at a separate data folder.
-if (process.env.SHOPDESK_USER_DATA) app.setPath('userData', process.env.SHOPDESK_USER_DATA);
+const userData = dataFolder({ appData: app.getPath('appData'), packaged: app.isPackaged, override: process.env.SHOPDESK_USER_DATA });
+if (userData) app.setPath('userData', userData);
 // Recon only (dev, SHOPDESK_RECON_DIR): a DevTools port on 127.0.0.1, random, to reach Shopee's chat worker.
 if (reconOn(process.env, app.isPackaged)) app.commandLine.appendSwitch('remote-debugging-port', '0');
 
