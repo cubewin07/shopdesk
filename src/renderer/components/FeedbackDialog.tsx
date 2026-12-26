@@ -97,12 +97,12 @@ export function FeedbackDialog({ open, page, onClose }: Props) {
 
         <label className={label}>
           {t.subject}
-          <input className="field mt-1.5 min-h-[46px] w-full" value={title} maxLength={TITLE_MAX} placeholder={t.subjectPlaceholder} onChange={(e) => setTitle(e.target.value)} data-autofocus="" />
+          <input className="field mt-1.5 min-h-[46px] w-full font-normal" value={title} maxLength={TITLE_MAX} placeholder={t.subjectPlaceholder} onChange={(e) => setTitle(e.target.value)} data-autofocus="" />
         </label>
 
         <label className={label}>
           {t.description}
-          <textarea className="field mt-1.5 w-full resize-y" rows={5} value={description} maxLength={DESCRIPTION_MAX} placeholder={t.descriptionPlaceholders[kind]} onChange={(e) => setDescription(e.target.value)} />
+          <textarea className="field mt-1.5 w-full resize-y py-3 font-normal" rows={5} value={description} maxLength={DESCRIPTION_MAX} placeholder={t.descriptionPlaceholders[kind]} onChange={(e) => setDescription(e.target.value)} />
         </label>
 
         <div>

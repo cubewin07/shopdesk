@@ -32,6 +32,7 @@ test('feedback goes to gh with its label; a failure or a phone number keeps the 
     await dialog.getByRole('radio', { name: kind }).check();
     await dialog.getByLabel('Tiêu đề').fill(`Thử ${label}`);
     await dialog.getByLabel('Mô tả').fill('Đây là bản thử');
+    await dialog.evaluate((el) => Promise.all(el.parentElement!.getAnimations({ subtree: true }).map((a) => a.finished)));
     if (label === 'bug') await page.screenshot({ path: path.join(shotsDir, 'feedback.png') });
     await submit.click();
     await expect(page.getByText('Đã gửi góp ý #18').last()).toBeVisible();
