@@ -9,7 +9,7 @@ import { Switch } from './ui/Switch';
 import { useToast } from './ui/Toast';
 
 const t = vi.autopilot;
-const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
+const MODELS = ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'] as const;
 
 /** Settings → Claude tự động (spec §6.11): API key (write-only), on/off, model, who's on duty per shop. */
 export function AutopilotSettings() {
@@ -116,7 +116,7 @@ export function AutopilotSettings() {
           ))}
         </Select>
       </div>
-      {status.model !== 'claude-opus-5-5' && (
+      {status.model !== 'claude-opus-5-6' && (
         <p data-testid="ap-model-note" className="mb-3 text-xs text-turmeric">
           {t.modelNote}
         </p>

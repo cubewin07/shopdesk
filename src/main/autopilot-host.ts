@@ -1,7 +1,7 @@
 import type { Autopilot } from '../autopilot/autopilot';
 import { SETTING } from '../autopilot/autopilot';
 import { createClaudeModel, type ClaudeModel } from '../autopilot/claude-model';
-import { DEFAULT_MODEL, isAutopilotModel, type DecisionModel } from '../autopilot/model';
+import { currentModel, isAutopilotModel, type DecisionModel } from '../autopilot/model';
 import { estimateUsd } from '../autopilot/pricing';
 import type { RunsStore } from '../autopilot/runs-store';
 import type { AuditLog } from '../core/audit';
@@ -139,11 +139,10 @@ export class AutopilotHost {
     midnight.setHours(0, 0, 0, 0);
     const s = this.d.runs.summarySince(midnight.toISOString());
     const n = (k: keyof typeof s.byOutcome) => s.byOutcome[k] ?? 0;
-    const model = this.d.settings.get(SETTING.model);
     return {
       keyState: this.keyState(),
       enabled: this.d.settings.get(SETTING.enabled) === '1',
-      model: isAutopilotModel(model) ? model : DEFAULT_MODEL,
+      model: currentModel(this.d.settings.get(SETTING.model)),
       shops: this.d.shops.list().map((x) => ({ id: x.id, name: x.displayName, platform: x.platform, mode: x.mode, holder: this.d.roster.holder(x.id) })),
       today: { runs: s.runs, sent: n('sent'), escalated: n('escalated') + n('blocked') + n('refused') + n('invalid'), estimatedUsd: estimateUsd(s.usageByModel) },
       lastError: this.d.autopilot().state().lastError,

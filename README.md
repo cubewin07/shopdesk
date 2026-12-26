@@ -114,12 +114,12 @@ How it works:
 - **Problems.** If the key is rejected, Claude can't be reached, or the daily limit is hit (300 runs by default), nothing is sent, the autopilot says so in Settings and Telegram, and buyers wait for a person.
 - **Cost.** **Hôm nay** shows today's runs and an approximate cost.
 - **Model.**
-  - The default is Claude Opus 5.5.
-  - Sonnet 5.5 and Haiku 5.5 are cheaper. Switch only after comparing them on the eval set:
+  - The default is Claude Opus 5.6. Anthropic keeps its requests for 30 days, so it doesn't work for an organization with zero data retention.
+  - Sonnet 5.6 and Haiku 5.5 are cheaper. Switch only after comparing them on the eval set:
 
     ```bash
     ant auth login   # or set ANTHROPIC_API_KEY
-    SHOPDESK_EVAL=1 pnpm eval:autopilot                                    # Opus 5.5
+    SHOPDESK_EVAL=1 pnpm eval:autopilot                                    # Opus 5.6
     SHOPDESK_EVAL=1 SHOPDESK_EVAL_MODEL=claude-haiku-5-5 pnpm eval:autopilot
     ```
 

@@ -68,7 +68,7 @@ export function message(content: unknown[], over: Record<string, unknown> = {}):
     id: `msg_fake_${++n}`,
     type: 'message',
     role: 'assistant',
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     content,
     stop_reason: content.some((b) => (b as { type: string }).type === 'tool_use') ? 'tool_use' : 'end_turn',
     stop_sequence: null,

@@ -453,7 +453,7 @@ The goal is for Claude to answer without a Claude Code or Desktop window open.
   2. It calls the Claude API (`@anthropic-ai/sdk`) with read-only lookup tools through the SDK's tool runner.
   3. Claude returns a **structured decision** `{action: reply | escalate | no_reply, text, category, reason, confidence}`.
   4. **The app** performs the decision through the same §6.4 pipeline. Claude never calls "send" directly in this mode.
-- **Model:** default `claude-opus-5-5` with server-side refusal fallbacks enabled. Cheaper models (`claude-sonnet-5-5`, `claude-haiku-5-5`) are the owner's cost decision, made only after comparing them on an eval set built from real, recorded conversations in the audit log.
+- **Model:** default `claude-opus-5-6` with server-side refusal fallbacks enabled. Cheaper models (`claude-sonnet-5-6`, `claude-haiku-5-5`) are the owner's cost decision, made only after comparing them on an eval set built from real, recorded conversations in the audit log.
 - **Configuration:** the API key is stored with `safeStorage`. A per-shop "who's on duty" lock (MCP session or autopilot) prevents both handling the same shop.
 - **Alternative to evaluate in that phase:** Anthropic Managed Agents with ShopDesk's tools as custom tools. This is less code in the app, but the tools must still run on the host, and data passes through a hosted session.
 

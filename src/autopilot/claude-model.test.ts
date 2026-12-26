@@ -14,7 +14,7 @@ afterEach(() => api?.close());
 const request = (over: Partial<DecideRequest> = {}): DecideRequest => {
   const f = replyFixture();
   f.products.upsert(f.shop.id, { platformProductId: 'p1', name: 'ÁO THUN', variants: [{ name: 'M', price: 129000, stock: 2 }] });
-  return { model: 'claude-opus-5-5', instructions: 'INSTRUCTIONS', handbook: 'HANDBOOK', turn: 'TURN', tools: lookupTools(f.shop.id, f, 'c'), ...over };
+  return { model: 'claude-opus-5-6', instructions: 'INSTRUCTIONS', handbook: 'HANDBOOK', turn: 'TURN', tools: lookupTools(f.shop.id, f, 'c'), ...over };
 };
 
 const model = async () => {
@@ -29,7 +29,7 @@ describe('createClaudeModel', () => {
     await m.decide(request());
     const { body, headers } = api.requests[0]!;
     expect(body).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       thinking: { type: 'adaptive' },
       output_config: { effort: 'medium', format: { type: 'json_schema' } },
       fallbacks: 'default',
@@ -69,7 +69,7 @@ describe('createClaudeModel', () => {
   test('refusal stop reason → refused', async () => {
     const m = await model();
     api.script(() => ({ json: message([], { stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'cyber', explanation: null } }) }));
-    expect(await m.decide(request())).toMatchObject({ kind: 'refused', category: 'cyber', servedBy: 'claude-opus-5-5' });
+    expect(await m.decide(request())).toMatchObject({ kind: 'refused', category: 'cyber', servedBy: 'claude-opus-5-6' });
   });
 
   test('unparseable or schema-invalid text → invalid', async () => {
@@ -83,6 +83,12 @@ describe('createClaudeModel', () => {
     const m = await model();
     api.script(() => ({ json: message([{ type: 'text', text: '{"action":' }], { stop_reason: 'max_tokens' }) }));
     expect(await m.decide(request())).toMatchObject({ kind: 'invalid', detail: 'max_tokens' });
+  });
+
+  test('output that never matched the schema → invalid', async () => {
+    const m = await model();
+    api.script(() => ({ json: message([{ type: 'text', text: '{"action":"reply","te' }], { stop_reason: 'schema_enforcement_failed' }) }));
+    expect(await m.decide(request())).toMatchObject({ kind: 'invalid', detail: 'schema_enforcement_failed' });
   });
 
   test('401 → auth, 429 → rate_limit, 500 → server, 400 → bad_request', async () => {
@@ -115,7 +121,7 @@ describe('createClaudeModel', () => {
   test('verifyKey: 200 → ok, 401 → auth', async () => {
     const m = await model();
     expect(await m.verifyKey()).toBe('ok');
-    expect(api.requests[0]).toMatchObject({ method: 'GET', path: '/v1/models/claude-opus-5-5' });
+    expect(api.requests[0]).toMatchObject({ method: 'GET', path: '/v1/models/claude-opus-5-6' });
     api.modelsStatus(401);
     expect(await m.verifyKey()).toBe('auth');
   });

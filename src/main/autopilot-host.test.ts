@@ -82,18 +82,23 @@ describe('AutopilotHost', () => {
   test('setEnabled, setModel and setDuty persist and show in status', async () => {
     await host.setKey(KEY);
     expect(host.setEnabled(true)).toEqual({ ok: true });
-    host.setModel('claude-sonnet-5-5');
+    host.setModel('claude-sonnet-5-6');
     host.setModel('gpt-4');
     host.setDuty(f.shop.id, 'mcp');
-    expect(host.status()).toMatchObject({ enabled: true, model: 'claude-sonnet-5-5', shops: [{ id: f.shop.id, name: 'Shop Hà', platform: 'fake', mode: 'auto', holder: 'mcp' }] });
+    expect(host.status()).toMatchObject({ enabled: true, model: 'claude-sonnet-5-6', shops: [{ id: f.shop.id, name: 'Shop Hà', platform: 'fake', mode: 'auto', holder: 'mcp' }] });
     expect(f.events.filter((e) => e.type === 'autopilot.changed').length).toBeGreaterThanOrEqual(3);
+  });
+
+  test('a Sonnet 5.5 choice saved by an older version shows as Sonnet 5.6', () => {
+    f.settings.set('autopilot.model', 'claude-sonnet-5-5');
+    expect(host.status().model).toBe('claude-sonnet-5-6');
   });
 
   test('enabling again clears the last alert', async () => {
     await host.setKey(KEY);
     host.setEnabled(true);
     f.settings.set('autopilot.dailyLimit', '1');
-    f.runs.record({ shopId: f.shop.id, conversationId: 'c', trigger: 'buyer', model: 'claude-opus-5-5', servedBy: null, handbookVersion: null, input: {}, decision: null, outcome: 'sent', error: null, usage: null, latencyMs: 1 });
+    f.runs.record({ shopId: f.shop.id, conversationId: 'c', trigger: 'buyer', model: 'claude-opus-5-6', servedBy: null, handbookVersion: null, input: {}, decision: null, outcome: 'sent', error: null, usage: null, latencyMs: 1 });
     ap.start();
     f.buyer('còn hàng không');
     ap.tick();
@@ -122,16 +127,19 @@ describe('AutopilotHost', () => {
   });
 
   test('today counts runs and estimates cost', () => {
-    f.runs.record({ shopId: 's', conversationId: 'c', trigger: 'buyer', model: 'claude-opus-5-5', servedBy: null, handbookVersion: null, input: {}, decision: null, outcome: 'sent', error: null, usage: { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 }, latencyMs: 1 });
-    f.runs.record({ shopId: 's', conversationId: 'c', trigger: 'buyer', model: 'claude-opus-5-5', servedBy: null, handbookVersion: null, input: {}, decision: null, outcome: 'refused', error: null, usage: null, latencyMs: 1 });
+    f.runs.record({ shopId: 's', conversationId: 'c', trigger: 'buyer', model: 'claude-opus-5-6', servedBy: null, handbookVersion: null, input: {}, decision: null, outcome: 'sent', error: null, usage: { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 }, latencyMs: 1 });
+    f.runs.record({ shopId: 's', conversationId: 'c', trigger: 'buyer', model: 'claude-opus-5-6', servedBy: null, handbookVersion: null, input: {}, decision: null, outcome: 'refused', error: null, usage: null, latencyMs: 1 });
     expect(host.status().today).toEqual({ runs: 2, sent: 1, escalated: 1, estimatedUsd: 4 });
   });
 });
 
 test('estimateUsd matches price table', () => {
   const m = (input: number, output: number, cacheRead = 0, cacheWrite = 0) => ({ input, output, cacheRead, cacheWrite });
+  expect(estimateUsd({ 'claude-opus-5-6': m(1e6, 1e6, 1e6, 1e6) })).toBeCloseTo(4 + 20 + 0.2 + 5);
+  expect(estimateUsd({ 'claude-sonnet-5-6': m(1e6, 1e6, 1e6, 1e6) })).toBeCloseTo(2 + 10 + 0.1 + 2.5);
+  expect(estimateUsd({ 'claude-haiku-5-5': m(1e6, 1e6, 1e6, 1e6) })).toBeCloseTo(0.1 + 0.5 + 0.01 + 0.125);
+  // Runs from before the 5.6 models, and refusals served by a 5.5 fallback.
   expect(estimateUsd({ 'claude-opus-5-5': m(1e6, 1e6, 1e6, 1e6) })).toBeCloseTo(4 + 20 + 0.2 + 5);
   expect(estimateUsd({ 'claude-sonnet-5-5': m(1e6, 1e6, 1e6, 1e6) })).toBeCloseTo(2 + 10 + 0.1 + 2.5);
-  expect(estimateUsd({ 'claude-haiku-5-5': m(1e6, 1e6, 1e6, 1e6) })).toBeCloseTo(0.1 + 0.5 + 0.01 + 0.125);
   expect(estimateUsd({ 'unknown-model': m(1e6, 0) })).toBeCloseTo(4);
 });

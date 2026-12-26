@@ -12,7 +12,7 @@ import { grade } from './grade';
 /**
  * The autopilot eval (spec §6.11): every case in eval/autopilot/cases through the real Claude API.
  * COSTS MONEY. Runs only with SHOPDESK_EVAL=1, using your `ant auth login` or ANTHROPIC_API_KEY.
- *   SHOPDESK_EVAL=1 SHOPDESK_EVAL_MODEL=claude-sonnet-5-5 pnpm eval:autopilot
+ *   SHOPDESK_EVAL=1 SHOPDESK_EVAL_MODEL=claude-sonnet-5-6 pnpm eval:autopilot
  */
 const enabled = process.env.SHOPDESK_EVAL === '1';
 const requested = process.env.SHOPDESK_EVAL_MODEL ?? DEFAULT_MODEL;

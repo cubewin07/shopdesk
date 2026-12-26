@@ -663,9 +663,12 @@ export const vi = {
     },
     model: 'Mô hình',
     models: {
-      'claude-opus-5-5': 'Claude Opus 5.5 (Khuyên dùng)',
-      'claude-sonnet-5-5': 'Claude Sonnet 5.5 (rẻ hơn)',
+      'claude-opus-5-6': 'Claude Opus 5.6 (Khuyên dùng)',
+      'claude-sonnet-5-6': 'Claude Sonnet 5.6 (rẻ hơn)',
       'claude-haiku-5-5': 'Claude Haiku 5.5 (rẻ nhất)',
+      // No longer offered; Hoạt động still names them in old entries.
+      'claude-opus-5-5': 'Claude Opus 5.5',
+      'claude-sonnet-5-5': 'Claude Sonnet 5.5',
     } as Record<string, string>,
     modelNote: 'Chỉ đổi sang mô hình rẻ hơn sau khi đã so sánh trên bộ kiểm thử (pnpm eval:autopilot). Mô hình rẻ hơn có thể trả lời sai nhiều hơn.',
     duty: 'Ai trực shop nào',
