@@ -36,6 +36,13 @@ describe('Shopee products', () => {
     expect(() => toProducts(bad)).toThrow();
   });
 
+  test('a product with a variant that has no price is left out, never listed at 0 đồng', () => {
+    const odd = structuredClone(fixture);
+    odd.data.products[0]!.model_list[0]!.price_detail.origin_price = '';
+    odd.data.products[0]!.model_list[0]!.price_detail.promotion_price = '';
+    expect(toProducts(odd).map((p) => p.platformProductId)).toEqual(['5000002']);
+  });
+
   test('a body without products is a mismatch', () => {
     expect(() => toProducts({ code: 0, data: {} })).toThrow();
   });

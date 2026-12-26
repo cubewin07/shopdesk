@@ -33,6 +33,7 @@ const ListSchema = z.object({
   data: z.object({ page_info: z.object({ total: z.number() }).passthrough(), products: z.array(ProductSchema) }).passthrough(),
 });
 
+/** 0 means Shopee gave no price. */
 const amount = (s: string | undefined): number => (s ? Number(s) : 0);
 /** Owner decision 2026-12-21: the current selling price, i.e. the promotion price while one runs. */
 const selling = (promo: string | undefined, regular: string): number => (amount(promo) > 0 ? amount(promo) : amount(regular));
@@ -42,10 +43,17 @@ function variantsOf(p: z.infer<typeof ProductSchema>): ProductVariant[] {
   return p.model_list.map((m) => ({ name: m.name || 'Mặc định', sku: String(m.id), price: selling(m.price_detail.promotion_price, m.price_detail.origin_price), stock: m.stock_detail.total_available_stock }));
 }
 
-/** Throws on a body that doesn't match: an error must never look like an empty catalogue. */
+/**
+ * Throws on a body that doesn't match: an error must never look like an empty catalogue. A product with
+ * an unpriced variant is left out whole: Claude quotes from this list, and must neither say 0 đồng nor
+ * that a size doesn't exist.
+ */
 export function toProducts(json: unknown): Product[] {
   const list = ListSchema.parse(json);
-  return list.data.products.filter((p) => !p.tag?.unlist).map((p) => ({ platformProductId: String(p.id), name: p.name, variants: variantsOf(p) }));
+  return list.data.products
+    .filter((p) => !p.tag?.unlist)
+    .map((p) => ({ platformProductId: String(p.id), name: p.name, variants: variantsOf(p) }))
+    .filter((p) => p.variants.every((v) => v.price > 0));
 }
 
 function totalOf(json: unknown): number {
