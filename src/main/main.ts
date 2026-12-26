@@ -62,11 +62,12 @@ protocol.registerSchemesAsPrivileged([{ scheme: FAKE_SELLER_SCHEME, privileges: 
 
 // One ShopDesk per data folder: a second launch focuses the first window and does nothing else
 // (it must not open the database or load shop sessions a second time).
+let appWindow: BrowserWindow | null = null;
 const isPrimaryInstance = app.requestSingleInstanceLock();
 if (!isPrimaryInstance) app.quit();
 app.on('second-instance', () => {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (win) {
+  const win = appWindow; // not getAllWindows(): that includes the hidden pages that type replies
+  if (win && !win.isDestroyed()) {
     if (win.isMinimized()) win.restore();
     win.focus();
   }
@@ -138,6 +139,10 @@ app.whenReady().then(async () => {
   const db = openDb(path.join(app.getPath('userData'), 'shopdesk.sqlite'));
   const bus = new EventBus();
   const window = createWindow();
+  appWindow = window;
+  // Hidden pages that type replies are windows too, so 'window-all-closed' alone would leave ShopDesk
+  // running with nothing on screen.
+  window.on('closed', () => app.quit());
   const downloads = new DownloadRegistry();
   const recon = reconHook({ env: process.env, packaged: app.isPackaged, info: (m) => log.info(m) });
   if (recon) {

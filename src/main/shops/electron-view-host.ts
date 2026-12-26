@@ -211,10 +211,7 @@ export class ElectronViewHost implements ViewHost {
     if (!v) return;
     if (this.visible === shopId) this.show(null);
     for (const win of v.popups) win.destroy();
-    if (v.sender) {
-      this.partitionByWebContents.delete(v.sender.webContents.id);
-      v.sender.destroy();
-    }
+    if (v.sender && !v.sender.isDestroyed()) v.sender.destroy();
     for (const view of [v.workspace, v.worker]) {
       this.partitionByWebContents.delete(view.webContents.id);
       view.webContents.close();
@@ -239,7 +236,9 @@ export class ElectronViewHost implements ViewHost {
   senderPage(shopId: string): InputPage {
     const v = this.views.get(shopId);
     if (!v) throw new Error(`no views for shop ${shopId}`);
-    if (!v.sender) {
+    // A crashed page never answers again; start over with a fresh one instead of failing every send.
+    if (v.sender && !v.sender.isDestroyed() && v.sender.webContents.isCrashed()) v.sender.destroy();
+    if (!v.sender || v.sender.isDestroyed()) {
       // Shopee's Webchat only renders its chat list once the page paints frames, and Chromium paints
       // nothing for a page that is hidden, detached or outside a window, while a view inside the window
       // would cover ShopDesk. Offscreen rendering paints into memory instead: a laptop-sized page that
@@ -250,7 +249,9 @@ export class ElectronViewHost implements ViewHost {
         webPreferences: { session: v.session, ...SAFE_PREFS, offscreen: true, backgroundThrottling: false },
       });
       win.webContents.setFrameRate(10);
-      this.partitionByWebContents.set(win.webContents.id, v.partition);
+      const id = win.webContents.id;
+      this.partitionByWebContents.set(id, v.partition);
+      win.on('closed', () => this.partitionByWebContents.delete(id));
       this.opts.onShopWebContents?.(v.shop, win.webContents, 'sender');
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       v.sender = win;
