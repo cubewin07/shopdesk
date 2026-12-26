@@ -207,6 +207,18 @@ describe('sendViaChatBox', () => {
     expect(await sendViaChatBox(c.p, 'cubewin', 'hi', deps)).toEqual({ stage: 'submitted', verification: true });
   });
 
+  test('a chat page left broken by an earlier failed load is loaded again once', async () => {
+    const c = chat({ open: 'cubewin' });
+    c.st.url = WEBCHAT_URL;
+    let loads = 0;
+    const run = c.p.executeJavaScript;
+    c.p.loadURL = async () => void loads++;
+    c.p.executeJavaScript = (async (code: string) => (loads ? run(code) : null)) as InputPage['executeJavaScript'];
+    expect(await sendViaChatBox(c.p, 'cubewin', 'hi', deps)).toEqual({ stage: 'submitted', verification: false });
+    expect(loads).toBe(1);
+    expect(c.st.sent).toEqual(['cubewin:hi']);
+  });
+
   test('no chat layout at all is a layout change, not a send', async () => {
     const c = chat();
     c.p.executeJavaScript = (async () => null) as InputPage['executeJavaScript'];
