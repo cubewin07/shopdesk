@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
@@ -132,5 +132,54 @@ fi`);
     expect(build().status).toBe(4);
     writeFileSync(path.join(lock, 'pid'), '999999');
     expect(build().status).toBe(0);
+  });
+});
+
+describe('app-install.sh', () => {
+  const sql = (file: string, statement: string) => execFileSync('/usr/bin/sqlite3', [file, statement], { encoding: 'utf8' }).trim();
+  let data: string;
+  let installed: string;
+  // The real script next to a stand-in build, so nothing is fetched or packaged.
+  const install = () => {
+    const here = path.join(dir, 'scripts');
+    mkdirSync(here, { recursive: true });
+    for (const f of ['app-install.sh', 'swap-app.sh']) copyFileSync(path.join(scripts, f), path.join(here, f));
+    const next = fakeApp(path.join(dir, 'next/ShopDesk.app'), 'new');
+    writeFileSync(path.join(here, 'app-build.sh'), `#!/bin/zsh\nprint "READY ${'c'.repeat(40)} ${next}"\n`);
+    chmodSync(path.join(here, 'app-build.sh'), 0o755);
+    return spawnSync(path.join(here, 'app-install.sh'), [], { env: { ...env, SHOPDESK_INSTALLED: installed, SHOPDESK_DATA: data }, encoding: 'utf8' });
+  };
+  const copies = () => readdirSync(path.join(data, 'backups')).sort();
+
+  beforeEach(() => {
+    data = path.join(dir, 'Application Support/ShopDesk');
+    installed = path.join(dir, 'Applications/ShopDesk.app');
+  });
+
+  test('a first install has no data to copy', () => {
+    expect(install().status).toBe(0);
+    expect(versionOf(installed)).toBe('new');
+    expect(existsSync(data)).toBe(false);
+  });
+
+  test('copies the database before replacing the app, keeping the newest three', () => {
+    fakeApp(installed, 'old');
+    mkdirSync(path.join(data, 'backups'), { recursive: true });
+    for (const day of ['01', '02', '03']) writeFileSync(path.join(data, `backups/shopdesk-202612${day}T000000-aaaaaaa.sqlite`), '');
+    sql(path.join(data, 'shopdesk.sqlite'), "CREATE TABLE t (v); INSERT INTO t VALUES ('kept')");
+    expect(install().status).toBe(0);
+    expect(versionOf(installed)).toBe('new');
+    expect(copies()).toHaveLength(3);
+    expect(copies()[0]).toContain('20261202');
+    expect(sql(path.join(data, 'backups', copies()[2]!), 'SELECT v FROM t')).toBe('kept');
+  });
+
+  test('changes nothing when the database cannot be copied', () => {
+    fakeApp(installed, 'old');
+    mkdirSync(data, { recursive: true });
+    writeFileSync(path.join(data, 'shopdesk.sqlite'), 'not a database, '.repeat(100));
+    expect(install().status).not.toBe(0);
+    expect(versionOf(installed)).toBe('old');
+    expect(copies()).toEqual([]);
   });
 });

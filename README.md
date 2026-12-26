@@ -15,6 +15,7 @@ pnpm app:install
 This puts **ShopDesk** in Applications and opens it like any other app. Run it again to update, or use **Cài đặt → Cập nhật** inside ShopDesk. The first install, and any update, may ask for the Keychain: press **Always Allow**, or ShopDesk can't read its saved keys and shop logins.
 
 - The source it builds from is in `~/.shopdesk/source`, and the version before the last update in `~/.shopdesk/previous`.
+- Both ways of updating first copy the database to `backups` in the data folder (`~/Library/Application Support/ShopDesk`) and keep the newest three. If that fails, nothing is updated.
 - Logins and data stay on each Mac. Let Claude answer the real shops on **one Mac only**: two copies don't know about each other.
 - Don't send the app to another Mac; build it there. macOS blocks a copied one.
 
