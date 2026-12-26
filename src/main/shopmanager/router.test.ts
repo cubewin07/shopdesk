@@ -78,6 +78,26 @@ describe('DetectionRouter', () => {
     expect(onUnmatched).toHaveBeenCalledWith(expect.objectContaining({ channelConversationId: 't9' }));
   });
 
+  test('tiktok can have its own retry delays, and gets the time of the buyer message', async () => {
+    const t = target('t', 'tiktok', null, new Set());
+    const onUnmatched = vi.fn();
+    const r = new DetectionRouter({ targets: () => [t], onUnmatched, debounceMs: 0, tiktokRetryDelaysMs: [40_000] });
+    r.route(det({ platform: 'tiktok' }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onUnmatched).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(onUnmatched).toHaveBeenCalledOnce();
+    expect(t.connector.detect).toHaveBeenCalledWith('c1', '2026-12-13T00:00:00Z');
+  });
+
+  test('a learned tiktok page is written to the given map', async () => {
+    const tiktokPages = new Map<string, string>();
+    const r = new DetectionRouter({ targets: () => [target('t', 'tiktok', null, new Set(['c1']))], onUnmatched: vi.fn(), debounceMs: 0, tiktokPages });
+    r.route(det({ platform: 'tiktok', channelPageId: 'p1' }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect([...tiktokPages]).toEqual([['p1', 't']]);
+  });
+
   test('shopee page with no matching shop reports unmatched without retries', async () => {
     const onUnmatched = vi.fn();
     const r = new DetectionRouter({ targets: () => [], onUnmatched, debounceMs: 0 });

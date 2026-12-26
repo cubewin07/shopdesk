@@ -57,6 +57,52 @@ describe('ShopManagerClient', () => {
     expect(s.calls.filter((x) => x.method === 'initialize')).toHaveLength(2);
   });
 
+  describe('a key changed while running (AutoShopee re-login)', () => {
+    /** Accepts only the new key. */
+    const server = () => {
+      const calls: string[] = [];
+      const fetchFn = (async (_u: unknown, i?: RequestInit) => {
+        const { method } = JSON.parse(String(i?.body)) as { method: string };
+        calls.push(method);
+        if (new Headers(i?.headers).get('authorization') !== 'Bearer new-key') return new Response('', { status: 401 });
+        const r = method === 'initialize' ? init() : method === 'notifications/initialized' ? ack() : { body: toolText({ items: [] }) };
+        return new Response(r.body, { status: 'status' in r ? r.status! : 200, headers: r.headers ?? {} });
+      }) as unknown as typeof fetch;
+      return { calls, fetchFn };
+    };
+
+    test('the key is read again and the call retried, also for calls made at the same time', async () => {
+      const s = server();
+      const c = new ShopManagerClient({ url: URL, token: 'old-key', reloadToken: () => 'new-key', fetch: s.fetchFn });
+      const search = () => c.call('sm_shopee_chat_search', {}, Any);
+      expect(await Promise.all([search(), search()])).toEqual([{ items: [] }, { items: [] }]);
+      await expect(c.request('tools/list')).resolves.toBeDefined();
+    });
+
+    test('onAuth hears every refused call, and the first one that works; a key fixed by the reload is not a refusal', async () => {
+      const s = server();
+      let key = 'old-key';
+      const heard: boolean[] = [];
+      const c = new ShopManagerClient({ url: URL, token: 'old-key', reloadToken: () => key, onAuth: (ok) => heard.push(ok), fetch: s.fetchFn });
+      expect(await c.health()).toBe(false);
+      await expect(c.call('sm_shopee_chat_search', {}, Any)).rejects.toThrow();
+      expect(heard).toEqual([false, false]);
+      key = 'new-key';
+      await c.call('sm_shopee_chat_search', {}, Any);
+      await c.call('sm_shopee_chat_search', {}, Any);
+      expect(heard).toEqual([false, false, true]);
+    });
+
+    test('an unchanged or missing key still fails as unauthorized, without a retry', async () => {
+      for (const key of ['old-key', null]) {
+        const s = server();
+        const c = new ShopManagerClient({ url: URL, token: 'old-key', reloadToken: () => key, fetch: s.fetchFn });
+        await expect(c.call('sm_shopee_chat_search', {}, Any)).rejects.toMatchObject({ code: 'unauthorized' });
+        expect(s.calls).toEqual(['initialize']);
+      }
+    });
+  });
+
   test('401 throws ShopManagerError code unauthorized', async () => {
     const s = fakeServer(() => ({ status: 401, body: '{"msg":"MCP_AUTH_TOKEN_REQUIRED"}' }));
     const c = new ShopManagerClient({ url: URL, token: TOKEN, fetch: s.fetchFn });
@@ -87,6 +133,11 @@ describe('ShopManagerClient', () => {
   test('health() is true when sm_system_health says ok', async () => {
     const s = fakeServer((m) => (m === 'initialize' ? init() : m === 'notifications/initialized' ? ack() : { body: toolText({ ok: true, uptime: 1, version: '3.5' }) }));
     expect(await new ShopManagerClient({ url: URL, token: TOKEN, fetch: s.fetchFn }).health()).toBe(true);
+  });
+
+  test('without a key yet, an error is still readable', async () => {
+    const c = new ShopManagerClient({ url: URL, token: '', fetch: (async () => Promise.reject(new Error('ECONNREFUSED'))) as unknown as typeof fetch });
+    await expect(c.call('sm_shopee_chat_search', {}, Any)).rejects.toThrow('ShopManager unreachable: ECONNREFUSED');
   });
 
   test('Authorization header is never part of thrown messages', async () => {
