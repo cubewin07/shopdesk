@@ -15,9 +15,9 @@ function setup(compose: (since: string, until: string) => Digest | null) {
     },
   };
   scheduleDailyDigest(d);
-  const fire = () => {
+  const fire = (early = 0) => {
     const t = timers.at(-1)!;
-    now = new Date(now.getTime() + t.ms);
+    now = new Date(now.getTime() + t.ms - early);
     t.fn();
   };
   return { d, timers, fire };
@@ -39,4 +39,10 @@ test('when there is nothing to report for the current stage it stays quiet but k
   h.fire();
   expect(h.d.send).not.toHaveBeenCalled();
   expect(h.timers).toHaveLength(2);
+});
+
+test('a timer that fires a moment early (the clock was adjusted) does not send the digest twice', () => {
+  const h = setup(() => ({ text: 'tổng kết', action: 'rollout.digest', details: {} }));
+  h.fire(150);
+  expect(h.timers[1]!.ms).toBe(24 * 3_600_000 + 150);
 });

@@ -28,9 +28,13 @@ export function scheduleDailyDigest(d: {
       return () => clearTimeout(t);
     });
   let cancel = () => {};
+  let target = now();
+  // From the last target, not only the clock: a timer can fire a moment early, and would then pick the
+  // same evening again and send the digest twice.
   const arm = () => {
     const at = now();
-    cancel = setTimer(fire, nextDigestAt(at).getTime() - at.getTime());
+    target = nextDigestAt(at > target ? at : target);
+    cancel = setTimer(fire, target.getTime() - at.getTime());
   };
   const fire = () => {
     const until = now();
