@@ -14,7 +14,7 @@ import { useToast } from './ui/Toast';
 
 interface Props {
   shops: Shop[];
-  onSetStage: (id: string, stage: ShopStage) => void;
+  onSetStage: (id: string, stage: ShopStage) => void | Promise<unknown>;
   onRemove: (shop: Shop) => void;
 }
 
@@ -30,13 +30,13 @@ const SECTIONS = [
 export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
   const t = vi.settings;
   const toast = useToast();
-  // Shops ShopDesk can't send for (web-only, or read-only): only Chạy thử and Tắt. Tự động is never one step from Chạy thử.
-  const stageOptions = (noSend: boolean, current: ShopStage) =>
+  // Shops ShopDesk can't send for (web-only, or read-only): only Chạy thử and Tắt. Tự động is never one step from Chạy thử, nor by way of Tắt.
+  const stageOptions = (noSend: boolean, dryRun: boolean) =>
     SHOP_STAGES.map((st) => ({
       value: st,
       label: vi.stage[st],
       hint: t.stageHints[st],
-      disabled: (noSend && (st === 'approve_all' || st === 'auto')) || (st === 'auto' && current === 'shadow'),
+      disabled: (noSend && (st === 'approve_all' || st === 'auto')) || (st === 'auto' && dryRun),
     }));
   return (
     <section className="flex flex-col gap-4">
@@ -77,16 +77,18 @@ export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
                 testId={`mode-${s.id}`}
                 ariaLabel={t.mode}
                 value={current}
-                options={stageOptions(webOnly || readOnly, current)}
+                options={stageOptions(webOnly || readOnly, s.dryRun)}
                 onChange={(stage: ShopStage) => {
                   if (stage === current) return;
-                  onSetStage(s.id, stage);
-                  toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.stage[stage]) });
+                  void Promise.resolve(onSetStage(s.id, stage)).then(
+                    () => toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.stage[stage]) }),
+                    () => toast.show({ tone: 'error', title: t.modeFailed(s.displayName) }),
+                  );
                 }}
               />
               {webOnly && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.webOnlyHint}</p>}
               {readOnly && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.readOnlyHint}</p>}
-              {!webOnly && !readOnly && current === 'shadow' && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.stageSkipHint}</p>}
+              {!webOnly && !readOnly && s.dryRun && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.stageSkipHint}</p>}
             </li>
             );
           })}

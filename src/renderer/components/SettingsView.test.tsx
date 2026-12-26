@@ -13,7 +13,7 @@ const shop = { id: 's1', displayName: 'Gia Dụng Minh Phát', platform: 'fake',
 const stageGroup = () => screen.getByRole('radiogroup', { name: 'Chế độ Claude' });
 const stage = (name: string) => within(stageGroup()).getByRole('radio', { name }) as HTMLButtonElement;
 
-test("each shop's rollout stage is a segmented control with a hint for the chosen stage", () => {
+test("each shop's rollout stage is a segmented control with a hint for the chosen stage", async () => {
   const onSetStage = vi.fn();
   render(
     <ToastProvider>
@@ -26,7 +26,7 @@ test("each shop's rollout stage is a segmented control with a hint for the chose
 
   fireEvent.click(stage('Tự động'));
   expect(onSetStage).toHaveBeenCalledWith('s1', 'auto');
-  expect(screen.getByRole('status').textContent).toContain('Gia Dụng Minh Phát');
+  expect((await screen.findByRole('status')).textContent).toContain('Gia Dụng Minh Phát');
 });
 
 test('in Chạy thử nothing reaches buyers, and Tự động waits until Duyệt hết', () => {
@@ -42,6 +42,28 @@ test('in Chạy thử nothing reaches buyers, and Tự động waits until Duy�
   expect(screen.getByText(/Chuyển sang Duyệt hết trước/)).toBeTruthy();
   fireEvent.click(stage('Duyệt hết'));
   expect(onSetStage).toHaveBeenCalledWith('s1', 'approve_all');
+});
+
+test('a shop turned off while in Chạy thử still goes through Duyệt hết first', () => {
+  render(
+    <ToastProvider>
+      <ShopsSection shops={[{ ...shop, mode: 'off', dryRun: true }]} onSetStage={() => {}} onRemove={() => {}} />
+    </ToastProvider>,
+  );
+  expect(stage('Tắt').getAttribute('aria-checked')).toBe('true');
+  expect(stage('Tự động').disabled).toBe(true);
+  expect(screen.getByText(/Chuyển sang Duyệt hết trước/)).toBeTruthy();
+});
+
+test('a stage change ShopDesk refuses is never reported as done', async () => {
+  render(
+    <ToastProvider>
+      <ShopsSection shops={[{ ...shop, dryRun: false }]} onSetStage={() => Promise.reject(new Error('stage_skip'))} onRemove={() => {}} />
+    </ToastProvider>,
+  );
+  fireEvent.click(stage('Tự động'));
+  expect((await screen.findByRole('alert')).textContent).toContain('chưa đổi được');
+  expect(screen.queryByText(/chuyển sang Tự động/)).toBeNull();
 });
 
 test('a web-only shop shows "Chỉ xem web" and can only be in Chạy thử or Tắt', () => {

@@ -710,6 +710,7 @@ export const vi = {
     },
     stageSkipHint: 'Chuyển sang Duyệt hết trước khi bật Tự động.',
     modeChanged: (shop: string, mode: string) => `${shop}: chuyển sang ${mode}`,
+    modeFailed: (shop: string) => `${shop}: chưa đổi được chế độ. Bạn thử lại nhé.`,
     readOnlyHint: 'ShopDesk đang đọc tin của shop này, chưa gửi được, nên chỉ chọn được Chạy thử hoặc Tắt. Claude soạn nháp để bạn xem; bạn vẫn trả lời khách trên trang bán hàng.',
     webOnlyHint: 'ShopDesk chưa đọc được tin của shop này, nên chỉ chọn được Chạy thử hoặc Tắt. Bạn vẫn trả lời khách trên trang bán hàng của shop.',
     navLabel: 'Mục cài đặt',
