@@ -17,13 +17,17 @@ export interface GuardInput {
 
 // Vietnamese mobile numbers, also when split by spaces/dots/dashes/parentheses.
 const PHONE = /(?<!\d)(?:\+?84|0)[35789]\d{8}(?!\d)/;
+// The same number as people group it (0912 345 678), read without joining it to other digits around it
+// ("1. 0912 345 678", two numbers in a row). Groups have two digits or more, so a list like "0.5 1.5 2.5" is no number.
+const GROUPED_PHONE = /(?<!\d)(?:\+?84[\s.\-()]{0,2}|0)[35789]\d(?:\d|[\s.\-()]{1,2}\d(?=\d)){7}(?!\d)/;
 const URL_LIKE = /\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|vn|net|org|me|io|ly|link|shop|store|xyz|info|biz|co)(?![a-z0-9])/i;
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 
 /** The first Vietnamese mobile number and the first email address in a text, if any. */
 export function findContact(text: string): { phone: string | null; email: string | null } {
   const digitsJoined = text.replace(/(?<=[\d+])[\s.\-()]+(?=\d)/g, '');
-  return { phone: PHONE.exec(digitsJoined)?.[0] ?? null, email: EMAIL.exec(text)?.[0] ?? null };
+  const phone = PHONE.exec(digitsJoined)?.[0] ?? GROUPED_PHONE.exec(text)?.[0].replace(/[^\d+]/g, '') ?? null;
+  return { phone, email: EMAIL.exec(text)?.[0] ?? null };
 }
 
 /**

@@ -32,6 +32,13 @@ describe('checkContent blocks', () => {
     ['0 9 0 1. 234. 567', 'phone'],
     ['gọi em +84 901 234 567 nha', 'phone'],
     ['84901234567', 'phone'],
+    // Other digits right before or after must not hide the number.
+    ['1. 0901234567', 'phone'],
+    ['đơn 5 0901 234 567', 'phone'],
+    ['lúc 14:30\n0901.234.567 gọi lại', 'phone'],
+    ['0901234567 2 lần', 'phone'],
+    ['0901 234 567 0987 654 321', 'phone'],
+    ['đơn 5 +84 901 234 567', 'phone'],
     ['xem https://x.vn nhé', 'url'],
     ['www.abc.com', 'url'],
     ['vào shopabc.com nha', 'url'],
@@ -46,7 +53,7 @@ describe('checkContent blocks', () => {
 });
 
 describe('checkContent allows', () => {
-  test.each(['Dạ áo giá 129.000đ ạ', 'Đơn #2781 đang giao ạ', 'size 29 còn 5 cái ạ', 'Dạ em cảm ơn ạ', 'Dạ giá 1.290.000đ ạ'])('%s', (text) => {
+  test.each(['Dạ áo giá 129.000đ ạ', 'Đơn #2781 đang giao ạ', 'size 29 còn 5 cái ạ', 'Dạ em cảm ơn ạ', 'Dạ giá 1.290.000đ ạ', 'Dạ 2 nồi 0.5 1.5 2.5 3.5 4.5 5.5 lít ạ', 'Mã đơn 240901234567 ạ', 'Dạ từ 84.900.000 - 120.000đ ạ'])('%s', (text) => {
     expect(check(text)).toEqual({ ok: true });
   });
 });

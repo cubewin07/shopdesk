@@ -30,6 +30,7 @@ test('says when GitHub dropped the label', async () => {
 
 test('a phone number or an email address is never posted', async () => {
   expect(await invoke(CHANNELS.feedbackSend, { ...input, description: 'Khách 0912 345 678 nhắn' })).toEqual({ ok: false, why: 'contact', match: '0912345678' });
+  expect(await invoke(CHANNELS.feedbackSend, { ...input, description: '1. 0912 345 678\n2. 0987654321' })).toEqual({ ok: false, why: 'contact', match: '0912345678' });
   expect(await invoke(CHANNELS.feedbackSend, { ...input, title: 'hỏi a@example.com' })).toEqual({ ok: false, why: 'contact', match: 'a@example.com' });
   expect(post).not.toHaveBeenCalled();
 });
