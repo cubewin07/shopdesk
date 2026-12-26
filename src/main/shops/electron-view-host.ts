@@ -1,10 +1,10 @@
-import { app, session, WebContentsView, type BaseWindow, type BrowserWindow, type Rectangle, type Session, type WebContents } from 'electron';
+import { app, session, WebContentsView, type BaseWindow, BrowserWindow, type Rectangle, type Session, type WebContents } from 'electron';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
-import type { PageHandle } from '../../connectors/types';
+import type { InputPage, PageHandle } from '../../connectors/types';
 import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
 import { uniqueDownloadPath, type DownloadRegistry } from '../browser/downloads';
 import { popupAction, type PopupSource } from '../browser/popup-policy';
@@ -20,10 +20,15 @@ interface ShopViews {
   partition: string;
   workspace: WebContentsView;
   worker: WebContentsView;
+  /** Hidden page for sends that must go through the platform's own page (Shopee); made on first use. */
+  sender?: BrowserWindow;
+  session: Session;
+  shop: Shop;
   popups: Set<BrowserWindow>;
 }
 
 const SAFE_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
+const SENDER_SIZE = { width: 1280, height: 800 };
 
 /**
  * Two WebContentsViews per shop on the shop's own persistent partition (spec §6.1):
@@ -44,6 +49,8 @@ export class ElectronViewHost implements ViewHost {
     private readonly opts: {
       onNavState?: (s: NavState) => void;
       downloads?: { dir: string; registry: DownloadRegistry; onDone: (e: Extract<AppEvent, { type: 'download.done' }>) => void };
+      /** Every page a shop opens: its workspace, its worker and each pop-up (the dev-only recon recorder). */
+      onShopWebContents?: (shop: Shop, wc: WebContents, label: string) => void;
     } = {},
   ) {}
 
@@ -78,6 +85,8 @@ export class ElectronViewHost implements ViewHost {
     const popups = new Set<BrowserWindow>();
     this.partitionByWebContents.set(workspace.webContents.id, shop.partition);
     this.partitionByWebContents.set(worker.webContents.id, shop.partition);
+    this.opts.onShopWebContents?.(shop, workspace.webContents, 'workspace');
+    this.opts.onShopWebContents?.(shop, worker.webContents, 'worker');
     this.handlePopups(shop, ses, workspace.webContents, 'workspace', popups);
     this.handlePopups(shop, ses, worker.webContents, 'worker', popups);
     workspace.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
@@ -90,7 +99,7 @@ export class ElectronViewHost implements ViewHost {
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading', 'page-title-updated'] as const) {
       workspace.webContents.on(ev as 'did-navigate', report);
     }
-    this.views.set(shop.id, { partition: shop.partition, workspace, worker, popups });
+    this.views.set(shop.id, { partition: shop.partition, workspace, worker, session: ses, shop, popups });
   }
 
   /** Downloads (order exports, labels) go straight to the Downloads folder, never overwriting. */
@@ -125,6 +134,7 @@ export class ElectronViewHost implements ViewHost {
       const id = win.webContents.id;
       popups.add(win);
       this.partitionByWebContents.set(id, shop.partition);
+      this.opts.onShopWebContents?.(shop, win.webContents, `popup-${id}`);
       win.setTitle(shop.displayName);
       win.webContents.on('page-title-updated', (e, title) => {
         e.preventDefault();
@@ -201,6 +211,7 @@ export class ElectronViewHost implements ViewHost {
     if (!v) return;
     if (this.visible === shopId) this.show(null);
     for (const win of v.popups) win.destroy();
+    if (v.sender && !v.sender.isDestroyed()) v.sender.destroy();
     for (const view of [v.workspace, v.worker]) {
       this.partitionByWebContents.delete(view.webContents.id);
       view.webContents.close();
@@ -219,11 +230,67 @@ export class ElectronViewHost implements ViewHost {
   workerPage(shopId: string): PageHandle {
     const v = this.views.get(shopId);
     if (!v) throw new Error(`no views for shop ${shopId}`);
-    const wc = v.worker.webContents;
+    return this.pageOf(v.worker.webContents);
+  }
+
+  senderPage(shopId: string): InputPage {
+    const v = this.views.get(shopId);
+    if (!v) throw new Error(`no views for shop ${shopId}`);
+    // A crashed page never answers again; start over with a fresh one instead of failing every send.
+    if (v.sender && !v.sender.isDestroyed() && v.sender.webContents.isCrashed()) v.sender.destroy();
+    if (!v.sender || v.sender.isDestroyed()) {
+      // Shopee's Webchat only renders its chat list once the page paints frames, and Chromium paints
+      // nothing for a page that is hidden, detached or outside a window, while a view inside the window
+      // would cover ShopDesk. Offscreen rendering paints into memory instead: a laptop-sized page that
+      // is "visible" to itself and never shown. Input still goes through trusted sendInputEvent.
+      const win = new BrowserWindow({
+        show: false,
+        ...SENDER_SIZE,
+        webPreferences: { session: v.session, ...SAFE_PREFS, offscreen: true, backgroundThrottling: false },
+      });
+      win.webContents.setFrameRate(10);
+      const id = win.webContents.id;
+      this.partitionByWebContents.set(id, v.partition);
+      win.on('closed', () => this.partitionByWebContents.delete(id));
+      this.opts.onShopWebContents?.(v.shop, win.webContents, 'sender');
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      v.sender = win;
+    }
+    const wc = v.sender.webContents;
+    const base = this.pageOf(wc);
+    return {
+      ...base,
+      click: async (x, y) => {
+        const at = { x: Math.round(x), y: Math.round(y), button: 'left' as const, clickCount: 1 };
+        wc.sendInputEvent({ type: 'mouseDown', ...at });
+        wc.sendInputEvent({ type: 'mouseUp', ...at });
+      },
+      pressKey: async (key) => {
+        if (key === 'SelectAll') {
+          const mod = process.platform === 'darwin' ? 'meta' : 'control';
+          wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers: [mod] });
+          wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers: [mod] });
+          return;
+        }
+        wc.sendInputEvent({ type: 'keyDown', keyCode: key === 'Enter' ? 'Return' : 'Backspace' });
+        if (key === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r' });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: key === 'Enter' ? 'Return' : 'Backspace' });
+      },
+      insertText: async (text) => wc.insertText(text),
+    };
+  }
+
+  private pageOf(wc: Electron.WebContents): PageHandle {
     return {
       executeJavaScript: <T>(code: string) => wc.executeJavaScript(code) as Promise<T>,
       url: () => wc.getURL(),
       loadURL: (url: string) => wc.loadURL(url),
+      onDomReady: (cb: () => void) => {
+        wc.on('dom-ready', cb);
+        return () => {
+          if (!wc.isDestroyed()) wc.off('dom-ready', cb);
+        };
+      },
     };
   }
 

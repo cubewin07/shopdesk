@@ -1,6 +1,6 @@
 import type { AuditLog } from '../../core/audit';
 import type { NavCommand, NavState } from '../../core/browser';
-import { NewShopInputSchema, type NewShopInput, type Shop } from '../../core/domain';
+import { canSend, hasDataConnector, NewShopInputSchema, stagePatch, type NewShopInput, type Shop, type ShopStage } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
@@ -85,9 +85,31 @@ export class ShopManager {
   }
 
   setMode(shopId: string, mode: Shop['mode']): Shop {
+    const current = this.deps.repo.get(shopId);
+    // Nothing is read from a web-only shop, so "answer automatically" would be a promise we can't keep.
+    if (current && mode === 'auto' && !canSend(current)) throw new Error(hasDataConnector(current) ? 'read_only' : 'web_only');
     const shop = this.deps.repo.update(shopId, { mode });
     this.deps.bus.emit({ type: 'shop.updated', shop });
     this.deps.audit.record({ actor: 'operator', action: 'shop.set_mode', shopId, details: { mode } });
+    return shop;
+  }
+
+  /**
+   * The owner picks a rollout stage (phase 7). Tự động is never one step from Chạy thử: a shop goes
+   * through Duyệt hết first. A web-only shop reads nothing, so only Chạy thử and Tắt make sense.
+   */
+  setStage(shopId: string, stage: ShopStage): Shop {
+    const current = this.deps.repo.get(shopId);
+    if (!current) throw new Error(`unknown shop ${shopId}`);
+    const sends = canSend(current);
+    // A shop ShopDesk can't send for (web-only, or read-only like native Shopee in phase 9) stays in Chạy thử or Tắt.
+    if (!sends && stage !== 'shadow' && stage !== 'off') throw new Error(hasDataConnector(current) ? 'read_only' : 'web_only');
+    // dryRun outlives Tắt, so turning a shop off and on is no way around Duyệt hết.
+    if (stage === 'auto' && current.dryRun) throw new Error('stage_skip');
+    const patch = stage === 'shadow' && !sends ? { mode: 'draft_only' as const, dryRun: true } : stagePatch(stage);
+    const shop = this.deps.repo.update(shopId, patch);
+    this.deps.bus.emit({ type: 'shop.updated', shop });
+    this.deps.audit.record({ actor: 'operator', action: 'shop.stage_set', shopId, details: { stage } });
     return shop;
   }
 

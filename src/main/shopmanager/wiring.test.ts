@@ -4,6 +4,9 @@ import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { AuditLog } from '../../core/audit';
 import { MemorySecretStore, secretKeys } from '../../core/secrets';
+import { EventBus } from '../../core/events';
+import { Settings } from '../../core/settings';
+import { writeFileSync } from 'node:fs';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
 import type { AllowedTool, ShopManagerClient } from '../../connectors/shopmanager/client';
@@ -24,8 +27,11 @@ const SELLERS = {
   },
 };
 
-function setup(opts: { token?: boolean } = {}) {
-  const db = openDb(':memory:');
+function setup(opts: { token?: boolean; db?: ReturnType<typeof openDb>; dryRun?: boolean } = {}) {
+  const db = opts.db ?? openDb(':memory:');
+  const settings = new Settings(db, new EventBus());
+  const userDataDir = mkdtempSync(path.join(tmpdir(), 'sm-ud-'));
+  if (opts.dryRun === false) writeFileSync(path.join(userDataDir, 'shopmanager.local.json'), JSON.stringify({ dryRun: false }));
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db);
   const secrets = new MemorySecretStore();
@@ -37,7 +43,8 @@ function setup(opts: { token?: boolean } = {}) {
     health: vi.fn(async () => true),
   };
   const w = wireShopManager({
-    userDataDir: mkdtempSync(path.join(tmpdir(), 'sm-ud-')),
+    userDataDir,
+    settings,
     homeDir: mkdtempSync(path.join(tmpdir(), 'sm-home-')),
     secrets,
     repo,
@@ -51,7 +58,7 @@ function setup(opts: { token?: boolean } = {}) {
       return () => {};
     },
   });
-  return { w, repo, audit, adopted, alerts, client };
+  return { w, repo, audit, adopted, alerts, client, db, settings };
 }
 
 describe('wireShopManager', () => {
@@ -78,6 +85,56 @@ describe('wireShopManager', () => {
     expect(h.adopted).toEqual([]);
     expect(h.alerts).toHaveLength(1);
     expect(h.audit.recent(5).map((e) => e.action)).toContain('shopmanager.no_token');
+  });
+
+  test('status reports dry run, the shops served and whether ShopManager answers', async () => {
+    const h = setup();
+    await h.w.start();
+    expect(await h.w.status()).toEqual({ enabled: true, hasToken: true, dryRun: true, connected: true, shops: 2, autoShops: 0 });
+    const [first] = h.repo.list();
+    h.repo.update(first!.id, { mode: 'auto' });
+    expect((await h.w.status()).autoShops).toBe(1);
+    h.client.health.mockResolvedValueOnce(false);
+    expect((await h.w.status()).connected).toBe(false);
+  });
+
+  test('status without a token says so and never calls ShopManager', async () => {
+    const h = setup({ token: false });
+    await h.w.start();
+    expect(await h.w.status()).toEqual({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 });
+    expect(h.client.health).not.toHaveBeenCalled();
+  });
+
+  test('leaving the shadow week puts ShopManager shops in auto back to draft_only, once, and tells the owner', async () => {
+    const shadow = setup();
+    await shadow.w.start();
+    const [smShopee] = shadow.repo.list().filter((s) => s.shopManagerId === 'sm-shopee');
+    shadow.repo.update(smShopee!.id, { mode: 'auto' });
+    const native = shadow.repo.create({ platform: 'fake', displayName: 'Fake' });
+    shadow.repo.update(native.id, { mode: 'auto' });
+
+    const live = setup({ db: shadow.db, dryRun: false });
+    await live.w.start();
+    expect(live.repo.get(smShopee!.id)!.mode).toBe('draft_only');
+    expect(live.repo.get(native.id)!.mode).toBe('auto');
+    expect(live.alerts.join('\n')).toContain('Đã tắt chạy thử');
+    expect(live.audit.recent(20).some((r) => r.action === 'shopmanager.shadow_ended')).toBe(true);
+
+    // a later live start leaves the owner's choice alone
+    live.repo.update(smShopee!.id, { mode: 'auto' });
+    const again = setup({ db: shadow.db, dryRun: false });
+    await again.w.start();
+    expect(again.repo.get(smShopee!.id)!.mode).toBe('auto');
+    expect(again.alerts).toEqual([]);
+  });
+
+  test('a live start that never had a shadow week changes nothing', async () => {
+    const h = setup({ dryRun: false });
+    await h.w.start();
+    const [s] = h.repo.list();
+    h.repo.update(s!.id, { mode: 'auto' });
+    await setup({ db: h.db, dryRun: false }).w.start();
+    expect(h.repo.get(s!.id)!.mode).toBe('auto');
   });
 
   test('a detection nobody can find is audited and alerted', async () => {

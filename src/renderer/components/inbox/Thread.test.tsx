@@ -4,6 +4,30 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { StoredMessage } from '../../../core/inbox/inbox-store';
 import { Thread } from './Thread';
 
+test('when a draft card shrinks the thread, the newest message stays in view unless the owner scrolled up', () => {
+  let resized = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(fn: () => void) {
+        resized = fn;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(<Thread messages={[]} buyerName="Khách Hà" />);
+  const el = screen.getByTestId('thread');
+  Object.defineProperties(el, { scrollHeight: { value: 900 }, clientHeight: { value: 300 } });
+  resized();
+  expect(el.scrollTop).toBe(900);
+  el.scrollTop = 100;
+  fireEvent.scroll(el);
+  resized();
+  expect(el.scrollTop).toBe(100);
+  vi.unstubAllGlobals();
+});
+
 afterEach(cleanup);
 
 const NOW = new Date(2026, 11, 12, 15, 0, 0).getTime();
@@ -119,4 +143,25 @@ test('shows Tin mới ↓ pill instead of auto-scrolling when scrolled up, and s
   fireEvent.click(pill);
   expect(scrollSpy).toHaveBeenCalledTimes(3);
   expect(screen.queryByTestId('new-messages-pill')).toBeNull();
+});
+
+test('photos, stickers and cards show what they are in Vietnamese, not raw codes', () => {
+  render(
+    <Thread
+      messages={[
+        msg(1, { kind: 'image', text: null }),
+        msg(3, { kind: 'product_card', text: 'CHẢO CHỐNG DÍNH VÂN ĐÁ' }),
+        msg(5, { kind: 'sticker', text: null }),
+        msg(7, { kind: 'order_card', text: 'Đơn #2790' }),
+      ]}
+      buyerName="Khách"
+      now={NOW}
+    />,
+  );
+  const text = screen.getByTestId('thread').textContent ?? '';
+  expect(text).toContain('Hình ảnh');
+  expect(text).toContain('Thẻ sản phẩm: CHẢO CHỐNG DÍNH VÂN ĐÁ');
+  expect(text).toContain('Nhãn dán');
+  expect(text).toContain('Thẻ đơn hàng: Đơn #2790');
+  expect(text).not.toContain('[image]');
 });

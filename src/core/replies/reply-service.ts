@@ -204,6 +204,8 @@ export class ReplyService {
     const owner = this.deps.inbox.shopOf(conversationId);
     const shop = owner ? this.deps.shopOf(owner.shopId) : null;
     if (!shop) return { status: 'invalid', error: 'unknown_conversation' };
+    // Ads, vouchers and vendor pitches: Claude never answers or escalates them (decision 2026-12-21).
+    if (this.deps.inbox.get(conversationId)?.counterpart === 'non_buyer') return { status: 'invalid', error: 'not_a_buyer' };
     if (this.deps.settings.isPaused() || shop.mode === 'off') return { status: 'paused' };
     return { shop };
   }

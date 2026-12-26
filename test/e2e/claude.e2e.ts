@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const root = path.resolve(__dirname, '../..');
 const shotsDir = path.join(root, 'test-results', 'screens');
-const PORT = '47399';
+const PORT = '47401';
 
 type Json = Record<string, unknown>;
 const data = (res: unknown): Json => JSON.parse((res as { content: { text: string }[] }).content[0]!.text) as Json;
@@ -49,8 +49,16 @@ test('Claude answers over MCP, escalates a refund, the operator approves, pause 
     const list = (await call('list_conversations', { filter: 'all' })) as unknown as { id: string; buyerName: string; latestMessageId: string }[];
     return list.find((c) => c.buyerName === 'Khách Hà')!;
   };
+  // A quick-reply template answers her earlier "bếp từ" question first, one message per line. While
+  // those are still queued, Claude's reply would be a double and is refused as stale; like Claude on
+  // duty (spec §6.4 step 3), the test re-reads the conversation and tries again. Stale sends nothing.
   let ha = await pick();
-  expect(await call('send_reply', { conversation_id: ha.id, text: 'Dạ còn ạ', based_on_message_id: ha.latestMessageId })).toMatchObject({ status: 'sent' });
+  await expect
+    .poll(async () => {
+      ha = await pick();
+      return (await call('send_reply', { conversation_id: ha.id, text: 'Dạ còn ạ', based_on_message_id: ha.latestMessageId })).status;
+    })
+    .toBe('sent');
   await expect(page.getByTestId('thread').getByText('Dạ còn ạ')).toBeVisible();
   await expect(page.getByTestId('thread').locator('[data-sender=seller_ai]').first()).toBeVisible();
 

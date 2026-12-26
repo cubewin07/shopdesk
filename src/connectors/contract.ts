@@ -17,6 +17,13 @@ export interface ContractHarness {
   ctx: ShopContext;
   events: ConnectorEvent[];
   simulateBuyerMessage(text: string): Promise<void>;
+  /**
+   * Makes the next send fail in a way that says nothing about delivery (a timeout, an unreadable
+   * answer); `delivered` is whether the platform sent it anyway. Every real connector must provide it.
+   */
+  simulateUncertainSend?(delivered: boolean): void;
+  /** A connector that only reads so far (Shopee in Phase 9): the send tests are skipped. */
+  readOnly?: boolean;
 }
 
 /** Shared behaviour every platform connector must satisfy. */
@@ -50,12 +57,35 @@ export function runConnectorContract(name: string, make: () => Promise<ContractH
 
     test('sendText succeeds and then emits message.sent', async () => {
       const h = await make();
+      if (h.readOnly) return;
       await h.connector.attach(h.ctx);
       const [conv] = await h.connector.listConversations({});
       expect(conv).toBeDefined();
       const res = await h.connector.sendText(conv!.platformConversationId, 'Dạ còn ạ');
       expect(res).toMatchObject({ ok: true });
       expect(h.events.some((e) => e.type === 'message.sent' && e.message.text === 'Dạ còn ạ')).toBe(true);
+    });
+
+    // Send and confirm (spec §6.4 step 5): an unknown outcome is looked up, never guessed or retried,
+    // so a buyer can never get the same reply twice.
+    test('an uncertain send that did reach the buyer is confirmed as sent, once', async () => {
+      const h = await make();
+      if (!h.simulateUncertainSend) return;
+      await h.connector.attach(h.ctx);
+      const [conv] = await h.connector.listConversations({});
+      h.simulateUncertainSend(true);
+      expect(await h.connector.sendText(conv!.platformConversationId, 'Dạ em gửi ạ')).toMatchObject({ ok: true });
+      expect(h.events.filter((e) => e.type === 'message.sent' && e.message.text === 'Dạ em gửi ạ')).toHaveLength(1);
+    });
+
+    test('an uncertain send with no sign of delivery is unconfirmed, never a retryable error', async () => {
+      const h = await make();
+      if (!h.simulateUncertainSend) return;
+      await h.connector.attach(h.ctx);
+      const [conv] = await h.connector.listConversations({});
+      h.simulateUncertainSend(false);
+      expect(await h.connector.sendText(conv!.platformConversationId, 'Dạ em gửi ạ')).toEqual({ ok: false, error: 'unconfirmed' });
+      expect(h.events.some((e) => e.type === 'message.sent' && e.message.text === 'Dạ em gửi ạ')).toBe(false);
     });
 
     test('listed orders have items and a non-negative total, and getOrder finds them', async () => {

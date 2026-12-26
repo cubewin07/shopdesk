@@ -218,7 +218,7 @@ async function drain(): Promise<void> {
   }
 }
 
-const noPage: PageHandle = { executeJavaScript: () => Promise.reject(new Error('no page')), url: () => 'about:blank', loadURL: () => Promise.resolve() };
+const noPage: PageHandle = { executeJavaScript: () => Promise.reject(new Error('no page')), url: () => 'about:blank', loadURL: () => Promise.resolve(), onDomReady: () => () => {} };
 const targets: RouteTarget[] = [];
 const connectors: ShopManagerConnector[] = [];
 for (const s of sellers) {

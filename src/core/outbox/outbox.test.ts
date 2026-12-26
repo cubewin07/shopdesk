@@ -43,6 +43,18 @@ describe('Outbox.enqueue', () => {
     expect(f.outbox.next(f.shop.id)).toMatchObject({ text: 'Dạ còn ạ', status: 'queued' });
   });
 
+  test('the audit log names who sent: operator in the app, Claude, the owner on Telegram', () => {
+    const f = outboxFixture();
+    const at = f.first.platformMessageId;
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'human_app', basedOnMessageId: at });
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.enqueue', actor: 'operator' });
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'gọi 0901234567', origin: 'owner_telegram', basedOnMessageId: at });
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.blocked', actor: 'owner' });
+    const id = f.outbox.next(f.shop.id)!.id;
+    f.outbox.markSent(id, 'p-1');
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.sent', actor: 'operator' });
+  });
+
   test('a phone number is blocked and stored as blocked', () => {
     const f = outboxFixture();
     const res = f.outbox.enqueue({ conversationId: f.conversationId, text: 'gọi 0901234567', origin: 'human_app', basedOnMessageId: f.first.platformMessageId });
@@ -182,5 +194,39 @@ describe('Outbox.enqueue strict freshness for AI', () => {
     const req = { conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'human_app' as const, basedOnMessageId: f.first.platformMessageId };
     expect(f.outbox.enqueue(req).status).toBe('queued');
     expect(f.outbox.enqueue({ ...req, text: 'Mình lấy màu nào ạ' }).status).toBe('queued');
+  });
+});
+
+describe('Outbox unsent messages', () => {
+  test('queued and failed replies are listed oldest first until sent or dismissed', () => {
+    const f = outboxFixture();
+    const at = f.first.platformMessageId;
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'human_app', basedOnMessageId: at });
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'Mình lấy màu nào ạ', origin: 'owner_telegram', basedOnMessageId: at });
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'gọi 0901234567', origin: 'human_app', basedOnMessageId: at }); // blocked: never listed
+    const [a, b] = f.outbox.unsent(f.conversationId);
+    expect([a, b]).toEqual([
+      expect.objectContaining({ text: 'Dạ còn ạ', origin: 'human_app', status: 'queued', error: null, createdAt: expect.any(String) }),
+      expect.objectContaining({ text: 'Mình lấy màu nào ạ', origin: 'owner_telegram', status: 'queued' }),
+    ]);
+
+    f.outbox.markSent(a!.id, 'p1');
+    f.outbox.markFailed(b!.id, 'conversation_locked');
+    expect(f.outbox.unsent(f.conversationId)).toEqual([expect.objectContaining({ id: b!.id, status: 'failed', error: 'conversation_locked' })]);
+
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.failed', actor: 'owner', details: { cause: 'conversation_locked' } });
+
+    f.outbox.dismiss(b!.id);
+    expect(f.outbox.unsent(f.conversationId)).toEqual([]);
+    expect(f.audit.recent(1)[0]).toMatchObject({ action: 'outbox.dismissed', actor: 'operator' });
+    expect(f.events).toContainEqual(expect.objectContaining({ type: 'outbox.dismissed', conversationId: f.conversationId, outboxId: b!.id }));
+  });
+
+  test('only a failed message can be dismissed', () => {
+    const f = outboxFixture();
+    f.outbox.enqueue({ conversationId: f.conversationId, text: 'Dạ còn ạ', origin: 'human_app', basedOnMessageId: f.first.platformMessageId });
+    const [queued] = f.outbox.unsent(f.conversationId);
+    f.outbox.dismiss(queued!.id);
+    expect(f.outbox.unsent(f.conversationId)).toHaveLength(1);
   });
 });

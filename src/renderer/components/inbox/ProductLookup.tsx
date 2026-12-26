@@ -51,7 +51,7 @@ export function ProductLookup({ shopId, onInsert }: { shopId: string; onInsert?:
       {results?.length === 0 && <p className="text-[13.5px] text-muted">{t.noProducts}</p>}
       <ul className="flex flex-col gap-2">
         {results?.map((p) => (
-          <li key={p.platformProductId} className="rounded-xl border border-line bg-white p-2.5 text-[13px]">
+          <li key={p.platformProductId} className="rounded-[18px] border-2 border-line bg-white p-2.5 text-[13px]">
             <div className="min-w-0 font-semibold break-words">{p.name}</div>
             <div className="mt-1 flex flex-col gap-1.5">
               {p.variants.map((v) => (

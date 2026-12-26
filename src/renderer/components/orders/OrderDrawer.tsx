@@ -39,7 +39,7 @@ function OrderActions({
         disabled={!conversationId}
         title={!conversationId ? t.noConversation : undefined}
         onClick={() => conversationId && onOpenConversation(conversationId)}
-        className="btn-claude min-h-11 flex-1 transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none"
+        className="btn-primary min-h-11 flex-1 transition-all duration-150 active:scale-[0.98] motion-reduce:transition-none"
       >
         {t.openConversation}
       </button>
@@ -80,7 +80,7 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
 
   const content = (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white/80 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] border-2 border-line bg-white/80 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
           {shop && <PlatformBadge platform={shop.platform} size="sm" />}
           <span className="min-w-0 truncate text-sm font-semibold text-ink">{shop?.displayName ?? order.shopId}</span>
@@ -88,14 +88,14 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
         <span className={`pill ${statusClass(order.status)}`}>{statusText}</span>
       </div>
 
-      <dl className="grid grid-cols-1 gap-3.5 rounded-xl border border-line bg-white/60 p-4 text-sm">
+      <dl className="grid grid-cols-1 gap-3.5 rounded-[18px] border-2 border-line bg-white/60 p-4 text-sm">
         <div className="flex items-start justify-between gap-4">
           <dt className="shrink-0 text-muted">{t.buyer}</dt>
           <dd className="min-w-0 text-right font-semibold text-ink [overflow-wrap:anywhere]">{buyerName ?? order.buyerId}</dd>
         </div>
         <div className="flex items-start justify-between gap-4">
           <dt className="shrink-0 text-muted">{t.date}</dt>
-          <dd className="font-mono text-[13px] text-ink">{formatDateTime(order.createdAt)}</dd>
+          <dd className="text-sm text-ink tabular-nums">{formatDateTime(order.createdAt)}</dd>
         </div>
         <div className="flex items-center justify-between gap-3">
           <dt className="shrink-0 text-muted">{t.tracking}</dt>
@@ -121,7 +121,7 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
 
       <section className="space-y-2.5">
         <h3 className="label-sm">{t.items}</h3>
-        <ul className="divide-y divide-line-soft rounded-xl border border-line bg-white">
+        <ul className="divide-y divide-line-soft rounded-[18px] border-2 border-line bg-white">
           {order.items.map((item, idx) => (
             <li key={`${item.name}-${idx}`} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
               <div className="min-w-0 flex-1">
@@ -130,15 +130,15 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
                   {item.variant ? `${item.variant} × ${item.quantity}` : `× ${item.quantity}`} · {formatMoney(item.price, order.currency)}
                 </p>
               </div>
-              <span className="shrink-0 font-mono text-[13px] font-semibold text-ink">
+              <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">
                 {formatMoney(item.price * item.quantity, order.currency)}
               </span>
             </li>
           ))}
         </ul>
-        <div className="flex items-center justify-between rounded-xl border border-line bg-paper/70 px-4 py-3">
+        <div className="flex items-center justify-between rounded-[18px] border-2 border-line bg-paper/70 px-4 py-3">
           <span className="text-sm font-semibold text-muted">{t.total}</span>
-          <span className="font-mono text-base font-bold text-ink">{formatMoney(order.total, order.currency)}</span>
+          <span className="text-base font-bold text-ink tabular-nums">{formatMoney(order.total, order.currency)}</span>
         </div>
       </section>
     </div>

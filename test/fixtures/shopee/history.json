@@ -1,0 +1,33 @@
+{
+  "note": "Sanitized GET /webchat/api/v1.2/mini/conversations/<id>/messages answer (newest first, as Shopee returns it). All values invented; shapes from the 2026-12-22 recording.",
+  "body": [
+    {
+      "id": "90000000000000004", "shop_id": 1000001, "request_id": "req-4", "from_id": 2000002, "to_id": 2000001, "from_shop_id": 1000001, "to_shop_id": 0,
+      "from_user_name": "shop_test", "to_user_name": "khach_test_01", "seller_uid": 2000002, "type": "text",
+      "content": { "text": "Dạ nồi 24cm shop còn hàng ạ" }, "conversation_id": "3000000000000001", "faq_session_id": "0", "faq_info": { "is_faq_reply": false },
+      "source_type": "minichat", "created_timestamp": 1797840120, "created_at": "2026-12-21T08:02:00Z", "status": "normal", "message_option": 0,
+      "source": "minichat", "msg_tag": { "is_chatbot_session": false }
+    },
+    {
+      "id": "90000000000000003", "shop_id": 1000001, "request_id": "req-3", "from_id": 2000001, "to_id": 2000002, "from_shop_id": 0, "to_shop_id": 1000001,
+      "from_user_name": "khach_test_01", "to_user_name": "shop_test", "seller_uid": 2000002, "type": "text",
+      "content": { "text": "Shop ơi nồi 24cm còn không ạ?" }, "conversation_id": "3000000000000001", "faq_session_id": "0", "faq_info": { "is_faq_reply": false },
+      "source_type": "shop_page", "created_timestamp": 1797840060, "created_at": "2026-12-21T08:01:00Z", "status": "normal", "message_option": 0,
+      "source": "new_webchat", "msg_tag": {}
+    },
+    {
+      "id": "90000000000000002", "shop_id": 1000001, "request_id": "req-2", "from_id": 2000002, "to_id": 2000001, "from_shop_id": 1000001, "to_shop_id": 0,
+      "from_user_name": "shop_test", "to_user_name": "khach_test_01", "seller_uid": 2000002, "type": "text",
+      "content": { "text": "Shop đang nghỉ Tết, sẽ trả lời bạn sớm ạ" }, "conversation_id": "3000000000000001", "faq_session_id": "77", "faq_info": { "is_faq_reply": true },
+      "source_type": "shop_page", "created_timestamp": 1797840001, "created_at": "2026-12-21T08:00:01Z", "status": "normal", "message_option": 0,
+      "source": "new_webchat", "msg_tag": {}
+    },
+    {
+      "id": "90000000000000001", "shop_id": 1000001, "request_id": "req-1", "from_id": 2000001, "to_id": 2000002, "from_shop_id": 0, "to_shop_id": 1000001,
+      "from_user_name": "khach_test_01", "to_user_name": "shop_test", "seller_uid": 2000002, "type": "product",
+      "content": { "product_name": "Nồi inox 3 đáy 24cm", "item_id": 111, "shop_id": 1000001 }, "conversation_id": "3000000000000001", "faq_session_id": "0",
+      "faq_info": { "is_faq_reply": false }, "source_type": "shop_page", "created_timestamp": 1797840000, "created_at": "2026-12-21T08:00:00Z", "status": "normal",
+      "message_option": 0, "source": "new_webchat", "msg_tag": {}
+    }
+  ]
+}

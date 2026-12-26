@@ -1,5 +1,5 @@
 import type { OrderStatus } from '../connectors/types';
-import type { Platform, ShopMode, ShopStatus } from '../core/domain';
+import type { Platform, ShopMode, ShopStage, ShopStatus } from '../core/domain';
 
 /** Vietnamese labels shared by the app UI and the Telegram bot. */
 
@@ -17,9 +17,17 @@ export const platformBadge = {
   fake: '🧪',
 } satisfies Record<Platform, string>;
 
+/** The rollout stage the owner picks in Cài đặt; the same words everywhere, Telegram included. */
+export const shopStageName = {
+  shadow: 'Chạy thử',
+  approve_all: 'Duyệt hết',
+  auto: 'Tự động',
+  off: 'Tắt',
+} satisfies Record<ShopStage, string>;
+
 export const shopMode = {
   auto: 'Tự động',
-  draft_only: 'Chỉ soạn nháp',
+  draft_only: 'Duyệt hết',
   off: 'Tắt',
 } satisfies Record<ShopMode, string>;
 
@@ -29,6 +37,9 @@ export const shopStatus = {
   degraded: 'Có lỗi',
   paused: 'Tạm dừng',
 } satisfies Record<ShopStatus, string>;
+
+/** A shop whose platform has no data connector yet: the seller site works, nothing is read. */
+export const webOnlyLabel = 'Chỉ xem web';
 
 export const orderStatus = {
   unpaid: 'Chờ thanh toán',
@@ -49,7 +60,7 @@ export const escalationCategories: Record<string, string> = {
   discounts: 'Giảm giá',
   cancellations: 'Hủy đơn',
   guard_blocked: 'Bị chặn',
-  draft_only: 'Chế độ chỉ soạn',
+  draft_only: 'Chờ duyệt',
   order_status: 'Đơn có vấn đề',
   low_confidence: 'Claude chưa chắc',
   already_waiting_owner: 'Đang chờ chủ shop',
@@ -60,7 +71,7 @@ export const escalationCategories: Record<string, string> = {
 
 /** Gate and guard reason codes. */
 export const escalationReasons: Record<string, string> = {
-  draft_only: 'Shop đang ở chế độ chỉ soạn nháp',
+  draft_only: 'Shop đang ở chế độ Duyệt hết',
   sensitive_topic: 'Khách nhắc chủ đề nhạy cảm',
   order_status: 'Đơn của khách đang đổi trả/hủy',
   low_confidence: 'Claude chưa chắc câu trả lời',

@@ -1,6 +1,7 @@
 import type { OrderItem, OrderStatus } from '../../../connectors/types';
 import type { Platform } from '../../../core/domain';
 import { vi } from '../../i18n/vi';
+import { dayLabel } from '../inbox/time';
 
 export const ORDER_STATUSES = Object.keys(vi.orderStatus) as OrderStatus[];
 
@@ -23,12 +24,20 @@ export function formatDateTime(iso: string): string {
   return iso ? new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 }
 
+/** "Hôm nay, 07:40", "20/12, 10:04", or the full date once the year differs. Show `formatDateTime` in a tooltip next to it. */
+export function formatWhen(iso: string, now = Date.now()): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (d.getFullYear() !== new Date(now).getFullYear()) return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return `${dayLabel(iso, now)}, ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 export const itemLabel = (i: OrderItem): string => `${i.name}${i.variant ? ` (${i.variant})` : ''} ×${i.quantity}`;
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
   unpaid: 'bg-turmeric-tint text-turmeric',
   to_ship: 'bg-line-soft text-ink-soft',
-  shipping: 'bg-jade-tint text-jade-deep',
+  shipping: 'bg-cobalt-tint text-cobalt',
   delivered: 'bg-line-soft text-quiet',
   completed: 'bg-line-soft text-quiet',
   cancelled: 'bg-paper text-muted',

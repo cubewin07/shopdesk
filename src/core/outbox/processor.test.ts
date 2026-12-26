@@ -4,7 +4,7 @@ import { loadPolicy } from '../policy/config';
 import { OutboxProcessor } from './processor';
 import { outboxFixture } from './test-helpers';
 
-function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number) {
+function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number, dryRun: boolean | (() => boolean) = false) {
   const f = outboxFixture();
   const sleeps: number[] = [];
   let onSleep: () => void = () => {};
@@ -19,6 +19,7 @@ function setup(send: (shopId: string, convId: string, text: string) => Promise<S
     },
     random: () => 0.5,
     typingMsPerChar,
+    dryRun: () => (typeof dryRun === 'function' ? dryRun() : dryRun),
   });
   const enqueue = (text: string) => f.outbox.enqueue({ conversationId: f.conversationId, text, origin: 'human_app', basedOnMessageId: f.inbox.stats(f.conversationId).latestMessageId });
   return { ...f, processor, sleeps, enqueue, setOnSleep: (fn: () => void) => (onSleep = fn) };
@@ -68,6 +69,81 @@ describe('OutboxProcessor', () => {
     expect(s.db.prepare('SELECT status FROM outbox').get()).toEqual({ status: 'failed' });
     expect(s.events.some((e) => e.type === 'outbox.failed')).toBe(true);
     expect(s.events.some((e) => e.type === 'outbox.sent')).toBe(false);
+  });
+
+  test('a locked conversation fails at once with that cause, without retrying', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'conversation_locked' }));
+    const s = setup(send);
+    s.enqueue('Dạ ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledOnce();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'conversation_locked' });
+    expect(s.events).toContainEqual(expect.objectContaining({ type: 'outbox.failed', reason: 'conversation_locked' }));
+  });
+
+  test.each(['verification_required', 'chat_not_found', 'wrong_chat', 'text_mismatch', 'layout_changed', 'logged_out'])(
+    'a chat-box refusal (%s) fails at once with that cause, without retrying',
+    async (error) => {
+      const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error }));
+      const s = setup(send);
+      s.enqueue('Dạ ạ');
+      await s.processor.kick(s.shop.id);
+      expect(send).toHaveBeenCalledOnce();
+      expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error });
+    },
+  );
+
+  test('a shop in Chạy thử never reaches the connector: the reply is recorded as dry_run after pacing', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
+    const s = setup(send, undefined, true);
+    s.enqueue('Dạ còn ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).not.toHaveBeenCalled();
+    expect(s.sleeps).toHaveLength(1);
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'dry_run' });
+    expect(s.events).toContainEqual(expect.objectContaining({ type: 'outbox.failed', reason: 'dry_run', origin: 'human_app' }));
+  });
+
+  test('a shop moved to Chạy thử between two tries is not sent to again', async () => {
+    let dryRun = false;
+    const send = vi.fn(async (): Promise<SendResult> => {
+      dryRun = true;
+      return { ok: false, error: 'busy' };
+    });
+    const s = setup(send, undefined, () => dryRun);
+    s.enqueue('Dạ còn ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledOnce();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'dry_run' });
+  });
+
+  test('a stale reply in Chạy thử still fails as stale, like a live one', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
+    const s = setup(send, undefined, true);
+    s.db.prepare('UPDATE outbox SET based_on_message_id = NULL').run();
+    s.enqueue('Dạ');
+    s.db.prepare("UPDATE outbox SET based_on_message_id = 'old'").run();
+    await s.processor.kick(s.shop.id);
+    expect(send).not.toHaveBeenCalled();
+    expect(s.db.prepare('SELECT error FROM outbox').get()).toEqual({ error: 'stale' });
+  });
+
+  test('an unconfirmed send (it may have reached the buyer) fails at once and is never retried', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'unconfirmed' }));
+    const s = setup(send);
+    s.enqueue('Dạ ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledOnce();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'unconfirmed' });
+  });
+
+  test('a dry-run send (shadow week) is recorded at once as dry_run, without retrying', async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'dry_run' }));
+    const s = setup(send);
+    s.enqueue('Dạ ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledOnce();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'dry_run' });
   });
 
   test('a buyer message arriving during pacing makes the item stale and nothing is sent', async () => {

@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { OrderStatus } from '../connectors/types';
+import { hasDataConnector } from '../core/domain';
 import type { InboxItem } from '../core/inbox/inbox-store';
 import type { FeedEvent } from '../core/replies/event-feed';
 import { fail, ok, UNTRUSTED, type McpDeps } from './deps';
@@ -36,13 +37,18 @@ export function registerReadTools(server: McpServer, d: McpDeps): void {
 
   server.registerTool(
     'get_overview',
-    { description: 'Start of shift: every shop with platform, status, reply mode, needs-reply and unread counts; pending escalations; whether Claude is paused.' },
+    {
+      description:
+        'Start of shift: every shop with platform, status, reply mode, needs-reply and unread counts; pending escalations; whether Claude is paused. ' +
+        'dataAccess "web_only" means ShopDesk cannot read that shop yet: its chats are not in the inbox, so zero counts there mean nothing. Never report such a shop as quiet.',
+    },
     () => {
       const shops = d.shops.list().map((s) => ({
         id: s.id,
         name: s.displayName,
         platform: s.platform,
         status: s.status,
+        dataAccess: hasDataConnector(s) ? ('connected' as const) : ('web_only' as const),
         mode: s.mode,
         duty: d.duty.holder(s.id),
         needsReply: d.inbox.list({ view: 'needs_reply', shopId: s.id }).length,

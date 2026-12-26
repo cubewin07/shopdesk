@@ -4,7 +4,6 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { OrderDrawer } from '../orders/OrderDrawer';
-import { PlatformBadge } from '../PlatformBadge';
 import { BuyerOrders } from './BuyerOrders';
 import { ProductLookup } from './ProductLookup';
 
@@ -17,27 +16,24 @@ export function BuyerPanel({
   onSimulate,
   onInsertProduct,
   onOpenShop,
+  open = false,
 }: {
   item: InboxItem;
   shop: Shop | undefined;
   onSimulate: () => void;
   onInsertProduct?: (line: string) => void;
   onOpenShop?: (shopId: string) => void;
+  /** Narrow windows only: slid over the chat. On wide windows the panel is always there. */
+  open?: boolean;
 }) {
   const [newestOrder, setNewestOrder] = useState<StoredOrder | null>(null);
   const [openOrder, setOpenOrder] = useState<StoredOrder | null>(null);
   return (
-    <aside className="flex w-[290px] shrink-0 flex-col gap-[22px] overflow-y-auto border-l border-line px-[18px] py-[18px]">
-      <div className="flex flex-col gap-1">
-        <h2 className="label-sm">{vi.inbox.buyerPanel.buyer}</h2>
-        <div className="text-[15px] font-semibold">{item.buyerName}</div>
-        {shop && (
-          <div className="flex items-center gap-1.5 text-[13.5px] text-muted">
-            <PlatformBadge platform={shop.platform} size="xs" />
-            {shop.displayName}
-          </div>
-        )}
-      </div>
+    <aside
+      id="buyer-panel"
+      aria-label={vi.inbox.buyerPanel.label}
+      className={`w-[290px] shrink-0 flex-col gap-[22px] overflow-y-auto border-l border-line bg-paper px-[18px] py-[18px] max-xl:absolute max-xl:top-[66px] max-xl:right-0 max-xl:bottom-0 max-xl:z-20 max-xl:shadow-pop xl:flex ${open ? 'flex' : 'hidden'}`}
+    >
       <BuyerOrders
         conversationId={item.id}
         shopId={item.shopId}

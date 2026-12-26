@@ -1,4 +1,11 @@
-import type { Conversation, Message, Order, OrderStatus, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, Counterpart, Message, MessageKind, Order, OrderStatus, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+
+interface SeedMessage {
+  kind: MessageKind;
+  text: string | null;
+  payload?: unknown;
+}
+import { demoOrders } from './demo-orders';
 import { FAKE_SELLER_ORIGIN } from './fake-origin';
 
 /**
@@ -11,7 +18,18 @@ export class FakeConnector implements PlatformConnector {
 
   private ctx: ShopContext | null = null;
   private seq = 0;
+  /**
+   * Different on every launch. Real platforms never reuse a message id, and the store
+   * dedupes on it, so runtime ids must not repeat ones saved by an earlier launch.
+   */
+  private readonly launch = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   private readonly conversations = new Map<string, Conversation>();
+  /** Conversations the platform no longer lets the shop write to (Shopee shows "Đã bị khóa"). */
+  private readonly locked = new Set<string>();
+  /** One time for every seeded chat, so their order never depends on how fast they were made. */
+  private readonly seededAt = new Date().toISOString();
+  /** Test hook: the next send's outcome is unknown; `delivered` is what really happened. */
+  private uncertainSend: { delivered: boolean } | null = null;
   private readonly messages = new Map<string, Message[]>();
   private readonly products: Product[] = [
     {
@@ -58,14 +76,30 @@ export class FakeConnector implements PlatformConnector {
     fakeOrder('2795', 'buyer_3', 'unpaid', 0.1, [{ name: 'BỘ NỒI INOX 5 MÓN', variant: 'Mặc định', quantity: 1, price: 1290000 }]),
   ];
 
-  constructor() {
+  constructor(private readonly opts: { demoOrders?: boolean } = {}) {
     this.seedConversation('buyer_1', 'Khách Hà', 'Chảo vân đá 28cm dùng được bếp từ không shop?');
     this.seedConversation('buyer_2', 'Khách Minh', 'Nồi inox 3 đáy rửa máy rửa bát được không ạ');
     this.seedConversation('buyer_3', 'Chị Lan', 'Shop ơi đơn của chị bao giờ giao vậy?');
+    // What real inboxes also hold (seen on the owner's Shopee shop, 2026-12-21):
+    // a product card before the question, a usernamed buyer with a photo and an order card in a
+    // chat the platform has locked, and another shop's ad that is not a buyer at all.
+    this.seedConversation('buyer_4', 'Anh Tuấn', [
+      { kind: 'product_card', text: 'CHẢO CHỐNG DÍNH VÂN ĐÁ', payload: { productId: 'p1' } },
+      { kind: 'text', text: 'Mẫu này còn size 26 không shop?' },
+    ]);
+    this.seedConversation('buyer_6', 'nguyenvan_k92', [
+      { kind: 'order_card', text: 'Đơn #2790', payload: { orderId: '2790' } },
+      { kind: 'image', text: null, payload: { url: 'fake-seller://images/noi-mop.jpg' } },
+      { kind: 'text', text: 'Nồi bị móp shop ơi' },
+      { kind: 'sticker', text: null, payload: { id: 'sad' } },
+    ]);
+    this.locked.add('conv-buyer_6');
+    this.seedConversation('shop_promo', 'Gia Dụng Official Store', 'Chào shop, bên em có gói quảng cáo giảm 50% phí tháng này, shop quan tâm không ạ?', 'non_buyer');
   }
 
   async attach(ctx: ShopContext): Promise<void> {
     this.ctx = ctx;
+    if (this.opts.demoOrders) this.orders.push(...demoOrders(ctx.shopId, this.products));
   }
 
   async detach(): Promise<void> {
@@ -93,15 +127,26 @@ export class FakeConnector implements PlatformConnector {
     return opts?.limit ? list.slice(-opts.limit) : [...list];
   }
 
+  /** Test hook for the send-and-confirm contract (spec §6.4 step 5). */
+  simulateUncertainSend(delivered: boolean): void {
+    this.uncertainSend = { delivered };
+  }
+
   async sendText(conversationId: string, text: string): Promise<SendResult> {
     const conv = this.conversations.get(conversationId);
     if (!conv) return { ok: false, error: `unknown conversation ${conversationId}` };
+    if (this.locked.has(conversationId)) return { ok: false, error: 'conversation_locked' };
+    const uncertain = this.uncertainSend;
+    this.uncertainSend = null;
+    // An unknown outcome is looked up like a real connector does: delivered means our text is now
+    // the shop's newest message; otherwise the send is unconfirmed and must not be retried.
+    if (uncertain && !uncertain.delivered) return { ok: false, error: 'unconfirmed' };
     const msg = this.push(conversationId, 'seller_human', text);
     this.ctx?.emit({ type: 'message.sent', message: msg });
     return { ok: true, platformMessageId: msg.platformMessageId };
   }
 
-  async listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number }): Promise<Order[]> {
+  async listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: () => void }): Promise<Order[]> {
     const list = this.orders
       .filter((o) => (!opts.status || o.status === opts.status) && (!opts.since || new Date(o.updatedAt) >= opts.since))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -133,34 +178,44 @@ export class FakeConnector implements PlatformConnector {
 
   /** Test/demo helper: a buyer writes to the shop (new conversation unless one is given). */
   async simulateBuyerMessage(text: string, conversationId?: string): Promise<void> {
-    const id = conversationId ?? this.seedConversation(`buyer_${++this.seq + 100}`, `Khách ${this.seq}`, null);
+    const id = conversationId ?? this.seedConversation(`buyer_${this.launch}_${++this.seq}`, `Khách ${this.seq}`, null);
     const msg = this.push(id, 'buyer', text);
     this.ctx?.emit({ type: 'message.received', message: msg });
   }
 
-  private seedConversation(buyerId: string, buyerName: string, firstMessage: string | null): string {
+  private seedConversation(buyerId: string, buyerName: string, messages: string | SeedMessage[] | null, counterpart?: Counterpart): string {
     const id = `conv-${buyerId}`;
     this.conversations.set(id, {
       platformConversationId: id,
       buyerId,
       buyerName,
-      lastMessageAt: new Date().toISOString(),
+      lastMessageAt: this.seededAt,
       lastMessageFrom: 'buyer',
       unreadCount: 0,
+      ...(counterpart ? { counterpart } : {}),
     });
     this.messages.set(id, []);
-    if (firstMessage) this.push(id, 'buyer', firstMessage);
+    const seeds: SeedMessage[] = typeof messages === 'string' ? [{ kind: 'text', text: messages }] : (messages ?? []);
+    // Seeds keep the same id on every launch, so a restart re-ingests nothing.
+    seeds.forEach((m, i) => this.push(id, 'buyer', m.text, `seed-${buyerId}-${i + 1}`, m));
     return id;
   }
 
-  private push(conversationId: string, sender: Message['sender'], text: string): Message {
+  private push(
+    conversationId: string,
+    sender: Message['sender'],
+    text: string | null,
+    platformMessageId = `m-${this.launch}-${++this.seq}`,
+    seed?: SeedMessage,
+  ): Message {
     const msg: Message = {
-      platformMessageId: `m-${++this.seq}`,
+      platformMessageId,
       platformConversationId: conversationId,
       sender,
-      kind: 'text',
+      kind: seed?.kind ?? 'text',
       text,
-      sentAt: new Date().toISOString(),
+      ...(seed?.payload === undefined ? {} : { payload: seed.payload }),
+      sentAt: seed ? this.seededAt : new Date().toISOString(),
     };
     this.messages.get(conversationId)!.push(msg);
     const conv = this.conversations.get(conversationId)!;

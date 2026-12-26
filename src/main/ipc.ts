@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import type { NavCommand } from '../core/browser';
-import { NewShopInputSchema, PLATFORMS } from '../core/domain';
+import { NewShopInputSchema, PLATFORMS, SHOP_STAGES } from '../core/domain';
 import { loadPolicy } from '../core/policy/config';
 import { normalizeAddress } from './browser/address';
 import type { DownloadRegistry } from './browser/downloads';
 import type { EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
+import { OVERVIEW_PERIODS, type Overview } from '../core/stats/overview';
 import type { ProductsStore } from '../core/orders/products-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
 import { FakeConnector } from '../connectors/fake/fake-connector';
@@ -32,6 +33,7 @@ const Id = z.string().min(1);
 const PlatformSchema = z.enum(PLATFORMS);
 const Bounds = z.object({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(0), height: z.number().int().min(0) });
 const Mode = z.enum(['auto', 'draft_only', 'off']);
+const Stage = z.enum(SHOP_STAGES);
 const Filter = z.object({ view: z.enum(['all', 'unread', 'needs_reply', 'waiting_owner']), shopId: Id.optional(), limit: z.number().int().min(1).max(500).optional() });
 // `origin` is deliberately not accepted: everything from the renderer is a human reply.
 const SendReq = z.object({ conversationId: Id, text: z.string().max(5000), basedOnMessageId: Id.nullable() });
@@ -68,9 +70,10 @@ export interface InboxIpcDeps {
   showItemInFolder: (filePath: string) => void;
   orders: OrdersStore;
   products: ProductsStore;
+  overview: Overview;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, orders, products }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, orders, products, overview }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -87,6 +90,7 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.shopsRemove, (_e, id, deleteData) => manager.remove(Id.parse(id), { deleteData: z.boolean().parse(deleteData) }));
   ipc.handle(CHANNELS.shopsShow, (_e, id) => manager.show(id === null ? null : Id.parse(id)));
   ipc.handle(CHANNELS.shopsSetMode, (_e, id, mode) => manager.setMode(Id.parse(id), Mode.parse(mode)));
+  ipc.handle(CHANNELS.shopsSetStage, (_e, id, stage) => manager.setStage(Id.parse(id), Stage.parse(stage)));
 
   ipc.handle(CHANNELS.inboxList, (_e, raw) => inbox.list(Filter.parse(raw)));
   ipc.handle(CHANNELS.inboxCounts, (_e, shopId) => inbox.counts(Id.optional().parse(shopId)));
@@ -97,6 +101,8 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
     if (!req.success) return { status: 'invalid', error: 'bad_request' };
     return host.send({ ...req.data, origin: 'human_app' });
   });
+  ipc.handle(CHANNELS.inboxUnsent, (_e, id) => host.unsent(Id.parse(id)));
+  ipc.handle(CHANNELS.inboxDismiss, (_e, id) => host.dismiss(Id.parse(id)));
   ipc.handle(CHANNELS.devSimulateBuyer, async (_e, shopId, text, conversationId) => {
     const connector = host.connectorOf(Id.parse(shopId));
     if (!(connector instanceof FakeConnector)) throw new Error('simulateBuyer only works for fake shops');
@@ -112,6 +118,7 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   });
 
   ipc.handle(CHANNELS.ordersList, (_e, raw) => orders.list(OrderFilterSchema.parse(raw)));
+  ipc.handle(CHANNELS.overviewGet, (_e, period) => overview.report(z.enum(OVERVIEW_PERIODS).parse(period)));
   ipc.handle(CHANNELS.ordersForConversation, (_e, id) => orders.forConversation(Id.parse(id)));
   ipc.handle(CHANNELS.productsSearch, (_e, raw) => products.search(ProductQuery.parse(raw)));
   ipc.handle(CHANNELS.policyLimits, (_e, platform) => ({ maxLength: loadPolicy().platforms[PlatformSchema.parse(platform)].maxLength }));

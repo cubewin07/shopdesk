@@ -11,7 +11,7 @@ export class DuplicateShopNameError extends Error {
   }
 }
 
-type ShopPatch = Partial<Pick<Shop, 'displayName' | 'mode' | 'status' | 'platformShopId' | 'proxy' | 'color'>>;
+type ShopPatch = Partial<Pick<Shop, 'displayName' | 'mode' | 'dryRun' | 'status' | 'platformShopId' | 'proxy' | 'color'>>;
 
 interface ShopRow {
   id: string;
@@ -20,6 +20,7 @@ interface ShopRow {
   partition: string;
   proxy_json: string | null;
   mode: Shop['mode'];
+  dry_run: number;
   status: Shop['status'];
   platform_shop_id: string | null;
   color: string;
@@ -36,6 +37,7 @@ const toShop = (r: ShopRow): Shop => ({
   partition: r.partition,
   proxy: r.proxy_json ? (JSON.parse(r.proxy_json) as ProxyConfig) : null,
   mode: r.mode,
+  dryRun: r.dry_run === 1,
   status: r.status,
   platformShopId: r.platform_shop_id,
   color: r.color,
@@ -72,10 +74,11 @@ export class ShopsRepo {
     try {
       this.db
         .prepare(
-          `INSERT INTO shops (id, platform, display_name, partition, proxy_json, color, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO shops (id, platform, display_name, partition, proxy_json, color, created_at, dry_run)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(id, input.platform, input.displayName, partitionFor(id), proxy ? JSON.stringify(proxy) : null, SHOP_COLORS[count % SHOP_COLORS.length], new Date().toISOString());
+        // Real shops start in Chạy thử (phase 7): nothing reaches a buyer until the owner moves them on.
+        .run(id, input.platform, input.displayName, partitionFor(id), proxy ? JSON.stringify(proxy) : null, SHOP_COLORS[count % SHOP_COLORS.length], new Date().toISOString(), input.platform === 'fake' ? 0 : 1);
     } catch (e) {
       if (e instanceof Error && /UNIQUE constraint failed: shops\.platform, shops\.display_name/.test(e.message)) {
         throw new DuplicateShopNameError(input.platform, input.displayName);
@@ -102,7 +105,7 @@ export class ShopsRepo {
       const displayName = n === 1 ? base : `${base} #${n}`;
       try {
         const shop = this.create({ platform: input.platform, displayName });
-        this.db.prepare("UPDATE shops SET source = 'sapo', sapo_page_id = ?, mode = 'draft_only' WHERE id = ?").run(input.pageId, shop.id);
+        this.db.prepare("UPDATE shops SET source = 'sapo', sapo_page_id = ?, mode = 'draft_only', dry_run = 0 WHERE id = ?").run(input.pageId, shop.id);
         return { shop: this.get(shop.id)!, created: true };
       } catch (e) {
         if (!(e instanceof DuplicateShopNameError) || n >= 50) throw e;
@@ -124,7 +127,7 @@ export class ShopsRepo {
       const displayName = n === 1 ? base : `${base} #${n}`;
       try {
         const shop = this.create({ platform: input.platform, displayName });
-        this.db.prepare("UPDATE shops SET shopmanager_id = ?, platform_shop_id = ?, mode = 'draft_only' WHERE id = ?").run(input.smShopId, input.sellerId, shop.id);
+        this.db.prepare("UPDATE shops SET shopmanager_id = ?, platform_shop_id = ?, mode = 'draft_only', dry_run = 0 WHERE id = ?").run(input.smShopId, input.sellerId, shop.id);
         return { shop: this.get(shop.id)!, created: true };
       } catch (e) {
         if (!(e instanceof DuplicateShopNameError) || n >= 50) throw e;
@@ -136,6 +139,7 @@ export class ShopsRepo {
     const cols: Record<string, unknown> = {};
     if (patch.displayName !== undefined) cols.display_name = patch.displayName;
     if (patch.mode !== undefined) cols.mode = patch.mode;
+    if (patch.dryRun !== undefined) cols.dry_run = patch.dryRun ? 1 : 0;
     if (patch.status !== undefined) cols.status = patch.status;
     if (patch.platformShopId !== undefined) cols.platform_shop_id = patch.platformShopId;
     if (patch.color !== undefined) cols.color = patch.color;

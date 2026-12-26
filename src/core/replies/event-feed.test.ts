@@ -30,6 +30,15 @@ describe('EventFeed', () => {
     expect(r.cursor).not.toBe(start);
   });
 
+  test('a message in a non-buyer conversation (an ad, a voucher) never wakes Claude', async () => {
+    const start = feed.cursor();
+    const promo = f.buyer('Giảm 50% hôm nay!', 'c9', 'non_buyer');
+    f.bus.emit({ type: 'inbox.updated', shopId: f.shop.id, conversationId: promo.conversationId, live: true });
+    const p = feed.wait(start, 1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await p).events).toEqual([]);
+  });
+
   test('a buyer message a template already answered does not wake Claude', async () => {
     const skipping = new EventFeed(f.bus, { inbox: f.inbox, escalations: f.escalations, skipBuyerMessage: () => true });
     const start = skipping.cursor();
@@ -38,6 +47,23 @@ describe('EventFeed', () => {
     await vi.advanceTimersByTimeAsync(20);
     expect((await p).events).toEqual([]);
     skipping.dispose();
+  });
+
+  test('a buyer message that arrives while a reply is being sent is announced once the reply is done', () => {
+    const holding = new EventFeed(f.bus, { inbox: f.inbox, escalations: f.escalations, outbox: f.outbox });
+    const got: unknown[] = [];
+    holding.subscribe((e) => got.push(e));
+    const a = f.buyer('size M còn không');
+    const res = f.outbox.enqueue({ conversationId: a.conversationId, text: 'Dạ còn ạ', origin: 'ai_auto', basedOnMessageId: a.messageId });
+    if (res.status !== 'queued') throw new Error(res.status);
+    // A second notice about the message being answered is not news.
+    f.bus.emit({ type: 'inbox.updated', shopId: f.shop.id, conversationId: a.conversationId, live: true });
+    f.outbox.markSending(res.outboxId);
+    buyerLive('còn màu đen không');
+    expect(got).toEqual([]);
+    f.outbox.markSent(res.outboxId, 'p1');
+    expect(got).toEqual([{ kind: 'buyer_message', shopId: f.shop.id, conversationId: a.conversationId }]);
+    holding.dispose();
   });
 
   test('a push subscriber gets each event and counts as on duty while connected', () => {

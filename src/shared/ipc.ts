@@ -1,9 +1,10 @@
 import type { NavCommand, NavState } from '../core/browser';
-import type { NewShopInput, Platform, Shop, ShopMode } from '../core/domain';
+import type { NewShopInput, Platform, Shop, ShopMode, ShopStage } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/inbox/inbox-store';
-import type { EnqueueResult } from '../core/outbox/outbox';
+import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
 import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
+import type { OverviewPeriod, OverviewReport } from '../core/stats/overview';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { OrderStatus } from '../connectors/types';
 import type { AuditEntry } from '../core/audit';
@@ -22,16 +23,20 @@ export const CHANNELS = {
   shopsRemove: 'shops:remove',
   shopsShow: 'shops:show',
   shopsSetMode: 'shops:setMode',
+  shopsSetStage: 'shops:setStage',
   layoutBounds: 'layout:content-bounds',
   inboxList: 'inbox:list',
   inboxCounts: 'inbox:counts',
   inboxMessages: 'inbox:messages',
   inboxMarkRead: 'inbox:markRead',
   inboxSend: 'inbox:send',
+  inboxUnsent: 'inbox:unsent',
+  inboxDismiss: 'inbox:dismiss',
   devSimulateBuyer: 'dev:simulateBuyer',
   browserNavigate: 'browser:navigate',
   browserState: 'browser:state',
   browserShowInFolder: 'browser:showInFolder',
+  overviewGet: 'overview:get',
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
   productsSearch: 'products:search',
@@ -52,6 +57,7 @@ export const CHANNELS = {
   claudeSetPaused: 'claude:setPaused',
   mcpInfo: 'mcp:info',
   sapoInfo: 'sapo:info',
+  shopManagerStatus: 'shopmanager:status',
   mcpRotateToken: 'mcp:rotateToken',
   telegramStatus: 'telegram:status',
   telegramSetToken: 'telegram:setToken',
@@ -72,7 +78,7 @@ export interface TelegramStatus {
   configured: boolean;
   state: 'off' | 'starting' | 'running' | 'error';
   botUsername: string | null;
-  /** `invalid_token`, `telegram_unreachable` or `telegram_error`. Never contains the token. */
+  /** `invalid_token`, `telegram_unreachable`, `telegram_polling_stopped` or `telegram_error`. Never contains the token. */
   error: string | null;
   chats: { chatId: string; name: string; pairedAt: string }[];
 }
@@ -135,6 +141,20 @@ export interface SapoInfo {
   token: string;
 }
 
+/** AutoShopee ShopManager, the engine for Shopee and TikTok chats. */
+export interface ShopManagerStatus {
+  enabled: boolean;
+  hasToken: boolean;
+  /** true: approved replies are recorded, never sent to buyers (the shadow week). */
+  dryRun: boolean;
+  /** ShopManager answered a health check just now. */
+  connected: boolean;
+  /** ShopDesk shops served by ShopManager. */
+  shops: number;
+  /** Of those, the shops in Tự động. None with dry run off: approve-all (rollout step 3). */
+  autoShops: number;
+}
+
 export interface McpInfo {
   running: boolean;
   port: number;
@@ -156,6 +176,8 @@ export interface ShopDeskApi {
     remove(id: string, deleteData: boolean): Promise<void>;
     show(id: string | null): Promise<void>;
     setMode(id: string, mode: ShopMode): Promise<Shop>;
+    /** Rollout stage (phase 7). Rejects `stage_skip` (Tự động straight from Chạy thử) and `web_only`. */
+    setStage(id: string, stage: ShopStage): Promise<Shop>;
   };
   inbox: {
     list(filter: InboxFilter): Promise<InboxItem[]>;
@@ -164,12 +186,18 @@ export interface ShopDeskApi {
     markRead(conversationId: string): Promise<void>;
     /** Always sent as a human reply (origin `human_app`), through the outbox. */
     send(req: SendReplyRequest): Promise<EnqueueResult>;
+    /** Replies not delivered yet (on their way, or failed and not dismissed). */
+    unsent(conversationId: string): Promise<UnsentMessage[]>;
+    /** Put a failed reply aside. */
+    dismiss(outboxId: string): Promise<void>;
   };
   /** Fake shops only: lets a tester play the buyer. */
   dev: {
     simulateBuyerMessage(shopId: string, text: string, conversationId?: string): Promise<void>;
     simulateOrderUpdate(shopId: string, platformOrderId: string, status: OrderStatus): Promise<void>;
   };
+  /** Tổng quan: figures over every shop. */
+  overview: { get(period: OverviewPeriod): Promise<OverviewReport> };
   /** Read-only orders and products (G4, G5). */
   orders: {
     list(filter: OrderFilter): Promise<StoredOrder[]>;
@@ -205,6 +233,9 @@ export interface ShopDeskApi {
   };
   sapo: {
     info(): Promise<SapoInfo>;
+  };
+  shopManager: {
+    status(): Promise<ShopManagerStatus>;
   };
   mcp: {
     info(): Promise<McpInfo>;

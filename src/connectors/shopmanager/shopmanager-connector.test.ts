@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import shopeeSearch from '../../../test/fixtures/shopmanager/shopee_search.json';
 import tiktokSearch from '../../../test/fixtures/shopmanager/tiktok_search.json';
 import type { ConnectorEvent, ShopContext } from '../types';
-import type { AllowedTool, ShopManagerClient } from './client';
+import { ShopManagerError, type AllowedTool, type ShopManagerClient } from './client';
 import { ShopManagerConnector, type SmShopRef } from './shopmanager-connector';
 
 type Msg = { _id: string; sendBy: string; senderRole?: string; text: string; timeChat: string; type: string };
@@ -192,6 +192,50 @@ describe('ShopManagerConnector', () => {
     c.state.messages['loc-conv-1']!.push(shop('s1', '2026-12-13T01:01:00Z'));
     expect(await h.connector.sendText('loc-conv-1', 'Dạ')).toEqual({ ok: false, error: 'stale_shop_replied' });
     expect(h.dryRuns).toEqual([]);
+  });
+
+  describe('send and confirm (a reply must never reach a buyer twice)', () => {
+    /** The reply call fails with `code`; `delivered` says whether ShopManager had sent it anyway. */
+    async function failingSend(code: ShopManagerError['code'], delivered: boolean, opts: { rereadFails?: boolean } = {}) {
+      const c = fakeClient({ messages: { 'loc-conv-1': [buyer('b1', '2026-12-13T01:00:00Z')] } });
+      const h = harness(c, SHOPEE, false);
+      await h.connector.attach(h.ctx);
+      await h.connector.listConversations({});
+      await h.connector.getMessages('loc-conv-1');
+      const real = c.call.getMockImplementation()!;
+      let replied = false;
+      c.call.mockImplementation(async (tool, args, schema) => {
+        if (tool === 'sm_shopee_chat_reply') {
+          replied = true;
+          if (delivered) c.state.messages['loc-conv-1']!.push({ _id: 's-echo', sendBy: 'shop', senderRole: 'shop', text: ' Dạ còn  ạ ', timeChat: '2026-12-13T01:05:00Z', type: 'text' });
+          throw new ShopManagerError(code, `${code}!`);
+        }
+        if (replied && opts.rereadFails && tool.endsWith('_message_list')) throw new ShopManagerError('unreachable', 'down');
+        return real(tool, args, schema);
+      });
+      return { h, c, res: await h.connector.sendText('loc-conv-1', 'Dạ còn ạ') };
+    }
+
+    test('a timeout whose reply did reach the buyer counts as sent', async () => {
+      const { res, h } = await failingSend('unreachable', true);
+      expect(res).toMatchObject({ ok: true });
+      expect(h.events.some((e) => e.type === 'message.sent' && e.message.platformMessageId === 's-echo')).toBe(true);
+    });
+
+    test.each(['unreachable', 'bad_response', 'http_error'] as const)('%s with no sign of the reply is unconfirmed, never a retryable error', async (code) => {
+      const { res } = await failingSend(code, false);
+      expect(res).toEqual({ ok: false, error: 'unconfirmed' });
+    });
+
+    test('an uncertain failure whose re-read also fails is unconfirmed', async () => {
+      const { res } = await failingSend('unreachable', false, { rereadFails: true });
+      expect(res).toEqual({ ok: false, error: 'unconfirmed' });
+    });
+
+    test('ShopManager refusing the reply is a definite failure, kept for the usual retries', async () => {
+      const { res } = await failingSend('tool_error', false);
+      expect(res).toEqual({ ok: false, error: 'tool_error!' });
+    });
   });
 
   describe('sendProductCard', () => {

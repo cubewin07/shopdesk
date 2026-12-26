@@ -5,6 +5,7 @@ import type { Shop } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { ShopDeskApi } from '../shared/ipc';
 import { App } from './App';
+import { emptyReport } from './components/overview/test-helpers';
 
 const shop: Shop = {
   id: 's1',
@@ -13,6 +14,7 @@ const shop: Shop = {
   partition: 'persist:shop-s1',
   proxy: null,
   mode: 'draft_only',
+  dryRun: false,
   status: 'active',
   platformShopId: null,
   color: '#f97316',
@@ -51,6 +53,7 @@ beforeEach(() => {
       }),
       show: vi.fn(async () => {}),
       setMode: vi.fn(async () => shop),
+      setStage: vi.fn(async () => shop),
     },
     inbox: {
       list: vi.fn(async () => []),
@@ -58,8 +61,11 @@ beforeEach(() => {
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
+      unsent: vi.fn(async () => []),
+      dismiss: vi.fn(async () => {}),
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
+    overview: { get: vi.fn(async (period) => emptyReport(period)) },
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
@@ -76,6 +82,7 @@ beforeEach(() => {
     answers: { list: vi.fn(async () => []), correct: vi.fn(async () => {}) },
     replies: { holdingDelay: vi.fn(async () => '10' as const), setHoldingDelay: vi.fn(async () => {}) },
     sapo: { info: vi.fn(async () => ({ enabled: true, port: 47820, dryRun: true, token: 'st' })) },
+    shopManager: { status: vi.fn(async () => ({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 })) },
     mcp: {
       info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
       rotateToken: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't2' })),
@@ -118,14 +125,39 @@ test('a newly added shop stays open even though the list refreshes later', async
   expect(api.shops.show).toHaveBeenLastCalledWith('s1');
 });
 
-test('removing the open shop falls back to the empty state', async () => {
+test('a first run opens on the welcome, whose button starts adding a shop', async () => {
+  render(<App />);
+  expect(await screen.findByTestId('welcome')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('welcome-add-shop'));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
+test('with shops, the app opens on Tổng quan', async () => {
+  shops = [shop];
+  render(<App />);
+  expect(await screen.findByTestId('overview')).toBeTruthy();
+  expect(screen.getByTestId('tab-overview').getAttribute('aria-current')).toBe('page');
+  expect(screen.queryByTestId('welcome')).toBeNull();
+});
+
+test('orders to ship open from Tổng quan already filtered; the rail opens them all', async () => {
+  shops = [shop];
+  api.overview.get = vi.fn(async (period) => emptyReport(period, { todo: { ...emptyReport().todo, toShip: 3 } }));
+  render(<App />);
+  fireEvent.click(await screen.findByTestId('todo-toShip'));
+  expect(screen.getByTestId('status-chip-to_ship').getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByTestId('tab-orders'));
+  expect(screen.getByTestId('status-chip-all').getAttribute('aria-pressed')).toBe('true');
+});
+
+test('removing the only shop falls back to the welcome', async () => {
   shops = [shop];
   render(<App />);
   fireEvent.click(await screen.findByTestId('shop-item-Shop thử'));
   await act(async () => {
     await api.shops.remove('s1', false);
   });
-  await waitFor(() => expect(screen.getByText('Chưa có shop nào. Bấm “+ Thêm shop” để bắt đầu.')).toBeTruthy());
+  expect(await screen.findByTestId('welcome')).toBeTruthy();
 });
 
 test('the approvals tab shows a badge with the pending count', async () => {
@@ -196,6 +228,8 @@ test('toasts render inside the browser toolbar without changing content bounds w
 
   fireEvent.click(screen.getByTestId('tab-settings'));
   expect(screen.queryByTestId('toast-strip')).toBeNull();
+  // Elsewhere toasts take their own space in the rail, so they cover nothing.
+  expect(screen.getByTestId('shop-rail').contains(screen.getByTestId('toast-viewport'))).toBe(true);
   expect(screen.getByTestId('toast-viewport').textContent).toContain('Đã tải xuống “export.csv”');
 });
 

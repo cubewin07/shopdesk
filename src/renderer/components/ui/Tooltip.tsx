@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Kbd } from './Kbd';
 
@@ -12,17 +12,40 @@ export interface TooltipProps {
   children: ReactNode;
 }
 
+/** A mouse click focuses the button too; only keyboard focus should open the tooltip. */
+function isKeyboardFocus(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+
 interface Coords {
   top: number;
   left: number;
   transform: string;
 }
 
-/** Portal-rendered hover/focus tooltip with optional shortcut keycap. */
+/** Hover must rest this long: passing over the tabs on the way elsewhere shows nothing. */
+export const TOOLTIP_DELAY_MS = 450;
+
+/** Portal-rendered tooltip with optional shortcut keycap. Waits on hover, shows at once on keyboard focus, closes on click. */
 export function Tooltip({ content, shortcut, side = 'bottom', className = 'inline-flex', maxWidth = 260, children }: TooltipProps) {
   const triggerRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<Coords>({ top: 0, left: 0, transform: '' });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const close = () => {
+    cancel();
+    setOpen(false);
+  };
+  useEffect(() => cancel, []);
 
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
@@ -53,10 +76,17 @@ export function Tooltip({ content, shortcut, side = 'bottom', className = 'inlin
     <span
       ref={triggerRef}
       className={className}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onMouseEnter={() => {
+        cancel();
+        timer.current = setTimeout(() => setOpen(true), TOOLTIP_DELAY_MS);
+      }}
+      onMouseLeave={close}
+      onMouseDown={close}
+      onClick={close}
+      onFocus={(e) => {
+        if (isKeyboardFocus(e.target)) setOpen(true);
+      }}
+      onBlur={close}
     >
       {children}
       {open &&
@@ -67,7 +97,7 @@ export function Tooltip({ content, shortcut, side = 'bottom', className = 'inlin
             className="pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-lg border border-rail-line/50 bg-ink px-2.5 py-1.5 text-[12px] font-medium text-paper shadow-pop animate-[fade-in_var(--dur-fast)_var(--ease-out)_both]"
           >
             <span className="min-w-0 break-words">{content}</span>
-            {shortcut && <Kbd className="border-rail-line bg-ink-soft text-paper shadow-none">{shortcut}</Kbd>}
+            {shortcut && <Kbd dark>{shortcut}</Kbd>}
           </div>,
           document.body,
         )}

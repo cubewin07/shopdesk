@@ -63,7 +63,7 @@ export function BuyerOrders({
               type="button"
               data-testid={`buyer-order-${o.platformOrderId}`}
               onClick={() => onOpen?.(o)}
-              className="flex w-full flex-col gap-1 rounded-[10px] border border-line bg-sheet px-3 py-2.5 text-left text-[13.5px] transition-[border-color,box-shadow] duration-[var(--dur-fast)] hover:border-control hover:shadow-raise active:scale-[0.99] motion-reduce:transition-none"
+              className="flex w-full flex-col gap-1 rounded-[18px] border-2 border-line bg-sheet px-3 py-2.5 text-left text-[13.5px] transition-[border-color,box-shadow] duration-[var(--dur-fast)] hover:border-control hover:shadow-raise active:scale-[0.99] motion-reduce:transition-none"
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <span className="font-mono text-[12.5px]">
@@ -78,7 +78,7 @@ export function BuyerOrders({
               <div className="min-w-0 [overflow-wrap:anywhere]">
                 {o.items[0] ? itemLabel(o.items[0]) : ''}
               </div>
-              <div className="font-mono text-[12.5px]">
+              <div className="font-semibold tabular-nums">
                 {formatMoney(o.total, o.currency)}
               </div>
               {o.trackingNo && (

@@ -1,6 +1,6 @@
 import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
-import type { PageHandle } from '../../connectors/types';
+import type { InputPage, PageHandle } from '../../connectors/types';
 
 /** Owns the Electron views for each shop. Injected into ShopManager so it can be unit-tested. */
 export interface ViewHost {
@@ -9,6 +9,8 @@ export interface ViewHost {
   destroyShopViews(shopId: string): Promise<void>;
   clearPartition(partition: string): Promise<void>;
   workerPage(shopId: string): PageHandle;
+  /** The shop's hidden sender page, created on first use (Shopee sends; Phase 10). */
+  senderPage?(shopId: string): InputPage;
   loadWorkspace(shopId: string, url: string): Promise<void>;
   /** Drive the shop's workspace like a browser tab; `go` URLs are already validated. */
   navigate(shopId: string, cmd: NavCommand, homeUrl: string): void;

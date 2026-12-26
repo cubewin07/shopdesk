@@ -53,6 +53,18 @@ function mount(items: EscalationView[], result: ActResult = { status: 'done' }) 
   };
 }
 
+test('a card opens its whole conversation', () => {
+  window.shopdesk = { escalations: { list: vi.fn(), act: vi.fn() } } as unknown as ShopDeskApi;
+  const open = vi.fn();
+  render(
+    <ToastProvider>
+      <ApprovalsView items={[esc]} onChanged={() => {}} onOpenConversation={open} />
+    </ToastProvider>,
+  );
+  fireEvent.click(screen.getByTestId('esc-open-conversation'));
+  expect(open).toHaveBeenCalledWith('c1');
+});
+
 test('a card shows plain headline, shop, buyer, secondary reason, buyer text, draft and holding state', () => {
   mount([esc]);
   const card = screen.getByTestId('escalation-e1');

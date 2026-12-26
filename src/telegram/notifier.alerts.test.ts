@@ -136,3 +136,22 @@ test('watchdog still alerts when one shop is on mcp', async () => {
   await t.notifier.tick();
   expect(t.alerts().at(-1)).toContain('😴 Claude đã ngừng trực');
 });
+
+test('shadow week: a dry-run send raises no failure alert; an owner approval from Telegram gets one "recorded, not sent" note', async () => {
+  const t = await setup();
+  const b = t.buyer('hi');
+  t.bus.emit({ type: 'outbox.failed', shopId: t.shop.id, conversationId: b.conversationId, outboxId: 'o1', reason: 'dry_run', origin: 'ai_auto' });
+  await t.notifier.idle();
+  expect(t.alerts()).toEqual([]);
+  t.bus.emit({ type: 'outbox.failed', shopId: t.shop.id, conversationId: b.conversationId, outboxId: 'o2', reason: 'dry_run', origin: 'owner_telegram' });
+  await t.notifier.idle();
+  expect(t.alerts().filter((a) => a.startsWith('42:'))).toEqual(['42:🧪 Chạy thử: tin cho Khách Hà (Shop Hà) đã được ghi lại, chưa gửi cho khách']);
+});
+
+test('a failed send names its cause when it is one the owner must act on', async () => {
+  const t = await setup();
+  const b = t.buyer('hi');
+  t.bus.emit({ type: 'outbox.failed', shopId: t.shop.id, conversationId: b.conversationId, outboxId: 'o1', reason: 'unconfirmed', origin: 'owner_telegram' });
+  await t.notifier.idle();
+  expect(t.alerts().filter((a) => a.startsWith('42:'))).toEqual(['42:❗ Gửi tin cho Khách Hà (Shop Hà) thất bại: chưa chắc đã gửi — xem trên sàn trước khi gửi lại']);
+});

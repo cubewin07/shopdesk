@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { EnqueueResult } from '../../../core/outbox/outbox';
 import { vi } from '../../i18n/vi';
+import { refusalLines } from './send-result';
 
 const MIN_ROWS = 2;
 const MAX_ROWS = 6;
@@ -16,11 +17,14 @@ interface Props {
   send: (text: string, basedOnMessageId: string | null) => Promise<EnqueueResult>;
   maxLength?: number | null;
   pendingDraftNote?: string | null;
+  /** What was typed here before the owner left this chat. */
+  initialText?: string;
+  onTextChange?: (text: string) => void;
   ref?: Ref<ComposerHandle>;
 }
 
-export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, ref }: Props) {
-  const [text, setText] = useState('');
+export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, initialText = '', onTextChange, ref }: Props) {
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);
   const busyRef = useRef(false);
@@ -40,6 +44,13 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, r
       el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_PX)}px`;
     }
   }, [text]);
+
+  const onTextChangeRef = useRef(onTextChange);
+  onTextChangeRef.current = onTextChange;
+  useEffect(() => onTextChangeRef.current?.(text), [text]);
+
+  // The notice was about the conversation as it was; a new message (or another chat) makes it outdated.
+  useEffect(() => setError(null), [latestMessageId]);
 
   useImperativeHandle(ref, () => ({
     insert(line: string) {
@@ -63,14 +74,19 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, r
     busyRef.current = true;
     setBusy(true);
     setError(null);
+    // Forgotten while it is being sent: coming back mid-send must not offer the same reply again.
+    onTextChange?.('');
+    const keep = (refusal: string[]) => {
+      setError(refusal);
+      onTextChange?.(text);
+    };
     try {
       const res = await send(text, latestMessageId);
-      if (res.status === 'queued') setText('');
-      else if (res.status === 'blocked') setError([vi.inbox.blockedTitle, ...res.reasons.map((r) => vi.inbox.reasons[r])]);
-      else if (res.status === 'stale') setError([vi.inbox.stale]);
-      else setError([vi.inbox.invalid]);
+      const refusal = refusalLines(res);
+      if (refusal) keep(refusal);
+      else setText('');
     } catch {
-      setError([vi.inbox.failed]);
+      keep([vi.inbox.failed]);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -124,7 +140,7 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, r
         {showCounter && (
           <span
             data-testid="composer-counter"
-            className={`shrink-0 font-mono text-xs ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}
+            className={`shrink-0 text-xs tabular-nums ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}
           >
             {charCount}/{limit}
           </span>

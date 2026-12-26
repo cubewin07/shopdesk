@@ -7,8 +7,12 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { EscalationView, ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { InboxView } from './InboxView';
+import { keepTypedReply } from './typed-replies';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  for (const id of ['c1', 'c2']) keepTypedReply(id, '');
+});
 
 const shop = { id: 's1', displayName: 'Shop thử', color: '#f97316', platform: 'fake' } as Shop;
 const item: InboxItem = {
@@ -23,6 +27,7 @@ const item: InboxItem = {
   unreadCount: 1,
   needsReply: true,
   state: 'open',
+  counterpart: 'buyer',
 };
 
 let listed: InboxItem[];
@@ -41,6 +46,8 @@ beforeEach(() => {
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
+      unsent: vi.fn(async () => []),
+      dismiss: vi.fn(async () => {}),
     },
     escalations: {
       list: vi.fn(async () => [...escalationsList]),
@@ -65,6 +72,59 @@ function renderInbox(onOpenApprovals?: () => void) {
   );
 }
 
+const minuteAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+
+test('with nothing open, the inbox lists who is waiting; ⌘J goes to the longest wait, then to the next buyer', async () => {
+  listed = [
+    { ...item, lastMessageAt: minuteAgo(2) },
+    { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan', lastMessageAt: minuteAgo(30) },
+  ];
+  renderInbox();
+  expect((await screen.findByTestId('next-up')).textContent).toContain('2 khách đang chờ bạn');
+  fireEvent.keyDown(document, { key: 'j', metaKey: true });
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Chị Lan');
+  fireEvent.click(screen.getByTestId('next-buyer'));
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Khách Hà');
+});
+
+test('when everyone is answered it says so, and offers no next buyer', async () => {
+  listed = [{ ...item, needsReply: false, lastMessageFrom: 'seller_human' }];
+  renderInbox();
+  expect(await screen.findByText('Đã trả lời hết khách')).toBeTruthy();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  await screen.findByTestId('composer-input');
+  expect(screen.queryByTestId('next-buyer')).toBeNull();
+});
+
+test('a half-typed reply is still there after visiting another chat, and gone once sent', async () => {
+  listed = [item, { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan' }];
+  renderInbox();
+  const open = async (name: string) => {
+    fireEvent.click(await screen.findByTestId(`conversation-${name}`));
+    return (await screen.findByTestId('composer-input')) as HTMLTextAreaElement;
+  };
+  fireEvent.change(await open('Khách Hà'), { target: { value: 'Dạ shop còn' } });
+  expect((await open('Chị Lan')).value).toBe('');
+  expect((await open('Khách Hà')).value).toBe('Dạ shop còn');
+  await act(async () => fireEvent.click(screen.getByTestId('composer-send')));
+  await open('Chị Lan');
+  expect((await open('Khách Hà')).value).toBe('');
+});
+
+test('a reply that was refused is kept', async () => {
+  window.shopdesk.inbox.send = vi.fn(async () => {
+    throw new Error('ipc');
+  });
+  listed = [item, { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan' }];
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  fireEvent.change(await screen.findByTestId('composer-input'), { target: { value: 'Dạ shop còn' } });
+  await act(async () => fireEvent.click(screen.getByTestId('composer-send')));
+  fireEvent.click(screen.getByTestId('conversation-Chị Lan'));
+  fireEvent.click(screen.getByTestId('conversation-Khách Hà'));
+  expect(((await screen.findByTestId('composer-input')) as HTMLTextAreaElement).value).toBe('Dạ shop còn');
+});
+
 test('the open conversation stays open when it drops out of the current filter', async () => {
   renderInbox();
   (await screen.findByTestId('conversation-Khách Hà')).click();
@@ -74,6 +134,21 @@ test('the open conversation stays open when it drops out of the current filter',
   act(() => emit({ type: 'outbox.sent', shopId: 's1', conversationId: 'c1', outboxId: 'o1' }));
   await waitFor(() => expect(screen.queryByTestId('conversation-Khách Hà')).toBeNull());
   expect(screen.getByTestId('composer-input')).toBeTruthy();
+});
+
+test('a failed reply stays in the chat; Thử lại sends it again against the newest message and puts the old one aside', async () => {
+  const api = window.shopdesk.inbox;
+  vi.mocked(api.messages).mockResolvedValue([{ id: 'x1', platformMessageId: 'm9', sender: 'buyer', kind: 'text', text: 'Nồi bị móp', sentAt: '2026-12-21T08:00:00.000Z', origin: 'observed' }]);
+  vi.mocked(api.unsent).mockResolvedValue([{ id: 'o7', text: 'Dạ em xem ngay ạ', origin: 'human_app', status: 'failed', error: 'conversation_locked', createdAt: '2026-12-21T08:01:00.000Z' }]);
+  renderInbox();
+  (await screen.findByTestId('conversation-Khách Hà')).click();
+  const bubble = await screen.findByTestId('unsent-o7');
+  expect(bubble.textContent).toContain('Chưa gửi được: sàn đã khóa cuộc trò chuyện này');
+  vi.mocked(api.unsent).mockResolvedValue([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  await waitFor(() => expect(api.dismiss).toHaveBeenCalledWith('o7'));
+  expect(api.send).toHaveBeenCalledWith({ conversationId: 'c1', text: 'Dạ em xem ngay ạ', basedOnMessageId: 'm9' });
+  await waitFor(() => expect(screen.queryByTestId('unsent-o7')).toBeNull());
 });
 
 test('inserting a product from ProductLookup appends the formatted line into the composer', async () => {
@@ -147,4 +222,21 @@ test('inline draft appears only for matching conversationId while composer stays
     text: 'Mình nhắn trực tiếp',
     basedOnMessageId: null,
   });
+});
+
+test('shadow week: the reply box of a ShopManager conversation says replies are only recorded', async () => {
+  const smShop = { ...shop, platform: 'shopee', shopManagerId: 'sm-1' } as Shop;
+  const { rerender } = render(
+    <ToastProvider>
+      <InboxView shops={[smShop]} shopManagerDryRun />
+    </ToastProvider>,
+  );
+  (await screen.findByTestId('conversation-Khách Hà')).click();
+  expect((await screen.findByTestId('composer-dry-run-note')).textContent).toContain('Chạy thử');
+  rerender(
+    <ToastProvider>
+      <InboxView shops={[smShop]} shopManagerDryRun={false} />
+    </ToastProvider>,
+  );
+  expect(screen.queryByTestId('composer-dry-run-note')).toBeNull();
 });

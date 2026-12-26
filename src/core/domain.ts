@@ -3,6 +3,56 @@ import { z } from 'zod';
 export const PLATFORMS = ['shopee', 'tiktok', 'lazada', 'fake'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export type ShopMode = 'auto' | 'draft_only' | 'off';
+
+/**
+ * Whether ShopDesk reads this shop's chats, orders and products (and can send). Otherwise the shop is
+ * "web only": its seller site works in the shop view, but ShopDesk reads and sends nothing
+ * (decision 2026-12-21). Mirrors how main.ts picks a connector: ShopManager (Shopee, TikTok), Sapo,
+ * the fake platform, or ShopDesk's own Shopee connector (phase 9). TikTok and Lazada have no native one yet.
+ */
+export function hasDataConnector(shop: Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId'>): boolean {
+  if (shop.platform === 'fake') return true;
+  if (shop.shopManagerId && (shop.platform === 'shopee' || shop.platform === 'tiktok')) return true;
+  if (shop.source === 'sapo') return shop.sapoPageId !== null;
+  // Phase 9: ShopDesk reads Shopee shops itself, in their own logged-in session.
+  return shop.platform === 'shopee';
+}
+
+/**
+ * Whether ShopDesk can send for this shop. Every shop with a data connector can: the native Shopee
+ * connector sends through Seller Center's own chat box since Phase 10. Kept apart from
+ * hasDataConnector for connectors that read before they can send (TikTok, Phase 11).
+ */
+export function canSend(shop: Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId'>): boolean {
+  return hasDataConnector(shop);
+}
+/**
+ * The rollout stage the owner picks per shop (phase 7): Chạy thử (dry run: nothing reaches buyers),
+ * Duyệt hết (only drafts; the owner's taps send), Tự động, Tắt. Stored as `mode` + `dryRun`.
+ */
+export const SHOP_STAGES = ['shadow', 'approve_all', 'auto', 'off'] as const;
+export type ShopStage = (typeof SHOP_STAGES)[number];
+
+export function shopStage(shop: Pick<Shop, 'mode' | 'dryRun'>): ShopStage {
+  if (shop.mode === 'off') return 'off';
+  if (shop.dryRun) return 'shadow';
+  return shop.mode === 'auto' ? 'auto' : 'approve_all';
+}
+
+/** In Chạy thử Claude acts as in Tự động, so the digest shows what auto would have sent. */
+export function stagePatch(stage: ShopStage): { mode: ShopMode; dryRun?: boolean } {
+  switch (stage) {
+    case 'shadow':
+      return { mode: 'auto', dryRun: true };
+    case 'approve_all':
+      return { mode: 'draft_only', dryRun: false };
+    case 'auto':
+      return { mode: 'auto', dryRun: false };
+    case 'off':
+      return { mode: 'off' };
+  }
+}
+
 export type ShopStatus = 'active' | 'needs_login' | 'degraded' | 'paused';
 export type SessionState = 'ok' | 'logged_out' | 'verification_required' | 'unknown';
 
@@ -21,6 +71,8 @@ export interface Shop {
   partition: string;
   proxy: ProxyConfig | null;
   mode: ShopMode;
+  /** Chạy thử: the outbox records this shop's replies instead of sending them. */
+  dryRun: boolean;
   status: ShopStatus;
   platformShopId: string | null;
   color: string;

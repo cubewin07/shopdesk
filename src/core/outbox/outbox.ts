@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AuditLog } from '../audit';
+import type { AuditActor, AuditLog } from '../audit';
 import type { Platform } from '../domain';
 import type { EventBus } from '../events';
 import type { InboxStore, StoredMessage } from '../inbox/inbox-store';
@@ -8,6 +8,9 @@ import type { Database } from '../store/db';
 import { isFresh, isFreshForAi } from './freshness';
 
 export type OutboxOrigin = 'ai_auto' | 'ai_after_instruction' | 'human_app' | 'owner_telegram';
+
+/** Who the audit log credits for a message of this origin. */
+const ACTOR_OF: Record<OutboxOrigin, AuditActor> = { ai_auto: 'claude', ai_after_instruction: 'claude', human_app: 'operator', owner_telegram: 'owner' };
 
 export interface EnqueueInput {
   conversationId: string;
@@ -35,6 +38,17 @@ export interface OutboxItem {
   status: 'queued' | 'sending' | 'sent' | 'failed' | 'blocked';
   basedOnMessageId: string | null;
   attempts: number;
+}
+
+/** A reply not delivered yet, as the chat shows it: on its way, or failed with a cause. */
+export interface UnsentMessage {
+  id: string;
+  text: string;
+  origin: OutboxOrigin;
+  status: 'queued' | 'sending' | 'failed';
+  /** Why it failed (`conversation_locked`, `stale`, `interrupted`, `shop_removed`, `send_failed`, …), else null. */
+  error: string | null;
+  createdAt: string;
 }
 
 interface OutboxDeps {
@@ -124,22 +138,30 @@ export class Outbox {
     if (reasons.size) {
       const blocked = { ok: false, reasons: [...reasons], matches };
       this.insert(input, text, 'blocked', JSON.stringify(blocked));
-      audit.record({ actor: 'system', action: 'outbox.blocked', ...base, details: { origin: input.origin, reasons: blocked.reasons } });
+      audit.record({ actor: ACTOR_OF[input.origin], action: 'outbox.blocked', ...base, details: { origin: input.origin, reasons: blocked.reasons } });
       return { status: 'blocked', reasons: blocked.reasons };
     }
     const fresh = AI_ORIGINS.includes(input.origin) ? isFreshForAi(messages, input.basedOnMessageId, pending) : isFresh(messages, input.basedOnMessageId);
     if (!fresh) {
-      audit.record({ actor: 'system', action: 'outbox.stale', ...base, details: { origin: input.origin } });
+      audit.record({ actor: ACTOR_OF[input.origin], action: 'outbox.stale', ...base, details: { origin: input.origin } });
       return { status: 'stale' };
     }
     const outboxIds = db.transaction(() => parts.map((part) => this.insert(input, part, 'queued', null)))();
-    audit.record({ actor: 'system', action: 'outbox.enqueue', ...base, details: { origin: input.origin, outboxIds } });
+    audit.record({ actor: ACTOR_OF[input.origin], action: 'outbox.enqueue', ...base, details: { origin: input.origin, outboxIds } });
     return { status: 'queued', outboxId: outboxIds[0]!, outboxIds };
   }
 
   /** Replies to this conversation still waiting to be sent. */
   pendingCount(conversationId: string): number {
     return (this.deps.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending')").get(conversationId) as { n: number }).n;
+  }
+
+  /** A reply is still waiting to be sent, but the buyer wrote again after the message it answers. */
+  pendingOutdated(conversationId: string): boolean {
+    const row = this.deps.db
+      .prepare("SELECT based_on_message_id AS id FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending') ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .get(conversationId) as { id: string | null } | undefined;
+    return row !== undefined && !isFresh(this.deps.inbox.messages(conversationId, 1000), row.id);
   }
 
   /** Oldest queued item of a shop, or null. */
@@ -166,16 +188,36 @@ export class Outbox {
     const item = this.get(id);
     if (!item) return;
     this.deps.db.prepare("UPDATE outbox SET status = 'sent', sent_at = ?, platform_message_id = ?, error = NULL WHERE id = ?").run(this.now().toISOString(), platformMessageId, id);
-    this.deps.audit.record({ actor: 'system', action: 'outbox.sent', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id } });
+    this.deps.audit.record({ actor: ACTOR_OF[item.origin], action: 'outbox.sent', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id } });
     this.deps.bus.emit({ type: 'outbox.sent', shopId: item.shopId, conversationId: item.conversationId, outboxId: id });
+  }
+
+  /** The chat's replies not delivered yet: queued, sending, or failed and not dismissed. Oldest first. */
+  unsent(conversationId: string): UnsentMessage[] {
+    return this.deps.db
+      .prepare(
+        `SELECT id, text, origin, status, CASE WHEN status = 'failed' THEN error END AS error, created_at AS createdAt FROM outbox
+         WHERE conversation_id = ? AND (status IN ('queued','sending') OR (status = 'failed' AND dismissed_at IS NULL))
+         ORDER BY created_at, rowid`,
+      )
+      .all(conversationId) as UnsentMessage[];
+  }
+
+  /** The owner put a failed reply aside. Only failed replies can be dismissed. */
+  dismiss(id: string): void {
+    const item = this.get(id);
+    if (item?.status !== 'failed') return;
+    this.deps.db.prepare('UPDATE outbox SET dismissed_at = ? WHERE id = ?').run(this.now().toISOString(), id);
+    this.deps.audit.record({ actor: 'operator', action: 'outbox.dismissed', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id } });
+    this.deps.bus.emit({ type: 'outbox.dismissed', shopId: item.shopId, conversationId: item.conversationId, outboxId: id });
   }
 
   markFailed(id: string, reason: string): void {
     const item = this.get(id);
     if (!item) return;
     this.deps.db.prepare("UPDATE outbox SET status = 'failed', error = ? WHERE id = ?").run(reason, id);
-    this.deps.audit.record({ actor: 'system', action: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id, reason } });
-    this.deps.bus.emit({ type: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, outboxId: id, reason });
+    this.deps.audit.record({ actor: ACTOR_OF[item.origin], action: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, details: { outboxId: id, cause: reason } });
+    this.deps.bus.emit({ type: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, outboxId: id, reason, origin: item.origin });
   }
 
   /**

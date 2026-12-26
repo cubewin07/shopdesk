@@ -271,6 +271,29 @@ describe('Autopilot', () => {
     expect(f.model.requests).toHaveLength(2);
   });
 
+  test('sweep answers a message once in a dry run, and again when the buyer writes or the shop goes live', async () => {
+    f = autopilotFixture();
+    f.model.fallback = decided(REPLY);
+    f.repo.update(f.shop.id, { dryRun: true });
+    f.ap.start();
+    const sweep = async () => {
+      for (let item = f.outbox.next(f.shop.id); item; item = f.outbox.next(f.shop.id)) f.outbox.markFailed(item.id, 'dry_run');
+      f.ap.tick();
+      await f.ap.idle();
+    };
+    f.incoming('size M còn không');
+    await settle();
+    for (let i = 0; i < 3; i++) await sweep();
+    expect(f.model.requests).toHaveLength(1);
+    f.buyer('còn màu đen không');
+    await sweep();
+    await sweep();
+    expect(f.model.requests).toHaveLength(2);
+    f.repo.update(f.shop.id, { dryRun: false });
+    await sweep();
+    expect(f.model.requests).toHaveLength(3);
+  });
+
   test('clearError forgets the last alert', async () => {
     f = autopilotFixture();
     f.settings.set('autopilot.dailyLimit', '1');

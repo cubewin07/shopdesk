@@ -1,0 +1,61 @@
+{
+  "note": "Sanitized POST /api/v3/order/get_order_list_meta_v2 response; shape recorded in Phase 8, counts invented (Kimcook had 0 orders).",
+  "code": 0,
+  "message": "",
+  "user_message": "",
+  "data": {
+    "OrderListTabMeta": [
+      {
+        "shop_id": 1000001,
+        "region_id": "VN",
+        "all_tab_meta": {
+          "l1_meta": 3,
+          "order": {
+            "l2_all": 3,
+            "l2_ship_by_seller": 3,
+            "l2_ship_by_advanced_fulfilment": 0
+          },
+          "booking": {
+            "l2_all": 0
+          }
+        },
+        "unpaid_tab_meta": {
+          "l1_meta": 0
+        },
+        "to_ship_tab_meta": {
+          "l1_meta": 1,
+          "order": {
+            "l2_all": 1,
+            "l2_to_process": 1,
+            "l2_processed": 0,
+            "l2_pending": 0
+          },
+          "booking": {
+            "l2_all": 0,
+            "l2_to_process": 0,
+            "l2_processed": 0
+          }
+        },
+        "shipping_tab_meta": {
+          "l1_meta": 1,
+          "order": {
+            "l2_all": 1,
+            "l2_ship_by_seller": 1,
+            "l2_ship_by_advanced_fulfilment": 0
+          },
+          "booking": {
+            "l2_all": 0
+          }
+        },
+        "completed_tab_meta": {
+          "l1_meta": 1,
+          "order": {
+            "l2_all": 1,
+            "l2_pending_invoice": 0,
+            "l2_uploaded_invoice": 1
+          }
+        }
+      }
+    ]
+  }
+}

@@ -20,6 +20,8 @@ import { InboxStore } from '../core/inbox/inbox-store';
 import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
+import { Overview } from '../core/stats/overview';
+import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
@@ -40,27 +42,40 @@ import { ElectronViewHost } from './shops/electron-view-host';
 import { CHANNELS } from '../shared/ipc';
 import { wireSapo, type SapoWiring } from './sapo/wiring';
 import { wireShopManager, type ShopManagerWiring } from './shopmanager/wiring';
+import { scheduleDailyDigest } from './digest/daily-digest-job';
+import { composeRolloutDigest } from './digest/compose-digest';
+import { RunsStore } from '../autopilot/runs-store';
+import { estimateUsd } from '../autopilot/pricing';
 import { ShopManager } from './shops/shop-manager';
 import { connectorFor } from '../connectors/registry';
 import { chromeUserAgent } from './shops/user-agent';
+import { chatProbeHook, combineHooks, reconHook, reconOn } from './recon/wiring';
+import { browserEndpoint, connectCdp, watchShopeeSharedWorkers } from './recon/shared-workers';
 
 // Tests and multiple profiles can point ShopDesk at a separate data folder.
 if (process.env.SHOPDESK_USER_DATA) app.setPath('userData', process.env.SHOPDESK_USER_DATA);
+// Recon only (dev, SHOPDESK_RECON_DIR): a DevTools port on 127.0.0.1, random, to reach Shopee's chat worker.
+if (reconOn(process.env, app.isPackaged)) app.commandLine.appendSwitch('remote-debugging-port', '0');
 
 // The fake platform's site behaves like a real https origin (links, pop-ups, downloads).
 protocol.registerSchemesAsPrivileged([{ scheme: FAKE_SELLER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 // One ShopDesk per data folder: a second launch focuses the first window and does nothing else
 // (it must not open the database or load shop sessions a second time).
+let appWindow: BrowserWindow | null = null;
 const isPrimaryInstance = app.requestSingleInstanceLock();
 if (!isPrimaryInstance) app.quit();
 app.on('second-instance', () => {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (win) {
+  const win = appWindow; // not getAllWindows(): that includes the hidden pages that type replies
+  if (win && !win.isDestroyed()) {
     if (win.isMinimized()) win.restore();
     win.focus();
   }
 });
+
+// Tests open many windows while someone is using the Mac: they must not take the keyboard from them.
+const inBackground = !app.isPackaged && process.env.SHOPDESK_BACKGROUND === '1';
+if (inBackground && process.platform === 'darwin') app.setActivationPolicy('accessory');
 
 const ESCALATION_MAX_AGE_MS = 12 * 3_600_000;
 
@@ -71,12 +86,17 @@ let autopilot: ReturnType<typeof wireAutopilot> | null = null;
 let viewHost: ElectronViewHost | null = null;
 let sapo: SapoWiring | null = null;
 let shopManagerEngine: ShopManagerWiring | null = null;
+let stopDigest: (() => void) | null = null;
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
+    minWidth: 1040,
+    minHeight: 640,
+    backgroundColor: '#e3eaf4', // table: no white flash before the first paint
     title: 'ShopDesk',
+    show: !inBackground,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -84,6 +104,8 @@ const createWindow = () => {
       nodeIntegration: false,
     },
   });
+
+  if (inBackground) mainWindow.showInactive();
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     lockToAppUrl(mainWindow.webContents, MAIN_WINDOW_VITE_DEV_SERVER_URL);
@@ -117,11 +139,26 @@ app.whenReady().then(async () => {
   const db = openDb(path.join(app.getPath('userData'), 'shopdesk.sqlite'));
   const bus = new EventBus();
   const window = createWindow();
+  appWindow = window;
+  // Hidden pages that type replies are windows too, so 'window-all-closed' alone would leave ShopDesk
+  // running with nothing on screen.
+  window.on('closed', () => app.quit());
   const downloads = new DownloadRegistry();
+  const recon = reconHook({ env: process.env, packaged: app.isPackaged, info: (m) => log.info(m) });
+  if (recon) {
+    void browserEndpoint(app.getPath('userData'))
+      .then(connectCdp)
+      .then((cdp) => watchShopeeSharedWorkers(cdp, recon.write))
+      .catch((e: unknown) => log.warn({ error: String(e) }, 'recon: shared workers not recorded'));
+  }
   viewHost = new ElectronViewHost(window, {
     onNavState: (state) => bus.emit({ type: 'browser.state', state }),
     // SHOPDESK_DOWNLOAD_DIR is for e2e tests only.
     downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
+    onShopWebContents: combineHooks(
+      recon?.hook,
+      chatProbeHook({ env: process.env, packaged: app.isPackaged, dir: path.resolve(process.env.SHOPDESK_CHAT_PROBE_DIR ?? 'spikes/shopee-recon/captures'), info: (m) => log.info(m) }),
+    ),
   });
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db, (shopId) => repo.get(shopId)?.platform ?? null);
@@ -134,10 +171,12 @@ app.whenReady().then(async () => {
   // Shopee/TikTok through AutoShopee ShopManager's MCP (docs/2026-12-13-chat-autopilot-discovery.md).
   // Dry run unless shopmanager.local.json says otherwise. Telegram is wired later, so alerts bind late.
   let alertOwner: (text: string) => void = () => {};
+  const settings = new Settings(db, bus);
   const sm = wireShopManager({
     userDataDir: app.getPath('userData'),
     homeDir: app.getPath('home'),
     secrets,
+    settings,
     repo,
     audit,
     adopt: (shop) => manager?.adoptExternalShop(shop) ?? Promise.resolve(),
@@ -158,11 +197,12 @@ app.whenReady().then(async () => {
   const sapoWiring = sapo;
   const connectors = new ConnectorHost({
     repo,
-    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform),
+    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
     inbox,
     outbox,
     orders,
     products,
+    sync: new ShopSyncStore(db),
     bus,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
@@ -171,12 +211,11 @@ app.whenReady().then(async () => {
   const escalations = new EscalationsStore(db, inbox);
   const handbooks = new HandbookStore(db);
   handbooks.ensureDefaults(globalHandbook, { shopee: shopeeHandbook, tiktok: tiktokHandbook, lazada: lazadaHandbook });
-  const settings = new Settings(db, bus);
   const answers = new AnswersStore(db);
   const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
   // Quick replies run first (they listen by event type); the feed then skips what they answered.
-  const templates = new TemplateResponder(bus, { inbox, escalations, orders, replies, audit, shopOf: (id) => repo.get(id) });
-  const feed = new EventFeed(bus, { inbox, escalations, skipBuyerMessage: (id) => templates.handled(id) });
+  const templates = new TemplateResponder(bus, { inbox, escalations, orders, replies, audit, shopOf: (id) => repo.get(id), pendingCount: (id) => outbox.pendingCount(id) });
+  const feed = new EventFeed(bus, { inbox, escalations, skipBuyerMessage: (id) => templates.handled(id), outbox });
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,
@@ -212,7 +251,8 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db) });
+  ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
@@ -221,7 +261,14 @@ app.whenReady().then(async () => {
   autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
   // Host alerts to the owner's phone: about to sleep, and network back after an outage.
   powerMonitor.on('suspend', () => void tg.notifier.host('suspending'));
-  const network = new NetworkWatch({ isOnline: () => net.isOnline(), onBack: (since) => void tg.notifier.host('online_again', since) });
+  powerMonitor.on('resume', () => void connectors.catchUp());
+  const network = new NetworkWatch({
+    isOnline: () => net.isOnline(),
+    onBack: (since) => {
+      void tg.notifier.host('online_again', since);
+      void connectors.catchUp();
+    },
+  });
   setInterval(() => network.check(), 30_000);
   // Menu actions target the focused pop-up window, else the visible shop's page; never the app UI.
   const target = () => {
@@ -260,12 +307,28 @@ app.whenReady().then(async () => {
   await manager.start();
   await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
+  // The evening digest for shops in Chạy thử or Duyệt hết (phase 7).
+  const runs = new RunsStore(db);
+  stopDigest = scheduleDailyDigest({
+    compose: composeRolloutDigest({
+      db,
+      repo,
+      shopManager: () => sm.config,
+      claude: (since) => {
+        const s = runs.summarySince(since);
+        return { runs: s.runs, usd: estimateUsd(s.usageByModel) };
+      },
+    }),
+    send: (text) => alertOwner(text),
+    audit: (action, details) => audit.record({ actor: 'system', action, details }),
+  });
 });
 
 app.on('will-quit', () => {
   void mcp?.stop();
   void sapo?.stop();
   void shopManagerEngine?.stop();
+  stopDigest?.();
   void telegram?.stop();
   autopilot?.stop();
 });

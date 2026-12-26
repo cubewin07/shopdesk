@@ -3,11 +3,12 @@ import type { EventBus } from '../../core/events';
 import type { InboxStore } from '../../core/inbox/inbox-store';
 import type { OrdersStore } from '../../core/orders/orders-store';
 import type { ProductsStore } from '../../core/orders/products-store';
-import type { EnqueueInput, EnqueueResult, Outbox } from '../../core/outbox/outbox';
+import type { EnqueueInput, EnqueueResult, Outbox, UnsentMessage } from '../../core/outbox/outbox';
 import { OutboxProcessor } from '../../core/outbox/processor';
 import { loadPolicy } from '../../core/policy/config';
+import type { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import type { ShopsRepo } from '../../core/store/shops-repo';
-import { connectorFor as defaultConnectorFor, NotImplementedError } from '../../connectors/registry';
+import { connectorFor as defaultConnectorFor, NotImplementedError, NotLoggedInError } from '../../connectors/registry';
 import type { ConnectorEvent, PlatformConnector } from '../../connectors/types';
 import type { ViewHost } from '../shops/view-host';
 
@@ -17,8 +18,10 @@ export interface ConnectorHostDeps {
   outbox: Outbox;
   orders: OrdersStore;
   products: ProductsStore;
+  /** What each shop's figures in Tổng quan are based on. */
+  sync: ShopSyncStore;
   bus: EventBus;
-  views: Pick<ViewHost, 'workerPage'>;
+  views: Pick<ViewHost, 'workerPage' | 'senderPage'>;
   /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
   connectorFor?: (shop: Shop) => PlatformConnector;
   sleep?: (ms: number) => Promise<void>;
@@ -32,8 +35,13 @@ export interface ConnectorHostDeps {
 
 const BACKFILL_CONVERSATIONS = 50;
 const BACKFILL_MESSAGES = 30;
-const ORDER_BACKFILL_DAYS = 30;
-const ORDER_BACKFILL_LIMIT = 200;
+/** Two 30-day periods, so Tổng quan can compare them. */
+const ORDER_BACKFILL_DAYS = 60;
+const ORDER_BACKFILL_LIMIT = 5000;
+/** Not every connector pushes order changes: re-read recent orders often, and all of them every 6 hours. */
+const ORDER_RESYNC_MS = 10 * 60_000;
+const ORDER_RESYNC_DAYS = 3;
+const ORDER_FULL_RESYNC_EVERY = 36;
 const PRODUCT_BACKFILL_LIMIT = 500;
 /** Products have no live events: re-read them so Claude never quotes stock or prices for long. */
 const PRODUCT_RESYNC_MS = 30 * 60_000;
@@ -48,6 +56,9 @@ export class ConnectorHost {
   private readonly connectors = new Map<string, PlatformConnector>();
   private readonly processor: OutboxProcessor;
   private readonly productTimers = new Map<string, () => void>();
+  private readonly orderTimers = new Map<string, () => void>();
+  /** Shops degraded by a failed sync, not by an error the connector reported: the next ok session restores them. */
+  private readonly syncFailed = new Set<string>();
   private readonly log: (msg: string, details?: unknown) => void;
 
   constructor(private readonly deps: ConnectorHostDeps) {
@@ -65,6 +76,7 @@ export class ConnectorHost {
         return deps.fastPacing ? { ...policy, minGapMs: 0, maxGapMs: 50 } : policy;
       },
       typingMsPerChar: deps.fastPacing ? 0 : undefined,
+      dryRun: (shopId) => deps.repo.get(shopId)?.dryRun ?? false,
       sleep: deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
       random: deps.random ?? Math.random,
     });
@@ -74,10 +86,33 @@ export class ConnectorHost {
     if (this.connectors.has(shop.id)) return;
     const connector = this.deps.connectorFor ? this.deps.connectorFor(shop) : defaultConnectorFor(shop.platform);
     this.connectors.set(shop.id, connector);
-    await connector.attach({ shopId: shop.id, worker: this.deps.views.workerPage(shop.id), emit: (e) => this.onEvent(shop.id, e) });
+    const views = this.deps.views;
+    await connector.attach({
+      shopId: shop.id,
+      worker: views.workerPage(shop.id),
+      ...(views.senderPage ? { openSender: () => views.senderPage!(shop.id) } : {}),
+      syncFailed: () => this.syncFailed.has(shop.id),
+      emit: (e) => this.onEvent(shop.id, e),
+    });
     await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
-    await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector));
-    if (await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) {
+    await this.syncCatalog(shop, connector);
+    void this.kick(shop.id); // replies queued before a restart
+  }
+
+  /** After sleep or an outage: fetch the chats that arrived meanwhile. A failure is only logged, the session check watches the shop. */
+  async catchUp(): Promise<void> {
+    await Promise.all(
+      [...this.connectors].map(([shopId, connector]) =>
+        this.backfill(shopId, connector).catch((e: unknown) => this.log('messages catch-up failed', { shopId, error: String(e) })),
+      ),
+    );
+  }
+
+  /** Orders, then products with a re-sync timer once a listing works. Also re-run after a login. */
+  private async syncCatalog(shop: Shop, connector: PlatformConnector): Promise<void> {
+    if (await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector, ORDER_BACKFILL_DAYS))) this.keepOrdersFresh(shop, connector);
+    await this.syncToday(shop.id, connector);
+    if ((await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) && !this.productTimers.has(shop.id)) {
       const every = this.deps.every ?? defaultEvery;
       this.productTimers.set(
         shop.id,
@@ -87,7 +122,24 @@ export class ConnectorHost {
       );
     }
     this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
-    void this.kick(shop.id); // replies queued before a restart
+  }
+
+  private keepOrdersFresh(shop: Shop, connector: PlatformConnector): void {
+    if (this.orderTimers.has(shop.id)) return;
+    const every = this.deps.every ?? defaultEvery;
+    let runs = 0;
+    this.orderTimers.set(
+      shop.id,
+      every(() => {
+        if (this.connectors.get(shop.id) !== connector) return;
+        const days = ++runs % ORDER_FULL_RESYNC_EVERY === 0 ? ORDER_BACKFILL_DAYS : ORDER_RESYNC_DAYS;
+        // A refresh that fails is tried again in 10 minutes: no reason to mark the shop as broken.
+        this.syncOrders(shop.id, connector, days)
+          .then(() => this.syncToday(shop.id, connector))
+          .then(() => this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id }))
+          .catch((e: unknown) => this.log('orders refresh failed', { shopId: shop.id, error: String(e) }));
+      }, ORDER_RESYNC_MS),
+    );
   }
 
   async detach(shopId: string): Promise<void> {
@@ -95,8 +147,11 @@ export class ConnectorHost {
     this.deps.outbox.dropShop(shopId, 'shop_removed');
     this.productTimers.get(shopId)?.();
     this.productTimers.delete(shopId);
+    this.orderTimers.get(shopId)?.();
+    this.orderTimers.delete(shopId);
     const connector = this.connectors.get(shopId);
     this.connectors.delete(shopId);
+    this.syncFailed.delete(shopId);
     await connector?.detach();
   }
 
@@ -105,6 +160,14 @@ export class ConnectorHost {
     const owner = this.deps.inbox.shopOf(req.conversationId);
     if (res.status === 'queued' && owner) void this.kick(owner.shopId);
     return res;
+  }
+
+  unsent(conversationId: string): UnsentMessage[] {
+    return this.deps.outbox.unsent(conversationId);
+  }
+
+  dismiss(outboxId: string): void {
+    this.deps.outbox.dismiss(outboxId);
   }
 
   connectorOf(shopId: string): PlatformConnector | null {
@@ -122,14 +185,37 @@ export class ConnectorHost {
       return true;
     } catch (e) {
       if (e instanceof NotImplementedError) this.log(`${part} sync not available for this platform yet`, { shopId: shop.id, platform: shop.platform });
-      else this.fail(shop.id, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+      else if (e instanceof NotLoggedInError) this.log(`${part} sync skipped: not logged in`, { shopId: shop.id });
+      else {
+        if (this.deps.repo.get(shop.id)?.status !== 'degraded') this.syncFailed.add(shop.id);
+        this.fail(shop.id, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
       return false;
     }
   }
 
-  private async syncOrders(shopId: string, connector: PlatformConnector): Promise<void> {
-    const since = new Date(Date.now() - ORDER_BACKFILL_DAYS * 86_400_000);
-    for (const o of await connector.listOrders({ since, limit: ORDER_BACKFILL_LIMIT })) this.deps.orders.upsert(shopId, o);
+  private async syncOrders(shopId: string, connector: PlatformConnector, days: number): Promise<void> {
+    const startedAt = new Date();
+    const since = new Date(startedAt.getTime() - days * 86_400_000);
+    let truncated = false;
+    const list = await connector.listOrders({ since, limit: ORDER_BACKFILL_LIMIT, onTruncated: () => (truncated = true) });
+    if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
+    for (const o of list) this.deps.orders.upsert(shopId, o);
+    if (connector.ordersUnreadable) return;
+    // Lists are newest first, so one cut short is complete back to its oldest order.
+    const from = truncated ? list.reduce((min, o) => (o.createdAt < min ? o.createdAt : min), startedAt.toISOString()) : since.toISOString();
+    this.deps.sync.recordOrders(shopId, from, startedAt.toISOString());
+  }
+
+  /** Extra figures only: a failure is logged and the last reading stays, with its time. */
+  private async syncToday(shopId: string, connector: PlatformConnector): Promise<void> {
+    if (!connector.getShopToday) return;
+    try {
+      const today = await connector.getShopToday();
+      if (this.connectors.get(shopId) === connector) this.deps.sync.recordToday(shopId, today, new Date().toISOString());
+    } catch (e) {
+      this.log('counts for today not read', { shopId, error: String(e) });
+    }
   }
 
   private async syncProducts(shopId: string, connector: PlatformConnector): Promise<void> {
@@ -163,12 +249,20 @@ export class ConnectorHost {
         return;
       }
       case 'session.changed': {
+        const before = this.deps.repo.get(shopId)?.status;
+        this.syncFailed.delete(shopId);
         const shop = this.deps.repo.update(shopId, { status: e.state === 'ok' ? 'active' : 'needs_login' });
         this.deps.bus.emit({ type: 'shop.updated', shop });
         this.deps.bus.emit({ type: 'session.changed', shopId, state: e.state });
+        // Logged in again (or for the first time since launch): catch up on chats and the catalog a logged-out start skipped.
+        const connector = this.connectors.get(shopId);
+        if (e.state === 'ok' && before !== 'active' && connector) {
+          void this.safely(shop, 'messages', () => this.backfill(shopId, connector)).then(() => this.syncCatalog(shop, connector));
+        }
         return;
       }
       case 'connector.error':
+        this.syncFailed.delete(shopId);
         this.fail(shopId, e.error);
         return;
       case 'order.updated': {
@@ -180,6 +274,7 @@ export class ConnectorHost {
   }
 
   private fail(shopId: string, error: string): void {
+    this.log('connector error', { shopId, error });
     const shop = this.deps.repo.update(shopId, { status: 'degraded' });
     this.deps.bus.emit({ type: 'shop.updated', shop });
     this.deps.bus.emit({ type: 'connector.error', shopId, error });

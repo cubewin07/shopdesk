@@ -6,6 +6,9 @@ export type Sender = 'buyer' | 'seller_human' | 'seller_ai' | 'platform_bot' | '
 export type MessageKind = 'text' | 'image' | 'video' | 'sticker' | 'product_card' | 'order_card' | 'other';
 export type OrderStatus = 'unpaid' | 'to_ship' | 'shipping' | 'delivered' | 'completed' | 'cancelled' | 'cancel_requested' | 'return_refund' | 'other';
 
+/** Who the shop is talking to. A connector sets `non_buyer` only from platform data (another shop, a platform account), never by guessing from text. */
+export type Counterpart = 'buyer' | 'non_buyer';
+
 export interface Conversation {
   platformConversationId: string;
   buyerId: string;
@@ -13,6 +16,8 @@ export interface Conversation {
   lastMessageAt: string;
   lastMessageFrom: Sender;
   unreadCount: number;
+  /** Defaults to `buyer`. */
+  counterpart?: Counterpart;
 }
 
 export interface Message {
@@ -58,6 +63,17 @@ export interface Product {
   variants: ProductVariant[];
 }
 
+/** The platform's own figures for a shop right now. A missing field was not reported; it is never 0 by default. */
+export interface ShopToday {
+  /** Orders placed today (Vietnam time). */
+  orders?: number;
+  visitors?: number;
+  /** Open orders per state, whenever placed. */
+  unpaid?: number;
+  toShip?: number;
+  shipping?: number;
+}
+
 export type SendResult = { ok: true; platformMessageId: string } | { ok: false; error: string };
 
 export type ConnectorEvent =
@@ -73,11 +89,30 @@ export interface PageHandle {
   executeJavaScript<T>(code: string): Promise<T>;
   url(): string;
   loadURL(url: string): Promise<void>;
+  /** Runs `cb` each time the page's document is ready (every navigation or reload). Returns an unsubscribe. */
+  onDomReady(cb: () => void): () => void;
+}
+
+/** Keys a connector may press on its own hidden page. */
+export type InputKey = 'Enter' | 'Backspace' | 'SelectAll';
+
+/**
+ * A hidden page that also takes trusted input from Electron (never a debugger), for platforms whose
+ * send can only go through their own page code (Shopee signs sends; decision log 2026-12-21).
+ */
+export interface InputPage extends PageHandle {
+  click(x: number, y: number): Promise<void>;
+  pressKey(key: InputKey): Promise<void>;
+  insertText(text: string): Promise<void>;
 }
 
 export interface ShopContext {
   shopId: string;
   worker: PageHandle;
+  /** Opens (once) the shop's hidden sender page. Absent where the host has none (tests, standalone). */
+  openSender?: () => InputPage;
+  /** The shop is marked degraded only because a sync failed: a session that is still ok may announce itself again. */
+  syncFailed?: () => boolean;
   emit: (e: ConnectorEvent) => void;
 }
 
@@ -85,6 +120,8 @@ export interface ShopContext {
 export interface PlatformConnector {
   readonly platform: Platform;
   readonly urls: { login: string; home: string; chat: string };
+  /** The order list can't be read, so an empty one doesn't mean "no orders" (Shopee signs it). */
+  readonly ordersUnreadable?: true;
 
   attach(ctx: ShopContext): Promise<void>;
   detach(): Promise<void>;
@@ -96,7 +133,10 @@ export interface PlatformConnector {
   getMessages(conversationId: string, opts?: { before?: string; limit?: number }): Promise<Message[]>;
   sendText(conversationId: string, text: string): Promise<SendResult>;
 
-  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number }): Promise<Order[]>;
+  /** Newest first. Calls `onTruncated` when it knows that more orders match than it returns. */
+  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: () => void }): Promise<Order[]>;
   getOrder(platformOrderId: string): Promise<Order>;
   listProducts(opts: { query?: string; limit?: number }): Promise<Product[]>;
+  /** The platform's own counts for today, where it has some ShopDesk can read. */
+  getShopToday?(): Promise<ShopToday>;
 }

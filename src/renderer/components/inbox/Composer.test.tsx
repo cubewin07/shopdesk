@@ -20,6 +20,17 @@ test('shows the Vietnamese reason when blocked', async () => {
   expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value).toBe('Dạ còn ạ');
 });
 
+test('a block notice goes away when a newer message arrives, keeping the typed text', async () => {
+  const send = vi.fn(async () => ({ status: 'blocked' as const, reasons: ['reply_window' as const] }));
+  const { rerender } = render(<Composer latestMessageId="m-7" send={send} />);
+  fireEvent.change(screen.getByTestId('composer-input'), { target: { value: 'Dạ còn ạ' } });
+  fireEvent.click(screen.getByTestId('composer-send'));
+  await screen.findByTestId('composer-error');
+  rerender(<Composer latestMessageId="m-8" send={send} />);
+  expect(screen.queryByTestId('composer-error')).toBeNull();
+  expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value).toBe('Dạ còn ạ');
+});
+
 test('shows the stale message', async () => {
   setup({ status: 'stale' });
   expect(await screen.findByText('Khách vừa nhắn thêm, vui lòng đọc lại trước khi gửi')).toBeTruthy();

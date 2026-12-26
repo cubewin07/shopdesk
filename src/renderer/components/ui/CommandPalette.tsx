@@ -5,7 +5,7 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { normalizeVi } from '../../text/normalize';
 import { PlatformBadge } from '../PlatformBadge';
-import { TAB_IDS, type TabId } from '../TopTabs';
+import { TAB_IDS, type TabId } from '../PageNav';
 import { focusInitialElement, prefersReducedMotion, trapTabKey } from './focus';
 import { Kbd } from './Kbd';
 import { useOverlayStore, useRegisterOverlay } from './overlay';
@@ -281,7 +281,7 @@ export function CommandPalette({
           ) : (
             grouped.map(({ group, label, items: groupItems }) => (
               <div key={group} className="mb-2 last:mb-0">
-                <div className="px-3 py-1.5 text-[11.5px] font-bold tracking-wide text-muted uppercase">{label}</div>
+                <div className="px-3 py-1.5 text-[12.5px] font-bold text-muted">{label}</div>
                 {groupItems.map(({ item, flatIndex }) => {
                   const active = flatIndex === clampedIndex;
                   return (
@@ -300,7 +300,7 @@ export function CommandPalette({
                         onClose();
                       }}
                       className={`flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left transition-colors duration-[var(--dur-fast)] ${
-                        active ? 'bg-jade-tint/75 text-ink' : 'text-ink hover:bg-paper'
+                        active ? 'bg-cobalt-tint text-ink' : 'text-ink hover:bg-paper'
                       }`}
                     >
                       {item.shop && <PlatformBadge platform={item.shop.platform} size="sm" />}

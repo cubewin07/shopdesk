@@ -6,14 +6,15 @@ import { InboxStore } from '../../core/inbox/inbox-store';
 import { OrdersStore } from '../../core/orders/orders-store';
 import { ProductsStore } from '../../core/orders/products-store';
 import { Outbox } from '../../core/outbox/outbox';
+import { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
-import { connectorFor } from '../../connectors/registry';
+import { connectorFor, NotLoggedInError } from '../../connectors/registry';
 import type { PageHandle } from '../../connectors/types';
 import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
-const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {} };
+const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {}, onDomReady: () => () => {} };
 
 function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = {}) {
   const db = openDb(':memory:');
@@ -35,6 +36,7 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
     outbox,
     orders,
     products,
+    sync: new ShopSyncStore(db),
     bus,
     views: { workerPage: () => page },
     connectorFor: (s) => (s.platform === 'fake' ? fake : connectorFor(s.platform)),
@@ -45,6 +47,9 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
   return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, host };
 }
 
+const PRODUCT_RESYNC = 30 * 60_000;
+const ORDER_RESYNC = 10 * 60_000;
+
 const flush = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
@@ -54,8 +59,9 @@ describe('ConnectorHost', () => {
     const s = setup();
     await s.host.attach(s.shop);
     const items = s.inbox.list({ view: 'all' });
-    expect(items.map((i) => i.buyerName).sort()).toEqual(['Chị Lan', 'Khách Hà', 'Khách Minh']);
-    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(3);
+    expect(items.map((i) => i.buyerName).sort()).toEqual(['Anh Tuấn', 'Chị Lan', 'Gia Dụng Official Store', 'Khách Hà', 'Khách Minh', 'nguyenvan_k92']);
+    expect(items.find((i) => i.buyerName === 'Gia Dụng Official Store')).toMatchObject({ counterpart: 'non_buyer', needsReply: false });
+    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
   });
 
   test('a live buyer message is ingested and announced', async () => {
@@ -129,10 +135,10 @@ describe('ConnectorHost', () => {
   });
 
   test('attaching a stub platform shop does not throw', async () => {
-    const s = setup('shopee');
+    const s = setup('tiktok');
     await expect(s.host.attach(s.shop)).resolves.toBeUndefined();
     expect(s.orders.list({})).toEqual([]);
-    expect(s.host.connectorOf(s.shop.id)?.platform).toBe('shopee');
+    expect(s.host.connectorOf(s.shop.id)?.platform).toBe('tiktok');
   });
 
   test('products are re-synced on a timer, and products gone from the shop are dropped', async () => {
@@ -144,22 +150,174 @@ describe('ConnectorHost', () => {
     };
     const s = setup('fake', { every });
     await s.host.attach(s.shop);
-    expect(timers).toHaveLength(1);
-    expect(timers[0]!.ms).toBe(30 * 60_000);
+    const productTimer = timers.find((t) => t.ms === PRODUCT_RESYNC)!;
 
     vi.spyOn(s.fake, 'listProducts').mockResolvedValueOnce([{ platformProductId: 'p1', name: 'ÁO THUN BASIC', variants: [{ name: 'M', price: 139000, stock: 0 }] }]);
-    timers[0]!.fn();
+    productTimer.fn();
     await flush();
     expect(s.products.search({ query: '' }).map((p) => [p.platformProductId, p.variants[0]!.price, p.variants[0]!.stock])).toEqual([['p1', 139000, 0]]);
 
     await s.host.detach(s.shop.id);
-    expect(timers[0]!.cleared).toBe(true);
+    expect(timers.every((t) => t.cleared)).toBe(true);
   });
 
-  test('a stub platform schedules no product re-sync', async () => {
+  test('a stub platform schedules no re-sync', async () => {
     const timers: unknown[] = [];
-    const s = setup('shopee', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
+    const s = setup('tiktok', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
     await s.host.attach(s.shop);
     expect(timers).toEqual([]);
+  });
+
+  test('a part that needs a login skips quietly: the shop is not marked degraded and products stay', async () => {
+    const logs: string[] = [];
+    const s = setup('fake', { log: (m) => logs.push(m) });
+    s.products.upsert(s.shop.id, { platformProductId: 'p1', name: 'NỒI INOX', variants: [{ name: '20cm', price: 289000, stock: 6 }] });
+    vi.spyOn(s.fake, 'listProducts').mockRejectedValue(new NotLoggedInError('shopee'));
+    vi.spyOn(s.fake, 'listOrders').mockRejectedValue(new NotLoggedInError('shopee'));
+    await s.host.attach(s.shop);
+    expect(s.repo.get(s.shop.id)!.status).not.toBe('degraded');
+    expect(s.products.search({ query: '' })).toHaveLength(1);
+    expect(logs).toContain('products sync skipped: not logged in');
+  });
+
+  test('the sender page is offered lazily, only when the host has one', async () => {
+    const none = setup();
+    await none.host.attach(none.shop);
+    expect(none.attachSpy.mock.calls[0]![0].openSender).toBeUndefined();
+    const senderPage = vi.fn(() => ({ ...page, click: vi.fn(), pressKey: vi.fn(), insertText: vi.fn() }));
+    const s = setup('fake', { views: { workerPage: () => page, senderPage } });
+    await s.host.attach(s.shop);
+    expect(senderPage).not.toHaveBeenCalled();
+    s.attachSpy.mock.calls[0]![0].openSender!();
+    expect(senderPage).toHaveBeenCalledWith(s.shop.id);
+  });
+
+  test('connector errors are logged as well as announced', async () => {
+    const logs: [string, unknown][] = [];
+    const s = setup('fake', { log: (m, d) => logs.push([m, d]) });
+    await s.host.attach(s.shop);
+    s.attachSpy.mock.calls[0]![0].emit({ type: 'connector.error', error: 'boom' });
+    expect(logs).toContainEqual(['connector error', { shopId: s.shop.id, error: 'boom' }]);
+    expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+  });
+
+  test('a failed sync asks for the ok session again and recovers; an error the connector reported does not', async () => {
+    const s = setup('fake');
+    vi.spyOn(s.fake, 'listProducts').mockRejectedValueOnce(new Error('timeout'));
+    await s.host.attach(s.shop);
+    const ctx = s.attachSpy.mock.calls[0]![0];
+    expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+    expect(ctx.syncFailed!()).toBe(true);
+    ctx.emit({ type: 'session.changed', state: 'ok' });
+    await flush();
+    expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    ctx.emit({ type: 'connector.error', error: 'boom' });
+    expect(ctx.syncFailed!()).toBe(false);
+  });
+
+  test('catching up after sleep fetches missed chats, and a failure leaves the shop as it is', async () => {
+    const s = setup('fake');
+    await s.host.attach(s.shop);
+    const status = s.repo.get(s.shop.id)!.status;
+    const listed = vi.spyOn(s.fake, 'listConversations');
+    await s.host.catchUp();
+    expect(listed).toHaveBeenCalledTimes(1);
+    listed.mockRejectedValueOnce(new Error('offline'));
+    await s.host.catchUp();
+    expect(s.repo.get(s.shop.id)!.status).toBe(status);
+  });
+
+  test('after a login, conversations are backfilled again (a logged-out start loaded none)', async () => {
+    const s = setup('fake');
+    await s.host.attach(s.shop);
+    const listed = vi.spyOn(s.fake, 'listConversations');
+    const emit = s.attachSpy.mock.calls[0]![0].emit;
+    emit({ type: 'session.changed', state: 'logged_out' });
+    emit({ type: 'session.changed', state: 'ok' });
+    await flush();
+    expect(listed).toHaveBeenCalledTimes(1);
+  });
+
+  test('after a login, products and orders sync and the product re-sync starts', async () => {
+    const timers: { ms: number }[] = [];
+    const s = setup('fake', { every: (_fn, ms) => (timers.push({ ms }), () => {}) });
+    const list = vi.spyOn(s.fake, 'listProducts').mockRejectedValueOnce(new NotLoggedInError('x'));
+    await s.host.attach(s.shop);
+    expect(timers.filter((t) => t.ms === PRODUCT_RESYNC)).toHaveLength(0);
+    list.mockResolvedValueOnce([{ platformProductId: 'p9', name: 'CHẢO', variants: [{ name: '26cm', price: 219000, stock: 3 }] }]);
+    const emit = s.attachSpy.mock.calls[0]![0].emit;
+    emit({ type: 'session.changed', state: 'logged_out' });
+    emit({ type: 'session.changed', state: 'ok' });
+    await flush();
+    expect(s.products.search({ query: '' }).map((p) => p.platformProductId)).toEqual(['p9']);
+    expect(timers.filter((t) => t.ms === PRODUCT_RESYNC)).toHaveLength(1);
+  });
+
+  describe('orders for Tổng quan', () => {
+    const DAY = 86_400_000;
+    const completeFrom = (s: ReturnType<typeof setup>) => (s.db.prepare('SELECT complete_from FROM order_sync WHERE shop_id = ?').get(s.shop.id) as { complete_from: string } | undefined)?.complete_from;
+    const order = (id: string, daysAgo: number) => {
+      const at = new Date(Date.now() - daysAgo * DAY).toISOString();
+      return { platformOrderId: id, buyerId: '', status: 'to_ship' as const, platformStatus: '', total: 1, currency: 'VND', items: [], createdAt: at, updatedAt: at };
+    };
+    const withTimers = () => {
+      const timers: { fn: () => void; ms: number }[] = [];
+      const s = setup('fake', { every: (fn, ms) => (timers.push({ fn, ms }), () => {}) });
+      return { ...s, tick: async () => (timers.find((t) => t.ms === ORDER_RESYNC)!.fn(), await flush()) };
+    };
+
+    test('a full read covers the last 60 days', async () => {
+      const s = setup();
+      await s.host.attach(s.shop);
+      expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+    });
+
+    test('a read that was cut short covers only what it got', async () => {
+      const s = setup();
+      const got = [order('1', 1), order('2', 4)];
+      vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => (o.onTruncated?.(), got));
+      await s.host.attach(s.shop);
+      expect(completeFrom(s)).toBe(got[1]!.createdAt);
+    });
+
+    test('recent orders are read again every 10 minutes, and announced', async () => {
+      const s = withTimers();
+      await s.host.attach(s.shop);
+      const list = vi.spyOn(s.fake, 'listOrders').mockResolvedValue([order('new', 0)]);
+      const announced = s.events.filter((e) => e.type === 'orders.synced').length;
+      await s.tick();
+      expect(Math.round((Date.now() - list.mock.calls[0]![0].since!.getTime()) / DAY)).toBe(3);
+      expect(s.orders.get(s.shop.id, 'new')).not.toBeNull();
+      expect(s.events.filter((e) => e.type === 'orders.synced')).toHaveLength(announced + 1);
+      expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+    });
+
+    test('a failed refresh is logged and leaves the shop as it was', async () => {
+      const s = withTimers();
+      await s.host.attach(s.shop);
+      vi.spyOn(s.fake, 'listOrders').mockRejectedValue(new Error('timeout'));
+      await s.tick();
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    });
+
+    test("the platform's own counts are stored; an unreadable order list is not taken for complete", async () => {
+      const s = withTimers();
+      Object.assign(s.fake, { ordersUnreadable: true, getShopToday: vi.fn(async () => ({ toShip: 3, orders: 4 })) });
+      vi.spyOn(s.fake, 'listOrders').mockResolvedValue([]);
+      await s.host.attach(s.shop);
+      expect(completeFrom(s)).toBeUndefined();
+      const row = () => s.db.prepare('SELECT orders, visitors, to_ship FROM shop_today').get();
+      expect(row()).toEqual({ orders: 4, visitors: null, to_ship: 3 });
+      Object.assign(s.fake, { getShopToday: async () => ({ toShip: 2, orders: 5 }) });
+      await s.tick();
+      expect(row()).toEqual({ orders: 5, visitors: null, to_ship: 2 });
+    });
+
+    test('counts that cannot be read never mark the shop as broken', async () => {
+      const s = setup();
+      Object.assign(s.fake, { getShopToday: async () => Promise.reject(new Error('HTTP 500')) });
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    });
   });
 });

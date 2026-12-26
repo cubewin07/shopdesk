@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { replyFixture } from '../core/replies/test-helpers';
 import { MemorySecretStore, secretKeys } from '../core/secrets';
 import { CHANNELS, type TelegramStatus } from '../shared/ipc';
@@ -33,6 +33,9 @@ let store: TelegramStore;
 let failWith: string | null;
 let sent: { chatId: string; text: string }[];
 let host: TelegramHost;
+let port: SwitchablePort;
+let starts: number;
+let stopPolling: ((reason: 'conflict' | 'error') => void) | undefined;
 
 beforeEach(async () => {
   f = replyFixture();
@@ -41,8 +44,12 @@ beforeEach(async () => {
   store = new TelegramStore(f.db);
   failWith = null;
   sent = [];
-  const makeBot = async (): Promise<GrammyBot> => {
+  starts = 0;
+  stopPolling = undefined;
+  const makeBot = async (o: { onStopped?: (reason: 'conflict' | 'error') => void }): Promise<GrammyBot> => {
+    starts++;
     if (failWith) throw new Error(failWith);
+    stopPolling = o.onStopped;
     return {
       username: 'shop_ha_bot',
       stop: async () => {},
@@ -53,9 +60,14 @@ beforeEach(async () => {
       },
     };
   };
-  host = new TelegramHost({ secrets, store, pairing: new PairingCodes(), port: new SwitchablePort(), audit: f.audit, bus: f.bus, makeBot, onUpdate: async () => {}, log: () => {} });
+  port = new SwitchablePort();
+  host = new TelegramHost({ secrets, store, pairing: new PairingCodes(), port, audit: f.audit, bus: f.bus, makeBot, onUpdate: async () => {}, log: () => {} });
   registerTelegramIpc(ipc, host);
   await host.start();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const status = () => ipc.invoke(CHANNELS.telegramStatus) as Promise<TelegramStatus>;
@@ -107,4 +119,35 @@ test('pairing codes, removing chats and the test message', async () => {
   await ipc.invoke(CHANNELS.telegramRemoveChat, '42');
   expect(store.isAllowed('42')).toBe(false);
   expect(f.audit.recent(1)[0]).toMatchObject({ actor: 'operator', action: 'telegram.unpaired' });
+});
+
+test('polling that stops on its own shows an error and restarts the bot a minute later', async () => {
+  await ipc.invoke(CHANNELS.telegramSetToken, TOKEN);
+  vi.useFakeTimers();
+  const before = starts;
+  stopPolling?.('conflict');
+  expect(await status()).toMatchObject({ state: 'error', error: 'telegram_polling_stopped', botUsername: null });
+  expect(f.events).toContainEqual({ type: 'telegram.changed' });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(starts).toBe(before + 1);
+  expect(await status()).toMatchObject({ state: 'running', error: null });
+});
+
+test('while another program polls the bot, alerts and drafts still reach the owner', async () => {
+  await ipc.invoke(CHANNELS.telegramSetToken, TOKEN);
+  vi.useFakeTimers();
+  stopPolling?.('conflict');
+  await vi.advanceTimersByTimeAsync(1_000);
+  await port.send('42', 'Cần duyệt');
+  expect(sent).toEqual([{ chatId: '42', text: 'Cần duyệt' }]);
+  await ipc.invoke(CHANNELS.telegramClearToken);
+  expect(port.live).toBe(false);
+});
+
+test('a stop report from a bot that was already replaced is ignored', async () => {
+  await ipc.invoke(CHANNELS.telegramSetToken, TOKEN);
+  const old = stopPolling;
+  await host.start();
+  old?.('error');
+  expect(await status()).toMatchObject({ state: 'running' });
 });
