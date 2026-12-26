@@ -296,6 +296,13 @@ for (const s of sellers) {
 // Which shop a Sapo TikTok page is, learned from matches; kept on disk to name the shop in alerts.
 const pagesFile = path.join(configDir, 'tiktok-pages.json');
 const tiktokPages = new Map<string, string>(existsSync(pagesFile) ? Object.entries(JSON.parse(readFileSync(pagesFile, 'utf8')) as Record<string, string>) : []);
+let savedPages = tiktokPages.size;
+const savePages = () => {
+  if (tiktokPages.size === savedPages) return;
+  savedPages = tiktokPages.size;
+  writeFileSync(pagesFile, JSON.stringify(Object.fromEntries(tiktokPages)), { mode: 0o600 });
+};
+setInterval(savePages, 60_000); // not only on a clean stop: a crash would forget the shop names
 const missedChats = new MissedChats({
   tell: (text) => telegram(text),
   shopName: (page) => sellers.find((s) => s.id === tiktokPages.get(page))?.name,
@@ -349,7 +356,8 @@ const bridge = await startSapoBridge({
         try {
           for (const e of parseSapoFrame(raw)) {
             if (e.type !== 'inbox') continue;
-            if (e.platform === 'tiktok' && e.channelConversationId && e.messages.some((m) => m.sender !== 'buyer')) missedChats.shopAnswered(e.channelConversationId);
+            const answer = e.messages.findLast((m) => m.sender !== 'buyer');
+            if (e.platform === 'tiktok' && e.channelConversationId && answer) missedChats.shopAnswered(e.channelConversationId, answer.sentAt);
             for (const d of toDetections(e)) router.route(d);
           }
         } catch (e) {
@@ -400,7 +408,7 @@ log(`sẵn sàng: ${sellers.map((s) => s.name).join(', ')} | Sapo: cổng ${brid
 
 const stop = async () => {
   log('dừng');
-  writeFileSync(pagesFile, JSON.stringify(Object.fromEntries(tiktokPages)), { mode: 0o600 });
+  savePages();
   router.dispose();
   for (const c of connectors) await c.detach();
   await bridge.close();

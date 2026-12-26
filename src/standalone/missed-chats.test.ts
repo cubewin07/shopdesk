@@ -40,9 +40,23 @@ describe('MissedChats', () => {
   test('once the shop has answered, the next missed message alerts at once', () => {
     const { m, tell } = setup();
     m.missed(d());
-    m.shopAnswered('c1');
-    m.missed(d({ messageId: 'm2' }));
+    m.shopAnswered('c1', '2026-12-17T08:40:00.000Z');
+    m.missed(d({ messageId: 'm2', at: '2026-12-17T08:41:00.000Z' }));
     expect(tell).toHaveBeenCalledTimes(2);
+  });
+
+  test('no alert when the shop answered while AutoShopee was still being tried', () => {
+    const { m, tell } = setup();
+    m.shopAnswered('c1', '2026-12-17T08:37:25.000Z');
+    m.missed(d());
+    expect(tell).not.toHaveBeenCalled();
+  });
+
+  test("TikTok's automatic reply seconds after the buyer is no answer: the owner is still told", () => {
+    const { m, tell } = setup();
+    m.shopAnswered('c1', '2026-12-17T08:37:01.000Z');
+    m.missed(d());
+    expect(tell).toHaveBeenCalledOnce();
   });
 
   test('Shopee is left to the 90 s poll', () => {
