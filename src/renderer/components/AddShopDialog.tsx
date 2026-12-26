@@ -4,6 +4,7 @@ import type { AddShopResult } from '../../shared/ipc';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
 import { Dialog } from './ui/Dialog';
+import { RadioCard } from './ui/RadioCard';
 import { Select } from './ui/Select';
 import { Spinner } from './ui/Spinner';
 import { useToast } from './ui/Toast';
@@ -91,35 +92,19 @@ export function AddShopDialog({ add, onAdded, onClose }: Props) {
         <fieldset>
           <legend className={`${label} mb-2`}>{t.platform}</legend>
           <div className="grid grid-cols-2 gap-2.5">
-            {PLATFORMS.map((p) => {
-              const selected = platform === p;
-              return (
-                <label
-                  key={p}
-                  className={`relative flex cursor-pointer items-start gap-3 rounded-[18px] border-2 bg-white p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt ${
-                    selected ? 'border-cobalt bg-cobalt-tint' : 'border-line hover:border-control'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="platform"
-                    value={p}
-                    checked={selected}
-                    aria-label={vi.platform[p]}
-                    aria-describedby={`platform-hint-${p}`}
-                    onChange={() => setPlatform(p)}
-                    className="absolute inset-0 z-10 m-0 cursor-pointer appearance-none rounded-xl opacity-0"
-                  />
-                  <PlatformBadge platform={p} />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[14px] font-bold leading-snug text-ink">{vi.platform[p]}</div>
-                    <div id={`platform-hint-${p}`} className="mt-0.5 text-[12px] leading-snug text-muted break-words">
-                      {t.platformHints[p]}
-                    </div>
-                  </div>
-                </label>
-              );
-            })}
+            {PLATFORMS.map((p) => (
+              <RadioCard
+                key={p}
+                name="platform"
+                value={p}
+                title={vi.platform[p]}
+                hint={t.platformHints[p]}
+                hintId={`platform-hint-${p}`}
+                selected={platform === p}
+                onSelect={() => setPlatform(p)}
+                icon={<PlatformBadge platform={p} />}
+              />
+            ))}
           </div>
         </fieldset>
 
