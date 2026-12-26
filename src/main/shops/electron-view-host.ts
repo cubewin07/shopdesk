@@ -219,6 +219,14 @@ export class ElectronViewHost implements ViewHost {
     this.views.delete(shopId);
   }
 
+  /** Before quitting for an update: a pop-up asking "Leave site?" would keep ShopDesk open. */
+  closeExtraWindows(): void {
+    for (const v of this.views.values()) {
+      for (const win of v.popups) win.destroy();
+      if (v.sender && !v.sender.isDestroyed()) v.sender.destroy();
+    }
+  }
+
   async clearPartition(partition: string): Promise<void> {
     const ses = session.fromPartition(partition);
     await ses.clearStorageData();

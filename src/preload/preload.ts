@@ -93,6 +93,12 @@ const api: ShopDeskApi = {
     state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),
     showInFolder: (downloadId) => ipcRenderer.invoke(CHANNELS.browserShowInFolder, downloadId),
   },
+  update: {
+    state: () => ipcRenderer.invoke(CHANNELS.updateState),
+    check: () => ipcRenderer.invoke(CHANNELS.updateCheck),
+    start: () => ipcRenderer.invoke(CHANNELS.updateStart),
+    takeNotice: () => ipcRenderer.invoke(CHANNELS.updateTakeNotice),
+  },
   layout: {
     setContentBounds: (bounds) => ipcRenderer.send(CHANNELS.layoutBounds, bounds),
   },

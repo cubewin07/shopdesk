@@ -16,6 +16,7 @@ import type { ActResult, OperatorAction } from '../core/replies/reply-service';
 import type { AutopilotModel } from '../autopilot/model';
 import type { DutyHolder } from '../core/duty';
 import type { AutopilotAlert } from '../core/events';
+import type { UpdateNotice, UpdateState } from '../core/update/update-flow';
 
 export const CHANNELS = {
   shopsList: 'shops:list',
@@ -71,6 +72,10 @@ export const CHANNELS = {
   autopilotSetEnabled: 'autopilot:setEnabled',
   autopilotSetModel: 'autopilot:setModel',
   autopilotSetDuty: 'autopilot:setDuty',
+  updateState: 'update:state',
+  updateCheck: 'update:check',
+  updateStart: 'update:start',
+  updateTakeNotice: 'update:takeNotice',
   events: 'events',
 } as const;
 
@@ -265,6 +270,15 @@ export interface ShopDeskApi {
     state(shopId: string): Promise<NavState | null>;
     /** Reveal a finished download in Finder, by the id from its `download.done` event. */
     showInFolder(downloadId: string): Promise<void>;
+  };
+  /** Cài đặt → Cập nhật. Progress arrives as `update.changed` events. */
+  update: {
+    state(): Promise<UpdateState>;
+    check(): Promise<void>;
+    /** Build the version on offer, then restart into it. */
+    start(): Promise<void>;
+    /** The result of the last update, told once after the restart. */
+    takeNotice(): Promise<UpdateNotice | null>;
   };
   layout: { setContentBounds(bounds: ContentBounds): void };
   onEvent(fn: (e: AppEvent) => void): () => void;
