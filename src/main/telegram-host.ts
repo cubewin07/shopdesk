@@ -43,7 +43,7 @@ export class TelegramHost {
     try {
       let bot: GrammyBot | null = null;
       const onStopped = () => {
-        if (bot && this.bot === bot) void this.pollingStopped();
+        if (bot && this.bot === bot) this.pollingStopped();
       };
       bot = await this.o.makeBot({ token, apiRoot: this.o.apiRoot, onUpdate: this.o.onUpdate, log: this.o.log, onStopped });
       this.bot = bot;
@@ -59,10 +59,12 @@ export class TelegramHost {
     }
   }
 
-  /** Incoming updates stopped (e.g. 409 while an old instance still polls): say so, then try again. */
-  private async pollingStopped(): Promise<void> {
+  /**
+   * Incoming updates stopped (e.g. 409 while an old instance still polls): say so, then try again.
+   * Sending needs no polling, so the port stays live: drafts and alerts keep reaching the owner.
+   */
+  private pollingStopped(): void {
     this.set('error', 'telegram_polling_stopped');
-    await this.stop();
     this.o.log('telegram polling stopped; retrying in a minute');
     this.retry = setTimeout(() => void this.start(), RETRY_MS);
   }
@@ -93,6 +95,11 @@ export class TelegramHost {
 
   isRunning(): boolean {
     return this.state === 'running';
+  }
+
+  /** Messages can go out, even while another program is taking the incoming ones. */
+  canSend(): boolean {
+    return this.o.port.live;
   }
 
   pairingCode(): { code: string; expiresAt: string } {
