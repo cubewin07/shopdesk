@@ -17,6 +17,7 @@ This puts **ShopDesk** in Applications and opens it like any other app. Run it a
 - The source it builds from is in `~/.shopdesk/source`, and the version before the last update in `~/.shopdesk/previous`.
 - Logins and data stay on each Mac. Let Claude answer the real shops on **one Mac only**: two copies don't know about each other.
 - Don't send the app to another Mac; build it there. macOS blocks a copied one.
+- **Góp ý** (bottom of the left rail) posts a bug, a change or a feature request as a **public** issue on this repo. Each Mac needs `gh` once: `brew install gh`, then `gh auth login` with an account that can push here (other accounts can post, but GitHub drops the label).
 
 ## Develop (macOS)
 
