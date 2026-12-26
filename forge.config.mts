@@ -27,6 +27,8 @@ const config: ForgeConfig = {
     asar: true,
     appBundleId: 'com.cubewin07.shopdesk',
     icon: 'assets/icon',
+    // The update button runs these from inside the app.
+    extraResource: ['scripts/app-build.sh', 'scripts/swap-app.sh'],
     ignore: (file: string) => file !== '' && !PACKAGED.some((re) => re.test(file)),
   },
   hooks: {
