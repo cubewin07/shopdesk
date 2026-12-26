@@ -67,6 +67,8 @@ export class ShopeeConnector implements PlatformConnector {
   private ctx: ShopContext | null = null;
   private stops: (() => void)[] = [];
   private lastState: SessionState | null = null;
+  /** The last session check could not tell (no network, a server error). */
+  private unclear = false;
   private platformShopId: string | null = null;
   private lastWorker: { url: string; name: string } | null = null;
   private pageSince = 0;
@@ -353,7 +355,7 @@ export class ShopeeConnector implements PlatformConnector {
     const d = await this.worker()
       .executeJavaScript<TapDrain | null>(DRAIN_SCRIPT)
       .catch(() => null);
-    if (!d) return;
+    if (!d || !this.ctx) return; // detached while the page answered
     if (d.seen) this.lastWorker = d.seen;
     if (d.dropped) this.log('shopee tap dropped frames', { dropped: d.dropped });
     for (const frame of d.frames) this.handle(frame);
@@ -432,7 +434,14 @@ export class ShopeeConnector implements PlatformConnector {
   private async checkSession(): Promise<void> {
     if (!this.ctx) return;
     if (this.lastState !== null && this.lastState !== 'ok') await this.load(); // the owner may have logged in since
-    const { state, res } = await this.probe().catch(() => ({ state: 'unknown' as SessionState, res: undefined }));
+    const check = () => this.probe().catch(() => ({ state: 'unknown' as SessionState, res: undefined }));
+    let { state, res } = await check();
+    // Unclear twice in a row: the page itself may never have loaded (started offline), so load it again.
+    if (state === 'unknown' && this.unclear && this.ctx) {
+      await this.load();
+      ({ state, res } = await check());
+    }
+    this.unclear = state === 'unknown';
     if (state === 'ok' && res) this.platformShopId = identityOf(res).platformShopId;
     // 'unknown' (a network blip, a server error) never raises a login alert; its shape is logged, never values.
     if (state === 'unknown') {

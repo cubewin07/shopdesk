@@ -394,6 +394,35 @@ describe('ShopeeConnector', () => {
     expect(h.events).toEqual([{ type: 'session.changed', state: 'ok' }, { type: 'session.changed', state: 'ok' }]);
   });
 
+  test('started without a network: the page is loaded again at the next check, and the shop connects', async () => {
+    const h = harness();
+    delete h.api['/api/selleraccount/shop_info/'];
+    const load = h.ctx.worker.loadURL;
+    let online = false;
+    h.ctx.worker.loadURL = async (u) => {
+      await load(u);
+      if (online) h.api['/api/selleraccount/shop_info/'] = SHOP_INFO;
+    };
+    await h.attach();
+    expect(h.loads).toHaveLength(1);
+    expect(h.events).toEqual([]);
+    online = true;
+    await h.tick(300_000);
+    expect(h.loads).toHaveLength(2);
+    expect(h.events).toEqual([{ type: 'session.changed', state: 'ok' }]);
+  });
+
+  test('one unclear check does not reload a page that works', async () => {
+    const h = harness();
+    await h.attach();
+    h.api['/api/selleraccount/shop_info/'] = { status: 500, redirected: false, finalUrl: '', json: null };
+    await h.tick(300_000);
+    h.api['/api/selleraccount/shop_info/'] = SHOP_INFO;
+    await h.tick(300_000);
+    expect(h.loads).toHaveLength(1);
+    expect(h.events).toEqual([{ type: 'session.changed', state: 'ok' }]);
+  });
+
   test('an unknown session result never raises an alert, logs only its shape, and reading waits', async () => {
     const h = harness();
     h.api['/api/selleraccount/shop_info/'] = { status: 200, redirected: false, finalUrl: '', json: { code: 9, data: { secret: 'x' } } };
