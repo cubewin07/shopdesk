@@ -294,6 +294,16 @@ describe('ShopManager.setStage', () => {
     expect(shopStage(repo.get(shop.id)!)).toBe('shadow');
   });
 
+  test('Tắt is no shortcut from Chạy thử to Tự động', async () => {
+    const shop = await manager.add({ platform: 'fake', displayName: 'Shop thử' });
+    manager.setStage(shop.id, 'shadow');
+    manager.setStage(shop.id, 'off');
+    expect(() => manager.setStage(shop.id, 'auto')).toThrow('stage_skip');
+    manager.setStage(shop.id, 'approve_all');
+    manager.setStage(shop.id, 'off');
+    expect(shopStage(manager.setStage(shop.id, 'auto'))).toBe('auto');
+  });
+
   test('a web-only shop can only be in Chạy thử or Tắt', async () => {
     const shop = await manager.add({ platform: 'tiktok', displayName: 'TikTok shop' });
     expect(shopStage(shop)).toBe('shadow');

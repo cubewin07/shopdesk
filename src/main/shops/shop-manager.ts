@@ -1,6 +1,6 @@
 import type { AuditLog } from '../../core/audit';
 import type { NavCommand, NavState } from '../../core/browser';
-import { canSend, hasDataConnector, NewShopInputSchema, shopStage, stagePatch, type NewShopInput, type Shop, type ShopStage } from '../../core/domain';
+import { canSend, hasDataConnector, NewShopInputSchema, stagePatch, type NewShopInput, type Shop, type ShopStage } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
@@ -104,7 +104,8 @@ export class ShopManager {
     const sends = canSend(current);
     // A shop ShopDesk can't send for (web-only, or read-only like native Shopee in phase 9) stays in Chạy thử or Tắt.
     if (!sends && stage !== 'shadow' && stage !== 'off') throw new Error(hasDataConnector(current) ? 'read_only' : 'web_only');
-    if (stage === 'auto' && shopStage(current) === 'shadow') throw new Error('stage_skip');
+    // dryRun outlives Tắt, so turning a shop off and on is no way around Duyệt hết.
+    if (stage === 'auto' && current.dryRun) throw new Error('stage_skip');
     const patch = stage === 'shadow' && !sends ? { mode: 'draft_only' as const, dryRun: true } : stagePatch(stage);
     const shop = this.deps.repo.update(shopId, patch);
     this.deps.bus.emit({ type: 'shop.updated', shop });
