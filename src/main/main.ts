@@ -142,6 +142,8 @@ app.whenReady().then(async () => {
   // The host must keep receiving messages: never let macOS suspend the app (spec §6.9).
   powerSaveBlocker.start('prevent-app-suspension');
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true });
+  // The installed app has its icon from forge.config.mts; pnpm start would show Electron's.
+  if (!app.isPackaged && !inBackground) app.dock?.setIcon(path.join(app.getAppPath(), 'assets/icon.png'));
 
   const db = openDb(path.join(app.getPath('userData'), 'shopdesk.sqlite'));
   const bus = new EventBus();
