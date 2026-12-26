@@ -56,16 +56,16 @@ Góp ý hiện công khai trên GitHub. Đừng ghi tên, số điện thoại h
 New branch `feat/in-app-feedback`, stacked on `feat/one-click-update`. TDD, one commit per step, with lint, typecheck and tests green each time. Push or open a PR only when you ask.
 
 ### 1. Docs first
-- [ ] Copy this plan to `docs/superpowers/plans/2026-12-26-in-app-feedback.md` and add a roadmap row (12c).
-- [ ] Update the spec: §6.8 (the button and dialog), §6.10 (it says all data stays local; feedback is the exception, only on click) and the decision log.
+- [x] Copy this plan to `docs/superpowers/plans/2026-12-26-in-app-feedback.md` and add a roadmap row (12c).
+- [x] Update the spec: §6.8 (the button and dialog), §6.10 (it says all data stays local; feedback is the exception, only on click) and the decision log.
 
 ### 2. What an issue contains: `src/core/feedback/feedback.ts`
-- [ ] Move the phone and email checks in `src/core/policy/guard.ts` into an exported `findContact(text)`, used by `checkContent` as before. Existing guard tests must pass unchanged. Own commit.
-- [ ] `FeedbackInput` (zod): `kind`, `title` (1–120 characters), `description` (1–5000), `includeContext`, `page`. `page` is a tab ID or a platform.
-- [ ] `buildIssue(input, context)` returns `{ title, body, labels }`. It puts a zero-width space after `@`, so the text can't notify strangers on GitHub.
+- [x] Move the phone and email checks in `src/core/policy/guard.ts` into an exported `findContact(text)`, used by `checkContent` as before. Existing guard tests must pass unchanged. Own commit.
+- [x] `FeedbackInput` (zod): `kind`, `title` (1–120 characters), `description` (1–5000), `includeContext`, `page`. `page` is a tab ID or a platform.
+- [x] `buildIssue(input, context)` returns `{ title, body, labels }`. It puts a zero-width space after `@`, so the text can't notify strangers on GitHub.
 
 ### 3. Post it: `src/main/feedback/`
-- [ ] `gh.ts`: run `gh api --method POST repos/cubewin07/shopdesk/issues --input -` through `/bin/zsh -lc 'exec "$0" "$@"'`, as `src/main/update/build.ts` does. The issue goes in as JSON on stdin, never in the command line. Use `--jq` for one line with the number and labels, read the last line of output and validate it with zod. Stop after 30 s. Test with fake `gh` scripts, like `build.test.ts`.
+- [x] `gh.ts`: run `gh api --method POST repos/cubewin07/shopdesk/issues --input -` through `/bin/zsh -lc 'exec "$0" "$@"'`, as `src/main/update/build.ts` does. The issue goes in as JSON on stdin, never in the command line. Use `--jq` for one line with the number and labels, read the last line of output and validate it with zod. Stop after 30 s. Test with fake `gh` scripts, like `build.test.ts`.
 
 | What happens | Result shown |
 |---|---|
@@ -76,19 +76,19 @@ New branch `feat/in-app-feedback`, stacked on `feat/one-click-update`. TDD, one 
 | Other HTTP 4xx | GitHub refused it |
 | Timeout, HTTP 5xx, anything else | Unclear: check GitHub before sending again |
 
-- [ ] `feedback-ipc.ts`: channels `feedback:context`, `feedback:send` and `feedback:open`. Send parses the input, runs `findContact`, posts and returns a typed result. Open takes only an issue number and builds the URL itself for `shell.openExternal`. Add an audit entry `feedback.sent` with the number and type, never the text.
-- [ ] If GitHub returns the issue without its label, which it does silently for accounts without push rights, the toast says the label is missing.
-- [ ] Wire it in `src/main/main.ts`, `src/shared/ipc.ts` and `src/preload/preload.ts`. A test-only `SHOPDESK_GH` points to a fake `gh`; packaged builds ignore it.
+- [x] `feedback-ipc.ts`: channels `feedback:context`, `feedback:send` and `feedback:open`. Send parses the input, runs `findContact`, posts and returns a typed result. Open takes only an issue number and builds the URL itself for `shell.openExternal`. Add an audit entry `feedback.sent` with the number and type, never the text.
+- [x] If GitHub returns the issue without its label, which it does silently for accounts without push rights, the toast says the label is missing.
+- [x] Wire it in `src/main/main.ts`, `src/shared/ipc.ts` and `src/preload/preload.ts`. A test-only `SHOPDESK_GH` points to a fake `gh`; packaged builds ignore it.
 
 ### 4. The dialog
-- [ ] Move the radio card from `AddShopDialog.tsx` into `ui/RadioCard.tsx`, with no visual change. Own commit.
-- [ ] `FeedbackDialog.tsx`, using `ui/Dialog`, `RadioCard`, `Spinner` and `useToast`. Text goes in `i18n/vi.ts`, including the Nhật ký name for `feedback.sent`. `Dialog` already hides the shop's native page while it is open.
-- [ ] The rail button in `Rail.tsx` and the state in `App.tsx`. Add `feedback` to the API stub in `App.test.tsx`.
+- [x] Move the radio card from `AddShopDialog.tsx` into `ui/RadioCard.tsx`, with no visual change. Own commit.
+- [x] `FeedbackDialog.tsx`, using `ui/Dialog`, `RadioCard`, `Spinner` and `useToast`. Text goes in `i18n/vi.ts`, including the Nhật ký name for `feedback.sent`. `Dialog` already hides the shop's native page while it is open.
+- [x] The rail button in `Rail.tsx` and the state in `App.tsx`. Add `feedback` to the API stub in `App.test.tsx`.
 
 ### 5. Finish
-- [ ] `test/e2e/feedback.e2e.ts` with a fake `gh`: send each type and check the JSON it received, then a failure that keeps the text, then a phone number that is refused.
-- [ ] README: on each Mac, `brew install gh` and `gh auth login`, with an account that can push to the repo.
-- [ ] Create the label on GitHub: `gh label create change --description "Change to something that already exists"`.
+- [x] `test/e2e/feedback.e2e.ts` with a fake `gh`: send each type and check the JSON it received, then a failure that keeps the text, then a phone number that is refused.
+- [x] README: on each Mac, `brew install gh` and `gh auth login`, with an account that can push to the repo.
+- [x] Create the label on GitHub: `gh label create change --description "Change to something that already exists"`.
 
 ## Verification
 
