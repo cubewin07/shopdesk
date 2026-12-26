@@ -102,12 +102,17 @@ beforeEach(() => {
       sendTest: vi.fn(async () => ({ sent: 0, error: null })),
     },
     autopilot: {
-      status: vi.fn(async () => ({ keyState: 'none' as const, enabled: false, model: 'claude-opus-5-5' as const, shops: [], today: { runs: 0, sent: 0, escalated: 0, estimatedUsd: 0 }, lastError: null })),
+      status: vi.fn(async () => ({ keyState: 'none' as const, enabled: false, model: 'claude-opus-5-6' as const, shops: [], today: { runs: 0, sent: 0, escalated: 0, estimatedUsd: 0 }, lastError: null })),
       setKey: vi.fn(async () => ({ ok: true as const })),
       clearKey: vi.fn(async () => {}),
       setEnabled: vi.fn(async () => ({ ok: true })),
       setModel: vi.fn(async () => {}),
       setDuty: vi.fn(async () => {}),
+    },
+    feedback: {
+      context: vi.fn(async () => ({ commit: 'a'.repeat(40), macos: '27.2' })),
+      send: vi.fn(async () => ({ ok: true as const, number: 18, labelled: true })),
+      open: vi.fn(async () => {}),
     },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {

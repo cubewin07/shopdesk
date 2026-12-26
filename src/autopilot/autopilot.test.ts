@@ -30,9 +30,9 @@ describe('Autopilot', () => {
     const { conversationId } = f.incoming('size M còn không shop');
     await settle();
     expect(f.sent).toEqual([expect.objectContaining({ conversationId, text: REPLY.text, origin: 'ai_auto' })]);
-    expect(f.model.requests[0]).toMatchObject({ model: 'claude-opus-5-5', turn: expect.stringContaining('size M còn không shop') });
+    expect(f.model.requests[0]).toMatchObject({ model: 'claude-opus-5-6', turn: expect.stringContaining('size M còn không shop') });
     const [run] = f.runs.recent(5);
-    expect(run).toMatchObject({ conversationId, trigger: 'buyer', outcome: 'sent', decision: REPLY, model: 'claude-opus-5-5' });
+    expect(run).toMatchObject({ conversationId, trigger: 'buyer', outcome: 'sent', decision: REPLY, model: 'claude-opus-5-6' });
     expect(f.audit.recent(5).find((a) => a.action === 'autopilot.decision')).toMatchObject({ actor: 'claude', conversationId });
   });
 
@@ -93,7 +93,7 @@ describe('Autopilot', () => {
   test('refused and invalid escalate as autopilot_unsure', async () => {
     f = autopilotFixture();
     const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
-    f.model.push({ kind: 'refused', category: 'cyber', servedBy: 'claude-opus-5-5', usage }, { kind: 'invalid', detail: 'schema', usage }, decided({ ...REPLY, text: '  ' }));
+    f.model.push({ kind: 'refused', category: 'cyber', servedBy: 'claude-opus-5-6', usage }, { kind: 'invalid', detail: 'schema', usage }, decided({ ...REPLY, text: '  ' }));
     f.ap.start();
     const ids = ['c1', 'c2', 'c3'].map((c) => f.incoming('hỏi', c).conversationId);
     await settle();

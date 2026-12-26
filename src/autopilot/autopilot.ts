@@ -11,7 +11,7 @@ import type { ReplyService } from '../core/replies/reply-service';
 import type { Settings } from '../core/settings';
 import { AUTOPILOT_INSTRUCTIONS, buildContext, type RunContext } from './context';
 import { lookupTools } from './lookup-tools';
-import { DEFAULT_MODEL, isAutopilotModel, type AutopilotModel, type DecideOutcome, type DecisionModel } from './model';
+import { currentModel, type AutopilotModel, type DecideOutcome, type DecisionModel } from './model';
 import type { RunOutcome, RunsStore, RunTrigger } from './runs-store';
 
 export type { AutopilotAlert } from '../core/events';
@@ -155,8 +155,7 @@ export class Autopilot {
   }
 
   private modelId(): AutopilotModel {
-    const m = this.d.settings.get(SETTING.model);
-    return isAutopilotModel(m) ? m : DEFAULT_MODEL;
+    return currentModel(this.d.settings.get(SETTING.model));
   }
 
   /** Buyers often send several messages in a row: wait until they pause. */

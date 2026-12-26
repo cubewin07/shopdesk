@@ -2,11 +2,17 @@ import type { Decision } from './decision';
 import type { LookupTool } from './lookup-tools';
 import type { Usage } from './runs-store';
 
-export const AUTOPILOT_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
+export const AUTOPILOT_MODELS = ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'] as const;
 export type AutopilotModel = (typeof AUTOPILOT_MODELS)[number];
-export const DEFAULT_MODEL: AutopilotModel = 'claude-opus-5-5';
+export const DEFAULT_MODEL: AutopilotModel = 'claude-opus-5-6';
+
+/** Models ShopDesk used to offer → what replaced them, at the same price. */
+const SUCCESSORS: Record<string, AutopilotModel> = { 'claude-opus-5-5': 'claude-opus-5-6', 'claude-sonnet-5-5': 'claude-sonnet-5-6' };
 
 export const isAutopilotModel = (m: string | null): m is AutopilotModel => (AUTOPILOT_MODELS as readonly string[]).includes(m ?? '');
+
+/** The model to use for a saved setting, which an older version may have written. */
+export const currentModel = (saved: string | null): AutopilotModel => (isAutopilotModel(saved) ? saved : (SUCCESSORS[saved ?? ''] ?? DEFAULT_MODEL));
 
 export interface DecideRequest {
   model: AutopilotModel;
@@ -55,7 +61,7 @@ export const ZERO_USAGE: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite
 export const decided = (decision: Decision, over: Partial<Extract<DecideOutcome, { kind: 'decision' }>> = {}): DecideOutcome => ({
   kind: 'decision',
   decision,
-  servedBy: 'claude-opus-5-5',
+  servedBy: 'claude-opus-5-6',
   usage: { input: 100, output: 20, cacheRead: 0, cacheWrite: 0 },
   toolCalls: [],
   ...over,

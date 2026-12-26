@@ -44,7 +44,7 @@ test('the autopilot answers a buyer through the fake Messages API', async () => 
   await page.getByTestId('ap-save').click();
   await expect(page.getByTestId('ap-status')).toContainText('Khóa API hợp lệ');
   await expect(page.getByTestId('ap-key')).toHaveValue('');
-  expect(api.requests.some((r) => r.method === 'GET' && r.path === '/v1/models/claude-opus-5-5' && r.headers.authorization === `Bearer ${FAKE_KEY}`)).toBe(true);
+  expect(api.requests.some((r) => r.method === 'GET' && r.path === '/v1/models/claude-opus-5-6' && r.headers.authorization === `Bearer ${FAKE_KEY}`)).toBe(true);
   await page.locator('[data-testid^="ap-duty-"]').first().selectOption('autopilot');
   await page.getByTestId('ap-enabled').click();
   await expect(page.getByTestId('ap-enabled')).toHaveAttribute('aria-checked', 'true');
@@ -60,7 +60,7 @@ test('the autopilot answers a buyer through the fake Messages API', async () => 
 
   // The request carried the safety settings, and the key never reached the page.
   const run = api.requests.find((r) => r.method === 'POST' && JSON.stringify(r.body).includes(QUESTION))!;
-  expect(run.body).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', thinking: { type: 'adaptive' } });
+  expect(run.body).toMatchObject({ model: 'claude-opus-5-6', fallbacks: 'default', thinking: { type: 'adaptive' } });
   expect(await page.content()).not.toContain(FAKE_KEY);
 
   await page.getByTestId('tab-settings').click();

@@ -12,7 +12,7 @@ const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345';
 const base: AutopilotStatus = {
   keyState: 'none',
   enabled: false,
-  model: 'claude-opus-5-5',
+  model: 'claude-opus-5-6',
   shops: [{ id: 's1', name: 'Shop Hà', platform: 'shopee', mode: 'auto', holder: 'mcp' }],
   today: { runs: 12, sent: 9, escalated: 3, estimatedUsd: 0.4567 },
   lastError: null,
@@ -101,7 +101,7 @@ test('enable is disabled without a key', async () => {
 test('model note warns to compare on the eval set before choosing a cheaper model', async () => {
   const { api } = mount({ keyState: 'ok' });
   const select = (await screen.findByTestId('ap-model')) as HTMLSelectElement;
-  expect([...select.options].map((o) => o.value)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
+  expect([...select.options].map((o) => o.value)).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5']);
   expect(select.options[0]!.textContent).toContain('Khuyên dùng');
   expect(screen.queryByTestId('ap-model-note')).toBeNull();
   await act(async () => fireEvent.change(select, { target: { value: 'claude-haiku-5-5' } }));

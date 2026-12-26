@@ -6,6 +6,7 @@ import { AddShopDialog } from './components/AddShopDialog';
 import { ApprovalsView } from './components/approvals/ApprovalsView';
 import { BrowserToolbar } from './components/BrowserToolbar';
 import { DownloadToast } from './components/DownloadToast';
+import { FeedbackDialog } from './components/FeedbackDialog';
 import { EmptyState } from './components/EmptyState';
 import { HandbooksView } from './components/handbooks/HandbooksView';
 import { HistoryView } from './components/history/HistoryView';
@@ -48,6 +49,7 @@ function AppShell() {
   const firstRun = loaded && shops.length === 0;
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Shop | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [openConversation, setOpenConversation] = useState<{ id: string; seq: number } | null>(null);
   // The shadow week: while ShopManager is in dry run, its shops say that replies are only recorded.
@@ -157,6 +159,7 @@ function AppShell() {
         onOpenPalette={() => setPaletteOpen(true)}
         updateReady={updateReady}
         onOpenUpdate={openUpdate}
+        onOpenFeedback={() => setFeedbackOpen(true)}
       />
       {/* A shop's own page is a native view with square corners, so the tray gives it square ones at the bottom. */}
       <div className={`tray my-2.5 mr-2.5 flex min-w-0 flex-1 flex-col overflow-hidden ${activeShopId ? 'rounded-t-[26px] rounded-b-[4px]' : 'rounded-[26px]'}`}>
@@ -185,6 +188,7 @@ function AppShell() {
         </div>
       </div>
       {adding && <AddShopDialog add={api.shops.add} onAdded={(s) => openShop(s.id)} onClose={() => setAdding(false)} />}
+      <FeedbackDialog open={feedbackOpen} page={tab ?? shops.find((s) => s.id === activeShopId)?.platform ?? null} onClose={() => setFeedbackOpen(false)} />
       <DownloadToast />
       <UpdateToast />
       <CommandPalette

@@ -3,6 +3,9 @@ import type { Usage } from './runs-store';
 
 /** USD per million tokens: input, output, cache read, cache write (5-minute TTL = 1.25× input). */
 const PRICES: Record<string, [number, number, number, number]> = {
+  'claude-opus-5-6': [4, 20, 0.2, 5],
+  'claude-sonnet-5-6': [2, 10, 0.1, 2.5],
+  // No longer offered, but past runs and refusal fallbacks are recorded under them.
   'claude-opus-5-5': [4, 20, 0.2, 5],
   'claude-sonnet-5-5': [2, 10, 0.1, 2.5],
   'claude-haiku-5-5': [0.1, 0.5, 0.01, 0.125],

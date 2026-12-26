@@ -16,6 +16,7 @@ import type { ActResult, OperatorAction } from '../core/replies/reply-service';
 import type { AutopilotModel } from '../autopilot/model';
 import type { DutyHolder } from '../core/duty';
 import type { AutopilotAlert } from '../core/events';
+import type { FeedbackContext, FeedbackInput, FeedbackResult } from '../core/feedback/feedback';
 import type { UpdateNotice, UpdateState } from '../core/update/update-flow';
 
 export const CHANNELS = {
@@ -76,6 +77,9 @@ export const CHANNELS = {
   updateCheck: 'update:check',
   updateStart: 'update:start',
   updateTakeNotice: 'update:takeNotice',
+  feedbackContext: 'feedback:context',
+  feedbackSend: 'feedback:send',
+  feedbackOpen: 'feedback:open',
   events: 'events',
 } as const;
 
@@ -279,6 +283,14 @@ export interface ShopDeskApi {
     start(): Promise<void>;
     /** The result of the last update, told once after the restart. */
     takeNotice(): Promise<UpdateNotice | null>;
+  };
+  /** Góp ý: posts a public issue on ShopDesk's GitHub repo. */
+  feedback: {
+    /** What an issue can say about this copy of ShopDesk. */
+    context(): Promise<FeedbackContext>;
+    send(input: FeedbackInput): Promise<FeedbackResult>;
+    /** Shows a posted issue in the browser. */
+    open(issueNumber: number): Promise<void>;
   };
   layout: { setContentBounds(bounds: ContentBounds): void };
   onEvent(fn: (e: AppEvent) => void): () => void;

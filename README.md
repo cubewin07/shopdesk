@@ -18,6 +18,7 @@ This puts **ShopDesk** in Applications and opens it like any other app. Run it a
 - Both ways of updating first copy the database to `backups` in the data folder (`~/Library/Application Support/ShopDesk`) and keep the newest three. If that fails, nothing is updated.
 - Logins and data stay on each Mac. Let Claude answer the real shops on **one Mac only**: two copies don't know about each other.
 - Don't send the app to another Mac; build it there. macOS blocks a copied one.
+- **Góp ý** (bottom of the left rail) posts a bug, a change or a feature request as a **public** issue on this repo. Each Mac needs `gh` once: `brew install gh`, then `gh auth login` with an account that can push here (other accounts can post, but GitHub drops the label).
 
 ## Develop (macOS)
 
@@ -114,12 +115,12 @@ How it works:
 - **Problems.** If the key is rejected, Claude can't be reached, or the daily limit is hit (300 runs by default), nothing is sent, the autopilot says so in Settings and Telegram, and buyers wait for a person.
 - **Cost.** **Hôm nay** shows today's runs and an approximate cost.
 - **Model.**
-  - The default is Claude Opus 5.5.
-  - Sonnet 5.5 and Haiku 5.5 are cheaper. Switch only after comparing them on the eval set:
+  - The default is Claude Opus 5.6. Anthropic keeps its requests for 30 days, so it doesn't work for an organization with zero data retention.
+  - Sonnet 5.6 and Haiku 5.5 are cheaper. Switch only after comparing them on the eval set:
 
     ```bash
     ant auth login   # or set ANTHROPIC_API_KEY
-    SHOPDESK_EVAL=1 pnpm eval:autopilot                                    # Opus 5.5
+    SHOPDESK_EVAL=1 pnpm eval:autopilot                                    # Opus 5.6
     SHOPDESK_EVAL=1 SHOPDESK_EVAL_MODEL=claude-haiku-5-5 pnpm eval:autopilot
     ```
 

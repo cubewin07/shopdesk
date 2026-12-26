@@ -422,6 +422,7 @@ The UI is in Vietnamese. One rail on the left holds the pages, the shops and T�
 - **Sổ tay (Handbooks):** a Markdown editor per scope, plus pending proposals from Claude.
 - **Nhật ký (Activity):** the audit log.
 - **Cài đặt (Settings):** shops (add, remove, mode, proxy), Telegram pairing, MCP connection info, policy limits, notifications, global pause, and **Cập nhật**: the running commit, what is new on GitHub, and one button that builds it and restarts.
+- **Góp ý (Feedback):** a button in the rail, on every page. The person picks Báo lỗi, Muốn thay đổi or Tính năng mới and writes a title and a description; **Gửi** posts an issue on ShopDesk's GitHub repo, labelled `bug`, `change` or `enhancement`. It goes through the `gh` command logged in on that Mac, so ShopDesk stores no key. The text is kept until it is sent. When it isn't known whether it was posted, ShopDesk says so and never retries by itself.
 
 ### 6.9 Reliability on the host
 
@@ -435,6 +436,7 @@ The UI is in Vietnamese. One rail on the left holds the pages, the shops and T�
 ### 6.10 Security and privacy
 
 - All data stays local in the app's data folder. There is no telemetry.
+- **Góp ý is the one exception**, and only when someone clicks Gửi: the repo is public, so the dialog says so, refuses text with a mobile number or an email address, and attaches only the version, the macOS version and the page's name (all shown first, and optional). Never logs, screenshots or shop names.
 - The MCP server binds to `127.0.0.1` only and requires its bearer token. Telegram works only for allow-listed chats.
 - **Electron hardening:**
   - The app's own windows use `contextIsolation`, a sandboxed renderer and no `nodeIntegration`.
@@ -451,7 +453,7 @@ The goal is for Claude to answer without a Claude Code or Desktop window open.
   2. It calls the Claude API (`@anthropic-ai/sdk`) with read-only lookup tools through the SDK's tool runner.
   3. Claude returns a **structured decision** `{action: reply | escalate | no_reply, text, category, reason, confidence}`.
   4. **The app** performs the decision through the same §6.4 pipeline. Claude never calls "send" directly in this mode.
-- **Model:** default `claude-opus-5-5` with server-side refusal fallbacks enabled. Cheaper models (`claude-sonnet-5-5`, `claude-haiku-5-5`) are the owner's cost decision, made only after comparing them on an eval set built from real, recorded conversations in the audit log.
+- **Model:** default `claude-opus-5-6` with server-side refusal fallbacks enabled. Cheaper models (`claude-sonnet-5-6`, `claude-haiku-5-5`) are the owner's cost decision, made only after comparing them on an eval set built from real, recorded conversations in the audit log.
 - **Configuration:** the API key is stored with `safeStorage`. A per-shop "who's on duty" lock (MCP session or autopilot) prevents both handling the same shop.
 - **Alternative to evaluate in that phase:** Anthropic Managed Agents with ShopDesk's tools as custom tools. This is less code in the app, but the tools must still run on the host, and data passes through a hosted session.
 
@@ -573,3 +575,4 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-23 | Redesign: enamelware look, light rail, and Tổng quan built around each shop's day instead of Sapo's counters, money card, chart and table. The user found the first version "a cheap copy" | User (direction by Claude) |
 | 2026-12-24 | The user likes the redesign. Tổng quan takes over the figures of Sapo's overview, without its tiles. Left out: gross profit (no cost prices) and customer counts (ShopManager's orders do not say who bought) | User (choice of figures by Claude) |
 | 2026-12-26 | ShopDesk is installed in Applications and updates itself by pulling `main` and building on each Mac, because the only users are the builder's own two Macs. No Apple Developer account and no releases for now; signing and notarization stay in the packaging phase | User |
+| 2026-12-26 | Feedback is posted from the app as public GitHub issues with a type label (`bug`, `change`, `enhancement`), using each Mac's `gh` login instead of a key stored in ShopDesk | User |

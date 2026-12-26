@@ -6,8 +6,8 @@ const run = (over: Partial<RunRecord> = {}): RunRecord => ({
   shopId: 's1',
   conversationId: 'c1',
   trigger: 'buyer',
-  model: 'claude-opus-5-5',
-  servedBy: 'claude-opus-5-5',
+  model: 'claude-opus-5-6',
+  servedBy: 'claude-opus-5-6',
   handbookVersion: 'v1',
   input: { turn: 'Khách hỏi size', toolCalls: [{ name: 'search_products', input: { query: 'áo' }, output: '[]' }] },
   decision: { action: 'reply', text: 'Dạ còn ạ', category: '', reason: 'in stock', confidence: 'high' },
@@ -53,7 +53,7 @@ describe('RunsStore', () => {
     expect(s.runs).toBe(4);
     expect(s.byOutcome).toEqual({ sent: 2, escalated: 1, error: 1 });
     expect(s.usageByModel).toEqual({
-      'claude-opus-5-5': { input: 2000, output: 400, cacheRead: 1000, cacheWrite: 0 },
+      'claude-opus-5-6': { input: 2000, output: 400, cacheRead: 1000, cacheWrite: 0 },
       'claude-haiku-5-5': { input: 10, output: 5, cacheRead: 0, cacheWrite: 7 },
     });
   });
