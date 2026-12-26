@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
@@ -45,6 +45,18 @@ test('says so when the list is cut off at the limit', async () => {
 test('no notice when everything fits', async () => {
   mountWithOrders([order(0), order(1), order(2)]);
   await screen.findByTestId('order-2');
+  expect(screen.queryByText(/đơn mới nhất/)).toBeNull();
+});
+
+test('a chosen status also finds orders older than the newest ones loaded', async () => {
+  const newest = Array.from({ length: ORDERS_PAGE_LIMIT }, (_, i) => order(i));
+  const old = order(9999, { status: 'to_ship', createdAt: '2026-10-20T00:00:00.000Z' });
+  const list = vi.fn(async (f: { status?: string }) => (f.status === 'to_ship' ? [old] : newest));
+  window.shopdesk = { orders: { list }, inbox: { list: vi.fn(async () => []) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
+  render(<OrdersView shops={shops} initialStatus="to_ship" onOpenConversation={() => {}} />);
+  expect(await screen.findByTestId('order-9999')).toBeTruthy();
+  expect(screen.getByTestId('status-chip-to_ship').textContent).toContain('1');
+  // Every order of this status is shown, so nothing is cut off.
   expect(screen.queryByText(/đơn mới nhất/)).toBeNull();
 });
 
@@ -107,22 +119,30 @@ test('search filters by order ID (with or without #) and buyer name ignoring dia
   expect(screen.getByText('Không tìm thấy đơn hàng khớp bộ lọc')).toBeTruthy();
 });
 
-test('date range updates filter and clear button resets dates', async () => {
+test('a period preset filters from local midnight, and Mọi ngày drops the filter', async () => {
   const { list } = mountWithOrders([order(2781)]);
   await screen.findByTestId('order-2781');
+  expect(screen.queryByLabelText('Từ ngày')).toBeNull();
 
-  const fromInput = screen.getByLabelText('Từ ngày') as HTMLInputElement;
-  const toInput = screen.getByLabelText('Đến ngày') as HTMLInputElement;
-  fireEvent.change(fromInput, { target: { value: '2026-12-01' } });
-  fireEvent.change(toInput, { target: { value: '2026-12-05' } });
+  const now = new Date();
+  fireEvent.click(screen.getByRole('radio', { name: '7 ngày' }));
+  expect(list).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, from: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).toISOString() });
 
-  expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ from: expect.any(String), to: expect.any(String) }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Mọi ngày' }));
+  expect(list).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT });
+});
 
-  const clearBtn = screen.getByTestId('orders-clear-dates');
-  fireEvent.click(clearBtn);
-  expect(fromInput.value).toBe('');
-  expect(toInput.value).toBe('');
-  expect(within(document.body).queryByTestId('orders-clear-dates')).toBeNull();
+test('Chọn ngày shows a date range that filters both ends', async () => {
+  const { list } = mountWithOrders([order(2781)]);
+  await screen.findByTestId('order-2781');
+  fireEvent.click(screen.getByRole('radio', { name: 'Chọn ngày' }));
+  fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-12-01' } });
+  fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-12-05' } });
+  expect(list).toHaveBeenLastCalledWith({
+    limit: ORDERS_PAGE_LIMIT,
+    from: new Date(2026, 11, 1).toISOString(),
+    to: new Date(2026, 11, 5, 23, 59, 59, 999).toISOString(),
+  });
 });
 
 test('clicking an order row opens the detail drawer and Mở trên sàn triggers onOpenShop', async () => {

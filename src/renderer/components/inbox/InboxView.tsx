@@ -1,24 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
+import type { UnsentMessage } from '../../../core/outbox/outbox';
 import type { Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
+import { Kbd } from '../ui/Kbd';
+import { useOverlayStore } from '../ui/overlay';
+import { inShadowWeek } from '../shop-display';
+import { useHotkeys } from '../../state/useHotkeys';
 import { useEscalations } from '../../state/useEscalations';
-import { useConversation, useInbox, useInboxCounts } from '../../state/useInbox';
+import { useConversation, useInbox, useInboxCounts, useUnsent } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
 import { Composer, type ComposerHandle } from './Composer';
 import { ConversationList } from './ConversationList';
 import { InlineDraft } from './InlineDraft';
+import { nextAfter, nextUp } from './next-up';
+import { NextUp } from './NextUp';
+import { refusalLines } from './send-result';
 import { Thread } from './Thread';
+import { keepTypedReply, typedReply } from './typed-replies';
+import { UnsentMessages, type RetryResult } from './UnsentMessages';
 
 export function InboxView({
   shops,
   openConversationId,
   onOpenApprovals,
   onOpenShop,
+  shopManagerDryRun = false,
 }: {
   shops: Shop[];
+  /** ShopManager is in dry run (the shadow week): its shops' replies are only recorded. */
+  shopManagerDryRun?: boolean;
   openConversationId?: string | null;
   onOpenApprovals?: () => void;
   onOpenShop?: (shopId: string) => void;
@@ -27,10 +40,23 @@ export function InboxView({
   const [view, setView] = useState<View>('all');
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
+  const [panelOpen, setPanelOpen] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
-  const { items } = useInbox(view);
+  const { items, loaded } = useInbox(view);
   const counts = useInboxCounts();
   const escalations = useEscalations();
+  const toApprove = useInbox('waiting_owner');
+  const toAnswer = useInbox('needs_reply');
+  const queue = nextUp([...toApprove.items, ...toAnswer.items]);
+  const next = nextAfter(queue, selectedId);
+  const overlay = useOverlayStore();
+  useHotkeys({
+    'mod+j': (e) => {
+      if (overlay.isOpen()) return;
+      e.preventDefault();
+      if (next) setPicked(next);
+    },
+  });
   // Opened from elsewhere (e.g. an order's buyer): select it once it is listed.
   useEffect(() => {
     if (!openConversationId) return;
@@ -38,10 +64,24 @@ export function InboxView({
     if (item) setPicked((cur) => (cur?.id === openConversationId ? cur : item));
   }, [openConversationId, items]);
   const { messages } = useConversation(selectedId);
+  const { unsent, refresh: refreshUnsent } = useUnsent(selectedId);
+  const latestMessageId = messages.at(-1)?.platformMessageId ?? null;
+
+  /** Thử lại: the same text as a new owner reply through the whole pipeline; the failed one is put aside. */
+  const retry = async (item: UnsentMessage): Promise<RetryResult> => {
+    if (!selected) return { ok: false, message: vi.inbox.invalid };
+    const res = await api.inbox.send({ conversationId: selected.id, text: item.text, basedOnMessageId: latestMessageId });
+    const refusal = refusalLines(res);
+    if (refusal) return { ok: false, message: refusal.join(' · ') };
+    await api.inbox.dismiss(item.id);
+    void refreshUnsent();
+    return { ok: true };
+  };
   // Fresh data while it is listed; the last known copy once it drops out of the filter
   // (e.g. replied to under "Chưa trả lời"), so the open thread never vanishes.
   const selected = items.find((i) => i.id === selectedId) ?? picked;
   const shop = selected ? shops.find((s) => s.id === selected.shopId) : undefined;
+  const shadow = shop ? inShadowWeek(shop, shopManagerDryRun) : false;
   const pendingEscalation = selected ? (escalations.items.find((e) => e.conversationId === selected.id) ?? null) : null;
   const [maxLength, setMaxLength] = useState<number | null>(null);
   useEffect(() => {
@@ -71,18 +111,49 @@ export function InboxView({
         onSelect={(id) => setPicked(items.find((i) => i.id === id) ?? null)}
       />
       {selected ? (
-        <>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex flex-col gap-0.5 border-b border-line bg-sheet px-6 py-3.5">
-              <h1 className="font-display text-xl font-bold tracking-tight">{selected.buyerName}</h1>
-              {shop && (
-                <span className="flex items-center gap-1.5 text-[13px] text-muted">
-                  <PlatformBadge platform={shop.platform} size="xs" />
-                  {vi.platform[shop.platform]} · {shop.displayName}
-                </span>
+        <div className="relative flex min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col bg-sheet">
+            <div className="flex h-[66px] shrink-0 items-center gap-3 border-b border-line px-6">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <h1 className="truncate font-display text-[22px] leading-tight font-bold text-cobalt">{selected.buyerName}</h1>
+                {shop && (
+                  <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+                    <PlatformBadge platform={shop.platform} size="xs" />
+                    <span className="truncate">
+                      {vi.platform[shop.platform]} · {shop.displayName}
+                    </span>
+                  </span>
+                )}
+              </div>
+              {next && (
+                <button type="button" data-testid="next-buyer" title={next.buyerName} onClick={() => setPicked(next)} className="btn-secondary min-h-9 px-3 text-sm">
+                  {vi.inbox.nextUp.next}
+                  <Kbd>⌘J</Kbd>
+                </button>
               )}
+              <button
+                type="button"
+                data-testid="toggle-buyer-panel"
+                aria-expanded={panelOpen}
+                aria-controls="buyer-panel"
+                onClick={() => setPanelOpen((v) => !v)}
+                className="btn-secondary min-h-9 px-3 text-sm xl:hidden"
+              >
+                {panelOpen ? vi.inbox.buyerPanel.hide : vi.inbox.buyerPanel.show}
+              </button>
             </div>
-            <Thread key={selected.id} messages={messages} buyerName={selected.buyerName} />
+            <Thread
+              key={selected.id}
+              messages={messages}
+              buyerName={selected.buyerName}
+              footer={
+                <UnsentMessages
+                  items={unsent}
+                  onRetry={retry}
+                  onDismiss={(item) => void api.inbox.dismiss(item.id).then(refreshUnsent)}
+                />
+              }
+            />
             {pendingEscalation && (
               <InlineDraft
                 key={pendingEscalation.id}
@@ -91,25 +162,42 @@ export function InboxView({
                 onOpenApprovals={onOpenApprovals}
               />
             )}
+            {shadow && (
+              <p role="note" data-testid="composer-dry-run-note" className="mx-5 mb-1 text-[13px] text-muted">
+                {vi.inbox.unsent.composerDryRun}
+              </p>
+            )}
             <Composer
               key={selected.id}
               ref={composerRef}
-              latestMessageId={messages.at(-1)?.platformMessageId ?? null}
+              latestMessageId={latestMessageId}
+              initialText={typedReply(selected.id)}
+              onTextChange={(text) => keepTypedReply(selected.id, text)}
               maxLength={maxLength}
               pendingDraftNote={pendingEscalation ? vi.inbox.inlineDraft.composerNote : null}
-              send={(text, basedOnMessageId) => api.inbox.send({ conversationId: selected.id, text, basedOnMessageId })}
+              send={async (text, basedOnMessageId) => {
+                const res = await api.inbox.send({ conversationId: selected.id, text, basedOnMessageId });
+                void refreshUnsent();
+                return res;
+              }}
             />
           </div>
           <BuyerPanel
             item={selected}
             shop={shop}
             onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)}
-            onInsertProduct={(line) => composerRef.current?.insert(line)}
+            onInsertProduct={(line) => {
+              setPanelOpen(false);
+              composerRef.current?.insert(line);
+            }}
             onOpenShop={onOpenShop}
+            open={panelOpen}
           />
-        </>
+        </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center bg-sheet font-display text-xl font-bold text-quiet">{vi.inbox.pick}</div>
+        loaded && toApprove.loaded && toAnswer.loaded && (
+          <NextUp queue={queue} shops={shops} hasConversations={items.length > 0 || counts.all > 0} onOpen={setPicked} />
+        )
       )}
     </div>
   );

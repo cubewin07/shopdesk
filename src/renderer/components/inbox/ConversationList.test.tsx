@@ -24,6 +24,7 @@ const item: InboxItem = {
   unreadCount: 2,
   needsReply: true,
   state: 'open',
+  counterpart: 'buyer',
 };
 
 test('filter buttons switch the view', () => {
@@ -119,6 +120,26 @@ test('shows Claude pill when last message is seller_ai and no pill for seller_hu
     />,
   );
   expect(screen.queryByTestId('status-pill-c1')).toBeNull();
+});
+
+test('a photo-only last message previews as a label; a non-buyer chat is marked and never shown as waiting', () => {
+  const photo: InboxItem = { ...item, id: 'c2', buyerName: 'nguyenvan_k92', lastText: null, lastKind: 'image' };
+  const promo: InboxItem = { ...item, id: 'c3', buyerName: 'Gia Dụng Official Store', counterpart: 'non_buyer', needsReply: false, state: 'handled', unreadCount: 0 };
+  render(<ConversationList items={[photo, promo]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />);
+  expect(screen.getByTestId('conversation-nguyenvan_k92').textContent).toContain('Hình ảnh');
+  expect(screen.getByTestId('status-pill-c3').textContent).toBe('Không phải khách');
+});
+
+test('a waiting row shows one clock (the pill); an answered row shows when it was last active', () => {
+  const answered: InboxItem = { ...item, id: 'c2', buyerName: 'Khách Minh', needsReply: false, lastMessageFrom: 'seller_ai', lastMessageAt: ago(5) };
+  render(<ConversationList items={[{ ...item, lastMessageAt: ago(5) }, answered]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />);
+  expect(screen.getByTestId('conversation-Khách Hà').textContent?.match(/5 phút/g)).toHaveLength(1);
+  expect(screen.getByTestId('conversation-Khách Minh').textContent).toContain('5 phút');
+});
+
+test('filters are labelled in full', () => {
+  render(<ConversationList items={[item]} shops={[shop]} view="all" onFilter={() => {}} selectedId={null} onSelect={() => {}} now={NOW} />);
+  expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toContain('Chưa trả lời');
 });
 
 test('filter chips display counts', () => {

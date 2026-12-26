@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { messageBody } from './message-body';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem, InboxView } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
@@ -20,13 +21,15 @@ interface Props {
 const VIEWS: InboxView[] = ['all', 'unread', 'needs_reply', 'waiting_owner'];
 
 /** Where the conversation stands, in priority order: waiting_owner > needsReply > seller_ai. */
-function rowStatus(it: InboxItem, now: number): { text: string; className: string } | null {
+function rowStatus(it: InboxItem, now: number): { text: string; className: string; waiting?: boolean } | null {
   const t = vi.inbox.rowStatus;
+  if (it.counterpart === 'non_buyer') return { text: t.nonBuyer, className: 'bg-line-soft text-quiet' };
   if (it.state === 'waiting_owner') return { text: t.waiting, className: 'bg-lacquer-tint text-lacquer' };
   if (it.needsReply) {
     const waiting = waitingStatus(it.lastMessageAt, now);
     return {
       text: waiting.text,
+      waiting: true,
       className: waiting.urgent ? 'bg-lacquer-tint text-lacquer' : 'bg-turmeric-tint text-turmeric',
     };
   }
@@ -58,7 +61,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
     waiting_owner: counts?.waiting_owner ?? items.filter((i) => i.state === 'waiting_owner').length,
   };
   const q = normalizeVi(query);
-  const visible = q ? items.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(it.lastText ?? '').includes(q)) : items;
+  const visible = q ? items.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(messageBody(it.lastKind, it.lastText)).includes(q)) : items;
 
   function onListKeyDown(e: KeyboardEvent<HTMLUListElement>) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -79,8 +82,8 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
   }
 
   return (
-    <div className="flex w-[340px] shrink-0 flex-col border-r border-line">
-      <div className="border-b border-line px-4 pt-3 pb-2.5">
+    <div className="flex w-[328px] shrink-0 flex-col border-r border-line pt-2">
+      <div className="px-4 pt-3 pb-3">
         <div className="relative flex items-center">
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-3 h-4 w-4 text-muted">
             <circle cx="9" cy="9" r="6" />
@@ -99,7 +102,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
                 setQuery('');
               }
             }}
-            className="min-h-9 w-full rounded-[9px] border border-control bg-white py-1.5 pr-8 pl-9 text-sm text-ink transition-colors duration-[var(--dur-fast)] placeholder:text-muted focus:border-jade focus:outline-none"
+            className="field w-full py-1.5 pr-8 pl-9 text-sm"
           />
           {query.length > 0 && (
             <button
@@ -114,45 +117,37 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
           )}
         </div>
       </div>
-      <div className="border-b border-line px-2.5 py-2.5">
-        <div className="flex flex-nowrap items-center gap-0.5 rounded-[10px] border border-line-soft bg-paper p-0.5">
-          {VIEWS.map((v) => {
-            const active = view === v;
-            const count = chipCounts[v];
-            const urgentBadge = !active && v === 'waiting_owner' && count > 0;
-            const fullLabel = vi.inbox.filters[v];
-            return (
-              <button
-                key={v}
-                type="button"
-                data-testid={`inbox-filter-${v}`}
-                onClick={() => onFilter(v)}
-                aria-pressed={active}
-                title={fullLabel}
-                aria-label={`${fullLabel} (${count})`}
-                className={`flex min-h-8 flex-auto items-center justify-center gap-0.5 whitespace-nowrap rounded-[8px] px-1 text-[11px] font-semibold transition-all duration-[var(--dur-fast)] active:scale-[0.98] ${
-                  active ? 'bg-white text-ink shadow-[var(--shadow-raise)]' : 'text-muted hover:bg-sheet/70 hover:text-ink'
-                }`}
-              >
-                <span>{vi.inbox.filterShort[v]}</span>
-                <span
-                  className={`-mt-0.5 rounded-full px-1 py-0.5 font-mono text-[10px] leading-none ${
-                    urgentBadge ? 'bg-lacquer-tint text-lacquer' : active ? 'bg-ink/10 text-ink' : 'text-muted'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex gap-1 border-b border-line px-3 pb-3">
+        {VIEWS.map((v) => {
+          const active = view === v;
+          const count = chipCounts[v];
+          const tone = count === 0 ? 'text-muted' : v === 'waiting_owner' ? 'text-lacquer' : v === 'needs_reply' ? 'text-turmeric' : 'text-ink';
+          const label = vi.inbox.filters[v];
+          return (
+            <button
+              key={v}
+              type="button"
+              data-testid={`inbox-filter-${v}`}
+              onClick={() => onFilter(v)}
+              aria-pressed={active}
+              title={label}
+              aria-label={`${label} (${count})`}
+              className={`flex min-h-[52px] flex-1 rounded-[16px] flex-col items-center justify-center gap-1 whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${
+                active ? 'bg-cobalt-tint' : 'hover:bg-paper'
+              }`}
+            >
+              <span className={`font-display text-xl leading-none font-bold tabular-nums ${tone}`}>{count}</span>
+              <span className={`text-xs leading-none ${active ? 'font-bold text-cobalt' : 'font-medium text-muted'}`}>{label}</span>
+            </button>
+          );
+        })}
       </div>
-      <ul data-testid="inbox-list" tabIndex={0} onKeyDown={onListKeyDown} className="flex-1 overflow-y-auto focus:outline-none">
+      <ul data-testid="inbox-list" tabIndex={0} onKeyDown={onListKeyDown} className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2 focus:outline-none">
         {items.length === 0 && <li className="p-5 text-muted">{vi.inbox.empty}</li>}
         {items.length > 0 && visible.length === 0 && (
           <li className="flex flex-col items-start gap-2 p-5 text-sm text-muted">
             <span>{vi.inbox.noSearchResults}</span>
-            <button type="button" onClick={() => setQuery('')} className="text-[13px] font-semibold text-jade-deep hover:underline">
+            <button type="button" onClick={() => setQuery('')} className="text-[13px] font-semibold text-cobalt hover:underline">
               {vi.inbox.clearSearch}
             </button>
           </li>
@@ -162,6 +157,11 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
           const status = rowStatus(it, effectiveNow);
           const unread = it.unreadCount > 0;
           const selected = selectedId === it.id;
+          const pill = status && (
+            <span data-testid={`status-pill-${it.id}`} className={`pill shrink-0 ${status.className}`}>
+              {status.text}
+            </span>
+          );
           return (
             <li key={it.id}>
               <button
@@ -173,31 +173,28 @@ export function ConversationList({ items, shops, view, counts, onFilter, selecte
                 data-testid={`conversation-${it.buyerName}`}
                 onClick={() => onSelect(it.id)}
                 aria-current={selected ? 'true' : undefined}
-                className={`flex w-full min-w-0 flex-col gap-1 border-b border-line-soft px-4 py-3 text-left transition-colors duration-[var(--dur-fast)] active:bg-paper/70 ${
-                  selected ? 'bg-white shadow-[inset_3px_0_0_var(--color-ink)]' : 'hover:bg-sheet'
+                className={`flex w-full min-w-0 flex-col gap-1 rounded-[20px] border-2 px-3.5 py-2.5 text-left transition-colors duration-[var(--dur-fast)] ${
+                  selected ? 'border-cobalt bg-white' : 'border-transparent hover:bg-paper'
                 }`}
               >
-                <span className="flex min-w-0 items-baseline justify-between gap-2">
+                <span className="flex min-w-0 items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-[15px] font-semibold">{it.buyerName}</span>
-                  <span className="shrink-0 font-mono text-xs text-muted">{relativeTime(it.lastMessageAt, effectiveNow)}</span>
-                </span>
-                <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted">
-                  {shop && <PlatformBadge platform={shop.platform} size="xs" />}
-                  <span className="min-w-0 truncate">{shop?.displayName ?? ''}</span>
+                  {/* While the buyer waits, the pill already says how long: no second clock. */}
+                  {status?.waiting ? pill : <span className="shrink-0 text-xs text-muted tabular-nums">{relativeTime(it.lastMessageAt, effectiveNow)}</span>}
                 </span>
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className={`min-w-0 flex-1 truncate text-sm ${unread ? 'font-semibold' : ''}`}>{it.lastText ?? ''}</span>
+                  <span className={`min-w-0 flex-1 truncate text-sm ${unread ? 'font-semibold' : 'text-quiet'}`}>{messageBody(it.lastKind, it.lastText)}</span>
                   {unread && (
-                    <span data-testid={`unread-${it.id}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ink px-1.5 text-xs font-bold text-white">
+                    <span data-testid={`unread-${it.id}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-cobalt px-1.5 text-xs font-bold text-white">
                       {it.unreadCount}
                     </span>
                   )}
                 </span>
-                {status && (
-                  <span data-testid={`status-pill-${it.id}`} className={`pill mt-0.5 self-start ${status.className}`}>
-                    {status.text}
-                  </span>
-                )}
+                <span className="flex min-h-5 min-w-0 items-center gap-1.5 text-[12.5px] text-muted">
+                  {shop && <PlatformBadge platform={shop.platform} size="xs" />}
+                  <span className="min-w-0 flex-1 truncate">{shop?.displayName ?? ''}</span>
+                  {!status?.waiting && pill}
+                </span>
               </button>
             </li>
           );

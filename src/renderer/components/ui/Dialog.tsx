@@ -138,7 +138,7 @@ export function Dialog({
         } ${closing ? 'animate-[dialog-out_var(--dur-fast)_var(--ease-out)_both]' : 'animate-[dialog-in_160ms_var(--ease-out)_both]'}`}
       >
         <div className="px-6 pt-6 pb-3">
-          <h2 id={titleId} className="min-w-0 font-display text-[21px] font-bold leading-snug tracking-tight text-ink break-words">
+          <h2 id={titleId} className="min-w-0 font-display text-[21px] font-bold leading-snug text-cobalt break-words">
             {title}
           </h2>
           {description && (

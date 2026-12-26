@@ -63,8 +63,8 @@ export function replyFixture(opts: { now?: () => Date } = {}) {
     ...over,
   });
   /** Ingest a buyer message; returns its conversation and message ids. */
-  const buyer = (text: string, platformConversationId = 'c1') => {
-    inbox.ingestConversation(shop.id, { platformConversationId, buyerId: `buyer_${platformConversationId}`, buyerName: 'Khách Hà', lastMessageAt: new Date().toISOString(), lastMessageFrom: 'buyer', unreadCount: 0 });
+  const buyer = (text: string, platformConversationId = 'c1', counterpart: 'buyer' | 'non_buyer' = 'buyer') => {
+    inbox.ingestConversation(shop.id, { platformConversationId, buyerId: `buyer_${platformConversationId}`, buyerName: 'Khách Hà', lastMessageAt: new Date().toISOString(), lastMessageFrom: 'buyer', unreadCount: 0, counterpart });
     const m = message({ text, platformConversationId });
     return { conversationId: inbox.ingestMessage(shop.id, m).conversationId, messageId: m.platformMessageId };
   };

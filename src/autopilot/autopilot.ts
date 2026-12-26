@@ -74,6 +74,8 @@ export class Autopilot {
   private readonly again = new Map<string, RunTrigger>();
   private readonly staleRetried = new Set<string>();
   private readonly cooling = new Map<string, number>();
+  /** Chats whose reply was only recorded (dry run): the message it answered, and whether the shop was in Chạy thử. */
+  private readonly dryRunAnswered = new Map<string, { messageId: string | null; shopDryRun: boolean }>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly running = new Set<Promise<void>>();
   private offs: (() => void)[] = [];
@@ -91,6 +93,9 @@ export class Autopilot {
       }),
       this.d.bus.on('escalation.changed', (e) => {
         if (e.status === 'instructed') this.enqueue({ conversationId: e.conversationId, trigger: 'instruction' });
+      }),
+      this.d.bus.on('outbox.failed', (e) => {
+        if (e.reason === 'dry_run') this.dryRunAnswered.set(e.conversationId, { messageId: this.latestBuyerMessage(e.conversationId), shopDryRun: this.d.shops.get(e.shopId)?.dryRun ?? false });
       }),
     ];
   }
@@ -112,9 +117,19 @@ export class Autopilot {
       if (shop.mode === 'off') continue;
       for (const c of this.d.inbox.list({ view: 'all', shopId: shop.id, limit: 200 })) {
         if (this.d.escalations.unusedInstruction(c.id)) this.enqueue({ conversationId: c.id, trigger: 'instruction' });
-        else if (c.needsReply) this.enqueue({ conversationId: c.id, trigger: 'sweep' });
+        else if (c.needsReply && !this.answeredInDryRun(c.id, shop)) this.enqueue({ conversationId: c.id, trigger: 'sweep' });
       }
     }
+  }
+
+  private latestBuyerMessage(conversationId: string): string | null {
+    return this.d.inbox.stats(conversationId).latestBuyerMessageId;
+  }
+
+  /** A dry-run reply leaves the chat waiting: don't answer the same message again until the buyer writes or the shop goes live. */
+  private answeredInDryRun(conversationId: string, shop: Shop): boolean {
+    const a = this.dryRunAnswered.get(conversationId);
+    return a !== undefined && a.shopDryRun === shop.dryRun && a.messageId === this.latestBuyerMessage(conversationId);
   }
 
   /** Resolves once nothing is queued or running. */

@@ -10,7 +10,7 @@ interface Props {
   overlay?: ReactNode;
 }
 
-const btn = 'flex h-9 w-9 items-center justify-center rounded-[9px] text-ink hover:bg-line-soft disabled:opacity-30 disabled:hover:bg-transparent';
+const btn = 'flex h-9 w-9 items-center justify-center rounded-full text-cobalt hover:bg-cobalt-tint disabled:opacity-30 disabled:hover:bg-transparent';
 
 const PATHS = {
   back: 'M15 18l-6-6 6-6',
@@ -51,7 +51,7 @@ export function BrowserToolbar({ state, onCommand, overlay }: Props) {
   };
 
   return (
-    <div data-testid="browser-toolbar" className="relative flex h-[52px] shrink-0 items-center gap-1 overflow-hidden border-b border-line bg-paper px-3">
+    <div data-testid="browser-toolbar" className="relative flex h-[52px] shrink-0 items-center gap-1 overflow-hidden border-b border-line px-4">
       <button data-testid="nav-back" aria-label={vi.browser.back} title={vi.browser.back} className={btn} disabled={!state?.canGoBack} onClick={() => void onCommand({ kind: 'back' })}>
         <Icon d={PATHS.back} />
       </button>

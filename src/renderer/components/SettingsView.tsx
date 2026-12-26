@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react';
-import type { Shop, ShopMode } from '../../core/domain';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { canSend, SHOP_STAGES, shopStage, type Shop, type ShopStage } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
 import { SapoSettings } from './SapoSettings';
+import { ShopManagerSettings } from './ShopManagerSettings';
 import { PlatformBadge } from './PlatformBadge';
+import { displayStatus } from './shop-display';
 import { TelegramSettings } from './TelegramSettings';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { useToast } from './ui/Toast';
 
 interface Props {
   shops: Shop[];
-  onSetMode: (id: string, mode: ShopMode) => void;
+  onSetStage: (id: string, stage: ShopStage) => void | Promise<unknown>;
   onRemove: (shop: Shop) => void;
 }
 
@@ -22,25 +24,36 @@ const SECTIONS = [
   { id: 'settings-autopilot', label: vi.settings.nav.autopilot },
   { id: 'settings-telegram', label: vi.settings.nav.telegram },
   { id: 'settings-mcp', label: vi.settings.nav.mcp },
+  { id: 'settings-shopmanager', label: vi.settings.nav.shopManager },
 ];
 
-const MODES = ['auto', 'draft_only', 'off'] as const;
-
-export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
+export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
   const t = vi.settings;
   const toast = useToast();
-  const modeOptions = MODES.map((m) => ({ value: m, label: vi.mode[m], hint: t.modeHints[m] }));
+  // Shops ShopDesk can't send for (web-only, or read-only): only Chạy thử and Tắt. Tự động is never one step from Chạy thử, nor by way of Tắt.
+  const stageOptions = (noSend: boolean, dryRun: boolean) =>
+    SHOP_STAGES.map((st) => ({
+      value: st,
+      label: vi.stage[st],
+      hint: t.stageHints[st],
+      disabled: (noSend && (st === 'approve_all' || st === 'auto')) || (st === 'auto' && dryRun),
+    }));
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-3xl font-bold tracking-tight">{t.shopsTitle}</h2>
+        <h2 className="page-title">{t.shopsTitle}</h2>
         <p className="text-muted">{t.shopsIntro}</p>
       </div>
       {shops.length === 0 ? (
         <p className="card p-6 text-muted">{vi.noShops}</p>
       ) : (
         <ul className="card overflow-hidden">
-          {shops.map((s) => (
+          {shops.map((s) => {
+            const shown = displayStatus(s);
+            const webOnly = shown === 'web_only';
+            const readOnly = !webOnly && !canSend(s);
+            const current = shopStage(s);
+            return (
             <li key={s.id} className="flex flex-col gap-3 border-b border-line-soft px-[18px] py-4 last:border-b-0">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <div className="flex min-w-[220px] flex-1 items-center gap-3">
@@ -50,7 +63,12 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
                     <span className="text-[13px] text-muted">{vi.platform[s.platform]}</span>
                   </span>
                 </div>
-                <span className={`text-[13.5px] font-semibold ${s.status === 'active' ? 'text-jade-deep' : s.status === 'paused' ? 'text-muted' : 'text-turmeric'}`}>{vi.status[s.status]}</span>
+                <span
+                  data-testid={`shop-status-${s.id}`}
+                  className={`text-[13.5px] font-semibold ${shown === 'active' ? 'text-jade-deep' : shown === 'paused' || webOnly ? 'text-muted' : 'text-turmeric'}`}
+                >
+                  {vi.status[shown]}
+                </span>
                 <button data-testid={`remove-${s.displayName}`} className="btn-quiet-danger" onClick={() => onRemove(s)}>
                   {vi.removeShop.button}
                 </button>
@@ -58,48 +76,74 @@ export function ShopsSection({ shops, onSetMode, onRemove }: Props) {
               <SegmentedControl
                 testId={`mode-${s.id}`}
                 ariaLabel={t.mode}
-                value={s.mode}
-                options={modeOptions}
-                onChange={(mode: ShopMode) => {
-                  if (mode === s.mode) return;
-                  onSetMode(s.id, mode);
-                  toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.mode[mode]) });
+                value={current}
+                options={stageOptions(webOnly || readOnly, s.dryRun)}
+                onChange={(stage: ShopStage) => {
+                  if (stage === current) return;
+                  void Promise.resolve(onSetStage(s.id, stage)).then(
+                    () => toast.show({ tone: 'success', title: t.modeChanged(s.displayName, vi.stage[stage]) }),
+                    () => toast.show({ tone: 'error', title: t.modeFailed(s.displayName) }),
+                  );
                 }}
               />
+              {webOnly && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.webOnlyHint}</p>}
+              {readOnly && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.readOnlyHint}</p>}
+              {!webOnly && !readOnly && s.dryRun && <p className="-mt-1 text-[13px] leading-relaxed text-muted">{t.stageSkipHint}</p>}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>
   );
 }
 
-/** The section nearest the top of the viewport, so the menu shows where the owner is. */
-function useSectionInView(ids: readonly string[]): string {
+/** Share of the window height where the owner's eye is; the section whose heading has passed it is "current". */
+const READING_LINE = 0.35;
+
+/**
+ * The section the owner is reading: the last one whose top has scrolled above the reading line.
+ * When the page can't scroll further, the last section counts as reached, so its menu entry can light up.
+ */
+function useSectionInView(ids: readonly string[]): [string, (id: string) => void] {
   const [current, setCurrent] = useState(ids[0] ?? '');
+  // A section picked from the menu stays lit while the page scrolls to it, until the owner scrolls by hand.
+  const picked = useRef(false);
+  const pick = useCallback((id: string) => {
+    picked.current = true;
+    setCurrent(id);
+  }, []);
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const hit = entries.filter((e) => e.isIntersecting).map((e) => (e.target as HTMLElement).id);
-        const first = ids.find((id) => hit.includes(id));
-        if (first) setCurrent(first);
-      },
-      { rootMargin: '0px 0px -60% 0px' },
-    );
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el) io.observe(el);
-    }
-    return () => io.disconnect();
+    const byHand = () => {
+      picked.current = false;
+    };
+    const update = (e?: Event) => {
+      if (picked.current) return;
+      const line = window.innerHeight * READING_LINE;
+      let found = ids[0] ?? '';
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) found = id;
+      }
+      const scroller = e?.target instanceof HTMLElement ? e.target : null;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) found = ids.at(-1) ?? found;
+      setCurrent(found);
+    };
+    // Capture: the scrolling element is an ancestor owned by the app shell.
+    document.addEventListener('scroll', update, true);
+    for (const t of ['wheel', 'touchmove', 'keydown'] as const) document.addEventListener(t, byHand, true);
+    return () => {
+      document.removeEventListener('scroll', update, true);
+      for (const t of ['wheel', 'touchmove', 'keydown'] as const) document.removeEventListener(t, byHand, true);
+    };
   }, [ids]);
-  return current;
+  return [current, pick];
 }
 
 const SECTION_IDS = SECTIONS.map((s) => s.id);
 
 export function SettingsView(props: Props) {
-  const current = useSectionInView(SECTION_IDS);
+  const [current, pick] = useSectionInView(SECTION_IDS);
   return (
     <div className="flex min-h-full flex-wrap">
       <nav aria-label={vi.settings.navLabel} className="sticky top-0 flex w-[220px] shrink-0 flex-col gap-0.5 self-start py-6 pr-3 pl-5">
@@ -107,9 +151,12 @@ export function SettingsView(props: Props) {
           <button
             key={s.id}
             aria-current={current === s.id ? 'true' : undefined}
-            onClick={() => document.getElementById(s.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
+            onClick={() => {
+              pick(s.id);
+              document.getElementById(s.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+            }}
             className={`relative flex min-h-[42px] items-center rounded-[9px] px-3 text-left text-[14.5px] font-semibold transition-colors duration-[var(--dur-fast)] ${
-              current === s.id ? 'bg-sheet text-ink shadow-raise' : 'text-quiet hover:bg-sheet hover:text-ink'
+              current === s.id ? 'bg-cobalt-tint text-cobalt' : 'text-quiet hover:bg-paper hover:text-ink'
             }`}
           >
             {s.label}
@@ -131,6 +178,9 @@ export function SettingsView(props: Props) {
         </div>
         <div id="settings-mcp" className="scroll-mt-6">
           <McpSettings />
+        </div>
+        <div id="settings-shopmanager" className="scroll-mt-6">
+          <ShopManagerSettings />
         </div>
         <div id="settings-sapo" className="scroll-mt-6">
           <SapoSettings />

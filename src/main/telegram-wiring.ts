@@ -65,7 +65,7 @@ export function wireTelegram(d: TelegramWiringDeps): { host: TelegramHost; notif
   registerTelegramIpc(d.ipc, host);
   notifier.start();
   setInterval(() => {
-    if (host.isRunning()) void notifier.tick();
+    if (host.canSend()) void notifier.tick();
   }, TICK_MS);
   return { host, notifier };
 }

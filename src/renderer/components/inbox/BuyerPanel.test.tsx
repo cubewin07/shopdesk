@@ -43,6 +43,12 @@ const renderPanel = (shop: Shop) =>
     </OverlayProvider>,
   );
 
+test("the panel doesn't repeat the buyer's name, which heads the chat beside it", async () => {
+  renderPanel(shopee);
+  await screen.findByTestId('buyer-order-2781');
+  expect(screen.queryByText('Khách Hà')).toBeNull();
+});
+
 test("order status uses the platform's own wording", async () => {
   renderPanel(tiktok);
   expect((await screen.findByTestId('buyer-order-2781')).textContent).toContain('Chờ vận chuyển');

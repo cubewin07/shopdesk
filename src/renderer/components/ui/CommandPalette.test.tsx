@@ -16,10 +16,14 @@ const shops: Shop[] = [
     partition: 'persist:shop-s1',
     proxy: null,
     mode: 'auto',
+    dryRun: false,
     status: 'active',
     platformShopId: null,
     color: '#ee4d2d',
     createdAt: '2026-12-05T00:00:00.000Z',
+    source: 'native',
+    sapoPageId: null,
+    shopManagerId: null,
   },
 ];
 
@@ -36,6 +40,7 @@ const conversations: InboxItem[] = [
     unreadCount: 1,
     needsReply: true,
     state: 'open',
+    counterpart: 'buyer',
   },
   {
     id: 'c2',
@@ -49,6 +54,7 @@ const conversations: InboxItem[] = [
     unreadCount: 0,
     needsReply: true,
     state: 'open',
+    counterpart: 'buyer',
   },
 ];
 

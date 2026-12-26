@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Conversation, Message, MessageKind, Sender } from '../../connectors/types';
+import type { Conversation, Counterpart, Message, MessageKind, Sender } from '../../connectors/types';
 import type { Database } from '../store/db';
 
 export type InboxView = 'all' | 'unread' | 'needs_reply' | 'waiting_owner';
@@ -19,9 +19,12 @@ export interface InboxItem {
   lastMessageAt: string | null;
   lastMessageFrom: Sender | null;
   lastText: string | null;
+  /** Kind of the newest message, so a photo or card can be previewed when it has no text. */
+  lastKind?: MessageKind | null;
   unreadCount: number;
   needsReply: boolean;
   state: ConversationState;
+  counterpart: Counterpart;
 }
 
 export interface StoredMessage {
@@ -52,13 +55,17 @@ interface ItemRow {
   last_message_at: string | null;
   last_message_from: Sender | null;
   last_text: string | null;
+  last_kind: MessageKind | null;
   unread_count: number;
   needs_reply: number;
   state: InboxItem['state'];
+  counterpart: Counterpart;
 }
 
 const ITEM_SELECT = `
-  SELECT c.*, (SELECT m.text FROM messages m WHERE m.conversation_id = c.id ORDER BY m.sent_at DESC, m.rowid DESC LIMIT 1) AS last_text
+  SELECT c.*,
+    (SELECT m.text FROM messages m WHERE m.conversation_id = c.id ORDER BY m.sent_at DESC, m.rowid DESC LIMIT 1) AS last_text,
+    (SELECT m.kind FROM messages m WHERE m.conversation_id = c.id ORDER BY m.sent_at DESC, m.rowid DESC LIMIT 1) AS last_kind
   FROM conversations c JOIN shops s ON s.id = c.shop_id AND s.deleted_at IS NULL`;
 
 const toItem = (r: ItemRow): InboxItem => ({
@@ -70,9 +77,11 @@ const toItem = (r: ItemRow): InboxItem => ({
   lastMessageAt: r.last_message_at,
   lastMessageFrom: r.last_message_from,
   lastText: r.last_text,
+  lastKind: r.last_kind,
   unreadCount: r.unread_count,
   needsReply: r.needs_reply === 1,
   state: r.state,
+  counterpart: r.counterpart,
 });
 
 /** Unified inbox storage (spec §6.3). Pure: no Electron, no connector calls. */
@@ -82,6 +91,11 @@ export class InboxStore {
   ingestConversation(shopId: string, c: Conversation): string {
     const id = this.ensureConversation(shopId, c.platformConversationId);
     this.db.prepare('UPDATE conversations SET buyer_id = ?, buyer_name = ? WHERE id = ?').run(c.buyerId, c.buyerName, id);
+    if (c.counterpart === 'non_buyer') {
+      // Never answered by Claude, never waiting for a reply (decision 2026-12-21).
+      this.db.prepare("UPDATE conversations SET counterpart = 'non_buyer', state = 'handled', unread_count = 0 WHERE id = ?").run(id);
+      this.recompute(id);
+    }
     return id;
   }
 
@@ -98,7 +112,11 @@ export class InboxStore {
       if (inserted) {
         if (m.sender === 'buyer') {
           // A buyer writing again after "no reply needed" needs an answer again (Review Focus 2).
-          this.db.prepare("UPDATE conversations SET unread_count = unread_count + 1, state = CASE WHEN state = 'handled' THEN 'open' ELSE state END WHERE id = ?").run(conversationId);
+          this.db
+            .prepare(
+              "UPDATE conversations SET unread_count = CASE WHEN counterpart = 'buyer' THEN unread_count + 1 ELSE 0 END, state = CASE WHEN state = 'handled' AND counterpart = 'buyer' THEN 'open' ELSE state END WHERE id = ?",
+            )
+            .run(conversationId);
         }
         this.recompute(conversationId);
       }
@@ -235,7 +253,7 @@ export class InboxStore {
     this.db
       .prepare(
         `UPDATE conversations SET last_message_at = ?, last_message_from = ?,
-           needs_reply = CASE WHEN state = 'open' AND ? = 'buyer' THEN 1 ELSE 0 END
+           needs_reply = CASE WHEN state = 'open' AND counterpart = 'buyer' AND ? = 'buyer' THEN 1 ELSE 0 END
          WHERE id = ?`,
       )
       .run(last?.sent_at ?? null, last?.sender ?? null, lastReal?.sender ?? null, conversationId);

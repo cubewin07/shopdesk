@@ -167,7 +167,7 @@ export function EscalationDraftControls({
           }
         }}
         rows={compact ? 2 : 3}
-        className={`resize-y rounded-xl border border-transparent bg-jade-tint leading-normal transition-[border-color,background-color] duration-150 focus:border-jade focus:bg-white disabled:opacity-60 motion-reduce:transition-none ${
+        className={`resize-y rounded-[18px] border-2 border-transparent bg-jade-tint leading-normal transition-[border-color,background-color] duration-150 focus:border-cobalt focus:bg-white disabled:opacity-60 motion-reduce:transition-none ${
           compact ? 'px-3 py-2 text-sm' : 'px-3.5 py-2.5'
         }`}
       />

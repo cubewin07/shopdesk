@@ -28,6 +28,7 @@ export function outboxFixture() {
   });
   const first = message();
   const { conversationId } = inbox.ingestMessage(shop.id, first);
-  const outbox = new Outbox({ db, inbox, bus, audit: new AuditLog(db), platformOf: (id) => repo.get(id)?.platform ?? null, now: () => now });
-  return { db, repo, shop, inbox, bus, events, outbox, conversationId, first, message, now };
+  const audit = new AuditLog(db);
+  const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null, now: () => now });
+  return { db, repo, shop, inbox, bus, events, audit, outbox, conversationId, first, message, now };
 }

@@ -15,6 +15,8 @@ export interface TemplateResponderDeps {
   replies: ReplyService;
   audit: AuditLog;
   shopOf: (shopId: string) => Shop | null;
+  /** Replies to the conversation still waiting to be sent (the outbox). */
+  pendingCount: (conversationId: string) => number;
 }
 
 /**
@@ -54,6 +56,9 @@ export class TemplateResponder {
     const { inbox, escalations, replies } = this.d;
     const conv = inbox.get(conversationId);
     if (!conv || conv.lastMessageFrom !== 'buyer' || escalations.pendingFor(conversationId)) return;
+    if (conv.counterpart === 'non_buyer') return; // another shop's promotion: replies refuse it anyway
+    // A reply is on its way (an approved draft resolves before a slow platform send lands).
+    if (this.d.pendingCount(conversationId) > 0) return;
     const shop = this.d.shopOf(conv.shopId);
     if (!shop || shop.mode === 'off') return;
 

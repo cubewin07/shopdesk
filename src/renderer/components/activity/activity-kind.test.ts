@@ -14,13 +14,40 @@ test('actions fall into the kinds the owner filters by', () => {
 });
 
 test('details drop internal ids and stay short', () => {
-  expect(shortDetails({ conversationIds: ['2c8c20a8-b22c-4c51-aa84-186206166e16'], platform: 'fake' })).toBe('platform: fake');
+  expect(shortDetails({ conversationIds: ['2c8c20a8-b22c-4c51-aa84-186206166e16'], platform: 'fake' })).toBe('');
   expect(shortDetails({ outboxId: 'o1', text: 'x'.repeat(200) })).toHaveLength(80);
   expect(shortDetails(null)).toBe('');
 });
 
+test('settings changes read as the labels the owner picked, never as codes', () => {
+  expect(shortDetails({ stage: 'approve_all' })).toBe('Duyệt hết');
+  expect(shortDetails({ holder: 'autopilot' })).toBe('Tự động');
+  expect(shortDetails({ value: '10' })).toBe('10 phút');
+  expect(shortDetails({ deleteData: false })).toBe('');
+  expect(shortDetails({ note: null })).toBe('');
+  expect(shortDetails({ platform: 'fake', name: 'Shop thử' }, 'Shop thử')).toBe('');
+  expect(shortDetails({ brandNew: 3 })).toBe('brandNew: 3');
+});
+
 test('escalation details read in plain Vietnamese', () => {
   expect(shortDetails({ category: 'returns', reason: 'draft_only,sensitive_topic', holding: 'scheduled' })).toBe(
-    'Đổi trả/Hoàn tiền · Shop đang ở chế độ chỉ soạn nháp, Khách nhắc chủ đề nhạy cảm',
+    'Đổi trả/Hoàn tiền · Shop đang ở chế độ Duyệt hết, Khách nhắc chủ đề nhạy cảm',
   );
+});
+
+test('guard reasons read in plain Vietnamese', () => {
+  expect(shortDetails({ origin: 'human_app', reasons: ['phone', 'reply_window'] })).toBe('Có số điện thoại, Đã quá thời hạn trả lời tin này');
+});
+
+test('a failed send names its cause in plain Vietnamese', () => {
+  expect(shortDetails({ outboxId: '11346e72-4852-4ef4-b78d-9022333e254c', cause: 'conversation_locked' })).toBe('sàn đã khóa cuộc trò chuyện này');
+  expect(shortDetails({ cause: 'weird_code' })).toBe('sàn không nhận tin');
+});
+
+test('a shadow-week dry run reads as recorded, not sent', () => {
+  expect(shortDetails({ cause: 'dry_run' })).toBe('chạy thử, chưa gửi cho khách');
+});
+
+test('an unconfirmed send tells the owner to look on the platform before resending', () => {
+  expect(shortDetails({ cause: 'unconfirmed' })).toBe('chưa chắc đã gửi — xem trên sàn trước khi gửi lại');
 });

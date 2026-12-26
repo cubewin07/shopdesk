@@ -6,6 +6,8 @@ import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { MemorySecretStore } from '../core/secrets';
+import { Overview, type OverviewReport } from '../core/stats/overview';
+import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { CHANNELS } from '../shared/ipc';
@@ -23,7 +25,7 @@ const noopViews: ViewHost = {
   show: () => {},
   destroyShopViews: async () => {},
   clearPartition: async () => {},
-  workerPage: () => ({ executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {} }),
+  workerPage: () => ({ executeJavaScript: async () => undefined as never, url: () => '', loadURL: async () => {}, onDomReady: () => () => {} }),
   loadWorkspace: async () => {},
 };
 
@@ -59,7 +61,7 @@ beforeEach(() => {
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
-  const host = new ConnectorHost({ repo, inbox, outbox, orders, products, bus, views: noopViews, sleep: () => new Promise(() => {}) });
+  const host = new ConnectorHost({ repo, inbox, outbox, orders, products, sync: new ShopSyncStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
   const manager = new ShopManager({
     repo,
     bus,
@@ -76,7 +78,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products });
+  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db) });
 });
 
 describe('registerIpc', () => {
@@ -142,11 +144,20 @@ describe('inbox and outbox ipc', () => {
 
   test('inbox:counts returns SQL counts and validates optional shopId', async () => {
     const { shopId, item } = await fakeShopConversation();
-    expect(await ipc.invoke(CHANNELS.inboxCounts)).toEqual({ all: 3, unread: 3, needs_reply: 3, waiting_owner: 0 });
+    // 6 seeded chats; the other shop's ad is neither unread nor waiting for a reply
+    expect(await ipc.invoke(CHANNELS.inboxCounts)).toEqual({ all: 6, unread: 5, needs_reply: 5, waiting_owner: 0 });
     await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
-    expect(await ipc.invoke(CHANNELS.inboxCounts, shopId)).toEqual({ all: 2 + 1, unread: 2, needs_reply: 3, waiting_owner: 0 });
+    expect(await ipc.invoke(CHANNELS.inboxCounts, shopId)).toEqual({ all: 6, unread: 4, needs_reply: 5, waiting_owner: 0 });
     await expect(ipc.invoke(CHANNELS.inboxCounts, 42)).rejects.toThrow();
     await expect(ipc.invoke(CHANNELS.inboxCounts, '')).rejects.toThrow();
+  });
+
+  test('inbox:unsent lists a reply on its way; inbox:dismiss validates its id', async () => {
+    const { item } = await fakeShopConversation();
+    await ipc.invoke(CHANNELS.inboxSend, { conversationId: item.id, text: 'Dạ còn ạ', basedOnMessageId: await latest(item.id) });
+    expect(await ipc.invoke(CHANNELS.inboxUnsent, item.id)).toEqual([expect.objectContaining({ text: 'Dạ còn ạ', origin: 'human_app', status: expect.stringMatching(/queued|sending/) })]);
+    await expect(ipc.invoke(CHANNELS.inboxUnsent, 42)).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.inboxDismiss, '')).rejects.toThrow();
   });
 
   test('a reply with a phone number is blocked', async () => {
@@ -240,6 +251,14 @@ describe('orders and products ipc', () => {
   test('orders:list filters by status', async () => {
     await addFake();
     expect(((await ipc.invoke(CHANNELS.ordersList, { status: 'return_refund' })) as { platformOrderId: string }[]).map((o) => o.platformOrderId)).toEqual(['2790']);
+  });
+
+  test('overview:get reports over every shop and refuses an unknown period', async () => {
+    const id = await addFake();
+    const r = (await ipc.invoke(CHANNELS.overviewGet, '30d')) as OverviewReport;
+    expect(r.totals).toMatchObject({ orders: 2, revenue: 557_000, returned: 1 });
+    expect(r.shops.map((s) => [s.shopId, s.source])).toEqual([[id, 'orders']]);
+    await expect(ipc.invoke(CHANNELS.overviewGet, 'forever')).rejects.toThrow();
   });
 
   test('bad filters are rejected', async () => {

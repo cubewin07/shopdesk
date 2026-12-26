@@ -60,6 +60,13 @@ test('a rejected token is explained', async () => {
   expect((await screen.findByTestId('tg-status')).textContent).toContain('mã bot không đúng');
 });
 
+test('stopped polling is explained, not shown as running', async () => {
+  mount({ ...off, configured: true, state: 'error', error: 'telegram_polling_stopped' });
+  const text = (await screen.findByTestId('tg-status')).textContent ?? '';
+  expect(text).toContain('ngừng nhận tin');
+  expect(text).not.toContain('Đang chạy');
+});
+
 test('the pairing code is shown with the bot name', async () => {
   mount(running);
   const pair = await screen.findByTestId('tg-pair');

@@ -9,6 +9,7 @@ const api: ShopDeskApi = {
     remove: (id, deleteData) => ipcRenderer.invoke(CHANNELS.shopsRemove, id, deleteData),
     show: (id) => ipcRenderer.invoke(CHANNELS.shopsShow, id),
     setMode: (id, mode) => ipcRenderer.invoke(CHANNELS.shopsSetMode, id, mode),
+    setStage: (id, stage) => ipcRenderer.invoke(CHANNELS.shopsSetStage, id, stage),
   },
   inbox: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.inboxList, filter),
@@ -16,10 +17,15 @@ const api: ShopDeskApi = {
     messages: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxMessages, conversationId),
     markRead: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxMarkRead, conversationId),
     send: (req) => ipcRenderer.invoke(CHANNELS.inboxSend, req),
+    unsent: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxUnsent, conversationId),
+    dismiss: (outboxId) => ipcRenderer.invoke(CHANNELS.inboxDismiss, outboxId),
   },
   dev: {
     simulateBuyerMessage: (shopId, text, conversationId) => ipcRenderer.invoke(CHANNELS.devSimulateBuyer, shopId, text, conversationId),
     simulateOrderUpdate: (shopId, platformOrderId, status) => ipcRenderer.invoke(CHANNELS.devSimulateOrderUpdate, shopId, platformOrderId, status),
+  },
+  overview: {
+    get: (period) => ipcRenderer.invoke(CHANNELS.overviewGet, period),
   },
   orders: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.ordersList, filter),
@@ -58,6 +64,9 @@ const api: ShopDeskApi = {
   },
   sapo: {
     info: () => ipcRenderer.invoke(CHANNELS.sapoInfo),
+  },
+  shopManager: {
+    status: () => ipcRenderer.invoke(CHANNELS.shopManagerStatus),
   },
   mcp: {
     info: () => ipcRenderer.invoke(CHANNELS.mcpInfo),

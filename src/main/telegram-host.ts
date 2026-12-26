@@ -2,7 +2,7 @@ import type { AuditLog } from '../core/audit';
 import type { EventBus } from '../core/events';
 import { secretKeys, type SecretStore } from '../core/secrets';
 import type { TelegramStatus } from '../shared/ipc';
-import type { GrammyBot } from '../telegram/grammy-port';
+import type { GrammyBot, GrammyBotOptions } from '../telegram/grammy-port';
 import type { PairingCodes } from '../telegram/pairing';
 import type { Incoming } from '../telegram/port';
 import type { SwitchablePort } from '../telegram/switchable-port';
@@ -19,7 +19,7 @@ export interface TelegramHostOptions {
   port: SwitchablePort;
   audit: AuditLog;
   bus: EventBus;
-  makeBot: (opts: { token: string; apiRoot?: string; onUpdate: (u: Incoming) => Promise<void>; log: (msg: string) => void }) => Promise<GrammyBot>;
+  makeBot: (opts: GrammyBotOptions) => Promise<GrammyBot>;
   onUpdate: (u: Incoming) => Promise<void>;
   /** Test-only override of the Bot API root (SHOPDESK_TELEGRAM_API_ROOT). */
   apiRoot?: string;
@@ -41,7 +41,12 @@ export class TelegramHost {
     if (!token) return this.set('off', null);
     this.set('starting', null);
     try {
-      this.bot = await this.o.makeBot({ token, apiRoot: this.o.apiRoot, onUpdate: this.o.onUpdate, log: this.o.log });
+      let bot: GrammyBot | null = null;
+      const onStopped = () => {
+        if (bot && this.bot === bot) this.pollingStopped();
+      };
+      bot = await this.o.makeBot({ token, apiRoot: this.o.apiRoot, onUpdate: this.o.onUpdate, log: this.o.log, onStopped });
+      this.bot = bot;
       this.o.port.use(this.bot.port);
       this.set('running', null);
       this.o.log(`telegram bot @${this.bot.username} running`);
@@ -52,6 +57,16 @@ export class TelegramHost {
       this.o.log(`telegram failed to start: ${code}`);
       if (code === 'telegram_unreachable') this.retry = setTimeout(() => void this.start(), RETRY_MS);
     }
+  }
+
+  /**
+   * Incoming updates stopped (e.g. 409 while an old instance still polls): say so, then try again.
+   * Sending needs no polling, so the port stays live: drafts and alerts keep reaching the owner.
+   */
+  private pollingStopped(): void {
+    this.set('error', 'telegram_polling_stopped');
+    this.o.log('telegram polling stopped; retrying in a minute');
+    this.retry = setTimeout(() => void this.start(), RETRY_MS);
   }
 
   async setToken(token: string): Promise<void> {
@@ -80,6 +95,11 @@ export class TelegramHost {
 
   isRunning(): boolean {
     return this.state === 'running';
+  }
+
+  /** Messages can go out, even while another program is taking the incoming ones. */
+  canSend(): boolean {
+    return this.o.port.live;
   }
 
   pairingCode(): { code: string; expiresAt: string } {

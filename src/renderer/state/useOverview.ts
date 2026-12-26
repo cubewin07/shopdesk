@@ -1,0 +1,45 @@
+import { useEffect, useRef, useState } from 'react';
+import type { AppEvent } from '../../core/events';
+import type { OverviewPeriod, OverviewReport } from '../../core/stats/overview';
+
+const REFRESH_ON = new Set<AppEvent['type']>(['orders.synced', 'order.updated', 'inbox.updated', 'escalation.changed', 'shop.added', 'shop.removed', 'shop.updated']);
+/** A sync announces many chats at once: one refresh covers them all. */
+export const OVERVIEW_COALESCE_MS = 400;
+/** The hour moves on even when nothing happens. */
+const TICK_MS = 60_000;
+
+/** Tổng quan for a period. While another period loads, the last report stays, so nothing jumps. `failed`: the last read did not work. */
+export function useOverview(period: OverviewPeriod): { report: OverviewReport | null; loading: boolean; failed: boolean } {
+  const [report, setReport] = useState<OverviewReport | null>(null);
+  const [failed, setFailed] = useState(false);
+  const seq = useRef(0);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refresh = () => {
+      timer = null;
+      const n = ++seq.current;
+      window.shopdesk.overview.get(period).then(
+        (r) => {
+          if (n !== seq.current) return;
+          setReport(r);
+          setFailed(false);
+        },
+        () => {
+          if (n === seq.current) setFailed(true);
+        },
+      );
+    };
+    refresh();
+    const tick = setInterval(refresh, TICK_MS);
+    const off = window.shopdesk.onEvent((e) => {
+      if (REFRESH_ON.has(e.type)) timer ??= setTimeout(refresh, OVERVIEW_COALESCE_MS);
+    });
+    return () => {
+      off();
+      clearInterval(tick);
+      if (timer) clearTimeout(timer);
+      seq.current++;
+    };
+  }, [period]);
+  return { report, loading: report?.period !== period, failed };
+}

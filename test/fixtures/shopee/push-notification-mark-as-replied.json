@@ -1,0 +1,11 @@
+{
+  "note": "Sanitized socket.io frame from seller-push-ws (42[\"message\", payload]). All values invented; shapes from Phase 8 recon.",
+  "event": "message",
+  "payload": {
+    "ack": false,
+    "message_id": "n1",
+    "message_type": "notification",
+    "request_id": "req-n1",
+    "message_content": "{\"biz_id\": 0, \"content\": {\"conversation_filter_type\": \"auto_replied\", \"conversation_id\": \"3000000000000001\", \"conversation_tag\": \"\", \"unreplied_sub_filter_type\": \"\"}, \"conversation_id\": \"3000000000000001\", \"from_id\": 2000001, \"type\": \"mark_as_replied\", \"user_id\": 2000002}"
+  }
+}

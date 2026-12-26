@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { messageBody } from './message-body';
 import type { Sender } from '../../../connectors/types';
 import type { StoredMessage } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
@@ -48,7 +49,7 @@ function SenderIcon({ sender }: { sender: Sender }) {
   );
 }
 
-export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]; buyerName: string; now?: number }) {
+export function Thread({ messages, buyerName, now, footer }: { messages: StoredMessage[]; buyerName: string; now?: number; footer?: ReactNode }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
@@ -90,6 +91,17 @@ export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]
     prevLastIdRef.current = lastId;
   }, [messages]);
 
+  // A draft card or a taller reply box shrinks the thread: keep the newest message, the one being answered, in view.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (nearBottomRef.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   function jumpToBottom() {
     nearBottomRef.current = true;
     setHasNewMessages(false);
@@ -107,15 +119,15 @@ export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]
           const deltaMs = prev ? new Date(m.sentAt).getTime() - new Date(prev.sentAt).getTime() : Number.POSITIVE_INFINITY;
           const grouped = Boolean(prev && !showDay && !isNotice && !prevNotice && prev.sender === m.sender && deltaMs >= 0 && deltaMs <= GROUP_WINDOW_MS);
           const topMargin = showDay ? 'mt-0' : grouped ? 'mt-1' : prev ? 'mt-3' : 'mt-0';
-          const body = m.text ?? `[${m.kind}]`;
+          const body = messageBody(m.kind, m.text);
 
           const mine = m.sender !== 'buyer';
           const ai = m.sender === 'seller_ai';
           const bubble = mine
             ? ai
-              ? 'rounded-[14px_14px_4px_14px] bg-jade-tint'
-              : 'rounded-[14px_14px_4px_14px] bg-ink text-white'
-            : 'rounded-[14px_14px_14px_4px] border border-line bg-white';
+              ? 'rounded-[20px_20px_6px_20px] bg-jade-tint'
+              : 'rounded-[20px_20px_6px_20px] bg-cobalt text-white'
+            : 'rounded-[20px_20px_20px_6px] border-2 border-line bg-white';
 
           return (
             <div key={m.id} className="flex flex-col">
@@ -135,7 +147,7 @@ export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]
                   <div className="mb-0.5 inline-flex items-center gap-1 font-semibold">
                     <SenderIcon sender={m.sender} />
                     <span>{vi.inbox.sender[m.sender]}</span>
-                    <span className="font-mono font-normal">· {time(m.sentAt)}</span>
+                    <span className="font-normal tabular-nums">· {time(m.sentAt)}</span>
                   </div>
                   <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{body}</div>
                 </div>
@@ -149,10 +161,10 @@ export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]
                     <span data-testid="sender-label" className={`inline-flex items-center gap-1 text-xs font-semibold ${ai ? 'text-jade' : 'text-muted'}`}>
                       <SenderIcon sender={m.sender} />
                       <span>{m.sender === 'buyer' ? buyerName : vi.inbox.sender[m.sender]}</span>
-                      <span className="font-mono font-normal">· {time(m.sentAt)}</span>
+                      <span className="font-normal tabular-nums">· {time(m.sentAt)}</span>
                     </span>
                   )}
-                  <div title={time(m.sentAt)} className={`max-w-full px-3.5 py-2.5 leading-normal whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>
+                  <div title={time(m.sentAt)} className={`max-w-full px-4 py-2.5 leading-normal whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>
                     {body}
                   </div>
                 </div>
@@ -160,6 +172,7 @@ export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]
             </div>
           );
         })}
+        {footer}
         <div ref={end} />
       </div>
       {hasNewMessages && (
@@ -167,7 +180,7 @@ export function Thread({ messages, buyerName, now }: { messages: StoredMessage[]
           type="button"
           data-testid="new-messages-pill"
           onClick={jumpToBottom}
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-control bg-ink px-3.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-raise)] transition-colors duration-[var(--dur-fast)] hover:bg-ink-soft active:scale-[0.98]"
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-cobalt px-3.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-raise)] transition-colors duration-[var(--dur-fast)] hover:bg-cobalt-deep active:scale-[0.98]"
         >
           {vi.inbox.thread.newMessages}
         </button>

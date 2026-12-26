@@ -264,7 +264,7 @@ async function drain(): Promise<void> {
   }
 }
 
-const noPage: PageHandle = { executeJavaScript: () => Promise.reject(new Error('no page')), url: () => 'about:blank', loadURL: () => Promise.resolve() };
+const noPage: PageHandle = { executeJavaScript: () => Promise.reject(new Error('no page')), url: () => 'about:blank', loadURL: () => Promise.resolve(), onDomReady: () => () => {} };
 /** Every shop reports the same outage: one message, and none when it is the key (that has its own). */
 let downToldAt = 0;
 function tellDown(): void {

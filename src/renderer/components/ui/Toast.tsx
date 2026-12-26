@@ -47,6 +47,9 @@ interface ToastStateValue {
   toasts: ToastRecord[];
   dismiss: (id: string) => void;
   registerStrip: () => () => void;
+  registerSlot: () => () => void;
+  /** A toolbar strip is showing the toasts, so nothing else should. */
+  inStrip: boolean;
 }
 
 const MAX_TOASTS = 3;
@@ -125,8 +128,8 @@ function ToastItem({
 
   const containerClass =
     variant === 'floating'
-      ? `pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-pop animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
-      : `pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 rounded-[9px] border px-2.5 text-[13px] shadow-raise animate-[toast-slide-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`;
+      ? `pointer-events-auto flex shrink-0 flex-wrap items-start gap-x-2 gap-y-1.5 rounded-[18px] border-2 py-2.5 pr-2 pl-3 shadow-raise animate-[fade-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`
+      : `pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 rounded-full border-2 px-2.5 text-[13px] shadow-raise animate-[toast-slide-in_var(--dur-med)_var(--ease-out)_both] ${toneSurface}`;
 
   return (
     <div
@@ -167,7 +170,7 @@ function ToastItem({
             toast.action!.onClick();
             onDismiss(toast.id);
           }}
-          className="shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-bold text-jade transition-colors hover:bg-jade-tint hover:text-jade-deep"
+          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-bold text-cobalt transition-colors hover:bg-cobalt-tint ${variant === 'floating' ? 'order-last ml-[18px]' : ''}`}
         >
           {toast.action.label}
         </button>
@@ -190,6 +193,7 @@ function ToastItem({
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const [stripCount, setStripCount] = useState(0);
+  const [slotCount, setSlotCount] = useState(0);
   const nextIdRef = useRef(0);
 
   const dismiss = useCallback((id: string) => {
@@ -217,18 +221,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => setStripCount((n) => Math.max(0, n - 1));
   }, []);
 
+  const registerSlot = useCallback(() => {
+    setSlotCount((n) => n + 1);
+    return () => setSlotCount((n) => Math.max(0, n - 1));
+  }, []);
+
   const api = useMemo<ToastApi>(() => ({ show, dismiss }), [show, dismiss]);
-  const state = useMemo<ToastStateValue>(() => ({ toasts, dismiss, registerStrip }), [toasts, dismiss, registerStrip]);
+  const state = useMemo<ToastStateValue>(() => ({ toasts, dismiss, registerStrip, registerSlot, inStrip: stripCount > 0 }), [toasts, dismiss, registerStrip, registerSlot, stripCount]);
 
   return (
     <ToastApiContext.Provider value={api}>
       <ToastStateContext.Provider value={state}>
         {children}
-        {stripCount === 0 && toasts.length > 0 && (
+        {stripCount === 0 && slotCount === 0 && toasts.length > 0 && (
           <div
-            /* Bottom-left, over the shop rail: bottom-right covers the composer's send button, top-right covers page actions. */
+            /* Only where no rail is on screen: in the app, toasts sit in the rail's ToastSlot. */
             data-testid="toast-viewport"
-            className="pointer-events-none fixed bottom-4 left-3 z-40 flex w-[340px] max-w-[calc(100vw-2.5rem)] flex-col gap-2.5"
+            className="pointer-events-none fixed bottom-3 left-3 z-40 flex w-[208px] flex-col gap-2"
           >
             {toasts.map((toast) => (
               <ToastItem key={toast.id} toast={toast} variant="floating" onDismiss={dismiss} />
@@ -237,6 +246,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         )}
       </ToastStateContext.Provider>
     </ToastApiContext.Provider>
+  );
+}
+
+/**
+ * The rail's own space for toasts: the shop list gives way, so a toast covers no control and no
+ * conversation. When even that is not enough the oldest is cut off, never the pause switch below;
+ * a short window shows only the newest.
+ */
+export function ToastSlot() {
+  const ctx = useContext(ToastStateContext);
+  if (!ctx) throw new Error('ToastSlot must be used inside ToastProvider');
+  const { toasts, dismiss, registerSlot, inStrip } = ctx;
+  useLayoutEffect(() => registerSlot(), [registerSlot]);
+  if (inStrip || toasts.length === 0) return null;
+  return (
+    <div data-testid="toast-viewport" className="mt-2 flex min-h-0 flex-col-reverse gap-2 overflow-hidden [@media(max-height:760px)]:[&>*:not(:first-child)]:hidden">
+      {[...toasts].reverse().map((toast) => (
+        <ToastItem key={toast.id} toast={toast} variant="floating" onDismiss={dismiss} />
+      ))}
+    </div>
   );
 }
 

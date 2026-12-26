@@ -67,3 +67,9 @@ describe('startNotifications', () => {
     expect(notify).toHaveBeenCalledWith('ShopDesk', 'Shop Shop thử cần đăng nhập lại');
   });
 });
+
+test('a message in a non-buyer conversation raises no notification', () => {
+  inbox.ingestConversation(shopId, { platformConversationId: 'c9', buyerId: 'shop_x', buyerName: 'HAHA Store', lastMessageAt: new Date().toISOString(), lastMessageFrom: 'buyer', unreadCount: 0, counterpart: 'non_buyer' });
+  arrive(msg({ platformConversationId: 'c9', text: 'Giảm 50%!' }), true);
+  expect(notify).not.toHaveBeenCalled();
+});

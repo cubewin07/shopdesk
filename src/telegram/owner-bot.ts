@@ -1,6 +1,6 @@
 import type { AuditLog } from '../core/audit';
 import type { DutyHolder } from '../core/duty';
-import type { Shop } from '../core/domain';
+import { shopStage, type Shop } from '../core/domain';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import type { EventBus } from '../core/events';
 import type { HandbookScope, HandbookStore } from '../core/handbooks/handbook-store';
@@ -8,7 +8,7 @@ import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
 import type { ActResult, OperatorAction, ReplyService } from '../core/replies/reply-service';
 import type { Settings } from '../core/settings';
-import { platformBadge, reasonLabels, shopMode, shopStatus } from '../shared/labels.vi';
+import { platformBadge, reasonLabels, shopStageName, shopStatus } from '../shared/labels.vi';
 import { escapeHtml, renderCard, type CardData } from './cards';
 import type { PairingCodes } from './pairing';
 import type { Incoming, TelegramPort } from './port';
@@ -236,7 +236,7 @@ export class OwnerBot {
       duty.onDuty ? tg.status.onDuty : tg.status.offDuty(duty.lastActivityAt ? hhmm(duty.lastActivityAt) : null),
       tg.status.counts(this.d.escalations.pending().length, this.d.inbox.list({ view: 'needs_reply' }).length),
       '',
-      ...(shops.length ? shops.map((s) => `${platformBadge[s.platform]} ${escapeHtml(s.displayName)} · ${shopMode[s.mode]} · ${shopStatus[s.status]}${this.d.roster.holder(s.id) === 'autopilot' ? ` · ${tg.status.autopilotShop}` : ''}`) : [tg.status.noShops]),
+      ...(shops.length ? shops.map((s) => `${platformBadge[s.platform]} ${escapeHtml(s.displayName)} · ${shopStageName[shopStage(s)]} · ${shopStatus[s.status]}${this.d.roster.holder(s.id) === 'autopilot' ? ` · ${tg.status.autopilotShop}` : ''}`) : [tg.status.noShops]),
     ];
     return lines.join('\n');
   }

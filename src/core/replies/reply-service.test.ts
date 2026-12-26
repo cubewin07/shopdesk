@@ -12,6 +12,14 @@ describe('ReplyService.sendReply', () => {
     expect(f.sent).toEqual([expect.objectContaining({ origin: 'ai_auto', splitLines: true })]);
   });
 
+  test('Claude can neither answer nor escalate a non-buyer conversation', () => {
+    const f = replyFixture();
+    const promo = f.buyer('Giảm 50% hôm nay!', 'c9', 'non_buyer');
+    expect(f.replies.sendReply({ conversationId: promo.conversationId, text: 'Dạ cảm ơn ạ', basedOnMessageId: promo.messageId })).toEqual({ status: 'invalid', error: 'not_a_buyer' });
+    expect(f.replies.escalate({ conversationId: promo.conversationId, category: 'other', reason: 'x', draftReply: null })).toEqual({ status: 'invalid', error: 'not_a_buyer' });
+    expect(f.outbox.next(f.shop.id)).toBeNull();
+  });
+
   test('draft_only mode escalates, schedules the holding message and waits for the owner', () => {
     const f = replyFixture();
     f.repo.update(f.shop.id, { mode: 'draft_only' });

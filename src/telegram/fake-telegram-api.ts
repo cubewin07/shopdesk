@@ -13,6 +13,8 @@ export interface FakeTelegram {
   rejectToken: boolean;
   /** Make the next edits fail with Telegram's "message is not modified" error. */
   notModified: boolean;
+  /** Answer getUpdates with 409 Conflict, as when another instance is polling the same bot. */
+  conflict: boolean;
   pushMessage(chatId: string, text: string, name?: string, chatType?: string): void;
   pushCallback(chatId: string, messageId: number, data: string): void;
   waitFor(pred: () => boolean, timeoutMs?: number): Promise<void>;
@@ -37,6 +39,7 @@ export async function startFakeTelegramApi(): Promise<FakeTelegram> {
     sent: [],
     rejectToken: false,
     notModified: false,
+    conflict: false,
     pushMessage(chatId, text, name = 'Bố', chatType = 'private') {
       const user = { id: Number(chatId), is_bot: false, first_name: name };
       push({ message: { message_id: ++messageId, date: now(), chat: { id: Number(chatId), type: chatType, first_name: name }, from: user, text } });
@@ -81,6 +84,7 @@ export async function startFakeTelegramApi(): Promise<FakeTelegram> {
         case 'getMe':
           return ok(BOT);
         case 'getUpdates': {
+          if (fake.conflict) return reply(res, 409, { ok: false, error_code: 409, description: 'Conflict: terminated by other getUpdates request; make sure that only one bot instance is running' });
           const offset = Number(body.offset ?? 0);
           const ready = () => updates.filter((u) => (u.update_id as number) >= offset);
           if (ready().length || Number(body.timeout ?? 0) === 0) return ok(ready());

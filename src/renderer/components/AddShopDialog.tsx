@@ -96,8 +96,8 @@ export function AddShopDialog({ add, onAdded, onClose }: Props) {
               return (
                 <label
                   key={p}
-                  className={`relative flex cursor-pointer items-start gap-3 rounded-xl bg-white p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-jade ${
-                    selected ? 'border-2 border-ink shadow-raise' : 'border border-control hover:border-muted'
+                  className={`relative flex cursor-pointer items-start gap-3 rounded-[18px] border-2 bg-white p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt ${
+                    selected ? 'border-cobalt bg-cobalt-tint' : 'border-line hover:border-control'
                   }`}
                 >
                   <input
@@ -135,7 +135,7 @@ export function AddShopDialog({ add, onAdded, onClose }: Props) {
           />
         </label>
 
-        <div className="rounded-xl border border-line">
+        <div className="rounded-[18px] border-2 border-line">
           <button
             type="button"
             aria-expanded={showAdvanced}

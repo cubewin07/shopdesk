@@ -69,7 +69,7 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
     <div className="flex h-full min-h-0 flex-col gap-4 px-8 pt-7 pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-3xl font-bold tracking-tight">{vi.tabs.activity}</h1>
+          <h1 className="page-title">{vi.tabs.activity}</h1>
           <p className="text-muted">{t.subtitle}</p>
         </div>
         <button onClick={() => void refresh()} className="btn-secondary">
@@ -86,7 +86,7 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
             aria-pressed={filter === f}
             onClick={() => setFilter(f)}
             className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors duration-[var(--dur-fast)] ${
-              filter === f ? 'border-ink bg-ink text-paper' : 'border-line bg-sheet text-ink hover:border-control'
+              filter === f ? 'border-cobalt bg-cobalt text-white' : 'border-line bg-sheet text-ink hover:border-control'
             }`}
           >
             {t.filters[f]}
@@ -111,8 +111,8 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
               <ul>
                 {day.items.map((e) => {
                   const kind = activityKind(e.action);
-                  const details = shortDetails(e.details);
                   const shop = shopName(e.shopId);
+                  const details = shortDetails(e.details, shop);
                   return (
                     <li key={e.id} data-testid={`audit-${e.id}`} className="flex items-center gap-3.5 border-b border-line-soft px-5 py-3 last:border-b-0">
                       <KindIcon kind={kind} />
@@ -120,11 +120,10 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
                         <span className="font-semibold [overflow-wrap:anywhere]">{t.actions[e.action] ?? e.action}</span>
                         <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
                           <span className="pill bg-line-soft text-ink-soft">{t.actors[e.actor]}</span>
-                          {shop && <span>{shop}</span>}
-                          {details && <span className="min-w-0 truncate">· {details}</span>}
+                          <span className="min-w-0 truncate">{[shop, details].filter(Boolean).join(' · ')}</span>
                         </span>
                       </div>
-                      <time dateTime={e.ts} title={formatDateTime(e.ts)} className="shrink-0 font-mono text-[12.5px] text-muted">
+                      <time dateTime={e.ts} title={formatDateTime(e.ts)} className="shrink-0 text-[13px] text-muted tabular-nums">
                         {timeOfDay(e.ts)}
                       </time>
                     </li>

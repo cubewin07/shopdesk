@@ -1,0 +1,19 @@
+{
+  "note": "Sanitized GET /api/mydata/v2/homepage/key-metrics/ response; shape recorded in Phase 8, values invented. The unit of `sales` is unconfirmed (every recorded value was 0), so ShopDesk does not read it.",
+  "code": 0,
+  "msg": "",
+  "data": {
+    "sales": 0,
+    "uv": 57,
+    "pv": 140,
+    "orders": 4,
+    "conversion_rate": 0.07,
+    "hybrid_uv": 57,
+    "product_clicks": 30,
+    "product_clicks_to_orders_rate": 0.13,
+    "sales_pct_diff": 0,
+    "uv_pct_diff": 0.1,
+    "pv_pct_diff": 0.2,
+    "orders_pct_diff": 0
+  }
+}
