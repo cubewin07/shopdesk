@@ -43,8 +43,8 @@ Electron's `autoUpdater` isn't used: it refuses to work on macOS without a paid 
 
 ### Task 1: Fix packaging
 
-- [ ] `scripts/check-app.cjs <ShopDesk.app>`: loads `better-sqlite3` the way the packaged `main.cjs` does and opens an in-memory database. Run it on a copy outside the repo and see it fail.
-- [ ] `forge.config.mts`: copy the native module, set the app's identity, sign locally. This version passed the test; also leave out the module's Windows and Linux files. Commit.
+- [x] `scripts/check-app.cjs <ShopDesk.app>`: loads `better-sqlite3` the way the packaged `main.cjs` does and opens an in-memory database. Run it on a copy outside the repo and see it fail.
+- [x] `forge.config.mts`: copy the native module, set the app's identity, sign locally. This version passed the test; also leave out the module's Windows and Linux files. Commit.
 
 ```ts
 packagerConfig: {
@@ -60,19 +60,19 @@ hooks: {
 },
 ```
 
-- [ ] An app icon, `assets/icon.icns`. Today it shows Electron's. Commit.
+- [x] An app icon, `assets/icon.icns`. Today it shows Electron's. Commit.
 
 ### Task 2: Keep development away from the real data
 
 This comes before the first install. Packaged builds encrypt the shop cookies, and that is [one-way](https://www.electronjs.org/docs/latest/tutorial/fuses): if `pnpm start` opens the same data afterwards, the shop logins can be lost.
 
-- [ ] Unpackaged runs use the data folder `ShopDesk Dev`, unless `SHOPDESK_USER_DATA` is set. Test, then commit.
-- [ ] Update the README: `pnpm start` is for development with fake shops, and the installed app is for real shops. Commit.
+- [x] Unpackaged runs use the data folder `ShopDesk Dev`, unless `SHOPDESK_USER_DATA` is set. Test, then commit.
+- [x] Update the README: `pnpm start` is for development with fake shops, and the installed app is for real shops. Commit.
 
 ### Task 3: `pnpm app:install`
 
-- [ ] `scripts/swap-app.sh <new app> <pid>`: wait for ShopDesk to quit, keep the old app in `~/.shopdesk/previous/`, install, open, and restore the old one on failure. Test it with dummy apps in temporary folders. Commit.
-- [ ] `scripts/app-install.mjs`: check that `git`, `node` and `pnpm` exist, clone or refresh `~/.shopdesk/source`, `pnpm install --frozen-lockfile`, `pnpm package`, run `check-app.cjs`, then swap. If ShopDesk is open, ask the person to quit it; never kill it. Commit.
+- [x] `scripts/swap-app.sh <new app> <pid>`: wait for ShopDesk to quit, keep the old app in `~/.shopdesk/previous/`, install, open, and restore the old one on failure. Test it with dummy apps in temporary folders. Commit.
+- [x] `scripts/app-install.sh`: check that `git`, `node` and `pnpm` exist, clone or refresh `~/.shopdesk/source`, `pnpm install --frozen-lockfile`, `pnpm package`, run `check-app.cjs`, then swap. If ShopDesk is open, ask the person to quit it; never kill it. Commit.
 
 After this task, the same command installs ShopDesk and updates it.
 
@@ -88,23 +88,29 @@ After this task, the same command installs ShopDesk and updates it.
 
 ### Task 5: Hold sending, copy the database
 
-- [ ] Tests, then `OutboxProcessor.hold()` / `release()`, exposed through `ConnectorHost`. `hold()` resolves when no reply is `sending` and rejects after 60 s. A reply still in its typing delay stays `queued`. `release()` starts the queues again. Commit.
-- [ ] Before holding: `Autopilot.stop()` and wait for `Autopilot.idle()`, inside the same 60 s. If the update is abandoned, start it again. Commit.
-- [ ] Tests, then `src/main/update/backup.ts`: `db.backup()` into `<userData>/backups/`, keep the newest 3. Commit.
+- [x] Tests, then `OutboxProcessor.hold()` / `release()`, exposed through `ConnectorHost`. `hold()` resolves when no reply is `sending` and rejects after 60 s. A reply still in its typing delay stays `queued`. `release()` starts the queues again. Commit.
+- [x] Before holding: `Autopilot.stop()` and wait for `Autopilot.idle()`, inside the same 60 s. If the update is abandoned, start it again. Commit.
+- [x] Tests, then `src/main/update/backup.ts`: `db.backup()` into `<userData>/backups/`, keep the newest 3. Commit.
 
 ### Task 6: Update from inside the app
 
-- [ ] Build the commit into the app (a Vite `define`), because the version number stays 0.1.0. Commit.
-- [ ] `src/main/update/`: check for a newer `main` (30 s after start, then every 6 hours), and on click run the same steps as `app-install.mjs` through `zsh -lc`. Output goes to `<userData>/logs/update.log`. Tests use a fake command runner: every step can fail, and each failure leaves ShopDesk running with sending on. Commit.
-- [ ] Restart: destroy shop pop-ups first (a "Leave site?" page can block closing), start a temporary copy of `swap-app.sh` as a separate process, then `app.quit()`. Commit.
-- [ ] After the restart, compare the commit with the one expected and show "Đã cập nhật" or "Cập nhật chưa xong". Commit.
+- [x] Build the commit into the app (a Vite `define`), because the version number stays 0.1.0. Commit.
+- [x] `src/main/update/`: check for a newer `main` (30 s after start, then every 6 hours), and on click run the same steps as `app-build.sh` through `zsh -lc`. Output goes to `<userData>/logs/update.log`. Tests use a fake command runner: every step can fail, and each failure leaves ShopDesk running with sending on. Commit.
+- [x] Restart: destroy shop pop-ups first (a "Leave site?" page can block closing), start a temporary copy of `swap-app.sh` as a separate process, then `app.quit()`. Commit.
+- [x] After the restart, compare the commit with the one expected and show "Đã cập nhật" or "Cập nhật chưa xong". Commit.
 
 ### Task 7: The screen
 
-- [ ] **Cài đặt → Cập nhật**: the current version (commit and date), what is new (commit titles since then), **Cập nhật và mở lại**, and the running step: "Đang tải mã mới…", "Đang tạo ứng dụng…", "Đang chờ gửi xong tin…". Under the button: "ShopDesk sẽ đóng rồi tự mở lại. Tin đang soạn dở sẽ mất, hãy gửi hoặc chép lại trước." A quiet "Có bản mới" link in the rail. Hidden in `pnpm start`. Tests, then commit.
-- [ ] e2e with a fake updater: click, see the steps, and a queued reply to a fake buyer is sent once after the restart. Commit.
+- [x] **Cài đặt → Cập nhật**: the current version (commit and date), what is new (commit titles since then), **Cập nhật và mở lại**, and the running step: "Đang tải mã mới…", "Đang tạo ứng dụng…", "Đang chờ gửi xong tin…". Under the button: "ShopDesk sẽ đóng rồi tự mở lại. Tin đang soạn dở sẽ mất, hãy gửi hoặc chép lại trước." A quiet "Có bản mới" link in the rail. Hidden in `pnpm start`. Tests, then commit.
+- [x] e2e with a fake updater: click, see the steps, and a queued reply to a fake buyer is sent once after the restart. Commit.
 - [ ] Final check with the user: merge a small visible change and update both Macs with the button.
-- [ ] Spec decision log and roadmap row. Commit.
+- [x] Spec decision log and roadmap row. Commit.
+
+## Tested on a real app (2026-12-26)
+
+A stand-in, "ShopDesk Test", with its own bundle ID, data folder and a mock Keychain, was installed in `~/Applications` with `app-install.sh`. It then updated itself to a newer commit from a local repo: built, copied the database, quit, was replaced, opened once and reported the new version. Not covered: the real Keychain question, `/Applications` itself, and a shop pop-up that asks "Leave site?".
+
+**Stand-ins must be checked before they are opened.** The first try built the unmodified app by mistake and opened the real data folder for about a minute. No database row, cookie or message changed. The app's own log stayed empty, probably because it was waiting on a Keychain question.
 
 ## Watch out for
 
