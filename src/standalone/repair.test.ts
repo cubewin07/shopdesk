@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { Repair, repairArgs, type RepairDeps } from './repair';
+import { Repair, repairArgs, repairWorkDir, type RepairDeps } from './repair';
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 let dir: string;
@@ -146,4 +146,11 @@ test('the session is Opus, with no shop tools, no network, no key file and no pu
   expect(s.sandbox).toMatchObject({ enabled: true, allowUnsandboxedCommands: false, network: { allowedDomains: [] } });
   expect(s.sandbox.filesystem.denyRead).toContain('/Users/me/.claude.json');
   expect(s.permissions.deny).toContain('Read(//Users/me/.claude.json)');
+});
+
+test('the copy Opus works in is outside every folder it may not read', () => {
+  const a = repairArgs('/Users/me');
+  const s = JSON.parse(a[a.indexOf('--settings') + 1]!) as { sandbox: { filesystem: { denyRead: string[] } } };
+  const work = repairWorkDir('/Users/me');
+  expect(s.sandbox.filesystem.denyRead.filter((p) => work === p || work.startsWith(`${p}/`))).toEqual([]);
 });

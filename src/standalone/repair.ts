@@ -27,6 +27,9 @@ export function repairArgs(home: string): string[] {
   return ['-p', '--model', REPAIR_MODEL, '--output-format', 'json', '--permission-mode', 'dontAsk', '--setting-sources', 'project', '--strict-mcp-config', '--max-budget-usd', MAX_USD, '--tools', 'Read,Glob,Grep,Edit,Write,Bash', '--allowedTools', TOOLS.join(','), '--settings', JSON.stringify(settings)];
 }
 
+/** Where the copies live: not under ~/.config or any other folder `repairArgs` blocks, or Opus could not read its own copy. */
+export const repairWorkDir = (home: string): string => path.join(home, 'Library', 'Caches', 'shopdesk-sapo-claude', 'repair');
+
 const prompt = (reason: string, log: string) => `The terminal chat runner in this repo (src/standalone) stopped answering buyers because AutoShopee's MCP key changed, and the flow that gets the new key from the owner is itself failing. Find the cause and fix it.
 
 What failed: ${reason}

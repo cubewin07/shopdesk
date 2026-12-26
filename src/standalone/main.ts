@@ -24,7 +24,7 @@ import { parseClaudeOutput, type ClaudeRun } from './decision';
 import { handleChat } from './handle-chat';
 import { askForKey, clearClipboard, readClipboard, saveKey } from './key-mac';
 import { KeyRecovery } from './key-update';
-import { Repair, runRepairClaude } from './repair';
+import { Repair, repairWorkDir, runRepairClaude } from './repair';
 import { MissedChats } from './missed-chats';
 import { CardStore, handleOwnerUpdate, type OwnerDeps } from './owner-telegram';
 import { buildPrompt, claudeArgs, type ChatJob, type ChatPlatform } from './prompt';
@@ -92,7 +92,7 @@ const askWindow = askForKey();
 /** Opus looks for the fault when getting a new key doesn't work; it only ever proposes a branch. */
 const repair = new Repair({
   repoRoot,
-  workDir: path.join(configDir, 'repair'),
+  workDir: repairWorkDir(homedir()),
   runClaude: (cwd, text) => runRepairClaude(homedir(), cwd, text),
   tell: (text) => telegram(text),
   log,
