@@ -109,6 +109,11 @@ beforeEach(() => {
       setModel: vi.fn(async () => {}),
       setDuty: vi.fn(async () => {}),
     },
+    feedback: {
+      context: vi.fn(async () => ({ commit: 'a'.repeat(40), macos: '27.2' })),
+      send: vi.fn(async () => ({ ok: true as const, number: 18, labelled: true })),
+      open: vi.fn(async () => {}),
+    },
     layout: { setContentBounds: vi.fn() },
     onEvent: (fn) => {
       listeners.push(fn);

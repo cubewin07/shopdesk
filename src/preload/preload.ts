@@ -99,6 +99,11 @@ const api: ShopDeskApi = {
     start: () => ipcRenderer.invoke(CHANNELS.updateStart),
     takeNotice: () => ipcRenderer.invoke(CHANNELS.updateTakeNotice),
   },
+  feedback: {
+    context: () => ipcRenderer.invoke(CHANNELS.feedbackContext),
+    send: (input) => ipcRenderer.invoke(CHANNELS.feedbackSend, input),
+    open: (issueNumber) => ipcRenderer.invoke(CHANNELS.feedbackOpen, issueNumber),
+  },
   layout: {
     setContentBounds: (bounds) => ipcRenderer.send(CHANNELS.layoutBounds, bounds),
   },

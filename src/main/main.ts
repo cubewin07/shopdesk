@@ -49,6 +49,8 @@ import { RunsStore } from '../autopilot/runs-store';
 import { estimateUsd } from '../autopilot/pricing';
 import { ShopManager } from './shops/shop-manager';
 import { connectorFor } from '../connectors/registry';
+import { registerFeedbackIpc } from './feedback/feedback-ipc';
+import { postIssue } from './feedback/gh';
 import { buildInfo } from './update/build-info';
 import { wireUpdate } from './update/wiring';
 import { workHold } from './update/work-hold';
@@ -290,6 +292,14 @@ app.whenReady().then(async () => {
     },
     log: (msg, details) => log.info(details ?? {}, msg),
     fake: app.isPackaged ? undefined : process.env.SHOPDESK_FAKE_UPDATE,
+  });
+  registerFeedbackIpc(ipcMain, {
+    context: { commit: buildInfo().commit, macos: process.getSystemVersion() },
+    // SHOPDESK_GH is for e2e tests only: a stand-in, so that tests never post a real issue.
+    post: (issue) => postIssue(issue, { gh: app.isPackaged ? undefined : process.env.SHOPDESK_GH }),
+    audit,
+    openExternal: (url) => shell.openExternal(url),
+    log: (msg, details) => log.info(details ?? {}, msg),
   });
   // Host alerts to the owner's phone: about to sleep, and network back after an outage.
   powerMonitor.on('suspend', () => void tg.notifier.host('suspending'));
