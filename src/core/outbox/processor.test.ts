@@ -4,7 +4,7 @@ import { loadPolicy } from '../policy/config';
 import { OutboxProcessor } from './processor';
 import { outboxFixture } from './test-helpers';
 
-function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number, dryRun = false) {
+function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number, dryRun: boolean | (() => boolean) = false) {
   const f = outboxFixture();
   const sleeps: number[] = [];
   let onSleep: () => void = () => {};
@@ -19,7 +19,7 @@ function setup(send: (shopId: string, convId: string, text: string) => Promise<S
     },
     random: () => 0.5,
     typingMsPerChar,
-    dryRun: () => dryRun,
+    dryRun: () => (typeof dryRun === 'function' ? dryRun() : dryRun),
   });
   const enqueue = (text: string) => f.outbox.enqueue({ conversationId: f.conversationId, text, origin: 'human_app', basedOnMessageId: f.inbox.stats(f.conversationId).latestMessageId });
   return { ...f, processor, sleeps, enqueue, setOnSleep: (fn: () => void) => (onSleep = fn) };
@@ -102,6 +102,19 @@ describe('OutboxProcessor', () => {
     expect(s.sleeps).toHaveLength(1);
     expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'dry_run' });
     expect(s.events).toContainEqual(expect.objectContaining({ type: 'outbox.failed', reason: 'dry_run', origin: 'human_app' }));
+  });
+
+  test('a shop moved to Chạy thử between two tries is not sent to again', async () => {
+    let dryRun = false;
+    const send = vi.fn(async (): Promise<SendResult> => {
+      dryRun = true;
+      return { ok: false, error: 'busy' };
+    });
+    const s = setup(send, undefined, () => dryRun);
+    s.enqueue('Dạ còn ạ');
+    await s.processor.kick(s.shop.id);
+    expect(send).toHaveBeenCalledOnce();
+    expect(s.db.prepare('SELECT status, error FROM outbox').get()).toEqual({ status: 'failed', error: 'dry_run' });
   });
 
   test('a stale reply in Chạy thử still fails as stale, like a live one', async () => {

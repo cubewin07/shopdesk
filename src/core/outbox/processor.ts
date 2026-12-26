@@ -22,16 +22,16 @@ export interface OutboxProcessorDeps {
 const TYPING_MS_PER_CHAR = 40;
 const MAX_TYPING_MS = 6000;
 /**
- * Outcomes that no retry changes; the item fails at once with that cause. `dry_run` is the shadow
- * week (a ShopManager or Sapo engine in dry run; a shop in Chạy thử never gets this far): the reply is recorded and never sent. `unconfirmed`: it may
- * have reached the buyer, so a retry could send it twice.
- */
-/**
  * Chat-box refusals (Shopee, Phase 10) happen before anything is sent; retrying in seconds would fail
  * the same way, so the owner sees the real cause and can press Thử lại. A verification prompt must
  * never be retried automatically.
  */
 const CHAT_BOX_ERRORS = ['verification_required', 'chat_not_found', 'wrong_chat', 'text_mismatch', 'layout_changed', 'logged_out'];
+/**
+ * Outcomes that no retry changes; the item fails at once with that cause. `dry_run` is the shadow
+ * week (a ShopManager or Sapo engine in dry run; a shop in Chạy thử never gets this far): the reply is
+ * recorded and never sent. `unconfirmed`: it may have reached the buyer, so a retry could send it twice.
+ */
 const PERMANENT_ERRORS = new Set(['conversation_locked', 'dry_run', 'unconfirmed', ...CHAT_BOX_ERRORS]);
 const BACKOFF_MS = 2000;
 
@@ -77,15 +77,15 @@ export class OutboxProcessor {
       return;
     }
 
-    // Chạy thử is enforced here, before any connector, so no connector can forget it.
-    if (this.deps.dryRun?.(item.shopId)) return outbox.markFailed(item.id, 'dry_run');
-
     const maxAttempts = this.deps.maxAttempts ?? 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       if (attempt > 1) {
         await sleep(BACKOFF_MS * (attempt - 1));
         if (outbox.get(item.id)?.status !== 'sending') return; // dropped during backoff
       }
+      // Chạy thử is enforced here, before any connector, so no connector can forget it. Checked on every
+      // try: the owner may have moved the shop to Chạy thử during the backoff.
+      if (this.deps.dryRun?.(item.shopId)) return outbox.markFailed(item.id, 'dry_run');
       outbox.markSending(item.id);
       let result: SendResult;
       try {
