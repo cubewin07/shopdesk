@@ -60,11 +60,11 @@ Files: `src/core/sheet/` (reading and writing .xlsx and .csv), `src/core/import/
 
 Files: `src/core/finance/` (except `settlements-store.ts` and `bank-store.ts`), `src/main/finance-ipc.ts`, `money/CostsPage.tsx`, `money/CostPricesPage.tsx`. Migration: 022.
 
-- [ ] Finding a line's cost price on the day of the order: by SKU, then shop with product and variant, then product and variant, then product alone when it has a single cost
-- [ ] `Finance implements FinanceSource`, exactly as spec §4: coverage, estimates, gaps, monthly costs per day, shared costs
-- [ ] Giá vốn: every product sold or stocked, those sold without a cost first, with the sales they hold back; one price for several variants; history per product
-- [ ] Chi phí: add, change, delete; filters by platform and period; totals per kind; ads as a share of sales and sales per 1 ₫ of ads; per-order fees by part, read-only; a kind that jumped against the period before
-- [ ] Every change is in Nhật ký with the old value
+- [x] Finding a line's cost price on the day of the order: by SKU, then shop with product and variant, then product and variant, then product alone when it has a single cost
+- [x] `Finance implements FinanceSource`, exactly as spec §4: coverage, estimates, gaps, monthly costs per day, shared costs
+- [x] Giá vốn: every product sold or stocked, those sold without a cost first, with the sales they hold back; one price for several variants; history per product
+- [x] Chi phí: add, change, delete; filters by platform and period; totals per kind; ads as a share of sales and sales per 1 ₫ of ads; per-order fees by part, read-only; a kind that jumped against the period before
+- [x] Every change is in Nhật ký with the old value
 
 ## Track D: orders (#22, #23), branch `orders-flags`
 
