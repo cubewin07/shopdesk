@@ -186,6 +186,17 @@ export class Outbox {
     return this.pendingRows(conversationId).some((r) => !isAi(r.origin));
   }
 
+  /**
+   * A person's reply that covers the buyer's last message was sent, whether or not its copy is in the
+   * inbox yet: some platforms bring that in a while later, under another id.
+   */
+  personSent(conversationId: string): boolean {
+    const row = this.deps.db
+      .prepare("SELECT based_on_message_id AS id FROM outbox WHERE conversation_id = ? AND status = 'sent' AND origin NOT IN ('ai_auto','ai_after_instruction') ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .get(conversationId) as { id: string | null } | undefined;
+    return row !== undefined && isFresh(this.deps.inbox.messages(conversationId, 1000), row.id);
+  }
+
   /** The text of Claude's reply that is leaving right now and can't be recalled, or null. */
   claudeSending(conversationId: string): string | null {
     return this.pendingRows(conversationId).find((r) => r.status === 'sending' && isAi(r.origin))?.text ?? null;

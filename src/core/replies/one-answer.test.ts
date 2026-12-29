@@ -35,6 +35,19 @@ describe('a late Claude does nothing (R4)', () => {
     expect(escalate(f, b.conversationId)).toEqual({ status: 'stale' });
   });
 
+  test("a person's sent reply counts before its copy is in the inbox, until the buyer writes again", () => {
+    const f = replyFixture();
+    const b = f.buyer('còn hàng không');
+    f.replies.answer({ conversationId: b.conversationId, text: 'BO', basedOnMessageId: b.messageId });
+    const item = f.outbox.next(f.shop.id)!;
+    f.outbox.markSending(item.id);
+    f.outbox.markSent(item.id, 'sm-send:1');
+    expect(f.replies.sendReply({ conversationId: b.conversationId, text: 'CLAUDE', basedOnMessageId: b.messageId })).toEqual({ status: 'stale' });
+    expect(escalate(f, b.conversationId)).toEqual({ status: 'stale' });
+    const next = f.buyer('có màu đen không');
+    expect(f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ có ạ', basedOnMessageId: next.messageId })).toMatchObject({ status: 'sent' });
+  });
+
   test('the next question is open again', () => {
     const f = replyFixture();
     const b = f.buyer('còn hàng không');
@@ -117,19 +130,6 @@ describe('answering closes the draft (R3, R5)', () => {
     expect(f.escalations.get(id)?.status).toBe('pending');
   });
 
-  test('an unused instruction is over once a person answers', () => {
-    const f = replyFixture();
-    const b = f.buyer('em muốn hoàn tiền');
-    f.replies.act(open(f, b.conversationId), 'instruct', 'hoàn tiền đi');
-    answer(f, b.conversationId);
-    expect(f.escalations.unusedInstruction(b.conversationId)).toBeNull();
-  });
-
-  test("while Claude's reply is leaving, nothing is queued and its text is shown", () => {
-    const f = replyFixture();
-    const b = f.buyer('còn hàng không');
-    f.replies.sendReply({ conversationId: b.conversationId, text: 'CLAUDE', basedOnMessageId: b.messageId });
-    const item = f.outbox.next(f.shop.id)!;
   test.each(['send_failed', 'verification_required', 'superseded'])('nor does the copy of one that went out but ended as %s', (end) => {
     const f = replyFixture();
     const b = f.buyer('em muốn hoàn tiền');
@@ -145,6 +145,19 @@ describe('answering closes the draft (R3, R5)', () => {
     expect(f.escalations.get(id)?.status).toBe('answered');
   });
 
+  test('an unused instruction is over once a person answers', () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    f.replies.act(open(f, b.conversationId), 'instruct', 'hoàn tiền đi');
+    answer(f, b.conversationId);
+    expect(f.escalations.unusedInstruction(b.conversationId)).toBeNull();
+  });
+
+  test("while Claude's reply is leaving, nothing is queued and its text is shown", () => {
+    const f = replyFixture();
+    const b = f.buyer('còn hàng không');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'CLAUDE', basedOnMessageId: b.messageId });
+    const item = f.outbox.next(f.shop.id)!;
     f.outbox.markSending(item.id);
     expect(answer(f, b.conversationId)).toEqual({ status: 'claude_sending', text: 'CLAUDE' });
     expect(f.outbox.pendingCount(b.conversationId)).toBe(1);

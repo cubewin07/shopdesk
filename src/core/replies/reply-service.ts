@@ -29,7 +29,7 @@ export interface ReplyServiceDeps {
   /** Steps 2–5 of the pipeline: ConnectorHost.send (guard → freshness → queue). */
   send: (req: EnqueueInput) => EnqueueResult;
   /** What is on its way to a buyer, and whether a person has answered. Sending goes through `send` only. */
-  outbox: Pick<Outbox, 'pendingCount' | 'personPending' | 'personAnswered' | 'claudeSending' | 'openQuestions'>;
+  outbox: Pick<Outbox, 'pendingCount' | 'personPending' | 'personSent' | 'personAnswered' | 'claudeSending' | 'openQuestions'>;
   /** Chats a person is typing in. */
   holds: ChatHolds;
   now?: () => Date;
@@ -256,7 +256,9 @@ export class ReplyService {
   private takenByPerson(conversationId: string): 'held' | 'stale' | null {
     const { outbox, escalations, holds } = this.deps;
     if (holds.active(conversationId)) return 'held';
-    const answered = outbox.personPending(conversationId) || outbox.personAnswered(conversationId, escalations.unusedInstruction(conversationId)?.basedOnMessageId);
+    const instruction = escalations.unusedInstruction(conversationId);
+    // With an instruction still open, nothing was sent from ShopDesk after it: `answer` would have used it up.
+    const answered = outbox.personPending(conversationId) || outbox.personAnswered(conversationId, instruction?.basedOnMessageId) || (!instruction && outbox.personSent(conversationId));
     return answered ? 'stale' : null;
   }
 
