@@ -181,6 +181,16 @@ and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <t
   (`.shopee-react-dropdown`) and message box (placeholder "Nhập nội dung tin nhắn") are unchanged.
   Checked read-only in the visible Kimcook window, then a real reply to cubewin after restart went out
   once and was confirmed by Shopee's pushed copy (2026-12-22).
+- **Reply refused with `layout_changed` (2026-12-29):** the first reply sent from the installed app.
+  The page's own cached files date the steps: buyer searched at 11:25:06.8, chat opened at 07.6, refused at
+  08.5, so only the message box was not found. Webchat's `input-field` module draws the box with **no
+  placeholder** while the assistant serves the buyer (`chatbotServingToggle` = `show_paused`), under the notice
+  "Trợ lý Chat AI đang hỗ trợ phản hồi Người mua. Shop phản hồi trực tiếp để tiếp quản cuộc trò chuyện nhé."
+  This is the likely cause: that the assistant was serving this very chat was not seen on screen. A box drawn
+  late would fail the same way, as the sender looked only once. It now takes the one unnamed box when that
+  notice shows, waits up to 8 s for the box, and logs the step it stopped at. Not yet checked with a real send.
+- **Search box placeholder:** "Tìm kiếm" only with the default filter and region; otherwise Webchat uses the
+  filter's name ("Tìm kiếm khách hàng", …) or "Tìm kiếm <region>". The hidden page stays on the defaults.
 - **Other shops in the list:** Kimcook's list includes other brands' shops (promotions). The connector
   doesn't mark any chat `non_buyer` yet, so they count as buyers waiting for a reply (also true for live
   pushes). Backfilled chats never wake Claude (only live messages do).

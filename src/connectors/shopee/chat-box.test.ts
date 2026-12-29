@@ -100,6 +100,24 @@ describe('chat-box scripts', () => {
     expect(run(findScript('listItem', 'cubewin'))).toBeNull();
   });
 
+  describe("while Shopee's Chat AI assistant serves the buyer, the message box has no placeholder", () => {
+    // From Webchat's own code (input-field, 2026-12-29): a notice in a <span> over a textarea with placeholder "".
+    const NOTICE = 'Trợ lý Chat AI đang hỗ trợ phản hồi Người mua. Shop phản hồi trực tiếp để tiếp quản cuộc trò chuyện nhé.';
+    const box = (rect: [number, number, number, number]): El => ({ tag: 'textarea', attrs: { placeholder: '' }, rect });
+    const body = (...children: El[]) => dom({ tag: 'body', children });
+
+    test('it is found by the notice', () => {
+      const run = body({ tag: 'span', text: NOTICE, rect: [420, 660, 500, 16] }, box([400, 650, 600, 80]));
+      expect(run(findScript('input'))).toEqual({ x: 700, y: 690 });
+      expect(run<ChatState>(stateScript('a')).inputValue).toBe('');
+    });
+
+    test('never guessed: without the notice, or with two such boxes, there is no message box', () => {
+      expect(body(box([400, 650, 600, 80]))(findScript('input'))).toBeNull();
+      expect(body({ tag: 'span', text: NOTICE }, box([400, 650, 600, 80]), box([900, 100, 200, 80]))(findScript('input'))).toBeNull();
+    });
+  });
+
   test('names are embedded as data, not code', () => {
     const run = page({ list: ["a'); alert(1); ('"] });
     expect(run(findScript('listItem', "a'); alert(1); ('"))).not.toBeNull();
@@ -176,6 +194,39 @@ describe('sendViaChatBox', () => {
     expect(c.st.sent).toEqual(['cubewin:hi']);
   });
 
+  /** The chat's header is there, its message box only after `polls` more looks. */
+  const lateBox = (polls: number, c = chat()) => {
+    const run = c.p.executeJavaScript;
+    let looks = 0;
+    c.p.executeJavaScript = (async (code: string) => {
+      if (code.startsWith('/*sd:find:input*/')) return c.st.open && looks++ >= polls ? run(code) : null;
+      return run(code);
+    }) as InputPage['executeJavaScript'];
+    return c;
+  };
+
+  test('the message box may come a moment after the chat opens', async () => {
+    const c = lateBox(3);
+    expect(await sendViaChatBox(c.p, 'cubewin', 'hi', deps)).toEqual({ stage: 'submitted', verification: false });
+    expect(c.st.sent).toEqual(['cubewin:hi']);
+  });
+
+  test('a chat without a message box is not sent, and the result says where it stopped', async () => {
+    const c = lateBox(Infinity);
+    expect(await sendViaChatBox(c.p, 'cubewin', 'hi', deps)).toEqual({ stage: 'not_sent', error: 'layout_changed', step: 'message_box' });
+    expect(c.st.sent).toEqual([]);
+  });
+
+  test('a verification prompt while waiting for the message box is reported as that', async () => {
+    const c = lateBox(Infinity);
+    const click = c.p.click;
+    c.p.click = async (x, y) => {
+      await click(x, y);
+      if (y >= 10) setTimeout(() => (c.st.prompt = true), 0);
+    };
+    expect(await sendViaChatBox(c.p, 'cubewin', 'hi', { sleep: () => new Promise((r) => setTimeout(r, 1)), stepMs: 0 })).toEqual({ stage: 'not_sent', error: 'verification_required' });
+  });
+
   test('an unknown buyer is not sent', async () => {
     const c = chat();
     expect(await sendViaChatBox(c.p, 'nobody', 'hi', deps)).toEqual({ stage: 'not_sent', error: 'chat_not_found' });
@@ -222,6 +273,6 @@ describe('sendViaChatBox', () => {
   test('no chat layout at all is a layout change, not a send', async () => {
     const c = chat();
     c.p.executeJavaScript = (async () => null) as InputPage['executeJavaScript'];
-    expect(await sendViaChatBox(c.p, 'cubewin', 'hi', deps)).toEqual({ stage: 'not_sent', error: 'layout_changed' });
+    expect(await sendViaChatBox(c.p, 'cubewin', 'hi', deps)).toEqual({ stage: 'not_sent', error: 'layout_changed', step: 'page' });
   });
 });

@@ -209,11 +209,11 @@ export class ShopeeConnector implements PlatformConnector {
       waiter.resolve(id);
     };
 
-    const r = await sendViaChatBox(page, conv.buyerName, text, { sleep: this.sleep, stepMs: this.stepMs }).catch(() => ({ stage: 'not_sent' as const, error: 'layout_changed' as const }));
+    const r = await sendViaChatBox(page, conv.buyerName, text, { sleep: this.sleep, stepMs: this.stepMs }).catch(() => ({ stage: 'not_sent' as const, error: 'layout_changed' as const, step: 'script' as const }));
     if (r.stage === 'not_sent') {
       settle(null);
       if (r.error === 'verification_required') this.noteVerification();
-      else this.log('shopee send not attempted', { error: r.error });
+      else this.log('shopee send not attempted', { error: r.error, ...(r.step && { step: r.step }) });
       return { ok: false, error: r.error };
     }
     const timer = this.sleep(CONFIRM_MS).then(() => settle(null));
