@@ -1,10 +1,9 @@
-import type { CostChange, CostInput, CostPriceChange } from '../../../core/finance/types';
-import { ALWAYS } from '../../../core/finance/types';
+import { ALWAYS, type CostChange, type CostInput, type CostPriceChange } from '../../../core/finance/types';
 import { vi } from '../../i18n/vi';
+import { longDay } from '../money/cost-item';
+import { formatVnd } from '../overview/format';
 
 const t = vi.money.log;
-const money = (n: number): string => `${new Intl.NumberFormat('vi-VN').format(n)} ₫`;
-export const longDay = (d: string): string => d.split('-').reverse().join('/');
 const monthOf = (d: string): string => longDay(d.slice(0, 7));
 
 function describe(c: CostInput): string[] {
@@ -14,17 +13,17 @@ function describe(c: CostInput): string[] {
 
 /** "200.000 ₫ → 250.000 ₫ · Quảng cáo · ngày 10/12/2026 · Shopee": what changed says both values. */
 function costText({ was, is }: CostChange): string {
-  if (!was || !is) return [money((is ?? was)!.amount), ...describe((is ?? was)!)].filter(Boolean).join(' · ');
-  const before = [money(was.amount), ...describe(was)];
+  if (!was || !is) return [formatVnd((is ?? was)!.amount), ...describe((is ?? was)!)].filter(Boolean).join(' · ');
+  const before = [formatVnd(was.amount), ...describe(was)];
   const moved = was.shopId !== is.shopId && Boolean(was.shopId && is.shopId);
-  return [money(is.amount), ...describe(is)]
+  return [formatVnd(is.amount), ...describe(is)]
     .map((now, i) => (now === before[i] ? (i === 3 && moved ? t.otherShop : now) : `${before[i] || (i === 3 ? t.oneShop : t.nothing)} → ${now || (i === 3 ? t.oneShop : t.nothing)}`))
     .filter(Boolean)
     .join(' · ');
 }
 
 function priceText({ item, was, is, from }: CostPriceChange): string {
-  const values = [was === undefined ? null : was === null ? t.unknown : money(was), is === undefined ? null : money(is)].filter((v) => v !== null);
+  const values = [was === undefined ? null : was === null ? t.unknown : formatVnd(was), is === undefined ? null : formatVnd(is)].filter((v) => v !== null);
   return [values.join(' → '), from === ALWAYS ? t.always : t.from(longDay(from)), item].join(' · ');
 }
 
