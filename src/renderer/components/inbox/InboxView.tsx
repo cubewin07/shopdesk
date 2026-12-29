@@ -1,37 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { UnsentMessage } from '../../../core/outbox/outbox';
-import type { Shop } from '../../../core/domain';
+import type { Platform, Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { Kbd } from '../ui/Kbd';
 import { useOverlayStore } from '../ui/overlay';
 import { inShadowWeek } from '../shop-display';
+import { inScope, type ShopScope } from '../shop-scope';
 import { useHotkeys } from '../../state/useHotkeys';
 import { useEscalations } from '../../state/useEscalations';
-import { useConversation, useInbox, useInboxCounts, useUnsent } from '../../state/useInbox';
+import { useConversation, useInbox, useInboxCountsByShop, useUnsent } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
 import { Composer, type ComposerHandle } from './Composer';
 import { ConversationList } from './ConversationList';
 import { InlineDraft } from './InlineDraft';
 import { nextAfter, nextUp } from './next-up';
 import { NextUp } from './NextUp';
+import { listLayout, sumCounts } from './shop-groups';
 import { refusalLines } from './send-result';
 import { Thread } from './Thread';
 import { keepTypedReply, typedReply } from './typed-replies';
 import { UnsentMessages, type RetryResult } from './UnsentMessages';
+
+/** The most the list loads at once (the IPC maximum). */
+const LIST_LIMIT = 500;
 
 export function InboxView({
   shops,
   openConversationId,
   onOpenApprovals,
   onOpenShop,
-  shopManagerDryRun = false,
+  shopManagerDryRun,
 }: {
   shops: Shop[];
   /** ShopManager is in dry run (the shadow week): its shops' replies are only recorded. */
-  shopManagerDryRun?: boolean;
+  shopManagerDryRun?: readonly Platform[];
   openConversationId?: string | null;
   onOpenApprovals?: () => void;
   onOpenShop?: (shopId: string) => void;
@@ -42,12 +47,20 @@ export function InboxView({
   const selectedId = picked?.id ?? null;
   const [panelOpen, setPanelOpen] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
-  const { items, loaded } = useInbox(view);
-  const counts = useInboxCounts();
+  // Opened from elsewhere, the chat may be of any shop.
+  const [chosen, setScope] = useState<ShopScope>(openConversationId ? 'all' : listLayout.scope);
+  // The chosen shop may have been removed meanwhile.
+  const scope = shops.some((s) => inScope(s, chosen)) ? chosen : 'all';
+  useEffect(() => void (listLayout.scope = scope), [scope]);
+  const shown = shops.filter((s) => inScope(s, scope));
+  // One shop's chats are loaded on their own, so busier shops never push its older ones out.
+  const { items, loaded } = useInbox(view, LIST_LIMIT, scope.startsWith('shop:') ? scope.slice('shop:'.length) : undefined);
+  const counts = useInboxCountsByShop();
   const escalations = useEscalations();
   const toApprove = useInbox('waiting_owner');
   const toAnswer = useInbox('needs_reply');
-  const queue = nextUp([...toApprove.items, ...toAnswer.items]);
+  // The queue follows the chosen shops, like the list next to it.
+  const queue = nextUp([...toApprove.items, ...toAnswer.items].filter((i) => scope === 'all' || shown.some((s) => s.id === i.shopId)));
   const next = nextAfter(queue, selectedId);
   const overlay = useOverlayStore();
   useHotkeys({
@@ -107,6 +120,9 @@ export function InboxView({
         view={view}
         counts={counts}
         onFilter={setView}
+        scope={scope}
+        onScope={setScope}
+        onOpenShop={onOpenShop}
         selectedId={selectedId}
         onSelect={(id) => setPicked(items.find((i) => i.id === id) ?? null)}
       />
@@ -196,7 +212,7 @@ export function InboxView({
         </div>
       ) : (
         loaded && toApprove.loaded && toAnswer.loaded && (
-          <NextUp queue={queue} shops={shops} hasConversations={items.length > 0 || counts.all > 0} onOpen={setPicked} />
+          <NextUp queue={queue} shops={shops} hasConversations={items.length > 0 || sumCounts(counts, shops).all > 0} onOpen={setPicked} />
         )
       )}
     </div>

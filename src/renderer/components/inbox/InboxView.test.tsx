@@ -7,6 +7,7 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { EscalationView, ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { InboxView } from './InboxView';
+import { listLayout } from './shop-groups';
 import { keepTypedReply } from './typed-replies';
 
 afterEach(() => {
@@ -43,6 +44,7 @@ beforeEach(() => {
     inbox: {
       list: vi.fn(async () => [...listed]),
       counts: vi.fn(async () => ({ all: listed.length, unread: 0, needs_reply: 0, waiting_owner: 0 })),
+      countsByShop: vi.fn(async () => ({ s1: { all: listed.length, unread: 0, needs_reply: 0, waiting_owner: 0 } })),
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
@@ -54,7 +56,7 @@ beforeEach(() => {
       act: vi.fn(async () => ({ status: 'done' as const })),
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
-    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
+    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
     onEvent: (fn: (e: AppEvent) => void) => {
@@ -228,15 +230,27 @@ test('shadow week: the reply box of a ShopManager conversation says replies are 
   const smShop = { ...shop, platform: 'shopee', shopManagerId: 'sm-1' } as Shop;
   const { rerender } = render(
     <ToastProvider>
-      <InboxView shops={[smShop]} shopManagerDryRun />
+      <InboxView shops={[smShop]} shopManagerDryRun={['shopee', 'tiktok']} />
     </ToastProvider>,
   );
   (await screen.findByTestId('conversation-Khách Hà')).click();
   expect((await screen.findByTestId('composer-dry-run-note')).textContent).toContain('Chạy thử');
   rerender(
     <ToastProvider>
-      <InboxView shops={[smShop]} shopManagerDryRun={false} />
+      <InboxView shops={[smShop]} shopManagerDryRun={[]} />
     </ToastProvider>,
   );
   expect(screen.queryByTestId('composer-dry-run-note')).toBeNull();
+});
+
+test('narrowed to one shop, that shop is asked for its own chats; once it is removed, all shops are back', async () => {
+  const other = { ...shop, id: 's2', displayName: 'Shop hai' };
+  listLayout.scope = 'shop:s2';
+  const { unmount } = render(<ToastProvider><InboxView shops={[shop, other]} /></ToastProvider>);
+  await waitFor(() => expect(window.shopdesk.inbox.list).toHaveBeenCalledWith({ view: 'all', limit: 500, shopId: 's2' }));
+  unmount();
+  listed = [item];
+  render(<ToastProvider><InboxView shops={[shop]} /></ToastProvider>);
+  expect(await screen.findByTestId('conversation-Khách Hà')).toBeTruthy();
+  listLayout.scope = 'all';
 });

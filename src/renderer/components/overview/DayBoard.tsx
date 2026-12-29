@@ -3,6 +3,7 @@ import type { Shop } from '../../../core/domain';
 import type { OverviewActivity, OverviewPoint, OverviewReport, OverviewShop } from '../../../core/stats/overview';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
+import { formatWhen } from '../orders/format';
 import { displayStatus } from '../shop-display';
 import { TONE } from './tone';
 import { changeNote } from './sales';
@@ -181,6 +182,7 @@ function Count({ value }: { value: number | null }) {
 function note(shop: Shop, row: OverviewShop): { text: string; warn: boolean } | null {
   const status = displayStatus(shop);
   if (status === 'needs_login' || status === 'degraded') return { text: vi.status[status], warn: true };
+  if (row.staleSince) return { text: t.stale(formatWhen(row.staleSince)), warn: true };
   if (row.completeFrom) return { text: t.since(vnDate(row.completeFrom)), warn: false };
   if (row.visitors !== null) return { text: t.visitors(formatCount(row.visitors)), warn: false };
   if (status === 'web_only') return { text: vi.status.web_only, warn: false };

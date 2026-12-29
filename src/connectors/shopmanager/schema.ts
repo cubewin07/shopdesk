@@ -62,9 +62,11 @@ export const SmOrderRowSchema = z.object({
   timeOrder: z.string(),
   trackingNumber: z.string().nullish(),
   itemSummary: z.string().nullish(),
+  totalQty: z.number().nullish(),
 });
 export type SmOrderRow = z.infer<typeof SmOrderRowSchema>;
-export const SmOrderSearchSchema = z.object({ items: z.array(SmOrderRowSchema), total: z.number().optional() });
+/** `nextCursor` goes back as `cursor` for the next page. */
+export const SmOrderSearchSchema = z.object({ items: z.array(SmOrderRowSchema), total: z.number().optional(), hasMore: z.boolean().optional(), nextCursor: z.string().nullish() });
 
 export const SmProductRowSchema = z.object({
   productId: id,
@@ -76,6 +78,23 @@ export const SmProductRowSchema = z.object({
 });
 export type SmProductRow = z.infer<typeof SmProductRowSchema>;
 export const SmProductSearchSchema = z.object({ items: z.array(SmProductRowSchema), total: z.number().optional(), hasMore: z.boolean().optional() });
+
+/** One row of sm_shopee_review_list / sm_tiktok_review_list (seen live 2026-12-29). No review id and no buyer name. */
+export const SmReviewRowSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().nullish(),
+  product: z.object({ id, name: z.string().nullish() }),
+  orderCode: id,
+  replied: z.boolean(),
+  /** Shopee: seconds, as a number. TikTok: milliseconds, as text. */
+  time: z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]),
+});
+export type SmReviewRow = z.infer<typeof SmReviewRowSchema>;
+/** Shopee pages on with `nextCursor`; TikTok counts pages up to `total`. */
+export const SmReviewListSchema = z.object({
+  items: z.array(SmReviewRowSchema),
+  pagination: z.object({ total: z.number().nullish(), has_more: z.boolean().nullish(), nextCursor: z.string().nullish() }).optional(),
+});
 
 /** Results ShopDesk only needs to succeed (chat replies, the unread fetch); their content is not used. */
 export const SmReplyResultSchema = z.unknown();

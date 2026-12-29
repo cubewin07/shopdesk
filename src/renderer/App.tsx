@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OrderStatus } from '../connectors/types';
-import type { Shop } from '../core/domain';
+import type { Platform, Shop } from '../core/domain';
 import { ActivityView } from './components/activity/ActivityView';
 import { AddShopDialog } from './components/AddShopDialog';
 import { ApprovalsView } from './components/approvals/ApprovalsView';
@@ -26,6 +26,9 @@ import { ToastProvider, ToastStrip } from './components/ui/Toast';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
 import { useHotkeys } from './state/useHotkeys';
+import { ratingFigures } from './components/reviews/figures';
+import { ReviewsView } from './components/reviews/ReviewsView';
+import { useReviewSummary } from './state/useReviews';
 import { useInbox, useInboxCounts } from './state/useInbox';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
@@ -52,10 +55,11 @@ function AppShell() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [openConversation, setOpenConversation] = useState<{ id: string; seq: number } | null>(null);
-  // The shadow week: while ShopManager is in dry run, its shops say that replies are only recorded.
-  const [shopManagerDryRun, setShopManagerDryRun] = useState(false);
+  // Platforms whose ShopManager shops say that replies are only recorded: both in its shadow week,
+  // TikTok alone while ShopManager is read-only (Shopee then sends by itself).
+  const [shopManagerDryRun, setShopManagerDryRun] = useState<readonly Platform[]>([]);
   useEffect(() => {
-    void api.shopManager.status().then((s) => setShopManagerDryRun(s.enabled && s.dryRun));
+    void api.shopManager.status().then((s) => setShopManagerDryRun(s.readOnly ? ['tiktok'] : s.enabled && s.dryRun ? ['shopee', 'tiktok'] : []));
   }, [api]);
   /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
   const [ordersStart, setOrdersStart] = useState<{ status: OrderStatus | ''; seq: number }>({ status: '', seq: 0 });
@@ -67,6 +71,7 @@ function AppShell() {
   const updateReady = useUpdate()?.phase.kind === 'available';
   const unreadItems = useInbox('unread').items;
   const waiting = useInboxCounts().needs_reply;
+  const reviewSummary = useReviewSummary();
   const unread: Record<string, number> = {};
   for (const it of unreadItems) unread[it.shopId] = (unread[it.shopId] ?? 0) + it.unreadCount;
 
@@ -151,7 +156,7 @@ function AppShell() {
         shops={shops}
         activeTab={tab}
         activeShopId={activeShopId}
-        badges={{ inbox: waiting, approvals: escalations.items.length }}
+        badges={{ inbox: waiting, approvals: escalations.items.length, reviews: ratingFigures(reviewSummary?.counts ?? []).lowUnanswered }}
         unread={unread}
         onSelectTab={openTab}
         onSelectShop={openShop}
@@ -180,6 +185,7 @@ function AppShell() {
             />
           )}
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialStatus={ordersStart.status} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
+          {tab === 'reviews' && loaded && <ReviewsView shops={shops} onOpenShop={openShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}

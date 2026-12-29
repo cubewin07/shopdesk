@@ -43,45 +43,54 @@ describe('ShopManagerConnector orders, products, health', () => {
     const since = new Date('2026-12-01T00:00:00Z');
     const out = await h.connector.listOrders({ since, limit: 500 });
     expect(out).toMatchObject([{ platformOrderId: '580000000000000001', status: 'to_ship' }]);
-    expect(h.calls[0]).toEqual({ tool: 'sm_tiktok_order_search', args: { filter: { shopDoc: 'sm-shop-tiktok-1', timeOrder: { $gte: since.toISOString() } }, limit: 100 } });
+    expect(h.calls[0]).toEqual({ tool: 'sm_tiktok_order_search', args: { filter: { shopDoc: 'sm-shop-tiktok-1', timeOrder: { $gte: since.toISOString() } }, limit: 100, cursor: '' } });
   });
 
   describe('more orders than one page', () => {
     const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ ...orders.tiktok, orderId: `9${i}`, orderSn: `9${i}` }));
-    const paged = (all: unknown[], serve: (skip: number) => unknown[]) => {
+    /** Like ShopManager: a page starts where `cursor` says, and the answer names the next one. `skip` is ignored. */
+    const paged = (all: unknown[], next: (at: number) => number | null = (at) => (at + 100 < all.length ? at + 100 : null)) => {
       const h = setup(TIKTOK);
-      const skips: number[] = [];
+      const cursors: unknown[] = [];
       vi.spyOn(h.connector['client'], 'call').mockImplementation((async (_t: AllowedTool, a: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => {
-        skips.push((a.skip as number) ?? 0);
-        return schema.parse({ items: serve((a.skip as number) ?? 0), total: all.length });
+        cursors.push(a.cursor);
+        const at = Number(a.cursor || 0);
+        const to = next(at);
+        return schema.parse({ items: all.slice(at, at + 100), total: all.length, hasMore: to !== null, nextCursor: to === null ? null : String(to) });
       }) as never);
-      return { ...h, skips };
+      return { ...h, cursors };
     };
 
-    test('every page is read', async () => {
-      const all = rows(250);
-      const h = paged(all, (skip) => all.slice(skip, skip + 100));
+    test('every page is read, following the cursor', async () => {
+      const h = paged(rows(250));
       const onTruncated = vi.fn();
       expect(await h.connector.listOrders({ limit: 2000, onTruncated })).toHaveLength(250);
-      expect(h.skips).toEqual([0, 100, 200]);
+      expect(h.cursors).toEqual(['', '100', '200']);
       expect(onTruncated).not.toHaveBeenCalled();
     });
 
     test('a list that repeats its first page stops, and says it was cut short', async () => {
-      const all = rows(250);
-      const h = paged(all, () => all.slice(0, 100));
+      const h = paged(rows(250), () => 0);
       const onTruncated = vi.fn();
       expect(await h.connector.listOrders({ limit: 2000, onTruncated })).toHaveLength(100);
       expect(onTruncated).toHaveBeenCalledTimes(1);
     });
 
     test('stopping at the limit is cut short too', async () => {
-      const all = rows(250);
-      const h = paged(all, (skip) => all.slice(skip, skip + 100));
+      const h = paged(rows(250));
       const onTruncated = vi.fn();
       expect(await h.connector.listOrders({ limit: 150, onTruncated })).toHaveLength(150);
       expect(onTruncated).toHaveBeenCalledTimes(1);
     });
+  });
+
+  test("a line with more products than ShopManager names keeps the named product's own name", async () => {
+    const h = setup(TIKTOK, { orders: [{ ...orders.tiktok, itemSummary: 'Chảo 26cm × 2 (+3 món)', totalQty: 6 }] });
+    const [o] = await h.connector.listOrders({});
+    expect(o!.items).toEqual([
+      { name: 'Chảo 26cm', quantity: 2, price: 0 },
+      { name: '+3 món khác', quantity: 4, price: 0, unnamed: true },
+    ]);
   });
 
   test('getOrder throws when no row matches', async () => {
@@ -113,6 +122,66 @@ describe('ShopManagerConnector orders, products, health', () => {
     h.health.ok = true;
     await h.runTimers();
     expect(sessions()).toEqual(['logged_out', 'ok']);
+  });
+
+  describe('ratings', () => {
+    const DAY = 86_400;
+    const NOW_S = 1_798_500_000;
+    const since = new Date((NOW_S - 90 * DAY) * 1000);
+    const row = (n: number, daysAgo: number, tiktok = false) => {
+      const s = NOW_S - Math.round(daysAgo * DAY);
+      return { rating: 5, comment: null, product: { id: '1', name: 'Chảo' }, orderCode: `O${n}`, replied: true, time: tiktok ? `${s}000` : s };
+    };
+    const serve = (ref: SmShopRef, page: (a: Record<string, unknown>) => unknown) => {
+      const calls: Record<string, unknown>[] = [];
+      const client = {
+        call: vi.fn(async (_t: AllowedTool, a: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => (calls.push(a), schema.parse(page(a)))),
+        health: vi.fn(async () => true),
+      };
+      return { calls, client, c: new ShopManagerConnector(client as unknown as Pick<ShopManagerClient, 'call' | 'health'>, ref, { dryRun: true, sleep: async () => {} }) };
+    };
+
+    test('Shopee: seconds, the next page by cursor, and no further than asked', async () => {
+      const all = Array.from({ length: 180 }, (_, i) => row(i, i));
+      const h = serve(SHOPEE, (a) => {
+        const at = (Number(a.page) - 1) * 50;
+        return { items: all.slice(at, at + 50), pagination: { page: a.page, limit: 50, nextCursor: String(at + 50) } };
+      });
+      const onTruncated = vi.fn();
+      const out = await h.c.listReviews({ since, onTruncated });
+      expect(out).toHaveLength(91);
+      expect(out[0]).toEqual({ platformOrderId: 'O0', platformProductId: '1', productName: 'Chảo', rating: 5, comment: '', replied: true, createdAt: new Date(NOW_S * 1000).toISOString() });
+      expect(h.calls).toEqual([{ shopId: 'sm-shop-shopee-1', page: 1, limit: 50 }, { shopId: 'sm-shop-shopee-1', page: 2, limit: 50, cursor: '50' }]);
+      expect(h.client.call.mock.calls[0]![0]).toBe('sm_shopee_review_list');
+      expect(onTruncated).not.toHaveBeenCalled();
+    });
+
+    test('TikTok: milliseconds as text, pages counted up to the total', async () => {
+      const all = Array.from({ length: 60 }, (_, i) => row(i, i / 10, true));
+      const h = serve(TIKTOK, (a) => ({ items: all.slice((Number(a.page) - 1) * 50, Number(a.page) * 50), pagination: { page: a.page, size: 50, total: 60, next_cursor: 'x' } }));
+      const out = await h.c.listReviews({ since });
+      expect(out).toHaveLength(60);
+      expect(out[0]!.createdAt).toBe(new Date(NOW_S * 1000).toISOString());
+      expect(h.calls.map((a) => a.page)).toEqual([1, 2]);
+    });
+
+    test('it stops after 20 pages and says that older ones are missing', async () => {
+      const h = serve(SHOPEE, (a) => ({ items: Array.from({ length: 50 }, (_, i) => row(Number(a.page) * 100 + i, 1)), pagination: { nextCursor: String(a.page) } }));
+      const onTruncated = vi.fn();
+      expect(await h.c.listReviews({ since, onTruncated })).toHaveLength(1000);
+      expect(onTruncated).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  test('a poll that failed is reported, and the next one that works says the shop is fine again', async () => {
+    const h = setup(TIKTOK);
+    await h.connector.attach(h.ctx);
+    vi.spyOn(h.connector['client'], 'call').mockRejectedValueOnce(new Error('busy'));
+    await h.runTimers();
+    expect(h.events.map((e) => e.type)).toEqual(['connector.error']);
+    await h.runTimers();
+    await h.runTimers();
+    expect(h.events.slice(1)).toEqual([{ type: 'session.changed', state: 'ok' }]);
   });
 
   test('listProducts pages 20 rows at a time so a full listing is complete', async () => {

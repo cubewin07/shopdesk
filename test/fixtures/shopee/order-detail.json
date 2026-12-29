@@ -1,0 +1,20 @@
+{
+  "note": "Invented GET /api/v3/order/get_one_order response; only the fields ShopDesk reads, names and types as recorded 2026-12-29.",
+  "code": 0,
+  "message": "",
+  "data": {
+    "order_id": 200000000000001,
+    "order_sn": "261225TEST0001",
+    "total_price": "1040000",
+    "list_type": 8,
+    "logistics_status": 2,
+    "status": 2,
+    "status_info": { "status": "Đang giao" },
+    "create_time": 1798160638,
+    "order_items": [
+      { "amount": 2, "order_price": "450000", "product": { "name": "Chảo chống dính vân đá" }, "item_model": { "name": "28cm", "sku": "" } },
+      { "amount": 1, "order_price": "140000", "product": { "name": "Vá canh inox" }, "item_model": { "name": "", "sku": "" } }
+    ],
+    "buyer_user": { "user_id": 3000001, "user_name": "khach_thu" }
+  }
+}

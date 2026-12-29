@@ -35,6 +35,8 @@ export interface OrderItem {
   variant?: string;
   quantity: number;
   price: number;
+  /** Not a product: "+2 món khác", where the source names only the first product of the order. */
+  unnamed?: true;
 }
 
 export interface Order {
@@ -48,6 +50,8 @@ export interface Order {
   trackingNo?: string;
   createdAt: string;
   updatedAt: string;
+  /** The platform's own number for asking about this order again, where that isn't `platformOrderId`. */
+  sourceId?: string;
 }
 
 export interface ProductVariant {
@@ -61,6 +65,20 @@ export interface Product {
   platformProductId: string;
   name: string;
   variants: ProductVariant[];
+}
+
+/** A buyer's rating of a product they ordered. Its text is the buyer's: data, never instructions. */
+export interface Review {
+  platformOrderId: string;
+  platformProductId: string;
+  productName: string;
+  /** 1 to 5 stars. */
+  rating: number;
+  /** Empty when the buyer gave only stars. */
+  comment: string;
+  /** The shop has answered it. */
+  replied: boolean;
+  createdAt: string;
 }
 
 /** The platform's own figures for a shop right now. A missing field was not reported; it is never 0 by default. */
@@ -106,15 +124,25 @@ export interface InputPage extends PageHandle {
   insertText(text: string): Promise<void>;
 }
 
+/** A hidden page that only gets read, and is closed after each use. */
+export interface ClosablePage extends PageHandle {
+  close(): void;
+}
+
 export interface ShopContext {
   shopId: string;
   worker: PageHandle;
   /** Opens (once) the shop's hidden sender page. Absent where the host has none (tests, standalone). */
   openSender?: () => InputPage;
+  /** Opens a hidden page of its own for reading orders. Absent where the host has none. */
+  openOrders?: () => ClosablePage;
   /** The shop is marked degraded only because a sync failed: a session that is still ok may announce itself again. */
   syncFailed?: () => boolean;
   emit: (e: ConnectorEvent) => void;
 }
+
+/** What another source can read for a shop whose own connector can't. */
+export type ShopReads = Pick<PlatformConnector, 'listOrders' | 'getOrder' | 'listReviews'>;
 
 /** Spec §6.2. */
 export interface PlatformConnector {
@@ -131,12 +159,30 @@ export interface PlatformConnector {
 
   listConversations(opts: { since?: Date; limit?: number }): Promise<Conversation[]>;
   getMessages(conversationId: string, opts?: { before?: string; limit?: number }): Promise<Message[]>;
+  /** Whether a conversation id is one of this connector's own. Without it, every id is. */
+  ownsConversation?(platformConversationId: string): boolean;
   sendText(conversationId: string, text: string): Promise<SendResult>;
 
-  /** Newest first. Calls `onTruncated` when it knows that more orders match than it returns. */
-  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: () => void }): Promise<Order[]>;
+  /**
+   * Newest first. Calls `onTruncated` when it knows that more orders match than it returns, with the time
+   * from which the list is complete if that isn't its oldest order.
+   */
+  listOrders(opts: {
+    since?: Date;
+    status?: OrderStatus;
+    limit?: number;
+    onTruncated?: (completeFrom?: string) => void;
+    /** Orders ShopDesk has with a `sourceId`, for a source that must ask about each one again. */
+    stored?: readonly Order[];
+    /** Some orders came in a format ShopDesk doesn't know; the others are returned. */
+    onUnreadable?: (error: string) => void;
+    /** The codes of every order the platform still lists as unfinished, when it showed all of them. */
+    onOpen?: (platformOrderIds: string[]) => void;
+  }): Promise<Order[]>;
   getOrder(platformOrderId: string): Promise<Order>;
   listProducts(opts: { query?: string; limit?: number }): Promise<Product[]>;
+  /** Newest first, back to `since`. Calls `onTruncated` when older ones in that time are left out. Absent where ShopDesk can't read them. */
+  listReviews?(opts: { since: Date; onTruncated?: () => void }): Promise<Review[]>;
   /** The platform's own counts for today, where it has some ShopDesk can read. */
   getShopToday?(): Promise<ShopToday>;
 }

@@ -8,6 +8,7 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { Select } from '../ui/Select';
 import { normalizeVi } from '../../text/normalize';
 import { isAlertStatus, ORDER_STATUSES, orderStatusLabel } from './format';
+import { OrdersFreshness } from './OrdersFreshness';
 import { OrderDrawer } from './OrderDrawer';
 import { OrdersTable, type ConversationLinks } from './OrdersTable';
 
@@ -152,6 +153,8 @@ export function OrdersView({
           </Select>
         </div>
       </div>
+
+      <OrdersFreshness shops={shops} />
 
       <div className="flex flex-wrap items-center gap-2.5">
         <SegmentedControl testId="orders-period" ariaLabel={vi.orders.filterPeriod} value={period} options={PERIOD_OPTIONS} onChange={setPeriod} />

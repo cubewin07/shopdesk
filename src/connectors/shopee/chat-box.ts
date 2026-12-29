@@ -12,7 +12,7 @@ const SEARCH = ['Tìm kiếm', 'Tìm theo tên khách hàng'];
 const INPUT = 'Nhập nội dung tin nhắn';
 /** Shown over an empty, placeholder-less message box while Shopee's Chat AI assistant serves the buyer. Replying takes the chat over from it. */
 const AI_SERVING = 'Trợ lý Chat AI đang hỗ trợ phản hồi Người mua';
-const VERIFY_TEXT = ['Please Try Again Later', "Verification can't be completed", 'Xác minh không thành công'];
+export const VERIFY_TEXT = ['Please Try Again Later', "Verification can't be completed", 'Xác minh không thành công'];
 
 const HELPERS = `
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };

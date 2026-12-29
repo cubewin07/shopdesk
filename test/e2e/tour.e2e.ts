@@ -76,6 +76,9 @@ test('visual tour of every page', async ({ launch }) => {
 
   await page.getByTestId('tab-approvals').click();
   await shot('08-approvals');
+  await page.getByTestId('tab-reviews').click();
+  await page.getByTestId('reviews-average').waitFor();
+  await shot('09c-reviews');
   await page.getByTestId('tab-orders').click();
   await shot('09-orders');
   await page.getByTestId('order-2781').click();
@@ -138,6 +141,12 @@ test('visual tour of Tổng quan', async ({ launch }) => {
     await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
     await expect(page.getByTestId(`shop-item-${name}`)).toBeVisible();
   }
+  await page.getByTestId('tab-inbox').click();
+  await expect(page.getByTestId('inbox-shop-Kho nồi chảo')).toBeVisible();
+  await shot('19-inbox-three-shops');
+  await page.getByTestId('tab-reviews').click();
+  await expect(page.getByTestId('reviews-shop-Kho nồi chảo')).toContainText('chưa trả lời');
+  await shot('19b-reviews-three-shops');
   await page.getByTestId('tab-overview').click();
   await expect(page.getByTestId('overview-revenue')).not.toBeEmpty(); // just after midnight in Vietnam, today has no orders yet
   await page.mouse.move(700, 899);

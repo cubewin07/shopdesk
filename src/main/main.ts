@@ -21,6 +21,7 @@ import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { Overview } from '../core/stats/overview';
+import { ReviewsStore } from '../core/reviews/reviews-store';
 import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
@@ -183,6 +184,7 @@ app.whenReady().then(async () => {
   outbox.failInterrupted();
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
+  const reviews = new ReviewsStore(db);
   const secrets = new SafeStorageSecretStore(db, safeStorage);
   // Shopee/TikTok through AutoShopee ShopManager's MCP (docs/2026-12-13-chat-autopilot-discovery.md).
   // Dry run unless shopmanager.local.json says otherwise. Telegram is wired later, so alerts bind late.
@@ -211,14 +213,16 @@ app.whenReady().then(async () => {
     detectOnly: sm.config.enabled ? (d) => sm.route(d) : undefined,
   });
   const sapoWiring = sapo;
+  const sync = new ShopSyncStore(db);
   const connectors = new ConnectorHost({
     repo,
-    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
+    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
     inbox,
     outbox,
     orders,
     products,
-    sync: new ShopSyncStore(db),
+    reviews,
+    sync,
     bus,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
@@ -267,7 +271,7 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db) });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db), sync, reviews });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });

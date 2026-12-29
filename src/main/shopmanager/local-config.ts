@@ -9,6 +9,11 @@ const LOCAL_URL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+\//;
 
 const ShopManagerConfigSchema = z.object({
   enabled: z.boolean().default(true),
+  /**
+   * With `enabled: false`: ShopManager still fills in what ShopDesk can't read itself (Shopee orders,
+   * TikTok chats and orders, ratings), and never sends (decision log 2026-12-29).
+   */
+  read: z.boolean().default(false),
   /** ShopManager's MCP endpoint on this Mac. Only loopback addresses are accepted. */
   url: z.string().regex(LOCAL_URL, 'url must be a 127.0.0.1 / localhost address').default('http://127.0.0.1:23090/mcp'),
   /** true until the owner turns it off in this file: approved sends are logged, never sent to buyers. */

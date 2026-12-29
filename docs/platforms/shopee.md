@@ -211,3 +211,14 @@ and paging settings. Both calls are **unsigned**: just `Authorization: Bearer <t
 - Q8: order details (the list is signed; see Phase 9 findings). Q9: answered.
 - Q10: limits and warnings.
 - Q14: key-metrics answers an unsigned request (2026-12-22). Still open: is `sales` in đồng? Needs a shop with real sales today.
+
+## Orders, read by ShopDesk (2026-12-29)
+
+From Seller Center's public scripts (`order-list` module, `sc-external-package`) and one order read through Shop Manager's read-only call:
+
+- **Shopee's list of signed calls** (`policyurl` in `sc-external-package`) has `order/search_order_list_index` and `order/get_order_list_card_list`, but **not** `order/get_one_order`. `settings/reply_shop_rating` is on it; reading ratings is not.
+- **`GET /api/v3/order/get_one_order`** has everything ShopDesk shows: `order_sn`, `create_time` (seconds), `total_price` (VND string, not multiplied), `order_items[]` (`amount`, `order_price`, `product.name`, `item_model.name`, `item_model.sku`), `buyer_user.user_id` (the id chats use as `to_id`), `list_type`, `logistics_status`, `status_info.status` (the label Seller Center shows). No tracking number.
+- **`list_type`** has names in Shopee's own chat scripts: 3 COMPLETED, 4 CANCELLED, 7 TOSHIP, 8 TORECEIVE, 9 TOPAY, 10 TOSHIP_UNPROCESSED, 11 TOSHIP_PROCESSED, 12 RETURN. `logistics_status` 5 is LOGISTICS_DELIVERY_DONE.
+- **The order page** (`/portal/sale/order`, `?type=unpaid|toship|shipping|completed|cancelled`) draws each order as `<a data-testid="order-item" href="/portal/sale/order/<order id>">`, 40 to a page. An empty tab shows `.empty-order-wrapper`; so does a server error, with `.server-error` inside it. So the order numbers are plain links: no signature, no listening to the page's calls.
+- **Sorting:** `?sortBy=create_date_desc` (or `_asc`) wins over the last sort chosen in that session, which Seller Center remembers, and over its default for Vietnam (confirmation date). ShopDesk always passes it. The page number is not in the address, so ShopDesk reads a long tab from both ends: up to 80 orders. Beyond that the ones in the middle are not read.
+- Not yet checked in ShopDesk's own window: that `sortBy` is followed, that `get_one_order` answers without a signature, its query (`order_id`), and that the hidden page draws the cards.

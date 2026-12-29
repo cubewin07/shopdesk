@@ -1,8 +1,8 @@
 import { NotImplementedError } from '../registry';
-import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, Review, SendResult, SessionState, ShopContext } from '../types';
 import { ShopManagerError, type ShopManagerClient } from './client';
-import { toConversation, toMessage, toOrder, toProduct } from './map';
-import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
+import { toConversation, toMessage, toOrder, toProduct, toReview } from './map';
+import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmReviewListSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
 
 
 /** Failures that say nothing about whether ShopManager sent the reply. */
@@ -22,7 +22,10 @@ export interface ShopManagerConnectorOptions {
   dryRun: boolean;
   onDryRun?: (c: { conversationId: string; chars: number }) => void;
   pollMs?: number;
+  /** Also read chats the shop already answered. Off: only chats waiting for a reply, all that answering needs. */
+  allChats?: boolean;
   every?: (fn: () => void, ms: number) => () => void;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 const PAGE = 20;
@@ -34,6 +37,10 @@ const CLOCK_SLACK_MS = 60_000;
 const MAX_ROWS = 100;
 /** ShopManager shows at most 20 product rows per call, whatever the limit. */
 const PRODUCT_PAGE = 20;
+/** Ratings are read live from Seller Center: at most this many pages at once, with a breath in between. */
+const REVIEW_PAGE = 50;
+const MAX_REVIEW_PAGES = 20;
+const REVIEW_GAP_MS = 700;
 const SM_URL = 'about:blank';
 
 const defaultEvery = (fn: () => void, ms: number) => {
@@ -57,6 +64,7 @@ export class ShopManagerConnector implements PlatformConnector {
   private readonly known = new Set<string>();
   private baselined = false;
   private healthy = true;
+  private pollFailed = false;
   private stops: (() => void)[] = [];
 
   constructor(
@@ -70,7 +78,7 @@ export class ShopManagerConnector implements PlatformConnector {
   attach(ctx: ShopContext): Promise<void> {
     this.ctx = ctx;
     const every = this.o.every ?? defaultEvery;
-    this.stops.push(every(() => void this.refresh().catch((e: unknown) => this.emit({ type: 'connector.error', error: `poll: ${String(e)}` })), this.o.pollMs ?? DEFAULT_POLL_MS));
+    this.stops.push(every(() => void this.poll(), this.o.pollMs ?? DEFAULT_POLL_MS));
     this.stops.push(every(() => void this.checkHealth(), HEALTH_MS));
     return Promise.resolve();
   }
@@ -91,8 +99,18 @@ export class ShopManagerConnector implements PlatformConnector {
   }
 
   async listConversations(opts: { limit?: number } = {}): Promise<Conversation[]> {
-    const rows = await this.search('unReply', 0);
-    return rows.slice(0, opts.limit ?? PAGE).map(toConversation);
+    const limit = opts.limit ?? PAGE;
+    const rows = new Map((await this.search('unReply', 0)).map((r) => [r.localId, r]));
+    if (!this.o.allChats) return [...rows.values()].slice(0, limit).map(toConversation);
+    for (let page = 0; page < MAX_SEARCH_PAGES && rows.size < limit; page++) {
+      const found = await this.searchPage('time', page * PAGE);
+      for (const r of found.rows) rows.set(r.localId, r);
+      if (found.raw < PAGE) break;
+    }
+    // The caller reads these threads now, so the next poll looks only for what changes from here on.
+    for (const r of rows.values()) this.lastSeenTime.set(r.localId, r.timeLasted);
+    this.baselined = true;
+    return [...rows.values()].slice(0, limit).map(toConversation);
   }
 
   /** Newest messages, oldest first. Everything returned here counts as seen. */
@@ -103,9 +121,26 @@ export class ShopManagerConnector implements PlatformConnector {
     return out;
   }
 
+  private async poll(): Promise<void> {
+    try {
+      await this.refresh();
+    } catch (e) {
+      this.pollFailed = true;
+      return this.emit({ type: 'connector.error', error: `poll: ${String(e)}` });
+    }
+    // The error marked the shop as broken: say that it isn't any more.
+    if (this.pollFailed && this.healthy) this.emit({ type: 'session.changed', state: 'ok' });
+    this.pollFailed = false;
+  }
+
   /** One poll pass. The first pass only records what is already there (no replies to old chats). */
   async refresh(): Promise<void> {
     const rows = await this.search('unReply', 0);
+    // The newest chats of all: a reply made on another device takes a chat off the waiting list.
+    if (this.o.allChats) {
+      const listed = new Set(rows.map((r) => r.localId));
+      rows.push(...(await this.search('time', 0)).filter((r) => !listed.has(r.localId)));
+    }
     const first = !this.baselined;
     this.baselined = true;
     for (const r of rows) {
@@ -236,17 +271,17 @@ export class ShopManagerConnector implements PlatformConnector {
     const want = opts.limit ?? MAX_ROWS;
     const out = new Map<string, Order>();
     let total: number | undefined;
-    for (let skip = 0; ; ) {
-      const r = await this.client.call(this.orderTool(), { filter, limit: Math.min(want, MAX_ROWS), ...(skip ? { skip } : {}) }, SmOrderSearchSchema);
+    for (let cursor = ''; ; ) {
+      const r = await this.client.call(this.orderTool(), { filter, limit: Math.min(want, MAX_ROWS), cursor }, SmOrderSearchSchema);
       const before = out.size;
       for (const row of r.items) {
         const o = toOrder(this.platform, row);
         out.set(o.platformOrderId, o);
       }
       total = r.total ?? total;
-      skip += r.items.length;
-      // No new order means the end, or a list that ignores `skip` and would repeat itself forever.
-      if (out.size === before || out.size >= want || (total !== undefined && out.size >= total)) break;
+      // No new order means the end, or a list that would repeat itself forever.
+      if (!r.nextCursor || r.hasMore === false || out.size === before || out.size >= want) break;
+      cursor = r.nextCursor;
     }
     if (out.size > want || (total !== undefined && total > Math.min(out.size, want))) opts.onTruncated?.();
     return [...out.values()].slice(0, want);
@@ -274,6 +309,30 @@ export class ShopManagerConnector implements PlatformConnector {
       if (r.items.length < PRODUCT_PAGE || r.hasMore === false) break;
     }
     return out;
+  }
+
+  /** Newest first, back to `since`, or until 20 pages (1,000 ratings). */
+  async listReviews(opts: { since: Date; onTruncated?: () => void }): Promise<Review[]> {
+    const tool = this.platform === 'shopee' ? 'sm_shopee_review_list' : 'sm_tiktok_review_list';
+    const since = opts.since.toISOString();
+    const sleep = this.o.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
+    const out = new Map<string, Review>();
+    let cursor: string | undefined;
+    for (let page = 1; page <= MAX_REVIEW_PAGES; page++) {
+      if (page > 1) await sleep(REVIEW_GAP_MS);
+      const r = await this.client.call(tool, { shopId: this.shop.smShopId, page, limit: REVIEW_PAGE, ...(cursor && { cursor }) }, SmReviewListSchema);
+      const before = out.size;
+      const rows = r.items.map(toReview);
+      for (const x of rows) if (x.createdAt >= since) out.set(`${x.platformOrderId}|${x.platformProductId}`, x);
+      const p = r.pagination;
+      const next = this.platform === 'shopee' ? p?.nextCursor : undefined;
+      const last = rows.length === 0 || p?.has_more === false || (this.platform === 'shopee' ? !next : p?.total != null && page * REVIEW_PAGE >= p.total);
+      // Nothing new means the rest is older than `since`, or a list that repeats itself.
+      if (last || out.size === before || rows.some((x) => x.createdAt < since)) return [...out.values()];
+      cursor = next ?? undefined;
+    }
+    opts.onTruncated?.();
+    return [...out.values()];
   }
 
   private orderTool(): 'sm_shopee_order_search' | 'sm_tiktok_order_search' {
@@ -304,7 +363,8 @@ export class ShopManagerConnector implements PlatformConnector {
 
   /**
    * Emits messages not seen before. For a conversation ShopDesk has never read, only the buyer
-   * messages after the shop's last reply count as new; older history is recorded silently.
+   * messages after the shop's last reply count as new; older history is recorded silently, except
+   * where every chat is shown (`allChats`): there it would leave a chat without messages.
    */
   private async emitNew(localId: string, read?: Message[]): Promise<void> {
     const firstContact = !this.known.has(localId);
@@ -316,7 +376,7 @@ export class ShopManagerConnector implements PlatformConnector {
     msgs.forEach((m, i) => {
       if (this.seen.has(m.platformMessageId)) return;
       this.seen.add(m.platformMessageId);
-      if (firstContact && i <= lastShop) return;
+      if (firstContact && i <= lastShop && !this.o.allChats) return;
       this.emit({ type: m.sender === 'buyer' ? 'message.received' : 'message.sent', message: m });
     });
   }
