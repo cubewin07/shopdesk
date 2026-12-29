@@ -22,6 +22,7 @@ import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { Overview } from '../core/stats/overview';
 import { ReviewsStore } from '../core/reviews/reviews-store';
+import { ChatSyncStore } from '../core/stats/chat-sync-store';
 import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
@@ -214,6 +215,7 @@ app.whenReady().then(async () => {
   });
   const sapoWiring = sapo;
   const sync = new ShopSyncStore(db);
+  const chats = new ChatSyncStore(db);
   const connectors = new ConnectorHost({
     repo,
     connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
@@ -223,6 +225,7 @@ app.whenReady().then(async () => {
     products,
     reviews,
     sync,
+    chats,
     bus,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
