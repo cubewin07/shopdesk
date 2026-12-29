@@ -15,14 +15,17 @@ export function RulesLine({ rules, onChanged }: { rules: ReconcileRules; onChang
   const { tolerance, overdueDays } = rules;
   /** The rules as last saved here, which the report only has once it is read again. */
   const saved = useRef(rules);
-  // Each on its own: a new value of one must not wipe what is being typed in the other.
+  // Each on its own: a new value of one must not wipe what is being typed in the other. Not in an effect: its first run could wipe what was just typed.
+  const [shown, setShown] = useState(rules);
+  if (shown.tolerance !== tolerance || shown.overdueDays !== overdueDays) {
+    setShown(rules);
+    setDraft((d) => ({ tolerance: shown.tolerance === tolerance ? d.tolerance : formatCount(tolerance), overdueDays: shown.overdueDays === overdueDays ? d.overdueDays : String(overdueDays) }));
+  }
   useEffect(() => {
     saved.current = { ...saved.current, tolerance };
-    setDraft((d) => ({ ...d, tolerance: formatCount(tolerance) }));
   }, [tolerance]);
   useEffect(() => {
     saved.current = { ...saved.current, overdueDays };
-    setDraft((d) => ({ ...d, overdueDays: String(overdueDays) }));
   }, [overdueDays]);
 
   async function save(key: keyof ReconcileRules) {
