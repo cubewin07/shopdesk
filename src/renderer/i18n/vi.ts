@@ -522,6 +522,7 @@ export const vi = {
       'escalation.instructed': 'Dặn Claude',
       'escalation.ignored': 'Bỏ qua mục cần duyệt',
       'escalation.expired': 'Mục cần duyệt hết hạn',
+      'escalation.answered': 'Đã trả lời khách trực tiếp',
       'conversation.handled': 'Đánh dấu không cần trả lời',
       'claude.paused': 'Tạm dừng Claude',
       'claude.resumed': 'Tiếp tục Claude',

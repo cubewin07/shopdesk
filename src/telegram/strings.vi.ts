@@ -137,5 +137,6 @@ export const tg = {
     instructed: '🤖 Đã dặn Claude',
     ignored: '❌ Đã bỏ qua',
     expired: '⌛ Hết hạn, không gửi gì',
+    answered: '✅ Đã trả lời trực tiếp',
   },
 } as const;

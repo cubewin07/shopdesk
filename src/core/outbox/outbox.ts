@@ -35,7 +35,7 @@ export interface OutboxItem {
   platformConversationId: string;
   text: string;
   origin: OutboxOrigin;
-  status: 'queued' | 'sending' | 'sent' | 'failed' | 'blocked';
+  status: 'queued' | 'sending' | 'sent' | 'failed' | 'blocked' | 'superseded';
   basedOnMessageId: string | null;
   attempts: number;
 }
