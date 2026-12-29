@@ -94,6 +94,7 @@ test('visual tour of every page', async () => {
   await page.getByTestId('esc-send').click();
   await expect(page.getByTestId('approvals-badge')).toHaveCount(0);
 
+  await page.getByTestId('rail-more').click();
   await page.getByTestId('tab-history').click();
   await expect(page.locator('[data-testid^="answer-"]').first()).toBeVisible();
   await shot('10-history');

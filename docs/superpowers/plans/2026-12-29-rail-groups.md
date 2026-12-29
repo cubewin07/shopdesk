@@ -47,5 +47,10 @@
 ### Task 2: One row size, lower pages in two groups
 - [x] Tests, then `PageNav.tsx` and `Rail.tsx`.
 
-### Task 3: Verify
+### Task 3: Room to breathe (after the owner saw Task 2: "still very dense and packed")
+Replaces the Claude and ShopDesk groups above.
+- [x] Rows 42 px with 4 px between them, wider gaps between the parts; 36 px rows in a window under 760 px high.
+- [x] The bottom shows only **Mục khác**, Cài đặt and the pause switch. Mục khác holds Lịch sử trả lời, Sổ tay, Nhật ký and Góp ý, opens by itself on one of their pages and folds again after. A new version is never folded away.
+
+### Task 4: Verify
 - [x] `pnpm lint`, `pnpm typecheck`, `pnpm test`, all e2e, and the tour at 1440×900 and 1040×640.

@@ -59,6 +59,7 @@ test('one message when the owner approves in time, and the answer shows in Lịc
   expect(await thread.locator("[data-sender=seller_ai], [data-sender=seller_human]").count()).toBe(sellerBefore + 1);
 
   // 4. the answer is in Lịch sử trả lời as "Bố duyệt"
+  await page.getByTestId('rail-more').click();
   await page.getByTestId('tab-history').click();
   const row = page.locator('[data-testid^="answer-"]', { hasText: DRAFT }).first();
   await expect(row.getByTestId('answer-kind')).toHaveText('Bố duyệt');

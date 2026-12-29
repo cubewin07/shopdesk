@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { vi } from '../i18n/vi';
-import { RAIL_ROW, RailIcon, railRowTone } from './rail-row';
+import { RAIL_LIST, RAIL_ROW, RailIcon, railRowTone } from './rail-row';
 import { Kbd } from './ui/Kbd';
 
 export type TabId = keyof typeof vi.tabs;
 /** Every day: what the owner opens many times. */
 export const MAIN_TABS: readonly TabId[] = ['overview', 'inbox', 'approvals', 'orders'];
-/** How Claude did, and what it knows. */
-export const CLAUDE_TABS: readonly TabId[] = ['history', 'handbooks'];
-/** ShopDesk itself. */
-export const APP_TABS: readonly TabId[] = ['activity', 'settings'];
+/** Now and then: folded away under "Mục khác". */
+export const MORE_TABS: readonly TabId[] = ['history', 'handbooks', 'activity'];
+export const SETTINGS_TABS: readonly TabId[] = ['settings'];
 /** In ⌘1–⌘8 order. */
-export const TAB_IDS: readonly TabId[] = [...MAIN_TABS, ...CLAUDE_TABS, ...APP_TABS];
+export const TAB_IDS: readonly TabId[] = [...MAIN_TABS, ...MORE_TABS, ...SETTINGS_TABS];
 
 const ICONS: Record<TabId, string> = {
   overview: 'M4 20V11M10 20V4M16 20v-6M22 20H2',
@@ -40,7 +39,7 @@ export function PageNav({ label, tabs, active, onSelect, badges = {} }: { label:
 
   return (
     <nav aria-label={label}>
-      <ul className="flex flex-col gap-0.5">
+      <ul className={RAIL_LIST}>
         {tabs.map((id) => {
           const on = active === id;
           const count = badges[id] ?? 0;

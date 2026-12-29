@@ -51,8 +51,7 @@ export const vi = {
     needLogin: (n: number) => `${n} cần đăng nhập`,
     broken: (n: number) => `${n} có lỗi`,
     needCheck: (n: number) => `${n} cần xem`,
-    claude: 'Claude',
-    app: 'ShopDesk',
+    more: 'Mục khác',
   },
   addShop: {
     open: '+ Thêm shop',

@@ -1,8 +1,9 @@
+import { useEffect, useState } from 'react';
 import type { Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
-import { APP_TABS, CLAUDE_TABS, MAIN_TABS, PageNav, type TabId } from './PageNav';
+import { MAIN_TABS, MORE_TABS, PageNav, SETTINGS_TABS, type TabId } from './PageNav';
 import { PauseToggle } from './PauseToggle';
-import { RAIL_ROW, RailGroup, RailIcon, railRowTone } from './rail-row';
+import { RAIL_ROW, RailIcon, railRowTone } from './rail-row';
 import { ShopList } from './ShopList';
 import { Kbd } from './ui/Kbd';
 import { ToastSlot } from './ui/Toast';
@@ -24,7 +25,8 @@ interface Props {
   onOpenFeedback: () => void;
 }
 
-// speech bubble with a plus; arrow down into a tray
+// three dots, speech bubble with a plus, arrow down into a tray
+const MORE_ICON = 'M5.7 12a.7.7 0 1 1-1.4 0 .7.7 0 0 1 1.4 0zM12.7 12a.7.7 0 1 1-1.4 0 .7.7 0 0 1 1.4 0zM19.7 12a.7.7 0 1 1-1.4 0 .7.7 0 0 1 1.4 0z';
 const FEEDBACK_ICON = 'M4 5h16v11H11l-5 4v-4H4zM12 8v5M9.5 10.5h5';
 const UPDATE_ICON = 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 19.5h16';
 
@@ -33,6 +35,11 @@ const UPDATE_ICON = 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 19.5h16';
  * it, so it looks and works the same whatever is open. Only the shop list scrolls.
  */
 export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectTab, onSelectShop, onAddShop, onOpenPalette, updateReady, onOpenUpdate, onOpenFeedback }: Props) {
+  // Folded until asked for, or while one of its pages is open (⌘5–⌘7 and ⌘K open them too).
+  const onMorePage = activeTab !== null && MORE_TABS.includes(activeTab);
+  const [moreOpen, setMoreOpen] = useState(onMorePage);
+  useEffect(() => setMoreOpen(onMorePage), [onMorePage]);
+
   return (
     <div data-testid="shop-rail" className="flex w-[232px] shrink-0 flex-col overflow-hidden px-3 pt-4 pb-3">
       <div className="flex shrink-0 items-center justify-between pl-3">
@@ -52,11 +59,11 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
         </button>
       </div>
 
-      <div className="mt-3 shrink-0">
+      <div className="mt-5 shrink-0 [@media(max-height:760px)]:mt-3">
         <PageNav label={vi.tabsLabel} tabs={MAIN_TABS} active={activeTab} onSelect={onSelectTab} badges={badges} />
       </div>
 
-      <div className="mt-2 flex shrink-0 items-center justify-between border-t border-table-deep pt-1.5 pr-1 pl-3">
+      <div className="mt-5 flex shrink-0 items-center justify-between pr-1 pl-3 [@media(max-height:760px)]:mt-2">
         <h2 className="text-[12.5px] font-semibold text-muted">{vi.rail.shops(shops.length)}</h2>
         <button
           type="button"
@@ -68,37 +75,47 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
           {vi.addShop.openShort}
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
         <ShopList shops={shops} activeShopId={activeShopId} onSelect={onSelectShop} unread={unread} />
       </div>
 
       <ToastSlot />
 
-      <RailGroup label={vi.rail.claude}>
-        <PageNav label={vi.rail.claude} tabs={CLAUDE_TABS} active={activeTab} onSelect={onSelectTab} />
-        <div className="mt-1">
-          <PauseToggle />
-        </div>
-      </RailGroup>
-
-      <RailGroup label={vi.rail.app}>
-        <PageNav label={vi.rail.app} tabs={APP_TABS} active={activeTab} onSelect={onSelectTab} />
-        <button type="button" data-testid="open-feedback" onClick={onOpenFeedback} className={`mt-0.5 ${RAIL_ROW} ${railRowTone(false)}`}>
-          <RailIcon path={FEEDBACK_ICON} />
-          {vi.feedback.open}
+      <div data-testid="rail-bottom" className="mt-3 flex shrink-0 flex-col gap-1 border-t border-table-deep pt-3 [@media(max-height:760px)]:mt-2 [@media(max-height:760px)]:gap-0.5 [@media(max-height:760px)]:pt-2">
+        <button
+          type="button"
+          data-testid="rail-more"
+          aria-expanded={moreOpen}
+          aria-controls="rail-more-items"
+          onClick={() => setMoreOpen((v) => !v)}
+          className={`${RAIL_ROW} ${railRowTone(false)}`}
+        >
+          <RailIcon path={MORE_ICON} />
+          <span className="min-w-0 flex-1 truncate">{vi.rail.more}</span>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`mr-1 shrink-0 text-muted ${moreOpen ? 'rotate-180' : ''}`}>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </button>
+        {moreOpen && (
+          <div id="rail-more-items" className="flex flex-col gap-1 pl-3 [@media(max-height:760px)]:gap-0.5">
+            <PageNav label={vi.rail.more} tabs={MORE_TABS} active={activeTab} onSelect={onSelectTab} />
+            <button type="button" data-testid="open-feedback" onClick={onOpenFeedback} className={`${RAIL_ROW} ${railRowTone(false)}`}>
+              <RailIcon path={FEEDBACK_ICON} />
+              {vi.feedback.open}
+            </button>
+          </div>
+        )}
+        <PageNav label={vi.tabs.settings} tabs={SETTINGS_TABS} active={activeTab} onSelect={onSelectTab} />
         {updateReady && (
-          <button
-            type="button"
-            data-testid="rail-update"
-            onClick={onOpenUpdate}
-            className={`mt-0.5 ${RAIL_ROW} border-transparent font-semibold text-cobalt hover:bg-table-deep`}
-          >
+          <button type="button" data-testid="rail-update" onClick={onOpenUpdate} className={`${RAIL_ROW} border-transparent font-semibold text-cobalt hover:bg-table-deep`}>
             <RailIcon path={UPDATE_ICON} />
             {vi.update.railLink}
           </button>
         )}
-      </RailGroup>
+        <div className="mt-2 [@media(max-height:760px)]:mt-1">
+          <PauseToggle />
+        </div>
+      </div>
     </div>
   );
 }

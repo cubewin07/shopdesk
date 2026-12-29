@@ -1,7 +1,7 @@
 import { PLATFORMS, shopStage, type Platform, type Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
-import { RAIL_ROW, railRowTone } from './rail-row';
+import { RAIL_LIST, RAIL_ROW, railRowTone } from './rail-row';
 import { displayStatus, type DisplayStatus } from './shop-display';
 import { Tooltip } from './ui/Tooltip';
 
@@ -47,7 +47,7 @@ const RAIL_TOOLTIP_MAX = 200;
 export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) {
   const groups = PLATFORMS.map((platform) => ({ platform, shops: shops.filter((s) => s.platform === platform) })).filter((g) => g.shops.length > 0);
   return (
-    <div role="group" aria-label={vi.rail.label} className="flex flex-col gap-1.5">
+    <div role="group" aria-label={vi.rail.label} className="flex flex-col gap-4 [@media(max-height:760px)]:gap-2">
       {groups.map((g) => (
         <PlatformGroup key={g.platform} platform={g.platform} shops={g.shops} activeShopId={activeShopId} onSelect={onSelect} unread={unread} />
       ))}
@@ -69,7 +69,7 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
           </span>
         )}
       </div>
-      <ul aria-label={vi.platform[platform]} className="flex flex-col gap-0.5">
+      <ul aria-label={vi.platform[platform]} className={RAIL_LIST}>
         {shops.map((s) => {
           const on = activeShopId === s.id;
           const shown = displayStatus(s);

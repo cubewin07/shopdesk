@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { TabId } from './PageNav';
 import { Rail } from './Rail';
 import { OverlayProvider } from './ui/overlay';
 import { ToastProvider } from './ui/Toast';
@@ -9,13 +10,12 @@ const noop = () => {};
 const onOpenFeedback = vi.fn();
 const onOpenUpdate = vi.fn();
 
-function show(updateReady = false) {
-  render(
+const rail = (activeTab: TabId | null, updateReady: boolean) => (
     <OverlayProvider>
       <ToastProvider>
         <Rail
           shops={[]}
-          activeTab="overview"
+          activeTab={activeTab}
           activeShopId={null}
           badges={{}}
           unread={{}}
@@ -28,14 +28,13 @@ function show(updateReady = false) {
           onOpenFeedback={onOpenFeedback}
         />
       </ToastProvider>
-    </OverlayProvider>,
-  );
-}
+    </OverlayProvider>
+);
 
-const testIds = (group: string) =>
-  within(screen.getByRole('group', { name: group }))
-    .getAllByRole('button')
-    .map((b) => b.dataset.testid);
+const show = (activeTab: TabId | null = 'overview', updateReady = false) => render(rail(activeTab, updateReady));
+/** What is on screen under the shops, in order. */
+const bottom = () => within(screen.getByTestId('rail-bottom')).getAllByRole('button').map((b) => b.dataset.testid);
+const FOLDED = ['tab-history', 'tab-handbooks', 'tab-activity', 'open-feedback'];
 
 beforeEach(() => {
   vi.stubGlobal('shopdesk', undefined);
@@ -47,24 +46,35 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-test('the pause switch is with Claude, and Góp ý with the app', () => {
+test('the bottom shows only Mục khác, Cài đặt and the pause switch', () => {
   show();
-  expect(testIds('Claude')).toEqual(['tab-history', 'tab-handbooks', 'pause-toggle']);
-  expect(testIds('ShopDesk')).toEqual(['tab-activity', 'tab-settings', 'open-feedback']);
+  expect(bottom()).toEqual(['rail-more', 'tab-settings', 'pause-toggle']);
+  expect(screen.getByTestId('rail-more').getAttribute('aria-expanded')).toBe('false');
+});
+
+test('Mục khác opens and closes the rarely used pages and Góp ý', () => {
+  show();
+  fireEvent.click(screen.getByTestId('rail-more'));
+  expect(bottom()).toEqual(['rail-more', ...FOLDED, 'tab-settings', 'pause-toggle']);
   fireEvent.click(screen.getByTestId('open-feedback'));
   expect(onOpenFeedback).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByTestId('rail-more'));
+  expect(bottom()).toEqual(['rail-more', 'tab-settings', 'pause-toggle']);
 });
 
-test('a new version is offered in the app group', () => {
-  show(true);
-  expect(testIds('ShopDesk')).toEqual(['tab-activity', 'tab-settings', 'open-feedback', 'rail-update']);
+test('it is open while one of its pages is, however that page was opened, and folds again after', () => {
+  const { rerender } = show();
+  rerender(rail('handbooks', false));
+  expect(screen.getByTestId('tab-handbooks').getAttribute('aria-current')).toBe('page');
+  rerender(rail('activity', false));
+  expect(bottom()).toContain('tab-activity');
+  rerender(rail('inbox', false));
+  expect(bottom()).not.toContain('tab-activity');
+});
+
+test('a new version is never folded away', () => {
+  show('overview', true);
+  expect(bottom()).toEqual(['rail-more', 'tab-settings', 'rail-update', 'pause-toggle']);
   fireEvent.click(screen.getByTestId('rail-update'));
   expect(onOpenUpdate).toHaveBeenCalledOnce();
-});
-
-test('every row in the lower groups has an icon', () => {
-  show(true);
-  for (const group of ['Claude', 'ShopDesk']) {
-    for (const b of within(screen.getByRole('group', { name: group })).getAllByRole('button')) expect(b.querySelector('svg'), b.dataset.testid).not.toBeNull();
-  }
 });

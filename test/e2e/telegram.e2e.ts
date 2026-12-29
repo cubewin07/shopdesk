@@ -88,6 +88,7 @@ test('the owner pairs a phone, approves an escalation from Telegram and pauses C
   // 6. /pause from the phone pauses Claude in the app
   fake.pushMessage('42', '/pause');
   await expect(page.getByTestId('pause-toggle')).toContainText('Tiếp tục Claude');
+  await page.getByTestId('rail-more').click();
   await page.getByTestId('tab-activity').click();
   await expect(page.getByText('Gửi tin Claude soạn').first()).toBeVisible();
 

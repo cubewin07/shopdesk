@@ -27,6 +27,7 @@ test('feedback goes to gh with its label; a failure or a phone number keeps the 
   const dialog = page.getByTestId('feedback-dialog');
   const submit = dialog.getByRole('button', { name: 'Gửi' });
 
+  await page.getByTestId('rail-more').click();
   for (const [kind, label] of [['Báo lỗi', 'bug'], ['Muốn thay đổi', 'change'], ['Tính năng mới', 'enhancement']] as const) {
     await page.getByTestId('open-feedback').click();
     await dialog.getByRole('radio', { name: kind }).check();
