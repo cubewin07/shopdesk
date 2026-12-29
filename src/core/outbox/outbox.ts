@@ -298,12 +298,17 @@ export class Outbox {
     return messages.slice(lastBuyer + 1).flatMap((m) => (m.origin === 'sent_by_app' && m.text ? [m.text] : []));
   }
 
-  /** Replies the buyer has, or may have, received. Oldest first. */
+  /**
+   * Replies the buyer has, or may have, received. Oldest first. `send_failed` and `verification_required`
+   * can follow a send that did go out (Sapo's confirmation timed out, Shopee asked after Enter), and so
+   * can a reply dropped between two tries.
+   */
   private reached(conversationId: string): ReplyRow[] {
     return this.deps.db
       .prepare(
         `SELECT origin, text, based_on_message_id AS basedOnMessageId, platform_message_id AS platformMessageId FROM outbox
-         WHERE conversation_id = ? AND (status IN ('sending','sent') OR (status = 'failed' AND error IN ('unconfirmed','interrupted')))
+         WHERE conversation_id = ? AND (status IN ('sending','sent') OR (status = 'superseded' AND attempts > 0)
+           OR (status = 'failed' AND error IN ('unconfirmed','interrupted','send_failed','verification_required')))
          ORDER BY created_at, rowid`,
       )
       .all(conversationId) as ReplyRow[];

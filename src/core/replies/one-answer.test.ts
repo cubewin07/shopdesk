@@ -130,6 +130,21 @@ describe('answering closes the draft (R3, R5)', () => {
     const b = f.buyer('còn hàng không');
     f.replies.sendReply({ conversationId: b.conversationId, text: 'CLAUDE', basedOnMessageId: b.messageId });
     const item = f.outbox.next(f.shop.id)!;
+  test.each(['send_failed', 'verification_required', 'superseded'])('nor does the copy of one that went out but ended as %s', (end) => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const id = open(f, b.conversationId);
+    f.outbox.enqueue({ conversationId: b.conversationId, text: 'chờ shop chút ạ', origin: 'ai_auto', basedOnMessageId: b.messageId });
+    const item = f.outbox.next(f.shop.id)!;
+    f.outbox.markSending(item.id);
+    if (end === 'superseded') f.outbox.supersede(item.id, 'typing');
+    else f.outbox.markFailed(item.id, end);
+    personOnPlatform(f, b.conversationId, 'chờ shop chút ạ');
+    expect(f.escalations.get(id)?.status).toBe('pending');
+    personOnPlatform(f, b.conversationId, 'chị hoàn cho em nhé');
+    expect(f.escalations.get(id)?.status).toBe('answered');
+  });
+
     f.outbox.markSending(item.id);
     expect(answer(f, b.conversationId)).toEqual({ status: 'claude_sending', text: 'CLAUDE' });
     expect(f.outbox.pendingCount(b.conversationId)).toBe(1);
