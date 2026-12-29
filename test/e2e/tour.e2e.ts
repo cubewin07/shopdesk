@@ -151,6 +151,9 @@ test('visual tour of Tổng quan', async ({ launch }) => {
   await page.getByTestId('tab-inbox').click();
   await expect(page.getByTestId('inbox-list').getByText('Kho nồi chảo').first()).toBeVisible();
   await shot('19-inbox-three-shops');
+  // Only the list scrolls: hidden labels in its rows must not stretch the page.
+  const page19 = page.getByTestId('inbox').locator('..');
+  expect(await page19.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
   await page.getByTestId('inbox-scope-toggle').click();
   await page.getByTestId('inbox-scope').selectOption({ label: 'Bếp Xinh' });
   await page.getByTestId('inbox-search-toggle').click();
