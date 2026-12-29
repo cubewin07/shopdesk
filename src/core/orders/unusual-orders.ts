@@ -89,7 +89,7 @@ export class UnusualOrders {
     const shops = this.d.db
       .prepare(
         `SELECT s.id, r.synced_at, r.complete_from, f.shop_id IS NOT NULL AS known FROM shops s JOIN order_sync r ON r.shop_id = s.id
-         LEFT JOIN order_flag_shops f ON f.shop_id = s.id WHERE s.deleted_at IS NULL`,
+         LEFT JOIN order_flag_shops f ON f.shop_id = s.id WHERE s.deleted_at IS NULL AND s.platform <> 'store'`,
       )
       .all() as { id: string; synced_at: string; complete_from: string; known: number }[];
     const fresh: { shopId: string; unusual: Unusual }[] = [];

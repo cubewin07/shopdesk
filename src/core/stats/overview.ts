@@ -132,6 +132,8 @@ export interface OverviewReport {
   previous: OverviewTotals | null;
   /** Set when orders before this moment are missing from the period. */
   completeFrom: string | null;
+  /** Set when in-store sales are only known from this moment on, so the earlier period has fewer or none of them. */
+  storeSince: string | null;
   finance: FinanceFigures | null;
   previousFinance: FinanceFigures | null;
   service: { replies: ReplyFigures | null; ratings: RatingFigures | null };
@@ -241,7 +243,9 @@ export class Overview {
     const showing = new Set(scope.map((s) => s.id));
     const reads = this.db.prepare('SELECT shop_id, complete_from, synced_at FROM order_sync').all() as { shop_id: string; complete_from: string; synced_at: string }[];
     const complete = new Map(reads.map((r) => [r.shop_id, r.complete_from]));
-    const syncedAt = new Map(reads.map((r) => [r.shop_id, r.synced_at]));
+    // The store's sales are typed in here: there is nothing to catch up on.
+    const stores = new Set(everyShop.filter((s) => s.platform === 'store').map((s) => s.id));
+    const syncedAt = new Map(reads.map((r) => [r.shop_id, stores.has(r.shop_id) ? iso(now) : r.synced_at]));
 
     const openSince = now - OPEN_ORDER_DAYS * DAY_MS;
     // A shop is only counted once a sync recorded what its orders cover.
@@ -265,6 +269,7 @@ export class Overview {
       totals: f.totals ?? NO_SALES,
       previous: f.previous,
       completeFrom: f.completeFrom,
+      storeSince: f.previous && (scope.filter((s) => s.platform === 'store').map((s) => complete.get(s.id)!).find((from) => from > iso(w.previousFrom)) ?? null),
       finance: f.finance,
       previousFinance: f.previous && this.sources.finance.figures({ ...counted, from: w.previousFrom, to: w.previousTo }),
       service: { replies: f.replies, ratings: f.ratings },
@@ -289,14 +294,17 @@ export class Overview {
 
   private figures(r: Reading, shops: readonly ShopRow[], everything: boolean): OverviewFigures {
     const { w } = r;
-    const service: FigureScope = { from: w.from, to: w.to, shopIds: shops.map((s) => s.id), everything };
+    const online = shops.filter((s) => s.platform !== 'store');
+    const service: FigureScope = { from: w.from, to: w.to, shopIds: online.map((s) => s.id), everything };
     const spoken = { replies: this.sources.service.replies(service), ratings: this.sources.service.ratings(service) };
     const scope = this.countedScope(r, shops, everything);
     if (scope.shopIds.length === 0) return { totals: null, previous: null, completeFrom: null, finance: null, ...spoken };
     const mine = new Set(scope.shopIds);
     const of = (rows: OrderRow[]) => totalsOf(rows.filter((o) => mine.has(o.shopId)));
-    // The shop known for the shortest time decides.
-    const from = scope.shopIds.map((id) => r.complete.get(id)!).reduce((a, b) => (b > a ? b : a));
+    // The shop known for the shortest time decides. The store only does on its own: its first sale here
+    // must not hide the comparison and the profit of every other shop for weeks (`storeSince` says it instead).
+    const deciding = online.filter((s) => mine.has(s.id));
+    const from = (deciding.length > 0 ? deciding.map((s) => s.id) : scope.shopIds).map((id) => r.complete.get(id)!).reduce((a, b) => (b > a ? b : a));
     const completeFrom = from > iso(w.from) ? from : null;
     const finance = this.sources.finance.figures(scope);
     const tooLittle = completeFrom !== null && (w.to - Date.parse(completeFrom)) / (w.to - w.from) < PROFIT_NEEDS_PERIOD;
