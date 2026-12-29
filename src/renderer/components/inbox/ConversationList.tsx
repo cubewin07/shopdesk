@@ -10,6 +10,7 @@ import { ListNotes } from './ListNotes';
 import { listSections } from './list-sections';
 import { sumCounts, type CountsByShop } from './list-state';
 import { messageBody } from './message-body';
+import { unreadMessages } from './unread';
 
 interface Props {
   items: InboxItem[];
@@ -19,7 +20,8 @@ interface Props {
   scope: ShopScope;
   onScope: (scope: ShopScope) => void;
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  /** `browsing`: the arrow keys went past it, so the cursor stays in the list. */
+  onSelect: (id: string, browsing?: boolean) => void;
   onOpenShop?: (shopId: string) => void;
   now?: number;
 }
@@ -36,6 +38,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [othersOpen, setOthersOpen] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   useEffect(() => {
@@ -57,7 +60,14 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
 
   const q = normalizeVi(query);
   const matching = q ? mine.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(messageBody(it.lastKind, it.lastText)).includes(q)) : mine;
-  const { waiting, answered, others } = listSections(matching, effectiveNow);
+  const all = listSections(matching, effectiveNow);
+  const unread = [...all.waiting, ...all.answered].filter((it) => unreadMessages(it) > 0);
+  // Reading a chat must not take it from under the owner: the open one stays until they go on. Search looks everywhere.
+  const onlyUnread = unreadOnly && !q;
+  const kept = (it: InboxItem) => !onlyUnread || unreadMessages(it) > 0 || it.id === selectedId;
+  const waiting = all.waiting.filter(kept);
+  const answered = all.answered.filter(kept);
+  const others = onlyUnread ? [] : all.others;
   // The open chat is always among the rows, however far down it stands.
   const limit = q ? answered.length : Math.max(shown, answered.findIndex((it) => it.id === selectedId) + 1);
   const answeredRows = answered.slice(0, limit);
@@ -65,7 +75,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
   const otherRows = showOthers ? others : [];
   const rows = [...waiting, ...answeredRows, ...otherRows];
   const found = rows.length > 0 || others.length > 0;
-  const older = !q && !scope.startsWith('shop:') && mine.length > 0 && (exact?.all ?? 0) > mine.length;
+  const older = !q && !onlyUnread && !scope.startsWith('shop:') && mine.length > 0 && (exact?.all ?? 0) > mine.length;
 
   function onListKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.metaKey || e.ctrlKey || e.altKey || rows.length === 0) return;
@@ -77,14 +87,14 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
     const idx = rows.findIndex((it) => it.id === selectedId);
     const nextIdx = isDown ? (idx === -1 ? 0 : Math.min(idx + 1, rows.length - 1)) : idx === -1 ? rows.length - 1 : Math.max(idx - 1, 0);
     const nextId = rows[nextIdx]!.id;
-    onSelect(nextId);
+    onSelect(nextId, true);
     rowRefs.current.get(nextId)?.focus({ preventScroll: true });
   }
 
   const section = (title: ReactNode, chats: InboxItem[], after?: ReactNode) =>
     (chats.length > 0 || after) && (
       <section>
-        {title && <h2 className="sticky top-0 z-10 flex items-baseline gap-2 bg-sheet px-3 pt-4 pb-2 text-sm font-semibold text-ink">{title}</h2>}
+        {title && <h2 className="sticky top-0 z-10 flex min-h-12 items-center gap-2 bg-sheet px-3 pt-2 text-sm font-semibold text-ink">{title}</h2>}
         <ul className="flex flex-col">
           {chats.map((it) => (
             // A hairline between buyers, except beside the open one, whose highlight parts them already.
@@ -106,6 +116,13 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
         {after}
       </section>
     );
+
+  const unreadToggle = !q && (onlyUnread || unread.length > 0) && (
+    <button type="button" data-testid="inbox-unread-only" onClick={() => setUnreadOnly((v) => !v)} className="-mr-3 ml-auto flex min-h-8 items-center gap-2 rounded-full px-3 text-sm font-normal text-cobalt hover:bg-paper">
+      {!onlyUnread && <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cobalt" />}
+      {onlyUnread ? t.unread.showAll : t.unread.only(unread.length)}
+    </button>
+  );
 
   // Everything starts 24px in, like the chat beside it; a row's highlight hangs 12px outside that, and the scrollbar has the last 12.
   return (
@@ -146,7 +163,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
       </div>
       <ListNotes shops={inView} allShops={shops} statuses={['needs_login', 'degraded']} onOpenShop={onOpenShop} />
       <div data-testid="inbox-list" role="group" aria-label={vi.tabs.inbox} tabIndex={0} onKeyDown={onListKeyDown} className="relative flex flex-1 flex-col overflow-y-auto pb-3 pl-3 [scrollbar-gutter:stable] focus:outline-none">
-        {!found && (
+        {!found && !onlyUnread && (
           <div className="flex flex-col items-start gap-2 px-3 pt-4 text-sm text-muted">
             <span>{q ? t.noSearchResults : t.empty}</span>
             {q && (
@@ -158,15 +175,20 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
         )}
         {section(
           <>
-            {t.sections.waiting}
+            {onlyUnread ? t.unread.title : t.sections.waiting}
             <span data-testid="inbox-waiting-count" className="font-normal text-muted tabular-nums">
-              {q ? waiting.length : waitingCount}
+              {onlyUnread ? unread.length : q ? waiting.length : waitingCount}
             </span>
+            {unreadToggle}
           </>,
           waiting,
+          onlyUnread && !found && <p className="px-3 pt-2 text-sm text-muted">{t.unread.none}</p>,
         )}
         {section(
-          t.sections.answered,
+          <>
+            {t.sections.answered}
+            {waiting.length === 0 && !onlyUnread && unreadToggle}
+          </>,
           answeredRows,
           answered.length > limit && (
             <button type="button" data-testid="inbox-more" onClick={() => setShown(limit + PAGE)} className={LINK}>

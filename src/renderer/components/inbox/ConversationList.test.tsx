@@ -252,3 +252,43 @@ test("only a buyer's unread words are bold: a chat the shop wrote last in has no
   expect(screen.getByText('Khách A').className).toContain('font-semibold');
   expect(screen.getByText('Khách B').className).not.toContain('font-semibold');
 });
+
+test('unread is told by more than weight: a dot, a dark message; a read chat has neither', () => {
+  render(<List items={[waiting('mới', 5), waiting('đọc', 4, { unreadCount: 0 })]} />);
+  const looks = (name: string) => [row(name).querySelector('[data-unread-dot]') !== null, /font-semibold/.test(row(name).querySelector('[data-line] > span')!.className)];
+  expect(looks('Khách mới')).toEqual([true, true]);
+  expect(looks('Khách đọc')).toEqual([false, false]);
+});
+
+test('the heading counts unread chats and shows only those on request; the open one stays, and search looks everywhere', () => {
+  render(<List items={[waiting('1', 9), waiting('2', 8, { unreadCount: 0 }), waiting('3', 7), answered('4')]} />);
+  const toggle = () => screen.getByTestId('inbox-unread-only');
+  expect(toggle().textContent).toBe('2 chưa đọc');
+  fireEvent.click(toggle());
+  expect(toggle().textContent).toBe('Hiện tất cả');
+  expect(names()).toEqual(['1', '3']);
+  fireEvent.change(screen.getByTestId('inbox-search'), { target: { value: 'khach 4' } });
+  expect(names()).toEqual(['4']);
+  fireEvent.change(screen.getByTestId('inbox-search'), { target: { value: '' } });
+  fireEvent.click(toggle());
+  expect(names()).toEqual(['1', '2', '3', '4']);
+});
+
+test('with only unread shown, the chat just opened stays until another is; once all are read it says so and offers the rest', () => {
+  const { rerender } = render(<List items={[waiting('1', 9), waiting('2', 8, { unreadCount: 0 })]} />);
+  fireEvent.click(screen.getByTestId('inbox-unread-only'));
+  fireEvent.click(row('Khách 1'));
+  const read = [waiting('1', 9, { unreadCount: 0 }), waiting('2', 8, { unreadCount: 0 })];
+  rerender(<List items={read} />);
+  expect(names()).toEqual(['1']);
+  rerender(<List items={read} selectedId={null} />);
+  expect(names()).toEqual([]);
+  expect(screen.getByTestId('inbox-list').textContent).toContain('Đã đọc hết');
+  fireEvent.click(screen.getByTestId('inbox-unread-only'));
+  expect(names()).toEqual(['1', '2']);
+});
+
+test('when nothing is unread there is no such button', () => {
+  render(<List items={[waiting('1', 9, { unreadCount: 0 })]} />);
+  expect(screen.queryByTestId('inbox-unread-only')).toBeNull();
+});

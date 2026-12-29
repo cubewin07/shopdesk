@@ -176,6 +176,14 @@ export const vi = {
   },
   inbox: {
     sections: { waiting: 'Cần trả lời', answered: 'Đã trả lời', others: 'Không phải khách' },
+    unread: {
+      title: 'Chưa đọc',
+      only: (n: number) => `${n} chưa đọc`,
+      showAll: 'Hiện tất cả',
+      none: 'Đã đọc hết tin mới.',
+      line: 'Tin chưa đọc',
+      mark: 'Đánh dấu chưa đọc',
+    },
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
     searchShort: 'Tìm khách…',
     allShops: 'Tất cả shop',
