@@ -7,6 +7,7 @@ import type { EnqueueInput, EnqueueResult, Outbox, UnsentMessage } from '../../c
 import { OutboxProcessor } from '../../core/outbox/processor';
 import { loadPolicy } from '../../core/policy/config';
 import { REVIEW_DAYS, type ReviewsStore } from '../../core/reviews/reviews-store';
+import type { ChatSyncStore } from '../../core/stats/chat-sync-store';
 import type { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import type { ShopsRepo } from '../../core/store/shops-repo';
 import { connectorFor as defaultConnectorFor, NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
@@ -22,6 +23,8 @@ export interface ConnectorHostDeps {
   reviews: ReviewsStore;
   /** What each shop's figures in Tổng quan are based on. */
   sync: ShopSyncStore;
+  /** Which shops' chats are read, for the reply figures. */
+  chats?: ChatSyncStore;
   bus: EventBus;
   views: Pick<ViewHost, 'workerPage' | 'senderPage' | 'ordersPage'>;
   /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
@@ -359,12 +362,14 @@ export class ConnectorHost {
   }
 
   private async backfill(shopId: string, connector: PlatformConnector): Promise<void> {
+    const read = this.deps.chats?.start(shopId);
     const conversations = await connector.listConversations({ limit: BACKFILL_CONVERSATIONS });
     for (const c of conversations) {
       const conversationId = this.deps.inbox.ingestConversation(shopId, c);
       for (const m of await connector.getMessages(c.platformConversationId, { limit: BACKFILL_MESSAGES })) this.deps.inbox.ingestMessage(shopId, m);
       this.deps.bus.emit({ type: 'inbox.updated', shopId, conversationId, live: false });
     }
+    if (this.connectors.get(shopId) === connector) read?.(conversations);
   }
 
   private onEvent(shopId: string, e: ConnectorEvent): void {

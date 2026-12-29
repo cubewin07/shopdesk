@@ -6,7 +6,13 @@ import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
 import type { BuyerGap, OrderFilter, OrdersPage, StoredOrder } from '../core/orders/orders-store';
 import type { UnusualLimits, UnusualReason } from '../core/orders/unusual';
 import type { OverviewQuery, OverviewReport } from '../core/stats/overview';
-import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
+import type { ComplaintCount, ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
+import type { BadProduct } from '../core/reviews/bad-ratings';
+import type { Bucket, PeriodSpec } from '../core/stats/period';
+import type { AskedChat, QuestionCounts } from '../core/stats/questions';
+import type { ReplyReport } from '../core/stats/replies';
+import type { ServiceSettings } from '../core/stats/service-settings';
+import type { QuestionTopic } from '../core/stats/topic-names';
 import type { OrderRead } from '../core/stats/shop-sync-store';
 import type { MatchError, SettlementLine } from '../core/finance/settlements-store';
 import type { BankChoice, PayoutLine, ReconcileQuery, ReconcileReport } from '../core/reconcile/reconcile';
@@ -68,6 +74,14 @@ export const CHANNELS = {
   ordersSetUnusualLimits: 'orders:setUnusualLimits',
   reviewsList: 'reviews:list',
   reviewsSummary: 'reviews:summary',
+  serviceReplies: 'service:replies',
+  serviceQuestions: 'service:questions',
+  serviceAskedChats: 'service:askedChats',
+  serviceWaiting: 'service:waiting',
+  serviceComplaints: 'service:complaints',
+  serviceBadlyRated: 'service:badlyRated',
+  serviceSettings: 'service:settings',
+  serviceSetSettings: 'service:setSettings',
   productsSearch: 'products:search',
   reconcileGet: 'reconcile:get',
   reconcileOrder: 'reconcile:order',
@@ -205,6 +219,21 @@ export interface ShopManagerStatus {
   autoShops: number;
 }
 
+/** Which chats a figure of Chăm sóc khách is about. */
+export interface ServiceQuery {
+  period: PeriodSpec;
+  shopIds: string[];
+}
+/** `columns` are of this kind. */
+export type RepliesView = ReplyReport & { bucket: Bucket };
+/** A buyer nobody has answered within the limit. */
+export interface WaitingChat {
+  conversationId: string;
+  shopId: string;
+  buyerName: string;
+  since: string;
+}
+
 export interface McpInfo {
   running: boolean;
   port: number;
@@ -285,7 +314,22 @@ export interface ShopDeskApi {
   /** The buyers' ratings, read-only. */
   reviews: {
     list(filter: ReviewFilter): Promise<StoredReview[]>;
-    summary(): Promise<ReviewSummary>;
+    /** Of the last 90 days, or of a chosen time. */
+    summary(during?: { from?: string; to?: string }): Promise<ReviewSummary>;
+  };
+  /** Chăm sóc khách: reply speed, what buyers ask and complain about, and who waits too long. Read-only but for its settings. */
+  service: {
+    replies(q: ServiceQuery): Promise<RepliesView>;
+    /** Null when none of these shops' chats are read. */
+    questions(q: ServiceQuery): Promise<QuestionCounts | null>;
+    /** The chats behind one count, newest first. */
+    askedChats(q: ServiceQuery, topic: QuestionTopic): Promise<AskedChat[]>;
+    /** Buyers over the limit now, longest wait first. */
+    waiting(): Promise<WaitingChat[]>;
+    complaints(during: { from?: string; to?: string }): Promise<ComplaintCount[]>;
+    badlyRated(): Promise<BadProduct[]>;
+    settings(): Promise<ServiceSettings>;
+    setSettings(value: ServiceSettings): Promise<void>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
   /** Thu chi → Đối soát: orders, payouts and the bank against each other. Never moves money. */

@@ -28,4 +28,5 @@ function useSynced<T>(load: () => Promise<T>, key: string): T | null {
 
 export const useReviews = (filter: ReviewFilter): StoredReview[] | null => useSynced(() => window.shopdesk.reviews.list(filter), JSON.stringify(filter));
 
-export const useReviewSummary = (): ReviewSummary | null => useSynced(() => window.shopdesk.reviews.summary(), '');
+/** Of the last 90 days, or of a chosen time. */
+export const useReviewSummary = (during?: { from: string; to: string }): ReviewSummary | null => useSynced(() => window.shopdesk.reviews.summary(during), JSON.stringify(during));

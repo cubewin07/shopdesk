@@ -29,6 +29,7 @@ import { SettlementsStore } from '../core/finance/settlements-store';
 import { Reconcile } from '../core/reconcile/reconcile';
 import { reconcileRules } from '../core/reconcile/rules';
 import { ReviewsStore } from '../core/reviews/reviews-store';
+import { ChatSyncStore } from '../core/stats/chat-sync-store';
 import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
@@ -37,6 +38,7 @@ import { registerClaudeIpc } from './claude-ipc';
 import { registerFinanceIpc } from './finance-ipc';
 import { registerReconcileIpc } from './reconcile-ipc';
 import { registerOrdersIpc, watchUnusualOrders } from './orders-ipc';
+import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
 import { registerIpc } from './ipc';
 import { openKeychain } from './keychain';
@@ -110,6 +112,7 @@ let viewHost: ElectronViewHost | null = null;
 let sapo: SapoWiring | null = null;
 let shopManagerEngine: ShopManagerWiring | null = null;
 let stopDigest: (() => void) | null = null;
+let service: ServiceWiring | null = null;
 let update: ReturnType<typeof wireUpdate> | null = null;
 
 const createWindow = () => {
@@ -232,6 +235,7 @@ app.whenReady().then(async () => {
   });
   const sapoWiring = sapo;
   const sync = new ShopSyncStore(db);
+  const chats = new ChatSyncStore(db);
   const connectors = new ConnectorHost({
     repo,
     connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
@@ -241,6 +245,7 @@ app.whenReady().then(async () => {
     products,
     reviews,
     sync,
+    chats,
     bus,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
@@ -301,6 +306,20 @@ app.whenReady().then(async () => {
   const settlements = new SettlementsStore(db);
   const bank = new BankStore(db);
   registerReconcileIpc(ipcMain, { reconcile: new Reconcile({ db, settlements, bank, rules: () => reconcileRules(settings) }), settlements, bank, settings, audit });
+  service = wireService({
+    db,
+    ipc: ipcMain,
+    bus,
+    audit,
+    settings,
+    repo,
+    inbox,
+    reviews,
+    chats,
+    notify: (title, body) => {
+      if (Notification.isSupported()) new Notification({ title, body }).show();
+    },
+  });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
   alertOwner = (text) => void tg.notifier.alert(text);
@@ -412,6 +431,7 @@ app.on('will-quit', () => {
   void sapo?.stop();
   void shopManagerEngine?.stop();
   stopDigest?.();
+  service?.stop();
   void telegram?.stop();
   autopilot?.stop();
 });

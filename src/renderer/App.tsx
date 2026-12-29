@@ -192,7 +192,7 @@ function AppShell() {
             />
           )}
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialFilter={ordersStart.filter} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
-          {tab === 'reviews' && loaded && <ReviewsView shops={shops} onOpenShop={openShop} />}
+          {tab === 'reviews' && loaded && <ReviewsView shops={shops} onOpenShop={openShop} onOpenConversation={openConversationInInbox} />}
           {tab === 'money' && loaded && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={shops} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}

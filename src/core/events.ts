@@ -3,6 +3,7 @@ import type { NavState } from './browser';
 import type { DutyHolder } from './duty';
 import type { UnusualReason } from './orders/unusual';
 import type { SessionState, Shop } from './domain';
+import type { BadProduct } from './reviews/bad-ratings';
 import type { UpdateState } from './update/update-flow';
 import type { EscalationStatus } from './escalations/escalations-store';
 
@@ -27,6 +28,10 @@ export type AppEvent =
   /** Which orders are unusual changed, or what is said about them. */
   | { type: 'orders.unusual_changed' }
   | { type: 'reviews.synced'; shopId: string }
+  /** Buyers nobody has answered within the limit. One per wait; several together after quiet hours or a restart. */
+  | { type: 'buyer.waiting'; minutes: number; waits: { shopId: string; conversationId: string; since: string }[] }
+  /** Products that have just collected too many low ratings. Once until they recover and get worse again. */
+  | { type: 'product.badlyRated'; products: BadProduct[] }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | {
       type: 'outbox.failed';

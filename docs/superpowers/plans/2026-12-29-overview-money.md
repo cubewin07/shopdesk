@@ -80,12 +80,12 @@ Files: `src/core/orders/`, `src/renderer/components/orders/`, `src/connectors/*/
 
 Files: `src/core/stats/replies.ts`, `src/core/reviews/`, `src/renderer/components/reviews/`, `src/main/service-ipc.ts`. Migration: 024.
 
-- [ ] `replies(scope)`: from the buyer's first unanswered message to the first real reply, Claude and people apart, by shop, day and hour
-- [ ] `waitingTooLong()` with the limit and quiet hours in Cài đặt; `AppEvent` and Mac notification once per wait
-- [ ] `ratings(scope)`; on Đánh giá the 5★ to 1★ split for a chosen period
-- [ ] What buyers complain about, by plain word lists in `config/`, each count opening its reviews
-- [ ] `badlyRatedProducts()`: at least 3 low ratings and 20% of the product's ratings in 30 days; adjustable; once per occurrence
-- [ ] The questions buyers ask most, by the same plain word lists
+- [x] `replies(scope)`: from the buyer's first unanswered message to the first real reply, Claude and people apart, by shop, day and hour
+- [x] `waitingTooLong()` with the limit and quiet hours in Cài đặt; `AppEvent` and Mac notification once per wait
+- [x] `ratings(scope)`; on Đánh giá the 5★ to 1★ split for a chosen period
+- [x] What buyers complain about, by plain word lists in `config/`, each count opening its reviews
+- [x] `badlyRatedProducts()`: at least 3 low ratings and 20% of the product's ratings in 30 days; adjustable; once per occurrence
+- [x] The questions buyers ask most, by the same plain word lists
 
 ## Track F: Đối soát (#26), branch `reconcile`
 
