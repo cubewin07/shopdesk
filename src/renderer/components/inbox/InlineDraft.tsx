@@ -32,11 +32,14 @@ export function InlineDraft({
   return (
     <div className="chat-column bg-sheet pt-2 pb-5">
       <section data-testid="inline-draft" aria-label={vi.inbox.inlineDraft.title} className="rounded-[20px] border-2 border-line bg-sheet p-3">
-        <div className="mb-2 flex items-baseline justify-between gap-4 px-1">
-          <p className="min-w-0 truncate text-sm" title={secondaryReason}>
+        {/* In a narrow window the headline keeps a line of its own; only the reason is ever cut short. */}
+        <div className="mb-2 flex flex-wrap items-baseline gap-x-3 px-1">
+          <p className="max-w-full text-sm">
             <span className="font-bold text-jade">{vi.inbox.inlineDraft.by}</span>
             <span className="font-semibold"> · {headline}</span>
-            {secondaryReason && <span className="text-[12.5px] text-muted"> · {secondaryReason}</span>}
+          </p>
+          <p className="min-w-0 flex-1 basis-32 truncate text-[12.5px] text-muted" title={secondaryReason}>
+            {secondaryReason}
           </p>
           <HoldingCountdown item={item} compact />
         </div>
