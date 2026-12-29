@@ -6,13 +6,13 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-iphone-web-app-design.md` §3 (rules R1–R7). R7 comes with step D.
 
-**Branch:** `feat/one-answer-per-question`, built on `a3ff807` and brought up to date with `main` at `ceb498d`, then at `cc53e33` (both 2026-12-29).
+**Branch:** `feat/one-answer-per-question`, built on `a3ff807` and brought up to date with `main` at `ceb498d`, then at `577c104` (both 2026-12-29).
 
 ## What changed when `main` was merged in
 
 | On `main` | Here |
 |---|---|
-| Migrations 017 (answered chats are read) and 018 (ratings) | Ours is now **019**. Under the same number, a Mac that had run `main`'s would have skipped ours. A test refuses a repeated number |
+| Migrations 017 (answered chats are read), 018 (ratings) and 019 (a shop's last page) | Ours is now **020**. Under the same number, a Mac that had run `main`'s would have skipped ours. A test refuses a repeated number |
 | E2e tests start the app only through `launch()`, away from the real ShopManager | `one-answer.e2e.ts` does too |
 | Shopee's own Chat AI assistant can be serving a buyer when ShopDesk answers | A new check below: its messages must not count as a person's |
 | ShopDesk waits up to 8 s for Shopee's message box | Claude's reply stays in `sending` longer, so R3 is seen more often. See **Accepted limits** |
@@ -47,11 +47,11 @@ In a throwaway clone:
 
 ## Task 1: new statuses
 
-- [x] `019_one_answer.sql` rebuilds `outbox` and `escalations`, because SQLite can't change a `CHECK`. Copy `rowid` too: queue order depends on it.
+- [x] `020_one_answer.sql` rebuilds `outbox` and `escalations`, because SQLite can't change a `CHECK`. Copy `rowid` too: queue order depends on it.
   - `outbox.status` gains `superseded`; `outbox.origin` gains `owner_phone` (used from step D).
   - `escalations.status` gains `answered`.
   - Recreate `outbox_status_created` and `escalations_by_status`; add `outbox_by_conversation (conversation_id, created_at)`.
-- [x] Test: fill both tables on the schema up to 018, run 019, compare every column and `rowid`. Then check the indexes, the new statuses, and that deleting a shop still deletes its rows.
+- [x] Test: fill both tables on the schema up to 019, run 020, compare every column and `rowid`. Then check the indexes, the new statuses, and that deleting a shop still deletes its rows.
 - [x] Types: `OutboxItem['status']`, `EscalationStatus`, and `STATE_AFTER.answered = 'open'`.
 - [x] Labels: `tg.outcome.answered` = "✅ Đã trả lời trực tiếp"; `vi.activity.actions['escalation.answered']` = "Đã trả lời khách trực tiếp", in the `ESCALATED` group of `activity-kind.ts`.
 - [x] Commit `feat(store): superseded replies and answered drafts`.

@@ -176,6 +176,7 @@ app.whenReady().then(async () => {
   }
   viewHost = new ElectronViewHost(window, {
     onNavState: (state) => bus.emit({ type: 'browser.state', state }),
+    onBlankPage: (shopId) => manager?.leaveBlankPage(shopId),
     // SHOPDESK_DOWNLOAD_DIR is for e2e tests only.
     downloads: { dir: process.env.SHOPDESK_DOWNLOAD_DIR ?? app.getPath('downloads'), registry: downloads, onDone: (e) => bus.emit(e) },
     onShopWebContents: combineHooks(
