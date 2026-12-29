@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { ReviewFilter, StoredReview } from '../../../core/reviews/reviews-store';
 import type { ShopDeskApi } from '../../../shared/ipc';
+import { shopLabel } from '../shop-display';
 import { ratingFigures } from './figures';
 import { ReviewsView } from './ReviewsView';
 
@@ -67,6 +68,11 @@ test('filters by shop, stars and answered; one press shows the bad ones nobody a
   await waitFor(() => expect(last()).toEqual({ limit: 500, shopIds: ['a'] }));
   expect(screen.getByTestId('reviews-average').textContent).toBe('5,0');
   expect(screen.queryByTestId('reviews-low')).toBeNull();
+});
+
+test('two shops with one name are told apart by their platform', () => {
+  const twins = [{ displayName: 'Bếp', platform: 'tiktok' }, { displayName: 'Bếp', platform: 'lazada' }, { displayName: 'Kho', platform: 'lazada' }] as Shop[];
+  expect(twins.map((s) => shopLabel(s, twins))).toEqual(['Bếp (TikTok Shop)', 'Bếp (Lazada)', 'Kho']);
 });
 
 test('no ratings is no average, not zero', () => {

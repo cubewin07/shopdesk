@@ -6,6 +6,7 @@ import { useReviews, useReviewSummary } from '../../state/useReviews';
 import { formatDateTime, formatWhen } from '../orders/format';
 import { PlatformBadge } from '../PlatformBadge';
 import { ScopeSelect } from '../ScopeSelect';
+import { shopLabel } from '../shop-display';
 import { inScope, type ShopScope } from '../shop-scope';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { formatAverage, LOW_STARS, ratingFigures, STARS } from './figures';
@@ -170,7 +171,7 @@ function Freshness({ shops, summary }: { shops: Shop[]; summary: ReviewSummary }
   return (
     <p data-testid="reviews-freshness" className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
       {known.length > 0 && <span>{vi.orders.freshness.updated(formatWhen(known.reduce((a, b) => (a < b ? a : b))))}</span>}
-      {never.length > 0 && <span className="font-semibold text-turmeric">{t.never(never.map((s) => s.displayName).join(', '))}</span>}
+      {never.length > 0 && <span className="font-semibold text-turmeric">{t.never(never.map((s) => shopLabel(s, shops)).join(', '))}</span>}
     </p>
   );
 }

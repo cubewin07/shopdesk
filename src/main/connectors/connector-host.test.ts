@@ -73,6 +73,8 @@ describe('ConnectorHost', () => {
     Object.assign(s.fake, { ownsConversation: (id: string) => id.startsWith('conv-') });
     await s.host.attach(s.shop);
     expect(s.inbox.list({ view: 'needs_reply' }).map((i) => i.platformConversationId)).not.toContain('imported-1');
+    // The window may have counted them already.
+    expect(s.events[0]).toMatchObject({ type: 'shop.updated' });
     expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
   });
 

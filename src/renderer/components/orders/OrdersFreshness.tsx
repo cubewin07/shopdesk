@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Shop } from '../../../core/domain';
 import { vi } from '../../i18n/vi';
 import { useOrderReads } from '../../state/useOrders';
+import { shopLabel } from '../shop-display';
 import { formatWhen } from './format';
 
 /** Orders are read every 10 minutes: older than this, reading has stopped. */
@@ -18,7 +19,7 @@ export function OrdersFreshness({ shops }: { shops: Shop[] }) {
   if (!reads || shops.length === 0) return null;
 
   const t = vi.orders.freshness;
-  const names = (list: Shop[]) => list.map((s) => s.displayName).join(', ');
+  const names = (list: Shop[]) => list.map((s) => shopLabel(s, shops)).join(', ');
   const never = shops.filter((s) => !reads.has(s.id));
   const stale = shops.filter((s) => reads.has(s.id) && now - Date.parse(reads.get(s.id)!) > STALE_MS);
   const fresh = shops.flatMap((s) => (never.includes(s) || stale.includes(s) ? [] : [reads.get(s.id)!]));
@@ -27,7 +28,7 @@ export function OrdersFreshness({ shops }: { shops: Shop[] }) {
       {fresh.length > 0 && <span>{t.updated(formatWhen(fresh.reduce((a, b) => (a < b ? a : b)), now))}</span>}
       {stale.map((s) => (
         <span key={s.id} className="font-semibold text-turmeric">
-          {t.stale(s.displayName, formatWhen(reads.get(s.id)!, now))}
+          {t.stale(shopLabel(s, shops), formatWhen(reads.get(s.id)!, now))}
         </span>
       ))}
       {never.length > 0 && <span className="font-semibold text-turmeric">{t.never(names(never))}</span>}

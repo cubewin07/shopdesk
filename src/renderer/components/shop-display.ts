@@ -1,4 +1,11 @@
 import { hasDataConnector, type Platform, type Shop, type ShopStatus } from '../../core/domain';
+import { platformName } from '../../shared/labels.vi';
+
+/** A shop's name in running text: with its platform when another shop has the same name. */
+export function shopLabel(shop: Pick<Shop, 'displayName' | 'platform'>, shops: readonly Pick<Shop, 'displayName' | 'platform'>[]): string {
+  const twins = shops.filter((s) => s.displayName === shop.displayName).length;
+  return twins > 1 ? `${shop.displayName} (${platformName[shop.platform]})` : shop.displayName;
+}
 
 export type DisplayStatus = ShopStatus | 'web_only';
 
