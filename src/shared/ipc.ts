@@ -7,6 +7,9 @@ import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
 import type { OverviewPeriod, OverviewReport } from '../core/stats/overview';
 import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
 import type { OrderRead } from '../core/stats/shop-sync-store';
+import type { MatchError, SettlementLine } from '../core/finance/settlements-store';
+import type { BankChoice, PayoutLine, ReconcileQuery, ReconcileReport } from '../core/reconcile/reconcile';
+import type { ReconcileRules } from '../core/reconcile/rules';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { OrderStatus } from '../connectors/types';
 import type { AuditEntry } from '../core/audit';
@@ -48,6 +51,13 @@ export const CHANNELS = {
   reviewsList: 'reviews:list',
   reviewsSummary: 'reviews:summary',
   productsSearch: 'products:search',
+  reconcileGet: 'reconcile:get',
+  reconcileOrder: 'reconcile:order',
+  reconcilePayout: 'reconcile:payout',
+  reconcileBankChoices: 'reconcile:bankChoices',
+  reconcileMatch: 'reconcile:match',
+  reconcileUndo: 'reconcile:undo',
+  reconcileSetRules: 'reconcile:setRules',
   policyLimits: 'policy:limits',
   devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
   escalationsList: 'escalations:list',
@@ -183,6 +193,8 @@ export interface McpInfo {
 
 export type { ActResult, AuditEntry, Handbook, HandbookProposal, HandbookScope, OperatorAction };
 
+export type MatchResult = { ok: true } | { ok: false; error: MatchError };
+
 export type AddShopResult = { ok: true; shop: Shop } | { ok: false; error: string };
 
 /** Exposed to the app's renderer as `window.shopdesk` (never to shop views). */
@@ -230,6 +242,19 @@ export interface ShopDeskApi {
     summary(): Promise<ReviewSummary>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
+  /** Thu chi → Đối soát: orders, payouts and the bank against each other. Never moves money. */
+  reconcile: {
+    get(query: ReconcileQuery): Promise<ReconcileReport>;
+    /** What the platform wrote about one order. */
+    order(shopId: string, platformOrderId: string): Promise<SettlementLine[]>;
+    /** What a payout is made of; null when there is no such payout. */
+    payout(id: string): Promise<PayoutLine[] | null>;
+    /** Bank entries a payout could be, likeliest first. */
+    bankChoices(payoutId: string): Promise<BankChoice[]>;
+    match(payoutId: string, bankEntryId: string): Promise<MatchResult>;
+    undo(payoutId: string): Promise<void>;
+    setRules(rules: ReconcileRules): Promise<void>;
+  };
   policy: { limits(platform: Platform): Promise<{ maxLength: number }> };
   /** Escalations waiting for the operator (Cần duyệt). */
   escalations: {

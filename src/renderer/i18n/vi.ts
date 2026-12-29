@@ -6,6 +6,8 @@ import type { GuardReason } from '../../core/policy/guard';
 
 import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
 
+const vnd = (n: number | string): string => `${Number(n).toLocaleString('vi-VN')} ₫`;
+
 /** All UI strings (Vietnamese). */
 export const vi = {
   appName: 'ShopDesk',
@@ -556,6 +558,15 @@ export const vi = {
     dataDeleted: 'xóa cả tin nhắn và đơn hàng',
     keyUnverified: 'chưa kiểm tra được khóa',
     chars: (n: number) => `${n} ký tự`,
+    /** Đối soát: what was matched to what, and the rules. */
+    reconcile: {
+      payoutRef: (v) => `Lần trả ${v}`,
+      payoutAmount: (v) => vnd(v),
+      bankAmount: (v) => `ngân hàng ghi ${vnd(v)}`,
+      bankText: (v) => v,
+      tolerance: (v) => `bỏ qua chênh lệch đến ${vnd(v)}`,
+      overdueDays: (v) => `quá hạn sau ${v} ngày`,
+    } as Record<string, (value: string) => string>,
     actors: { claude: 'Claude', owner: 'Chủ shop', operator: 'Người vận hành', system: 'Hệ thống' },
     actions: {
       'outbox.enqueue': 'Xếp tin vào hàng gửi',
@@ -602,6 +613,9 @@ export const vi = {
       'autopilot.decision': 'Claude tự động quyết định',
       'settings.holding_delay': 'Đổi thời gian gửi tin giữ khách',
       'answer.corrected': 'Góp ý câu trả lời',
+      'reconcile.matched': 'Ghép tiền sàn trả với ngân hàng',
+      'reconcile.unmatched': 'Bỏ ghép tiền sàn trả với ngân hàng',
+      'settings.reconcile': 'Đổi quy tắc đối soát',
       'app.start': 'Mở ShopDesk',
       'autopilot.enabled': 'Bật Claude tự động',
       'autopilot.disabled': 'Tắt Claude tự động',
