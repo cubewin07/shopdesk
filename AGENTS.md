@@ -40,6 +40,8 @@ pnpm lint && pnpm typecheck   # oxlint + tsc
 pnpm e2e              # Playwright Electron smoke tests (uses the fake platform)
 ```
 
+GitHub runs all of this on every pull request and on `main` (`.github/workflows/ci.yml`). It also builds and installs the app with the update button's own scripts, then opens it and checks that its window shows (`scripts/check-window.mjs`, CI only). **CI passed** sums it up.
+
 ## Architecture map
 
 ```
