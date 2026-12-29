@@ -1,3 +1,4 @@
+import type { Product } from '../../connectors/types';
 import { normalizeVi } from '../policy/normalize';
 import { CostPricesStore } from '../finance/cost-prices-store';
 import type { CostPriceInput } from '../finance/types';
@@ -8,17 +9,28 @@ import { readProducts } from './read-products';
 
 /** Prices and stock of the shop's products, and what they cost the shop. A product the file doesn't have is left as it is. */
 export function importProducts({ db, table, options, shop, fileAt, now }: ImportJob): Outcome {
-  const { products, costs, skips } = readProducts(table, shop!.id);
+  const { products: listed, costs, skips } = readProducts(table, shop!.id);
   // As old as the file: Claude goes by when prices and stock were read.
   const store = new ProductsStore(db, () => new Date(fileAt));
+  // Products of a file are as old as that file; any other time is a read of the shop itself, which drops what it no longer sells.
+  const lastRead = db.prepare("SELECT MAX(updated_at) FROM products WHERE shop_id = ? AND updated_at NOT IN (SELECT file_at FROM imports WHERE kind = 'products' AND shop_id = ? AND file_at IS NOT NULL)").pluck().get(shop!.id, shop!.id) as string | null;
   const n = { added: 0, known: 0, updated: 0 };
-  for (const p of products) {
+  const products: Product[] = [];
+  for (const { rows, ...p } of listed) {
     const there = store.get(shop!.id, p.platformProductId);
+    if (!there && lastRead !== null && lastRead > fileAt) {
+      // Claude quotes prices from this list.
+      for (const r of rows) skips.add(r, 'not_sold_now', p.name);
+      continue;
+    }
+    products.push(p);
     n[there ? 'known' : 'added'] += 1;
     if (there && there.updatedAt > fileAt) continue;
     if (there && (there.name !== p.name || JSON.stringify(there.variants) !== JSON.stringify(p.variants))) n.updated += 1;
     store.upsert(shop!.id, p);
   }
+
+  skips.lines.sort((a, b) => a.line - b.line);
 
   // The latest price of the same product on that day; one typed in after the file was made is newer than the file.
   const held = db.prepare(

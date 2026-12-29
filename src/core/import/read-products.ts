@@ -7,7 +7,7 @@ import { BAD, numberOf } from './values';
 
 export interface ProductsRead {
   /** With a price and stock for every variant; none when the file doesn't have both. */
-  products: Product[];
+  products: (Product & { rows: SheetRow[] })[];
   costs: (Omit<CostPriceInput, 'appliesFrom'> & { appliesFrom: VnDate | null })[];
   skips: Skips;
 }
@@ -25,7 +25,7 @@ export function readProducts(t: Table, shopId: string): ProductsRead {
     groups.set(key, [...(groups.get(key) ?? []), r]);
   });
 
-  const products: Product[] = [];
+  const products: ProductsRead['products'] = [];
   const costs: ProductsRead['costs'] = [];
   for (const [id, rows] of groups) {
     const before = skips.lines.length;
@@ -38,7 +38,7 @@ export function readProducts(t: Table, shopId: string): ProductsRead {
     const variants = read as Row[];
     // Some exports name the product only on its first row.
     const name = variants.find((v) => v.name)?.name ?? '';
-    if (listing) products.push({ platformProductId: id, name, variants: variants.map(({ variant, sku, price, stock }): ProductVariant => ({ name: variant, ...(sku && { sku }), price: price!, stock: stock! })) });
+    if (listing) products.push({ rows, platformProductId: id, name, variants: variants.map(({ variant, sku, price, stock }): ProductVariant => ({ name: variant, ...(sku && { sku }), price: price!, stock: stock! })) });
     for (const v of variants)
       if (v.cost !== null)
         // A SKU is the shop's own code, so its cost holds wherever that SKU is sold. A name only means something in its shop.

@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { CostPricesStore } from '../finance/cost-prices-store';
 import { ProductsStore } from '../orders/products-store';
 import { importFixture } from './test-helpers';
@@ -65,4 +65,30 @@ test('an older file never takes over a cost price typed in later, whichever day 
   expect(prices().at(-1)).toEqual([100000, '2026-12-25']);
   f.run(csv.replace('100.000', '130.000'), P, '2026-12-28T00:00:00Z');
   expect(prices().at(-1)).toEqual([130000, '2026-12-29']);
+});
+
+describe('products the shop no longer sells', () => {
+  const store = (at: string) => new ProductsStore(f.db, () => new Date(at));
+  const OLD = `${HEAD}101;Chảo;24cm;A;199.000;12;\n555;Nồi cũ;Đỏ;B;99.000;3;40.000\n555;Nồi cũ;Xanh;C;99.000;3;\n`;
+  const ids = () => f.db.prepare('SELECT platform_product_id FROM products ORDER BY 1').pluck().all();
+
+  test('don’t come back with a file older than the last read of the shop', () => {
+    store('2026-12-28T00:00:00Z').replaceAll(f.shop.id, [{ platformProductId: '101', name: 'Chảo', variants: [{ name: '24cm', price: 210000, stock: 1 }] }]);
+    const p = f.run(OLD, P, '2026-12-20T00:00:00Z');
+    expect(p.counts).toEqual({ added: 0, known: 1, updated: 0, skipped: 2 });
+    expect(p.skipped).toEqual([{ line: 3, reason: 'not_sold_now', value: 'Nồi cũ' }, { line: 4, reason: 'not_sold_now', value: 'Nồi cũ' }]);
+    expect(ids()).toEqual(['101']);
+    // What they cost still counts for the orders they were in.
+    expect(p.costPrices).toBe(1);
+    // Also when there is nothing else in the file.
+    expect(f.preview(`${HEAD}556;Vung cũ;;D;99.000;3;40.000\n`, P, '2026-12-20T00:00:00Z')).toMatchObject({ counts: { added: 1, skipped: 1 }, samples: [{ title: 'Vung cũ', amount: 40000 }] });
+    f.run(OLD, P, '2026-12-28T12:00:00Z');
+    expect(ids()).toEqual(['101', '555']);
+  });
+
+  test('can’t be told for a shop only files are read for: every file adds to it', () => {
+    f.run(`${HEAD}101;Chảo;24cm;A;199.000;12;\n`, P, '2026-12-27T00:00:00Z');
+    expect(f.run(OLD, P, '2026-12-20T00:00:00Z').counts).toMatchObject({ added: 1, skipped: 0 });
+    expect(ids()).toEqual(['101', '555']);
+  });
 });

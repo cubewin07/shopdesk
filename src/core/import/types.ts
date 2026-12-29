@@ -25,6 +25,8 @@ export type SkipReason =
   | 'negative'
   | 'no_name'
   | 'no_price_or_stock'
+  /** The shop was read after the file was made, and doesn't sell it any more. */
+  | 'not_sold_now'
   | 'total_row'
   | 'not_paid'
   | 'both_ways'

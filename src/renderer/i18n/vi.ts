@@ -488,6 +488,7 @@ export const vi = {
         negative: 'số tiền âm',
         no_name: 'không có tên hoặc mã SKU',
         no_price_or_stock: 'thiếu giá bán hoặc số lượng',
+        not_sold_now: 'file cũ, shop không còn bán sản phẩm này, nên không thêm lại giá bán và số lượng',
         total_row: 'dòng tổng cộng',
         not_paid: 'sàn chưa trả',
         both_ways: 'vừa ghi tiền vào vừa ghi tiền ra',
