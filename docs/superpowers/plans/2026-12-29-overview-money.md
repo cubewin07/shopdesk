@@ -34,15 +34,15 @@
 
 Files: `src/core/stats/overview.ts`, `src/renderer/components/overview/`, `src/renderer/state/useOverview.ts`. Migration: none.
 
-- [ ] `overview.get(query)` takes `{ period: PeriodSpec; bucket?; platform?; shopId? }`, and every figure follows it except the to-do list
-- [ ] The report carries `finance` (now and before), `service`, the three warnings, and `platforms`: the same figures per platform and per shop
-- [ ] Period picker with Khác and chosen dates; scope chips and shop picker
-- [ ] The money path, with its loss, missing and estimated states. Without enough known it is a sentence and a link into Thu chi, never an empty bar
-- [ ] So các sàn, by platform and by shop, replacing `Platforms.tsx`
-- [ ] Board by day, week or month
-- [ ] Top 10 with Lãi, and Đang giảm: at least 5 sold in the earlier period, down 20% or more, only when both periods are complete
-- [ ] Chăm sóc khách
-- [ ] `test/e2e/tour.e2e.ts` shows the new states
+- [x] `overview.get(query)` takes `{ period: PeriodSpec; bucket?; platform?; shopId? }`, and every figure follows it except the to-do list
+- [x] The report carries `finance` (now and before), `service`, the three warnings, and `platforms`: the same figures per platform and per shop
+- [x] Period picker with Khác and chosen dates; scope chips and shop picker
+- [x] The money path, with its loss, missing and estimated states. Without enough known it is a sentence and a link into Thu chi, never an empty bar
+- [x] So các sàn, by platform and by shop, replacing `Platforms.tsx`
+- [x] Board by day, week or month
+- [x] Top 10 with Lãi, and Đang giảm: at least 5 sold in the earlier period, down 20% or more, only when both periods are complete
+- [x] Chăm sóc khách
+- [x] `test/e2e/tour.e2e.ts` shows the new states
 
 ## Track B: files in (#20), branch `file-import`
 

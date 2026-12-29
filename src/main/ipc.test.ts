@@ -289,10 +289,12 @@ describe('orders and products ipc', () => {
 
   test('overview:get reports over every shop and refuses an unknown period', async () => {
     const id = await addFake();
-    const r = (await ipc.invoke(CHANNELS.overviewGet, '30d')) as OverviewReport;
+    const r = (await ipc.invoke(CHANNELS.overviewGet, { period: { kind: '30d' } })) as OverviewReport;
     expect(r.totals).toMatchObject({ orders: 2, revenue: 557_000, returned: 1 });
     expect(r.shops.map((s) => [s.shopId, s.source])).toEqual([[id, 'orders']]);
-    await expect(ipc.invoke(CHANNELS.overviewGet, 'forever')).rejects.toThrow();
+    expect(((await ipc.invoke(CHANNELS.overviewGet, { period: { kind: '30d' }, platform: 'shopee' })) as OverviewReport).shops).toEqual([]);
+    await expect(ipc.invoke(CHANNELS.overviewGet, { period: { kind: 'forever' } })).rejects.toThrow();
+    await expect(ipc.invoke(CHANNELS.overviewGet, { period: { kind: 'custom', from: '2026-12-02', to: '2026-12-01' } })).rejects.toThrow();
   });
 
   test('bad filters are rejected', async () => {
