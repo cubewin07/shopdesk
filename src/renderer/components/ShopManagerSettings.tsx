@@ -5,9 +5,10 @@ import { vi } from '../i18n/vi';
 const t = vi.shopManager;
 
 function statusLine(s: ShopManagerStatus): { text: string; ok: boolean } {
-  if (!s.enabled) return { text: t.off, ok: false };
+  if (!s.enabled && !s.readOnly) return { text: t.off, ok: false };
   if (!s.hasToken) return { text: t.noToken, ok: false };
   if (!s.connected) return { text: t.unreachable, ok: false };
+  if (s.readOnly) return { text: t.readOnly, ok: true };
   if (s.dryRun) return { text: t.dryRun, ok: true };
   return s.autoShops === 0 ? { text: t.approveAll, ok: true } : { text: t.live(s.autoShops), ok: false };
 }
@@ -29,9 +30,9 @@ export function ShopManagerSettings() {
         {line.text}
       </p>
       <p data-testid="shopmanager-shops" className="mb-1 text-sm text-ink">
-        {t.shops(status.shops)}
+        {(status.readOnly ? t.readOnlyShops : t.shops)(status.shops)}
       </p>
-      <p className="text-sm text-muted">{t.help}</p>
+      <p className="text-sm text-muted">{status.readOnly ? t.readOnlyHelp : t.help}</p>
     </section>
   );
 }

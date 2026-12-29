@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Order } from '../types';
+import type { Order, OrderStatus } from '../types';
 import type { PageRequest, PageResponse } from './page-api';
 
 /**
@@ -39,4 +39,49 @@ export async function listShopeeOrders(fetchPage: (req: PageRequest) => Promise<
   const counts = await shopeeOrderCounts(fetchPage, shopId);
   if (counts.all > 0) log('shopee orders present; details are not readable yet', { counts });
   return [];
+}
+
+/** One order. Not on Shopee's list of signed calls, unlike the order list (docs/platforms/shopee.md). */
+export function orderDetailRequest(orderId: string): PageRequest {
+  return { method: 'GET', path: '/api/v3/order/get_one_order', query: { order_id: orderId } };
+}
+
+const Vnd = z
+  .string()
+  .regex(/^\d+(\.\d+)?$/, 'not a price')
+  .transform(Number);
+
+const DetailSchema = z.object({
+  code: z.literal(0),
+  data: z.object({
+    order_sn: z.string().min(1),
+    total_price: Vnd,
+    list_type: z.number(),
+    logistics_status: z.number(),
+    status_info: z.object({ status: z.string() }),
+    create_time: z.number().positive(),
+    order_items: z.array(z.object({ amount: z.number(), order_price: Vnd, product: z.object({ name: z.string() }), item_model: z.object({ name: z.string() }).nullish() })),
+    buyer_user: z.object({ user_id: z.union([z.number(), z.string()]) }),
+  }),
+});
+
+/** Shopee's own names for `list_type`, from its chat scripts (docs/platforms/shopee.md). */
+const LIST_TYPE: Record<number, OrderStatus> = { 3: 'completed', 4: 'cancelled', 7: 'to_ship', 8: 'shipping', 9: 'unpaid', 10: 'to_ship', 11: 'to_ship', 12: 'return_refund' };
+const DELIVERY_DONE = 5;
+
+/** Throws on a body that doesn't match. `readAt` marks how fresh it is: Shopee gives no time of the last change. */
+export function toShopeeOrder(json: unknown, readAt: string): Order {
+  const d = DetailSchema.parse(json).data;
+  const listed = LIST_TYPE[d.list_type] ?? 'other';
+  return {
+    platformOrderId: d.order_sn,
+    buyerId: String(d.buyer_user.user_id),
+    status: listed === 'shipping' && d.logistics_status === DELIVERY_DONE ? 'delivered' : listed,
+    platformStatus: d.status_info.status,
+    total: d.total_price,
+    currency: 'VND',
+    items: d.order_items.map((i) => ({ name: i.product.name, ...(i.item_model?.name && { variant: i.item_model.name }), quantity: i.amount, price: i.order_price })),
+    createdAt: new Date(d.create_time * 1000).toISOString(),
+    updatedAt: readAt,
+  };
 }

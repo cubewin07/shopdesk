@@ -8,6 +8,8 @@ import type { EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
 import { OVERVIEW_PERIODS, type Overview } from '../core/stats/overview';
+import type { ReviewsStore } from '../core/reviews/reviews-store';
+import type { ShopSyncStore } from '../core/stats/shop-sync-store';
 import type { ProductsStore } from '../core/orders/products-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
 import { FakeConnector } from '../connectors/fake/fake-connector';
@@ -61,6 +63,12 @@ const OrderFilterSchema = z.object({
   to: DateBound.optional(),
   limit: z.number().int().min(1).max(500).optional(),
 });
+const ReviewFilterSchema = z.object({
+  shopIds: z.array(Id).max(200).optional(),
+  ratings: z.array(z.number().int().min(1).max(5)).max(5).optional(),
+  replied: z.boolean().optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+});
 const ProductQuery = z.object({ shopId: Id.optional(), query: z.string().max(100) });
 
 export interface InboxIpcDeps {
@@ -71,9 +79,11 @@ export interface InboxIpcDeps {
   orders: OrdersStore;
   products: ProductsStore;
   overview: Overview;
+  sync: ShopSyncStore;
+  reviews: ReviewsStore;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, orders, products, overview }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, orders, products, overview, sync, reviews }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -94,6 +104,7 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
 
   ipc.handle(CHANNELS.inboxList, (_e, raw) => inbox.list(Filter.parse(raw)));
   ipc.handle(CHANNELS.inboxCounts, (_e, shopId) => inbox.counts(Id.optional().parse(shopId)));
+  ipc.handle(CHANNELS.inboxCountsByShop, () => inbox.countsByShop());
   ipc.handle(CHANNELS.inboxMessages, (_e, id) => inbox.messages(Id.parse(id)));
   ipc.handle(CHANNELS.inboxMarkRead, (_e, id) => inbox.markRead(Id.parse(id)));
   ipc.handle(CHANNELS.inboxSend, (_e, raw): EnqueueResult => {
@@ -120,6 +131,9 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.ordersList, (_e, raw) => orders.list(OrderFilterSchema.parse(raw)));
   ipc.handle(CHANNELS.overviewGet, (_e, period) => overview.report(z.enum(OVERVIEW_PERIODS).parse(period)));
   ipc.handle(CHANNELS.ordersForConversation, (_e, id) => orders.forConversation(Id.parse(id)));
+  ipc.handle(CHANNELS.ordersReads, () => sync.orderReads());
+  ipc.handle(CHANNELS.reviewsList, (_e, raw) => reviews.list(ReviewFilterSchema.parse(raw)));
+  ipc.handle(CHANNELS.reviewsSummary, () => reviews.summary());
   ipc.handle(CHANNELS.productsSearch, (_e, raw) => products.search(ProductQuery.parse(raw)));
   ipc.handle(CHANNELS.policyLimits, (_e, platform) => ({ maxLength: loadPolicy().platforms[PlatformSchema.parse(platform)].maxLength }));
   ipc.handle(CHANNELS.devSimulateOrderUpdate, async (_e, shopId, orderId, status) => {

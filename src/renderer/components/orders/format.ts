@@ -32,7 +32,7 @@ export function formatWhen(iso: string, now = Date.now()): string {
   return `${dayLabel(iso, now)}, ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
-export const itemLabel = (i: OrderItem): string => `${i.name}${i.variant ? ` (${i.variant})` : ''} ×${i.quantity}`;
+export const itemLabel = (i: OrderItem): string => i.unnamed ? i.name : `${i.name}${i.variant ? ` (${i.variant})` : ''} ×${i.quantity}`;
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
   unpaid: 'bg-turmeric-tint text-turmeric',

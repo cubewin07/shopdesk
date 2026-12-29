@@ -11,6 +11,13 @@ export const root = path.resolve(__dirname, '../..');
 /** What fits ShopDesk's normal window. Without it a small screen (GitHub's) opens it at its minimum size, where panels fold away. */
 const VIEWPORT = { width: 1400, height: 872 };
 
+/** ShopDesk's own window. Not `firstWindow()`: with a shop to open, the shop's page can be there first. */
+async function ownWindow(app: ElectronApplication): Promise<Page> {
+  const find = () => app.context().pages().find((p) => /^file:.*\/main_window\/index\.html$/.test(p.url()));
+  await expect.poll(() => find() !== undefined, { message: "ShopDesk's own window opens", timeout: 30_000 }).toBe(true);
+  return find()!;
+}
+
 interface Launched {
   app: ElectronApplication;
   page: Page;
@@ -37,7 +44,7 @@ export const test = base.extend<{ launch: Launch }>({
       const app = await electron.launch({ args: [...(preload ? ['-r', preload] : []), root], cwd: root, env: { ...process.env, ...env, SHOPDESK_USER_DATA: userData } as Record<string, string> });
       profiles.add(userData);
       for (const stream of [app.process().stdout, app.process().stderr]) stream?.on('data', (b: Buffer) => output.push(b.toString()));
-      const page = await app.firstWindow();
+      const page = await ownWindow(app);
       await page.waitForSelector('[data-testid="shop-rail"]');
       await page.setViewportSize(VIEWPORT);
       return { app, page, userData };

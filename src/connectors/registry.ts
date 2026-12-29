@@ -1,7 +1,7 @@
 import type { Platform } from '../core/domain';
 import { FakeConnector } from './fake/fake-connector';
 import { ShopeeConnector } from './shopee/shopee-connector';
-import type { PlatformConnector } from './types';
+import type { PlatformConnector, ShopReads } from './types';
 
 export class NotImplementedError extends Error {
   constructor(what: string) {
@@ -15,6 +15,14 @@ export class NotLoggedInError extends Error {
   constructor(what: string) {
     super(`${what}: not logged in`);
     this.name = 'NotLoggedInError';
+  }
+}
+
+/** A helper source (ShopManager) is closed or refuses us. The shop itself is fine: skip the part and try again later. */
+export class SourceUnavailableError extends Error {
+  constructor(what: string) {
+    super(what);
+    this.name = 'SourceUnavailableError';
   }
 }
 
@@ -44,8 +52,8 @@ function stubConnector(platform: Exclude<Platform, 'fake'>): PlatformConnector {
   };
 }
 
-export function connectorFor(platform: Platform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void; demoOrders?: boolean } = {}): PlatformConnector {
+export function connectorFor(platform: Platform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void; demoOrders?: boolean; reads?: ShopReads | null } = {}): PlatformConnector {
   if (platform === 'fake') return new FakeConnector({ demoOrders: opts.demoOrders });
-  if (platform === 'shopee') return new ShopeeConnector({ log: opts.log });
+  if (platform === 'shopee') return new ShopeeConnector({ log: opts.log, reads: opts.reads ?? undefined });
   return stubConnector(platform);
 }

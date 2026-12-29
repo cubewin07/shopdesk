@@ -10,7 +10,7 @@ export const WEBCHAT_URL = 'https://banhang.shopee.vn/new-webchat/conversations'
 
 const SEARCH = ['Tìm kiếm', 'Tìm theo tên khách hàng'];
 const INPUT = 'Nhập nội dung tin nhắn';
-const VERIFY_TEXT = ['Please Try Again Later', "Verification can't be completed", 'Xác minh không thành công'];
+export const VERIFY_TEXT = ['Please Try Again Later', "Verification can't be completed", 'Xác minh không thành công'];
 
 const HELPERS = `
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };

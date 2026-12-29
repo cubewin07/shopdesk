@@ -1,13 +1,15 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import list from '../../../test/fixtures/shopee/conversation-list.json';
 import history from '../../../test/fixtures/shopee/history.json';
 import metrics from '../../../test/fixtures/shopee/key-metrics.json';
+import detail from '../../../test/fixtures/shopee/order-detail.json';
 import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
-import { NotLoggedInError } from '../registry';
-import type { ConnectorEvent, InputPage, PageHandle } from '../types';
+import { NotLoggedInError, SourceUnavailableError } from '../registry';
+import type { ClosablePage, ConnectorEvent, InputPage, Order, PageHandle } from '../types';
 import { runConnectorContract } from '../contract';
+import type { OrderCards } from './order-page';
 import { ShopeeConnector } from './shopee-connector';
 import { DRAIN_SCRIPT, INSTALL_SCRIPT, type TapDrain } from './tap-script';
 
@@ -440,6 +442,122 @@ describe('ShopeeConnector', () => {
     expect(h.scripts.some((s) => s.includes('get_order_list_meta_v2') && s.includes('1000001'))).toBe(true);
     expect(h.scripts.some((s) => s.includes('search_order_list_index'))).toBe(false);
     expect(h.logs.map((l) => l[0])).toContain('shopee orders present; details are not readable yet');
+  });
+
+  describe('orders read by ShopDesk itself', () => {
+    const DETAIL = '/api/v3/order/get_one_order';
+    const ok = (json: unknown) => ({ status: 200, redirected: false, finalUrl: '', json });
+    /** Seller Center's order page: one order on the first tab, the others empty. */
+    function ordersPage(over: Partial<OrderCards> = {}) {
+      const st = { opened: 0, closed: 0, loads: [] as string[], open: 0, most: 0 };
+      const openOrders = (): ClosablePage => {
+        st.opened += 1;
+        st.most = Math.max(st.most, ++st.open);
+        let url = '';
+        return {
+          url: () => url,
+          loadURL: async (u) => void st.loads.push((url = u)),
+          onDomReady: () => () => {},
+          executeJavaScript: async <T,>() => {
+            const first = !url.includes('type=');
+            return { cards: first ? 1 : 0, ids: first ? ['200000000000001'] : [], unreadable: 0, empty: !first, failed: false, verification: false, ...over } as T;
+          },
+          close: () => void ((st.closed += 1), (st.open -= 1)),
+        };
+      };
+      return { st, openOrders };
+    }
+
+    test('order numbers come from its own hidden page, details from the shop page; the hidden page is closed', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok(detail);
+      const o = ordersPage();
+      await h.connector.attach({ ...h.ctx, openOrders: o.openOrders });
+      expect(h.connector.ordersUnreadable).toBeUndefined();
+      const onTruncated = vi.fn();
+      const list = await h.connector.listOrders({ since: new Date('2026-12-01'), onTruncated });
+      expect(list.map((x) => [x.platformOrderId, x.buyerId, x.status])).toEqual([['261225TEST0001', '3000001', 'shipping']]);
+      expect(list[0]!.sourceId).toBe('200000000000001');
+      expect(onTruncated).not.toHaveBeenCalled();
+      expect(o.st).toMatchObject({ opened: 4, closed: 4, most: 1 }); // a page for each tab
+      expect(h.loads.some((u) => u.includes('/portal/sale/order'))).toBe(false); // the chat page stays where it is
+    });
+
+    test('two reads at once take turns', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok(detail);
+      const o = ordersPage();
+      await h.connector.attach({ ...h.ctx, openOrders: o.openOrders });
+      await Promise.all([h.connector.listOrders({}), h.connector.listOrders({})]);
+      expect(o.st).toMatchObject({ opened: 5, closed: 5, most: 1 });
+    });
+
+    test('after a captcha ShopDesk stops opening the page', async () => {
+      const h = harness();
+      const o = ordersPage({ verification: true });
+      await h.connector.attach({ ...h.ctx, openOrders: o.openOrders });
+      await expect(h.connector.listOrders({})).rejects.toThrow(/verification/);
+      await expect(h.connector.listOrders({})).rejects.toBeInstanceOf(SourceUnavailableError);
+      expect(o.st).toMatchObject({ opened: 1, closed: 1 });
+    });
+
+    test('after the owner logged in again the page is opened again', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok(detail);
+      const refused = ordersPage({ verification: true });
+      const fine = ordersPage();
+      let open = refused.openOrders;
+      await h.connector.attach({ ...h.ctx, openOrders: () => open() });
+      await expect(h.connector.listOrders({})).rejects.toThrow(/verification/);
+      open = fine.openOrders;
+      await expect(h.connector.listOrders({})).rejects.toBeInstanceOf(SourceUnavailableError);
+      h.api['/api/selleraccount/shop_info/'] = { status: 401, redirected: false, finalUrl: '', json: null };
+      await h.tick(5 * 60_000);
+      h.api['/api/selleraccount/shop_info/'] = SHOP_INFO;
+      await h.tick(5 * 60_000);
+      expect(await h.connector.listOrders({})).toHaveLength(1);
+    });
+
+    test("stored orders are asked for again; the unfinished ones are named only when Shopee's own counts agree", async () => {
+      const h = harness();
+      h.api[DETAIL] = ok(detail);
+      const counts = (shipping: number) => {
+        const l1 = (n: number) => ({ l1_meta: n });
+        h.api['/api/v3/order/get_order_list_meta_v2'] = ok({ code: 0, data: { OrderListTabMeta: [{ all_tab_meta: l1(9), unpaid_tab_meta: l1(0), to_ship_tab_meta: l1(0), shipping_tab_meta: l1(shipping), completed_tab_meta: l1(9) }] } });
+      };
+      await h.connector.attach({ ...h.ctx, openOrders: ordersPage({ cards: 0, ids: [], empty: true }).openOrders });
+      const onOpen = vi.fn();
+      const stored: Order = { platformOrderId: '261225TEST0001', sourceId: '200000000000001', buyerId: '', status: 'to_ship', platformStatus: '', total: 1, currency: 'VND', items: [], createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' };
+      counts(1); // the tabs looked empty, but Shopee counts one
+      expect((await h.connector.listOrders({ stored: [stored], onOpen })).map((o) => o.status)).toEqual(['shipping']);
+      expect(onOpen).not.toHaveBeenCalled();
+      counts(0);
+      h.advance(6 * 60 * 60_000);
+      await h.connector.listOrders({ onOpen });
+      expect(onOpen).toHaveBeenCalledWith([]);
+    });
+
+    test('an order in an unknown format is reported by field name', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok({ code: 0, data: { ...detail.data, total_price: 'abc' } });
+      await h.connector.attach({ ...h.ctx, openOrders: ordersPage().openOrders });
+      const onUnreadable = vi.fn();
+      await expect(h.connector.listOrders({ onUnreadable })).rejects.toThrow();
+      expect(onUnreadable).toHaveBeenCalledTimes(1);
+      expect(onUnreadable.mock.calls[0]![0]).toContain('data.total_price');
+      expect(onUnreadable.mock.calls[0]![0]).not.toContain('abc');
+    });
+  });
+
+  test('orders come from the helper source when there is one, even before the login check', async () => {
+    const order = { platformOrderId: 'A1' } as Order;
+    const reads = { listOrders: vi.fn(async () => [order]), getOrder: vi.fn(async () => order) };
+    const c = new ShopeeConnector({ reads });
+    expect(c.ordersUnreadable).toBeUndefined();
+    const since = new Date();
+    expect(await c.listOrders({ since, limit: 5 })).toEqual([order]);
+    expect(reads.listOrders).toHaveBeenCalledWith({ since, limit: 5 });
+    expect(await c.getOrder('A1')).toBe(order);
   });
 
   describe('counts for today', () => {

@@ -1,4 +1,4 @@
-import type { Conversation, Counterpart, Message, MessageKind, Order, OrderStatus, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, Counterpart, Message, MessageKind, Order, OrderStatus, PlatformConnector, Product, Review, SendResult, SessionState, ShopContext } from '../types';
 
 interface SeedMessage {
   kind: MessageKind;
@@ -6,6 +6,7 @@ interface SeedMessage {
   payload?: unknown;
 }
 import { demoOrders } from './demo-orders';
+import { demoReviews } from './demo-reviews';
 import { FAKE_SELLER_ORIGIN } from './fake-origin';
 
 /**
@@ -146,7 +147,7 @@ export class FakeConnector implements PlatformConnector {
     return { ok: true, platformMessageId: msg.platformMessageId };
   }
 
-  async listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: () => void }): Promise<Order[]> {
+  async listOrders(opts: Parameters<PlatformConnector['listOrders']>[0]): Promise<Order[]> {
     const list = this.orders
       .filter((o) => (!opts.status || o.status === opts.status) && (!opts.since || new Date(o.updatedAt) >= opts.since))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -164,6 +165,10 @@ export class FakeConnector implements PlatformConnector {
     const q = opts.query?.toLowerCase();
     const list = this.products.filter((p) => !q || p.name.toLowerCase().includes(q));
     return opts.limit ? list.slice(0, opts.limit) : list;
+  }
+
+  async listReviews(opts: { since: Date }): Promise<Review[]> {
+    return demoReviews(this.products).filter((r) => r.createdAt >= opts.since.toISOString());
   }
 
   /** Test/demo helper: an order changes status on the platform. */

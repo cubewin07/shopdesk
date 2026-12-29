@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import detail from '../../../test/fixtures/shopee/order-detail.json';
 import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import type { PageRequest, PageResponse } from './page-api';
-import { listShopeeOrders, orderMetaRequest, shopeeOrderCounts } from './orders';
+import { listShopeeOrders, orderDetailRequest, orderMetaRequest, shopeeOrderCounts, toShopeeOrder } from './orders';
 
 const res = (json: unknown, status = 200): PageResponse => ({ status, redirected: false, finalUrl: '', json });
 
@@ -34,5 +35,53 @@ describe('Shopee orders', () => {
   test('a failed or unexpected answer is an error, not "no orders"', async () => {
     await expect(shopeeOrderCounts(async () => res(null, 403), '1')).rejects.toThrow();
     await expect(shopeeOrderCounts(async () => res({ code: 0, data: { OrderListTabMeta: [] } }), '1')).rejects.toThrow();
+  });
+});
+
+describe("one order's detail", () => {
+  const AT = '2026-12-29T06:00:00.000Z';
+  const withData = (over: Record<string, unknown>) => ({ ...detail, data: { ...detail.data, ...over } });
+
+  test('is asked for by its number', () => {
+    expect(orderDetailRequest('200000000000001')).toEqual({ method: 'GET', path: '/api/v3/order/get_one_order', query: { order_id: '200000000000001' } });
+  });
+
+  test('has the visible code, the buyer as chats know them, the exact time and every product', () => {
+    expect(toShopeeOrder(detail, AT)).toEqual({
+      platformOrderId: '261225TEST0001',
+      buyerId: '3000001',
+      status: 'shipping',
+      platformStatus: 'Đang giao',
+      total: 1040000,
+      currency: 'VND',
+      items: [
+        { name: 'Chảo chống dính vân đá', variant: '28cm', quantity: 2, price: 450000 },
+        { name: 'Vá canh inox', quantity: 1, price: 140000 },
+      ],
+      createdAt: '2026-12-25T01:03:58.000Z',
+      updatedAt: AT,
+    });
+  });
+
+  test.each([
+    [9, 0, 'unpaid'],
+    [7, 0, 'to_ship'],
+    [10, 0, 'to_ship'],
+    [11, 1, 'to_ship'],
+    [8, 2, 'shipping'],
+    [8, 5, 'delivered'],
+    [3, 5, 'completed'],
+    [4, 0, 'cancelled'],
+    [12, 5, 'return_refund'],
+    [99, 0, 'other'],
+  ])("Shopee's list type %i with logistics %i is %s", (list_type, logistics_status, status) => {
+    expect(toShopeeOrder(withData({ list_type, logistics_status }), AT).status).toBe(status);
+  });
+
+  test('an answer without a price, code or time is a mismatch, never a 0 đồng order', () => {
+    for (const over of [{ total_price: '' }, { total_price: '12,5' }, { order_sn: '' }, { create_time: 0 }, { order_items: undefined }]) {
+      expect(() => toShopeeOrder(withData(over), AT)).toThrow();
+    }
+    expect(() => toShopeeOrder({ code: 2, data: null }, AT)).toThrow();
   });
 });

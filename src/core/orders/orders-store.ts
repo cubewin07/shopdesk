@@ -67,11 +67,40 @@ export class OrdersStore {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (shop_id, platform_order_id) DO UPDATE SET
            buyer_id = excluded.buyer_id, status = excluded.status, platform_status = excluded.platform_status, total = excluded.total,
-           currency = excluded.currency, items_json = excluded.items_json, tracking_no = excluded.tracking_no,
+           currency = excluded.currency, items_json = excluded.items_json, tracking_no = COALESCE(excluded.tracking_no, tracking_no),
            created_at = excluded.created_at, updated_at = excluded.updated_at, raw_json = excluded.raw_json`,
       )
       .run(shopId, o.platformOrderId, o.buyerId || null, o.status, o.platformStatus, o.total, o.currency, JSON.stringify(o.items), o.trackingNo ?? null, o.createdAt, o.updatedAt, JSON.stringify(o));
     return existing ? 'updated' : 'inserted';
+  }
+
+  /** Orders the shop's source can be asked about again: placed since then, not cancelled, and read with a `sourceId`. */
+  withSource(shopId: string, since: string): Order[] {
+    const rows = this.db
+      .prepare(
+        `SELECT o.*, json_extract(o.raw_json, '$.sourceId') AS source_id FROM orders o ${LIVE}
+         WHERE o.shop_id = ? AND o.created_at >= ? AND o.status <> 'cancelled' AND source_id IS NOT NULL`,
+      )
+      .all(shopId, since) as (Row & { source_id: string })[];
+    return rows.map((r) => {
+      const { shopId: _shop, ...order } = toOrder(r);
+      return { ...order, sourceId: r.source_id };
+    });
+  }
+
+  /**
+   * The platform named every order it still has to ship or on its way: the others stored as such are
+   * finished. How they ended isn't known, so they become `other`. Orders read since `before` are newer than that list.
+   */
+  closeOthers(shopId: string, open: readonly string[], before: string): number {
+    const keep = new Set(open);
+    const rows = this.db
+      .prepare("SELECT platform_order_id AS id FROM orders WHERE shop_id = ? AND status IN ('to_ship', 'shipping') AND COALESCE(updated_at, '') < ?")
+      .all(shopId, before) as { id: string }[];
+    const gone = rows.filter((r) => !keep.has(r.id));
+    const close = this.db.prepare("UPDATE orders SET status = 'other', platform_status = NULL, updated_at = ? WHERE shop_id = ? AND platform_order_id = ?");
+    this.db.transaction(() => gone.forEach((r) => close.run(before, shopId, r.id)))();
+    return gone.length;
   }
 
   get(shopId: string, platformOrderId: string): StoredOrder | null {

@@ -6,11 +6,12 @@ import { InboxStore } from '../../core/inbox/inbox-store';
 import { OrdersStore } from '../../core/orders/orders-store';
 import { ProductsStore } from '../../core/orders/products-store';
 import { Outbox } from '../../core/outbox/outbox';
+import { ReviewsStore } from '../../core/reviews/reviews-store';
 import { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
-import { connectorFor, NotLoggedInError } from '../../connectors/registry';
+import { connectorFor, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
 import type { PageHandle } from '../../connectors/types';
 import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
@@ -30,12 +31,14 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
   const attachSpy = vi.spyOn(fake, 'attach');
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
+  const reviews = new ReviewsStore(db);
   const host = new ConnectorHost({
     repo,
     inbox,
     outbox,
     orders,
     products,
+    reviews,
     sync: new ShopSyncStore(db),
     bus,
     views: { workerPage: () => page },
@@ -44,7 +47,13 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
     random: () => 0,
     ...extra,
   });
-  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, host };
+  // attach() returns once the chats are read; most tests are about what the background reads then bring.
+  const attachOnly = host.attach.bind(host);
+  host.attach = async (s) => {
+    await attachOnly(s);
+    await flush();
+  };
+  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, reviews, host, attachOnly };
 }
 
 const PRODUCT_RESYNC = 30 * 60_000;
@@ -61,6 +70,17 @@ describe('ConnectorHost', () => {
     const items = s.inbox.list({ view: 'all' });
     expect(items.map((i) => i.buyerName).sort()).toEqual(['Anh Tuấn', 'Chị Lan', 'Gia Dụng Official Store', 'Khách Hà', 'Khách Minh', 'nguyenvan_k92']);
     expect(items.find((i) => i.buyerName === 'Gia Dụng Official Store')).toMatchObject({ counterpart: 'non_buyer', needsReply: false });
+    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
+  });
+
+  test("chats under another source's ids stop waiting for a reply when the shop starts", async () => {
+    const s = setup();
+    s.inbox.ingestMessage(s.shop.id, { platformMessageId: 'x', platformConversationId: 'imported-1', sender: 'buyer', kind: 'text', text: 'alo', sentAt: '2026-12-13T00:00:00.000Z' });
+    Object.assign(s.fake, { ownsConversation: (id: string) => id.startsWith('conv-') });
+    await s.host.attach(s.shop);
+    expect(s.inbox.list({ view: 'needs_reply' }).map((i) => i.platformConversationId)).not.toContain('imported-1');
+    // The window may have counted them already.
+    expect(s.events[0]).toMatchObject({ type: 'shop.updated' });
     expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
   });
 
@@ -228,6 +248,18 @@ describe('ConnectorHost', () => {
     expect(ctx.syncFailed!()).toBe(false);
   });
 
+  test('a shop left marked as broken by an earlier launch is cleared once its chats are read', async () => {
+    const s = setup('fake');
+    s.repo.update(s.shop.id, { status: 'degraded' });
+    await s.host.attach(s.repo.get(s.shop.id)!);
+    expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    const broken = setup('fake');
+    broken.repo.update(broken.shop.id, { status: 'degraded' });
+    vi.spyOn(broken.fake, 'listConversations').mockRejectedValue(new Error('x'));
+    await broken.host.attach(broken.repo.get(broken.shop.id)!);
+    expect(broken.repo.get(broken.shop.id)!.status).toBe('degraded');
+  });
+
   test('catching up after sleep fetches missed chats, and a failure leaves the shop as it is', async () => {
     const s = setup('fake');
     await s.host.attach(s.shop);
@@ -266,6 +298,68 @@ describe('ConnectorHost', () => {
     expect(timers.filter((t) => t.ms === PRODUCT_RESYNC)).toHaveLength(1);
   });
 
+  test('a shop is ready once its chats are read: slow orders hold up neither the next shop nor the products', async () => {
+    const s = setup();
+    vi.spyOn(s.fake, 'listOrders').mockReturnValue(new Promise(() => {}));
+    await s.attachOnly(s.shop);
+    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
+    await flush();
+    expect(s.products.search({ query: '' }).length).toBeGreaterThan(0);
+  });
+
+  test('a shop whose chats nobody can read keeps its warning', async () => {
+    const s = setup('tiktok');
+    s.repo.update(s.shop.id, { status: 'degraded' });
+    await s.host.attach(s.repo.get(s.shop.id)!);
+    expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+  });
+
+  describe('ratings', () => {
+    const REVIEW_RESYNC = 45 * 60_000;
+    const DAY = 86_400_000;
+    const daysBack = (call: [{ since: Date }]) => Math.round((Date.now() - call[0].since.getTime()) / DAY);
+
+    test('the last 90 days are read once, then the last week every 45 minutes, and announced', async () => {
+      const timers: { fn: () => void; ms: number }[] = [];
+      const s = setup('fake', { every: (fn, ms) => (timers.push({ fn, ms }), () => {}) });
+      const list = vi.spyOn(s.fake, 'listReviews');
+      await s.host.attach(s.shop);
+      await flush();
+      expect(s.reviews.list({})).toHaveLength(12);
+      timers.find((t) => t.ms === REVIEW_RESYNC)!.fn();
+      await flush();
+      expect(list.mock.calls.map(daysBack)).toEqual([90, 7]);
+      expect(s.events.filter((e) => e.type === 'reviews.synced')).toHaveLength(2);
+      // Restarted the same day: no need to page through everything again.
+      expect(s.reviews.fullReadAt(s.shop.id)).not.toBeNull();
+    });
+
+    test('a failure leaves the shop as it is, and a platform without ratings is never asked', async () => {
+      const s = setup();
+      vi.spyOn(s.fake, 'listReviews').mockRejectedValue(new Error('Seller Center busy'));
+      await s.host.attach(s.shop);
+      await flush();
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      expect(s.reviews.summary().reads).toEqual([]);
+      const timers: number[] = [];
+      const stub = setup('lazada', { every: (_fn, ms) => (timers.push(ms), () => {}) });
+      await stub.host.attach(stub.shop);
+      expect(timers).not.toContain(REVIEW_RESYNC);
+    });
+
+    test('a shop removed while its ratings load gets none', async () => {
+      const s = setup();
+      let done!: (r: []) => void;
+      vi.spyOn(s.fake, 'listReviews').mockReturnValue(new Promise((r) => (done = r)));
+      await s.host.attach(s.shop);
+      await flush();
+      await s.host.detach(s.shop.id);
+      done([]);
+      await flush();
+      expect(s.reviews.summary().reads).toEqual([]);
+    });
+  });
+
   describe('orders for Tổng quan', () => {
     const DAY = 86_400_000;
     const completeFrom = (s: ReturnType<typeof setup>) => (s.db.prepare('SELECT complete_from FROM order_sync WHERE shop_id = ?').get(s.shop.id) as { complete_from: string } | undefined)?.complete_from;
@@ -293,16 +387,104 @@ describe('ConnectorHost', () => {
       expect(completeFrom(s)).toBe(got[1]!.createdAt);
     });
 
+    test('a source that knows how far back it is complete says so, whatever older orders it also has', async () => {
+      const s = setup();
+      const got = [order('1', 1), order('2', 4), order('old', 30)];
+      vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => (o.onTruncated?.(got[1]!.createdAt), got));
+      await s.host.attach(s.shop);
+      expect(completeFrom(s)).toBe(got[1]!.createdAt);
+      expect(s.orders.get(s.shop.id, 'old')).not.toBeNull();
+    });
+
     test('recent orders are read again every 10 minutes, and announced', async () => {
       const s = withTimers();
       await s.host.attach(s.shop);
       const list = vi.spyOn(s.fake, 'listOrders').mockResolvedValue([order('new', 0)]);
       const announced = s.events.filter((e) => e.type === 'orders.synced').length;
       await s.tick();
-      expect(Math.round((Date.now() - list.mock.calls[0]![0].since!.getTime()) / DAY)).toBe(3);
+      expect(Math.round((Date.now() - list.mock.calls[0]![0].since!.getTime()) / DAY)).toBe(14);
       expect(s.orders.get(s.shop.id, 'new')).not.toBeNull();
       expect(s.events.filter((e) => e.type === 'orders.synced')).toHaveLength(announced + 1);
       expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+    });
+
+    test('orders in an unknown format mark the shop, the others are stored, and the mark goes once all can be read', async () => {
+      const s = withTimers();
+      const list = vi.spyOn(s.fake, 'listOrders');
+      await s.host.attach(s.shop);
+      list.mockImplementation(async (o) => (o.onUnreadable?.('total_price'), [order('fine', 1)]));
+      await s.tick();
+      expect(s.orders.get(s.shop.id, 'fine')).not.toBeNull();
+      expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+      await s.tick();
+      expect(s.events.filter((e) => e.type === 'connector.error')).toHaveLength(1); // said once, not every 10 minutes
+      list.mockResolvedValue([]);
+      await s.tick();
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    });
+
+    test('when no order can be read at all, that marks the shop too', async () => {
+      const s = withTimers();
+      await s.host.attach(s.shop);
+      vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => {
+        o.onUnreadable?.('total_price');
+        throw new Error('no order could be read');
+      });
+      await s.tick();
+      expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+    });
+
+    test('the source gets the orders it can ask about again, and names the unfinished ones', async () => {
+      const s = setup();
+      s.orders.upsert(s.shop.id, { ...order('again', 5), sourceId: '77' });
+      s.orders.upsert(s.shop.id, { ...order('imported', 5), status: 'shipping' });
+      const list = vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => (o.onOpen?.([]), []));
+      await s.host.attach(s.shop);
+      expect(list.mock.calls[0]![0].stored?.map((o) => o.sourceId)).toEqual(['77']);
+      expect(s.orders.get(s.shop.id, 'imported')!.status).toBe('other');
+    });
+
+    test('a shop removed while its orders load ends quietly', async () => {
+      const s = setup();
+      let fail!: (e: Error) => void;
+      vi.spyOn(s.fake, 'listOrders').mockReturnValue(new Promise((_, r) => (fail = r)));
+      await s.host.attach(s.shop);
+      await s.host.detach(s.shop.id);
+      s.events.length = 0;
+      fail(new Error('gone'));
+      await flush();
+      expect(s.events).toEqual([]);
+    });
+
+    test('orders that could not be read at the start are tried again, all of them, and the shop recovers', async () => {
+      const s = withTimers();
+      const list = vi.spyOn(s.fake, 'listOrders').mockRejectedValueOnce(new Error('timeout'));
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+      await s.tick();
+      expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      await s.tick();
+      expect(Math.round((Date.now() - list.mock.calls.at(-1)![0].since!.getTime()) / DAY)).toBe(14);
+    });
+
+    test('a helper source that is closed leaves the shop as it was, and is asked again', async () => {
+      const s = withTimers();
+      vi.spyOn(s.fake, 'listOrders').mockRejectedValueOnce(new SourceUnavailableError('closed'));
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      expect(completeFrom(s)).toBeUndefined();
+      await s.tick();
+      expect(completeFrom(s)).toBeDefined();
+    });
+
+    test('while one part still fails, another part working does not clear the warning', async () => {
+      const s = withTimers();
+      vi.spyOn(s.fake, 'listOrders').mockRejectedValueOnce(new Error('timeout'));
+      vi.spyOn(s.fake, 'listProducts').mockRejectedValue(new Error('shape'));
+      await s.host.attach(s.shop);
+      await s.tick();
+      expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
     });
 
     test('a failed refresh is logged and leaves the shop as it was', async () => {
