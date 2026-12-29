@@ -5,6 +5,7 @@ import type { EventBus } from '../../core/events';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
 import { connectorFor } from '../../connectors/registry';
+import { pageToReopen } from '../browser/last-page';
 import type { ViewHost } from './view-host';
 
 export interface ShopManagerDeps {
@@ -20,10 +21,8 @@ export interface ShopManagerDeps {
   onShopRemoved?: (shopId: string) => Promise<void>;
 }
 
-/** Sapo and ShopManager shops are logged in elsewhere (Chrome, ShopManager): their ShopDesk workspace stays blank. */
-const EXTERNAL_WORKSPACE = 'about:blank';
-const isExternal = (shop: Shop): boolean => shop.source === 'sapo' || shop.shopManagerId !== null;
-const homeUrlFor = (shop: Shop): string => (isExternal(shop) ? EXTERNAL_WORKSPACE : connectorFor(shop.platform).urls.home);
+/** The platform's seller page, for every shop: the owner works there, also in shops whose data comes through Sapo or ShopManager. */
+const homeUrlFor = (shop: Shop): string => connectorFor(shop.platform).urls.home;
 
 const proxyRulesFor = (shop: Shop): string | null => (shop.proxy ? `${shop.proxy.scheme}://${shop.proxy.host}:${shop.proxy.port}` : null);
 
@@ -31,11 +30,13 @@ const proxyRulesFor = (shop: Shop): string | null => (shop.proxy ? `${shop.proxy
 export class ShopManager {
   private visible: string | null = null;
 
-  constructor(private readonly deps: ShopManagerDeps) {}
+  constructor(private readonly deps: ShopManagerDeps) {
+    deps.bus.on('browser.state', ({ state }) => this.rememberPage(state));
+  }
 
   async start(): Promise<void> {
     for (const shop of this.deps.repo.list()) {
-      await this.openViews(shop, homeUrlFor(shop));
+      await this.openViews(shop, this.deps.repo.lastPage(shop.id) ?? homeUrlFor(shop));
       await this.ready(shop);
     }
   }
@@ -64,7 +65,7 @@ export class ShopManager {
 
   /** A Sapo page or ShopManager shop seen for the first time (the shop row already exists, in draft_only mode). */
   async adoptExternalShop(shop: Shop): Promise<void> {
-    await this.openViews(shop, EXTERNAL_WORKSPACE);
+    await this.openViews(shop, homeUrlFor(shop));
     this.deps.bus.emit({ type: 'shop.added', shop });
     this.deps.audit.record({ actor: 'system', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName, source: shop.shopManagerId ? 'shopmanager' : 'sapo', mode: shop.mode } });
     await this.ready(shop);
@@ -124,6 +125,12 @@ export class ShopManager {
     this.deps.views.navigate(shopId, cmd, homeUrlFor(shop));
   }
 
+  /** A site blanked its own page: show the seller page instead (not the last page, which may blank itself again). */
+  leaveBlankPage(shopId: string): void {
+    const shop = this.deps.repo.get(shopId);
+    if (shop) void this.deps.views.loadWorkspace(shopId, homeUrlFor(shop));
+  }
+
   navState(shopId: string): NavState | null {
     return this.deps.views.navState(shopId);
   }
@@ -145,6 +152,13 @@ export class ShopManager {
       return null;
     }
     return password === null ? null : { username: shop.proxy.username, password };
+  }
+
+  /** Saved as the owner browses, so it survives a crash too. */
+  private rememberPage({ shopId, url }: NavState): void {
+    const shop = this.deps.repo.get(shopId);
+    const page = shop && pageToReopen(url, homeUrlFor(shop));
+    if (page && page !== this.deps.repo.lastPage(shopId)) this.deps.repo.setLastPage(shopId, page);
   }
 
   private async ready(shop: Shop): Promise<void> {

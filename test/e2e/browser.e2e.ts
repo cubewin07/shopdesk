@@ -79,3 +79,24 @@ test('the Trang menu goes back on the shop page (⌘[)', async ({ launch }) => {
   await expect(shopPage.getByTestId('fake-seller-center')).toBeVisible();
   await app.close();
 });
+
+test('a shop opens again on the page it was on, and never stays blank', async ({ launch }) => {
+  const { app, page, userData } = await launch();
+  await page.getByTestId('add-shop').click();
+  await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
+  await page.getByLabel('Tên shop').fill('Shop thử');
+  await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
+  await expect(page.getByLabel('Tên shop')).toHaveCount(0);
+  const shopPage = await findPage(app, 'fake-seller-center');
+  await shopPage.getByTestId('link-orders').click();
+  await expect(shopPage.getByTestId('fake-orders')).toBeVisible();
+  await app.close();
+
+  const again = await launch({}, userData);
+  const reopened = await findPage(again.app, 'fake-orders');
+
+  // The site itself blanks the page: ShopDesk goes to the seller page instead.
+  await reopened.evaluate(() => void (location.href = 'about:blank')).catch(() => undefined);
+  await findPage(again.app, 'fake-seller-center');
+  await again.app.close();
+});

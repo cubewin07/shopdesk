@@ -96,6 +96,20 @@ describe('ShopsRepo', () => {
   });
 });
 
+describe('last page', () => {
+  test('is empty at first, then the one saved last', () => {
+    const shop = repo.create({ platform: 'shopee', displayName: 'A' });
+    expect(repo.lastPage(shop.id)).toBeNull();
+    repo.setLastPage(shop.id, 'https://banhang.shopee.vn/a');
+    repo.setLastPage(shop.id, 'https://banhang.shopee.vn/b');
+    expect(repo.lastPage(shop.id)).toBe('https://banhang.shopee.vn/b');
+  });
+
+  test('of an unknown shop is empty', () => {
+    expect(repo.lastPage('nope')).toBeNull();
+  });
+});
+
 describe('openDb', () => {
   test('applies each migration once across reopenings', () => {
     const file = path.join(mkdtempSync(path.join(tmpdir(), 'sd-')), 'db.sqlite');

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { AuditLog } from '../../core/audit';
+import type { NavCommand } from '../../core/browser';
 import { shopStage, type Shop } from '../../core/domain';
 import { EventBus } from '../../core/events';
 import { MemorySecretStore } from '../../core/secrets';
@@ -35,7 +36,10 @@ class FakeViewHost implements ViewHost {
   async loadWorkspace(shopId: string, url: string) {
     this.loaded.push({ shopId, url });
   }
-  navigate() {}
+  navigated: { shopId: string; homeUrl: string }[] = [];
+  navigate(shopId: string, _cmd: NavCommand, homeUrl: string) {
+    this.navigated.push({ shopId, homeUrl });
+  }
   navState() {
     return null;
   }
@@ -154,6 +158,64 @@ describe('ShopManager.start', () => {
   });
 });
 
+describe('the page a shop was on', () => {
+  const ORDERS = 'https://banhang.shopee.vn/portal/sale/order?type=toship';
+  const went = (shopId: string, url: string) => bus.emit({ type: 'browser.state', state: { shopId, url, title: '', canGoBack: false, canGoForward: false, loading: false } });
+  /** ShopDesk started again on the same data. */
+  const restart = async () => {
+    views.loaded = [];
+    await new ShopManager({ repo, bus: new EventBus(), audit, secrets, views, userAgent: 'UA' }).start();
+    return views.loaded;
+  };
+
+  test('is opened again on the next start', async () => {
+    const { shop } = repo.upsertShopManagerShop({ smShopId: 'sm-1', platform: 'shopee', name: 'FS', sellerId: '1' });
+    went(shop.id, ORDERS);
+    expect(await restart()).toEqual([{ shopId: shop.id, url: ORDERS }]);
+  });
+
+  test('a blank or login page after it does not replace it', async () => {
+    const shop = repo.create({ platform: 'shopee', displayName: 'A' });
+    went(shop.id, ORDERS);
+    went(shop.id, 'about:blank');
+    went(shop.id, 'https://banhang.shopee.vn/account/signin');
+    expect(await restart()).toEqual([{ shopId: shop.id, url: ORDERS }]);
+  });
+
+  test('is kept per shop', async () => {
+    const a = repo.create({ platform: 'shopee', displayName: 'A' });
+    const b = repo.create({ platform: 'lazada', displayName: 'B' });
+    went(a.id, ORDERS);
+    expect(await restart()).toEqual([
+      { shopId: a.id, url: ORDERS },
+      { shopId: b.id, url: 'https://sellercenter.lazada.vn/' },
+    ]);
+  });
+
+  test('of a removed shop is ignored', () => {
+    expect(() => went('gone', ORDERS)).not.toThrow();
+  });
+});
+
+describe('Home and blank pages', () => {
+  test('Home goes to the seller page, also for a ShopManager shop', () => {
+    const { shop } = repo.upsertShopManagerShop({ smShopId: 'sm-1', platform: 'tiktok', name: 'TT', sellerId: null });
+    manager.navigate(shop.id, { kind: 'home' });
+    expect(views.navigated).toEqual([{ shopId: shop.id, homeUrl: 'https://seller-vn.tiktok.com/' }]);
+  });
+
+  test('a workspace that went blank goes to the seller page', () => {
+    const shop = repo.create({ platform: 'shopee', displayName: 'A' });
+    manager.leaveBlankPage(shop.id);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'https://banhang.shopee.vn/' }]);
+  });
+
+  test('a removed shop going blank is left alone', () => {
+    manager.leaveBlankPage('gone');
+    expect(views.loaded).toEqual([]);
+  });
+});
+
 describe('chromeUserAgent', () => {
   test('strips the Electron and app tokens but keeps Chrome', () => {
     const ua = chromeUserAgent(
@@ -241,30 +303,30 @@ describe('ShopManager.setMode', () => {
 });
 
 describe('Sapo shops', () => {
-  test('adoptExternalShop opens a blank workspace, announces the shop and gets it ready', async () => {
+  test('adoptExternalShop opens the seller page, announces the shop and gets it ready', async () => {
     const ready: string[] = [];
     const added: string[] = [];
     bus.on('shop.added', (e) => added.push(e.shop.id));
     manager = new ShopManager({ repo, bus, audit: new AuditLog(openDb(':memory:')), secrets, views, userAgent: 'UA', onShopReady: async (s) => void ready.push(s.id) });
     const { shop } = repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'Shop A' });
     await manager.adoptExternalShop(shop);
-    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'https://banhang.shopee.vn/' }]);
     expect(added).toEqual([shop.id]);
     expect(ready).toEqual([shop.id]);
   });
 
-  test('start never opens a platform site for a Sapo shop', async () => {
+  test('start opens the seller page of a Sapo shop, never a blank one', async () => {
     const { shop } = repo.upsertSapoShop({ pageId: 'p1', platform: 'shopee', name: 'Shop A' });
     await manager.start();
-    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'https://banhang.shopee.vn/' }]);
   });
 });
 
 describe('ShopManager (AutoShopee) shops', () => {
-  test('start never opens a platform site for a ShopManager shop', async () => {
+  test('start opens the seller page of a ShopManager shop, never a blank one', async () => {
     const { shop } = repo.upsertShopManagerShop({ smShopId: 'sm-1', platform: 'shopee', name: 'shopee FS', sellerId: '1' });
     await manager.start();
-    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'https://banhang.shopee.vn/' }]);
   });
 
   test('adoptExternalShop audits a ShopManager shop with its source', async () => {
@@ -272,7 +334,7 @@ describe('ShopManager (AutoShopee) shops', () => {
     manager = new ShopManager({ repo, bus, audit, secrets, views, userAgent: 'UA' });
     const { shop } = repo.upsertShopManagerShop({ smShopId: 'sm-1', platform: 'tiktok', name: 'TT', sellerId: null });
     await manager.adoptExternalShop(shop);
-    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'about:blank' }]);
+    expect(views.loaded).toEqual([{ shopId: shop.id, url: 'https://seller-vn.tiktok.com/' }]);
     expect(audit.recent(10).find((e) => e.action === 'shop.add')?.details).toMatchObject({ source: 'shopmanager' });
   });
 });

@@ -153,6 +153,16 @@ export class ShopsRepo {
     return shop;
   }
 
+  /** The page the shop's workspace was on, or null. Not part of `Shop`: only opening the workspace needs it. */
+  lastPage(id: string): string | null {
+    const row = this.db.prepare('SELECT last_page FROM shops WHERE id = ?').get(id) as { last_page: string | null } | undefined;
+    return row?.last_page ?? null;
+  }
+
+  setLastPage(id: string, url: string): void {
+    this.db.prepare('UPDATE shops SET last_page = ? WHERE id = ?').run(url, id);
+  }
+
   /** Soft delete: hides the shop, keeps its conversations/orders. */
   remove(id: string): void {
     this.db.prepare('UPDATE shops SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), id);
