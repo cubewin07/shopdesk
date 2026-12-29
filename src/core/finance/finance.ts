@@ -322,6 +322,11 @@ export class Finance implements FinanceSource {
     });
   }
 
+  /** Sales of these shops are known: the orders of at least one of them are read. */
+  readsAny(scope: Pick<FigureScope, 'shopIds'>): boolean {
+    return this.shopsRead(scope).length > 0;
+  }
+
   /** Finds cost prices, as the figures do. */
   costBook(): CostBook {
     return this.books().cost;
