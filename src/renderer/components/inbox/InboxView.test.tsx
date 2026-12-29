@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { AppEvent } from '../../../core/events';
+import type { StoredOrder } from '../../../core/orders/orders-store';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { EnqueueResult } from '../../../core/outbox/outbox';
 import type { EscalationView, ShopDeskApi } from '../../../shared/ipc';
@@ -294,4 +295,28 @@ test('narrowed to one shop, that shop is asked for its own chats; once it is rem
   render(<ToastProvider><InboxView shops={[shop]} /></ToastProvider>);
   expect(await screen.findByTestId('conversation-Khách Hà')).toBeTruthy();
   listLayout.scope = 'all';
+});
+
+test('orders and products open from a button that counts the orders, and stay open for the next buyer', async () => {
+  listed = [item, { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan' }];
+  const orderOf = (id: string) => ({ shopId: 's1', platformOrderId: id, buyerId: 'b', status: 'to_ship', items: [], total: 1000, currency: 'VND', createdAt: '', updatedAt: '', trackingNo: null }) as unknown as StoredOrder;
+  let lanOrders!: (list: StoredOrder[]) => void;
+  window.shopdesk.orders.forConversation = vi.fn((id: string) => (id === 'c1' ? Promise.resolve([orderOf('1'), orderOf('2')]) : new Promise<StoredOrder[]>((r) => (lanOrders = r))));
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  const button = await screen.findByTestId('toggle-buyer-panel');
+  await waitFor(() => expect(button.textContent).toBe('2 đơn'));
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(document.getElementById('buyer-panel')!.className).toMatch(/(^| )hidden( |$)/);
+  fireEvent.click(button);
+  expect(document.getElementById('buyer-panel')!.className).not.toMatch(/(^| )hidden( |$)/);
+
+  // The next buyer's orders are still loading: neither the count nor the orders of the one before.
+  fireEvent.click(screen.getByTestId('conversation-Chị Lan'));
+  await screen.findByRole('heading', { level: 1, name: 'Chị Lan' });
+  expect(screen.getByTestId('toggle-buyer-panel').getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByTestId('toggle-buyer-panel').textContent).toBe('Đơn & sản phẩm');
+  expect(screen.queryByTestId('buyer-order-1')).toBeNull();
+  await act(async () => lanOrders([orderOf('9')]));
+  expect(screen.getByTestId('toggle-buyer-panel').textContent).toBe('1 đơn');
 });

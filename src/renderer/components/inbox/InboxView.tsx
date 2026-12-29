@@ -44,6 +44,8 @@ export function InboxView({
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
   const [panelOpen, setPanelOpen] = useState(false);
+  const [orders, setOrders] = useState<{ of: string; count: number } | null>(null);
+  const orderCount = orders && orders.of === selectedId ? orders.count : 0;
   const composerRef = useRef<ComposerHandle>(null);
   // Opened from elsewhere, the chat may be of any shop.
   const [chosen, setScope] = useState<ShopScope>(openConversationId ? 'all' : listLayout.scope);
@@ -148,22 +150,22 @@ export function InboxView({
                   </span>
                 )}
               </div>
-              {next && (
-                <button type="button" data-testid="next-buyer" title={next.buyerName} onClick={() => setPicked(next)} className="btn-secondary min-h-9 px-3 text-sm">
-                  {vi.inbox.nextUp.next}
-                  <Kbd>⌘J</Kbd>
-                </button>
-              )}
               <button
                 type="button"
                 data-testid="toggle-buyer-panel"
                 aria-expanded={panelOpen}
                 aria-controls="buyer-panel"
                 onClick={() => setPanelOpen((v) => !v)}
-                className="btn-secondary min-h-9 px-3 text-sm xl:hidden"
+                className={`btn min-h-9 px-3 text-sm ${panelOpen ? 'bg-cobalt-tint text-cobalt' : 'text-cobalt hover:bg-paper'}`}
               >
-                {panelOpen ? vi.inbox.buyerPanel.hide : vi.inbox.buyerPanel.show}
+                {orderCount > 0 ? vi.inbox.buyerPanel.count(orderCount) : vi.inbox.buyerPanel.show}
               </button>
+              {next && (
+                <button type="button" data-testid="next-buyer" title={next.buyerName} onClick={() => setPicked(next)} className="btn-secondary min-h-9 px-3 text-sm">
+                  {vi.inbox.nextUp.next}
+                  <Kbd>⌘J</Kbd>
+                </button>
+              )}
             </div>
             <Thread
               key={selected.id}
@@ -216,13 +218,15 @@ export function InboxView({
             shop={shop}
             onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)}
             onInsertProduct={(line) => {
-              setPanelOpen(false);
+              // Over the chat, the panel would cover the line it just wrote.
+              if (!window.matchMedia?.('(min-width: 1280px)')?.matches) setPanelOpen(false);
               if (!showDraft) return composerRef.current?.insert(line);
               const typed = typedReply(selected.id);
               keepTypedReply(selected.id, typed ? `${typed}\n${line}` : line);
               setReply({ draftId, own: true, focus: true });
             }}
             onOpenShop={onOpenShop}
+            onOrders={(of, count) => setOrders({ of, count })}
             open={panelOpen}
           />
         </div>

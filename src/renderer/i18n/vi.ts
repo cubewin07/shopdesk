@@ -285,7 +285,7 @@ export const vi = {
     buyerPanel: {
       label: 'Đơn hàng và sản phẩm',
       show: 'Đơn & sản phẩm',
-      hide: 'Đóng',
+      count: (n: number) => `${n} đơn`,
       orders: 'Đơn hàng của khách',
       noOrders: 'Khách chưa có đơn hàng',
       tracking: 'Mã vận đơn',
