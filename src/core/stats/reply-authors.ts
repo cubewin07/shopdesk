@@ -26,7 +26,8 @@ const SKEW = 2 * MINUTE;
 /** A send that was never confirmed can show up in the chat until this long after it was written. */
 const UNCONFIRMED = 24 * 60 * MINUTE;
 
-const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** Some sources send an accent as a character of its own. */
+const squash = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim();
 
 /**
  * Who wrote each of a chat's shop messages, both lists oldest first. Platforms label every one of them as

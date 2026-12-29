@@ -14,6 +14,10 @@ test('without a real id it is found by its text, spacing aside', () => {
   expect(authorsOf([msg('real', 'Dạ  còn ạ\n', MIN)], [row({ platformMessageId: 'sm-send:1' })])).toEqual(['claude']);
 });
 
+test('accents written as separate characters are the same text', () => {
+  expect(authorsOf([msg('real', 'Dạ còn ạ'.normalize('NFD'), MIN)], [row({ text: 'Dạ còn ạ'.normalize('NFC') })])).toEqual(['claude']);
+});
+
 test('one sent row explains one message: the same words typed again are a person', () => {
   expect(authorsOf([msg('a', 'Dạ còn ạ', MIN), msg('b', 'Dạ còn ạ', 1.5 * MIN)], [row({})])).toEqual(['claude', 'people']);
 });
