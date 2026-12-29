@@ -158,6 +158,47 @@ test('a refund on an order profit is not worked out from is not charged to the o
   expect(f.finance.fees(december()).refunds).toBe(40_000);
 });
 
+describe('refunds, and what they are taken from', () => {
+  // Lazada's order total leaves out the piece that came back; its payouts pay for all pieces, then take one back.
+  const order = () => {
+    price(PAN, 90_000);
+    const o = f.order(a, '2026-12-10', 200_000);
+    return (gross: number | null) => {
+      f.settle(a, o, { settledAt: '2026-12-15T03:00:00.000Z', ...(gross && { gross }), commission: 24_000, net: 276_000 });
+      f.settle(a, o, { settledAt: '2026-12-20T03:00:00.000Z', refund: 100_000, commission: -8_000, net: -92_000 });
+    };
+  };
+  test.each([300_000, null])('a piece the order total already leaves out is not taken off again (sales in the file: %s)', (gross) => {
+    order()(gross);
+    // 200.000 − 90.000 − 16.000
+    expect(f.finance.figures(december())).toMatchObject({ sales: 200_000, fees: 16_000, refunds: 0, net: 94_000, received: 184_000 });
+    expect(f.finance.fees(december())).toMatchObject({ refunds: 0 });
+  });
+  test('a refund on an order whose total still holds everything is', () => {
+    price(PAN, 90_000);
+    const o = f.order(a, '2026-12-10', 300_000);
+    f.settle(a, o, { gross: 300_000, refund: 100_000, commission: 16_000, net: 184_000 });
+    expect(f.finance.figures(december())).toMatchObject({ refunds: 100_000, net: 94_000 });
+  });
+
+  test('an order of which only a later refund is in the files has not told its fees yet', () => {
+    price(PAN, 95_000);
+    const o = f.order(a, '2026-12-10', 500_000);
+    f.settle(a, o, { refund: 100_000, commission: -8_000, returnCost: 15_000, net: -107_000 });
+    expect(f.finance.figures(december())).toMatchObject({ fees: null, ordersWithoutFees: 1, net: null });
+    settledBefore(20);
+    // 12% of 500.000, marked as an estimate; the refund is known.
+    expect(f.finance.figures(december())).toMatchObject({ fees: 60_000, feesEstimated: 60_000, ordersEstimated: 1, refunds: 100_000, net: 245_000 });
+  });
+  test('such orders don’t pull down what the platform usually takes', () => {
+    price(PAN, 95_000);
+    settledBefore(20);
+    for (let i = 0; i < 20; i++) f.settle(a, f.order(a, '2026-11-11', 100_000), { refund: 50_000, commission: -4_000, net: -46_000 });
+    f.order(a, '2026-12-10', 200_000);
+    expect(f.finance.figures(december())).toMatchObject({ fees: 24_000, ordersEstimated: 1 });
+  });
+});
+
 test('the same order read again is still one order', () => {
   price(PAN, 95_000);
   const line = { platformOrderId: 'x1', settledAt: '2026-12-10T03:00:00.000Z', commission: 20_000, net: 180_000, naturalKey: 'same' };
@@ -209,6 +250,24 @@ describe('costs that belong to no order', () => {
     expect(f.finance.figures(december([a, a2, b]))).toMatchObject({ ads: 30_000, sharedLeftOut: 0 });
   });
 
+  test('with everything shown, a platform’s cost counts although one of its shops is not read', () => {
+    price(PAN, 95_000);
+    f.settle(a, f.order(a, '2026-12-10', 200_000), { commission: 20_000, net: 180_000 });
+    f.repo.create({ platform: 'shopee', displayName: 'Chưa đọc' });
+    f.costs.add({ kind: 'ads', amount: 50_000, spread: 'day', onDay: '2026-12-10', platform: 'shopee' });
+    expect(f.finance.figures(december([a]))).toMatchObject({ ads: 50_000, sharedLeftOut: 0, net: 35_000 });
+    expect(f.finance.figures(december([a], false))).toMatchObject({ ads: null, sharedLeftOut: 50_000 });
+  });
+  test('with everything shown, costs of shops whose sales are unknown are left out and said', () => {
+    price(PAN, 95_000);
+    f.settle(a, f.order(a, '2026-12-10', 200_000), { commission: 20_000, net: 180_000 });
+    const lazada = f.repo.create({ platform: 'lazada', displayName: 'Chưa đọc' }).id;
+    f.costs.add({ kind: 'ads', amount: 50_000, spread: 'day', onDay: '2026-12-10', platform: 'lazada' });
+    f.costs.add({ kind: 'packaging', amount: 5_000, spread: 'day', onDay: '2026-12-10', shopId: lazada });
+    expect(f.finance.figures(december([a]))).toMatchObject({ ads: null, operating: null, sharedLeftOut: 55_000, net: 85_000 });
+    // Nothing to do with Shopee, so nothing to say there.
+    expect(f.finance.figures(december([a], false))).toMatchObject({ sharedLeftOut: 0 });
+  });
   test('no ads entered is not known; ads of 0 is none', () => {
     expect(f.finance.figures(december())).toMatchObject({ ads: null, operating: null });
     expect(f.finance.figures(december()).gaps).toEqual(['ads', 'operating']);

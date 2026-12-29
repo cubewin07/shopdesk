@@ -86,12 +86,12 @@ export class SettlementsStore {
     // SUM over only NULLs is NULL: a deduction no file mentions stays unknown.
     const sums = FEE_PARTS.map((p) => `SUM(${COLUMN[p]}) AS ${p}`).join(', ');
     const rows = this.db
-      .prepare(`SELECT platform_order_id AS id, SUM(net) AS net, ${sums} FROM settlements WHERE shop_id = ? AND platform_order_id IS NOT NULL GROUP BY platform_order_id`)
-      .all(shopId) as ({ id: string; net: number } & Record<FeePart, number | null>)[];
+      .prepare(`SELECT platform_order_id AS id, SUM(net) AS net, SUM(gross) AS gross, SUM(refund) AS refund, ${sums} FROM settlements WHERE shop_id = ? AND platform_order_id IS NOT NULL GROUP BY platform_order_id`)
+      .all(shopId) as ({ id: string; net: number; gross: number | null; refund: number | null } & Record<FeePart, number | null>)[];
     return new Map(
       rows.map((r) => {
         const known = FEE_PARTS.filter((p) => r[p] !== null);
-        return [r.id, { parts: Object.fromEntries(known.map((p) => [p, r[p]])), total: known.reduce((n, p) => n + r[p]!, 0), net: r.net }] as const;
+        return [r.id, { parts: Object.fromEntries(known.map((p) => [p, r[p]])), total: known.reduce((n, p) => n + r[p]!, 0), net: r.net, gross: r.gross, refund: r.refund ?? 0 }] as const;
       }),
     );
   }

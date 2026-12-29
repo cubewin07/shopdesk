@@ -21,12 +21,12 @@ beforeEach(() => {
 test('the same line read twice counts once', () => {
   expect(store.add(a, [line()])).toEqual({ added: 1, known: 0 });
   expect(store.add(a, [line(), line({ platformOrderId: 'o2', naturalKey: 'k2' })])).toEqual({ added: 1, known: 1 });
-  expect(store.feesByOrder(a).get('o1')).toEqual({ parts: { commission: 40_000, paymentFee: 20_000 }, total: 60_000, net: 440_000 });
+  expect(store.feesByOrder(a).get('o1')).toEqual({ parts: { commission: 40_000, paymentFee: 20_000 }, total: 60_000, net: 440_000, gross: 500_000, refund: 0 });
 });
 
 test('a refund later adds to the same order', () => {
   store.add(a, [line(), line({ naturalKey: 'k2', settledAt: '2026-12-20T00:00:00.000Z', gross: undefined, refund: 500_000, commission: -40_000, paymentFee: undefined, returnCost: 30_000, net: -490_000 })]);
-  expect(store.feesByOrder(a).get('o1')).toEqual({ parts: { commission: 0, paymentFee: 20_000, returnCost: 30_000 }, total: 50_000, net: -50_000 });
+  expect(store.feesByOrder(a).get('o1')).toEqual({ parts: { commission: 0, paymentFee: 20_000, returnCost: 30_000 }, total: 50_000, net: -50_000, gross: 500_000, refund: 500_000 });
 });
 
 test('a deduction the file does not mention stays unknown, not 0', () => {

@@ -46,6 +46,19 @@ describe('settled orders', () => {
     }
   });
 
+  test('a piece sent back that the order total already leaves out is not missing twice', () => {
+    // Lazada: pieces of 200.000 and 100.000, the second one returned. The order says 200.000, the payouts 300.000 − 100.000.
+    const lines = (gross: number | null) => [
+      line({ gross, fees: { ...NO_FEES, commission: 24_000 }, net: 276_000 }),
+      line({ gross: null, refund: 100_000, fees: { ...NO_FEES, commission: -8_000 }, net: -92_000, payoutRef: 'P2' }),
+    ];
+    expect(check(order({ total: 200_000 }), lines(300_000))).toMatchObject({ result: 'match', sales: 300_000, refund: 100_000, fees: 16_000, expected: 184_000, paid: 184_000, difference: 0 });
+    // Without the file's own sales nobody can tell this from 100.000 too much.
+    expect(check(order({ total: 200_000 }), lines(null))).toMatchObject({ result: 'unknown', missing: 'returned_part', difference: 100_000 });
+    // More than the refund explains is a difference.
+    expect(check(order({ total: 200_000 }), [line({ gross: 300_000, refund: 50_000, fees: NO_FEES, net: 250_000 })])).toMatchObject({ result: 'differs', sales: 250_000, difference: 50_000, part: 'sales' });
+  });
+
   test('settled at 0 is settled, and wrong unless the lines explain it', () => {
     expect(check(order(), [line({ net: 0, fees: NO_FEES })])).toMatchObject({ result: 'differs', paid: 0, difference: -500_000 });
     // Not blamed on a fee the file leaves out: no fee takes everything.

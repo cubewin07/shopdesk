@@ -20,6 +20,8 @@ export type MissingData =
   | 'fees'
   /** Returned or cancelled, and no file says what was refunded. */
   | 'refund'
+  /** Paid too much by no more than what was refunded: the order's total may leave out the piece that came back. */
+  | 'returned_part'
   /** ShopDesk doesn't have the order, or not its total. */
   | 'order'
   | 'order_total'
@@ -97,13 +99,17 @@ export function checkOrder(o: OrderFacts, lines: readonly SettlementLine[], x: {
 
   const nothingSold = BROUGHT_NOTHING.has(o.status);
   // A cancelled order may still be charged for: then only the platform's own lines count.
-  const sales = nothingSold ? (gross ?? (refunded ? o.total : 0)) : o.total;
-  if (sales === null) return unknown('order_total');
+  const total = nothingSold ? (gross ?? (refunded ? o.total : 0)) : o.total;
+  if (total === null) return unknown('order_total');
+  // Some order files leave the pieces that came back out of the total (Lazada), while the platform pays for them first.
+  const sentBack = !nothingSold && refunded && gross !== null ? Math.min(refund!, Math.max(0, gross - total)) : 0;
+  const sales = total + sentBack;
   const expected = sales - (refund ?? 0) - fees;
   const difference = paid - expected;
   const known = { ...base, sales, expected, difference };
   if (nothingSold && !refunded && paid > tolerance) return unknown('refund', known);
   if (Math.abs(difference) <= tolerance) return { ...known, result: 'match' };
+  if (!nothingSold && refunded && gross === null && difference > 0 && difference <= refund! + tolerance) return unknown('returned_part', known);
 
   // A charge on an order that brought nothing needs no sales line to be understood.
   const counted = gross ?? (nothingSold && !refunded ? 0 : null);

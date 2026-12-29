@@ -123,6 +123,6 @@ function notesOf(f: FinanceFigures, everything: boolean): MoneyNote[] {
   const operating = f.operating === null || f.gaps.includes('operating');
   if (ads || operating) warn(ads && operating ? t.noCosts.both : ads ? t.noCosts.ads : t.noCosts.operating, 'costs');
   if (f.ordersEstimated > 0) say(t.estimated(formatCount(f.ordersEstimated)));
-  if (!everything && f.sharedLeftOut > 0) say(t.sharedLeftOut(formatVnd(f.sharedLeftOut)));
+  if (f.sharedLeftOut > 0) say((everything ? t.unreadLeftOut : t.sharedLeftOut)(formatVnd(f.sharedLeftOut)));
   return notes;
 }

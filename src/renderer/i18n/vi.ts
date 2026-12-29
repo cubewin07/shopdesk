@@ -325,6 +325,7 @@ export const vi = {
         newer_file: 'File tiền sàn trả chưa có đủ từ ngày đặt đến hạn trả',
         first_payment: 'File chỉ có lần hoàn hoặc trừ sau này, chưa có lần trả đầu',
         refund: 'Đơn hủy hoặc trả hàng, nhưng file không ghi đã hoàn bao nhiêu',
+        returned_part: 'Đơn có hàng trả lại, nhưng file không ghi tiền hàng, nên chưa rõ có lệch hay không',
         order: 'ShopDesk chưa có đơn này. Nhập file đơn hàng để so',
         order_total: 'ShopDesk chưa biết tổng tiền của đơn này',
         outcome: 'Đơn đã đóng, nhưng chưa biết là đã giao hay đã hủy',
@@ -619,6 +620,7 @@ export const vi = {
       noCosts: { ads: 'Chưa trừ chi phí quảng cáo, vì chưa nhập.', operating: 'Chưa trừ chi phí vận hành, vì chưa nhập.', both: 'Chưa trừ quảng cáo và chi phí vận hành, vì chưa nhập.' },
       estimated: (n: string) => `Phí của ${n} đơn sàn chưa trả tiền là ước tính theo tỷ lệ 90 ngày qua.`,
       sharedLeftOut: (amount: string) => `Chưa trừ ${amount} chi phí dùng chung với sàn hoặc shop khác.`,
+      unreadLeftOut: (amount: string) => `Chưa trừ ${amount} chi phí của shop mà ShopDesk chưa đọc được đơn.`,
       fix: { costPrices: 'Điền giá vốn', costs: 'Nhập chi phí', imports: 'Nhập file từ sàn', reconcile: 'Xem đối soát' } satisfies Record<MoneySection, string>,
       unknown: {
         title: 'Bạn giữ lại được bao nhiêu?',

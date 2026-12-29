@@ -79,6 +79,10 @@ export interface OrderFees {
   total: number;
   /** What the platform has paid for it so far. */
   net: number;
+  /** What the buyer's goods brought in, as the files say. Null: they don't. */
+  gross: number | null;
+  /** Given back to the buyer. */
+  refund: number;
 }
 
 /** What Nhật ký keeps of a change to a cost: `was` is missing for a new one, `is` for a deleted one. */

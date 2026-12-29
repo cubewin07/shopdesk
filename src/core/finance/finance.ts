@@ -72,7 +72,15 @@ export interface FeeTotals {
 const addParts = (into: FeeParts, parts: FeeParts): void => {
   for (const p of FEE_PARTS) if (parts[p] !== undefined) into[p] = (into[p] ?? 0) + parts[p];
 };
-const isSettled = (f: OrderFees | undefined): f is OrderFees => f !== undefined && Object.keys(f.parts).length > 0;
+/** What the platform paid the order on: said in the file, or what its payments, deductions and refunds add up to. */
+const paidOn = (f: OrderFees): number => f.gross ?? f.net + f.total + f.refund;
+/** Its deductions are known. A refund or charge that came later says nothing about them while the payment itself is missing. */
+const isSettled = (f: OrderFees | undefined, sales: number): f is OrderFees => f !== undefined && Object.keys(f.parts).length > 0 && (sales <= 0 || paidOn(f) > 0);
+/**
+ * The part of an order's refund that comes off its sales. Some sources give a total without the pieces sent back
+ * (Lazada, one row per piece), while the platform pays for all of them first: that part is already left out.
+ */
+const refundOf = (f: OrderFees | undefined, sales: number): number => (f && f.refund > 0 ? f.refund - Math.min(f.refund, Math.max(0, paidOn(f) - sales)) : 0);
 
 /** `amount` in parts as large as `weights`, in whole đồng that add up to it. */
 function split(amount: number, weights: readonly number[]): number[] {
@@ -106,7 +114,6 @@ class Books {
   readonly orders = new Map<string, StoredOrderRow[]>();
   readonly judged = new WeakMap<object, Judged>();
   private readonly fees = new Map<string, Map<string, OrderFees>>();
-  private readonly refunds = new Map<string, Map<string, number>>();
   private readonly shares = new Map<string, number | null>();
   private readonly settlements: SettlementsStore;
 
@@ -130,14 +137,9 @@ class Books {
     return known;
   }
 
-  /** Given back to buyers, by order. */
-  refundsOf(shopId: string): Map<string, number> {
-    const known = this.refunds.get(shopId);
-    if (known) return known;
-    const rows = this.db.prepare('SELECT platform_order_id AS id, SUM(refund) AS refund FROM settlements WHERE shop_id = ? AND platform_order_id IS NOT NULL AND refund IS NOT NULL GROUP BY platform_order_id').all(shopId) as { id: string; refund: number }[];
-    const refunds = new Map(rows.map((r) => [r.id, r.refund]));
-    this.refunds.set(shopId, refunds);
-    return refunds;
+  /** Given back to the buyer and still in the order's sales. */
+  refundOf(o: Pick<SoldOrder, 'id' | 'shopId' | 'total'>): number {
+    return refundOf(this.feesOf(o.shopId).get(o.id), o.total);
   }
 
   /** The part of its sales the platform has lately taken from this shop. Null: too few settled orders to say. */
@@ -152,7 +154,7 @@ class Books {
       )
       .all(shopId, shopId, new Date(this.now - ESTIMATE_DAYS * DAY_MS).toISOString()) as { id: string; status: OrderStatus; total: number }[];
     const fees = this.feesOf(shopId);
-    const settled = rows.filter((o) => isSold(o) && isSettled(fees.get(o.id)));
+    const settled = rows.filter((o) => isSold(o) && isSettled(fees.get(o.id), o.total));
     const sales = settled.reduce((n, o) => n + o.total, 0);
     const share = settled.length >= ESTIMATE_ORDERS ? settled.reduce((n, o) => n + fees.get(o.id)!.total, 0) / sales : null;
     this.shares.set(shopId, share);
@@ -194,7 +196,7 @@ export class Finance implements FinanceSource {
       t.covered += o.total;
       t.goods += goods;
       t.fees += fees.total;
-      t.refunds += books.refundsOf(o.shopId).get(o.id) ?? 0;
+      t.refunds += books.refundOf(o);
       if (fees.estimated) {
         t.estimated += fees.total;
         t.ordersEstimated += 1;
@@ -351,7 +353,7 @@ export class Finance implements FinanceSource {
   private feesOf(books: Books, o: SoldOrder): Judged['fees'] {
     if (!hasPlatformFees(o.platform)) return { total: 0, parts: {}, estimated: false };
     const settled = books.feesOf(o.shopId).get(o.id);
-    if (isSettled(settled)) return { total: settled.total, parts: settled.parts, estimated: false };
+    if (isSettled(settled, o.total)) return { total: settled.total, parts: settled.parts, estimated: false };
     const share = books.usualShare(o.shopId);
     return share === null ? null : { total: Math.round(o.total * share), parts: {}, estimated: true };
   }
@@ -363,13 +365,16 @@ export class Finance implements FinanceSource {
   }
 
   private belongs(c: StoredCost, scope: FigureScope): 'here' | 'shared' | 'elsewhere' {
-    if (c.shopId) return scope.shopIds.includes(c.shopId) ? 'here' : 'elsewhere';
+    const { shops } = this.books();
+    // With everything shown, only shops whose sales aren't known are missing: their costs are left out with them, and said.
+    const missing = (platform: Platform | undefined) => (scope.everything && platform !== undefined && platform !== 'fake' ? 'shared' : 'elsewhere');
+    if (c.shopId) return scope.shopIds.includes(c.shopId) ? 'here' : missing(shops.get(c.shopId)?.platform);
     if (!c.platform) return scope.everything ? 'here' : 'shared';
-    const mine = [...this.books().shops.values()].filter((s) => s.platform === c.platform);
+    const mine = [...shops.values()].filter((s) => s.platform === c.platform);
     const shown = mine.filter((s) => scope.shopIds.includes(s.id));
     if (mine.length === 0) return scope.everything ? 'here' : 'elsewhere';
-    if (shown.length === mine.length) return 'here';
-    return shown.length > 0 ? 'shared' : 'elsewhere';
+    if (shown.length === mine.length || (scope.everything && shown.length > 0)) return 'here';
+    return shown.length > 0 ? 'shared' : missing(c.platform);
   }
 
   private settled(orders: readonly StoredOrderRow[]): { received: number | null; returned: number; refunds: number } {
@@ -381,7 +386,7 @@ export class Finance implements FinanceSource {
       const fees = books.feesOf(o.shopId).get(o.id);
       if (!fees) continue;
       received = (received ?? 0) + fees.net;
-      if (isSold(o)) refunds += books.refundsOf(o.shopId).get(o.id) ?? 0;
+      if (isSold(o)) refunds += books.refundOf(o);
       else returned += fees.total;
     }
     return { received, returned, refunds };
