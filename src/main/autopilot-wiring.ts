@@ -8,6 +8,7 @@ import type { HandbookStore } from '../core/handbooks/handbook-store';
 import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
 import type { ProductsStore } from '../core/orders/products-store';
+import type { Outbox } from '../core/outbox/outbox';
 import type { ReplyService } from '../core/replies/reply-service';
 import type { SecretStore } from '../core/secrets';
 import type { Settings } from '../core/settings';
@@ -25,7 +26,7 @@ export interface AutopilotWiringDeps {
   audit: AuditLog;
   roster: DutyRoster;
   replies: ReplyService;
-  outbox: { pendingCount(conversationId: string): number };
+  outbox: Pick<Outbox, 'pendingCount' | 'personSent'>;
   holds: { active(conversationId: string): boolean };
   escalations: EscalationsStore;
   inbox: InboxStore;

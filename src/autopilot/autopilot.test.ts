@@ -98,6 +98,20 @@ describe('Autopilot', () => {
     expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['sent']);
   });
 
+  test("no run is paid for while a person's sent reply waits for its copy", async () => {
+    f = autopilotFixture();
+    f.ap.start();
+    const { conversationId, messageId } = f.incoming('còn hàng không');
+    f.replies.answer({ conversationId, text: 'BO', basedOnMessageId: messageId });
+    const item = f.outbox.next(f.shop.id)!;
+    f.outbox.markSending(item.id);
+    f.outbox.markSent(item.id, 'sm-send:1');
+    await settle();
+    f.ap.tick();
+    await settle(0);
+    expect(f.model.requests).toHaveLength(0);
+  });
+
   test('a person starts typing while Claude thinks: held, then asked again', async () => {
     f = autopilotFixture();
     f.ap.start();
