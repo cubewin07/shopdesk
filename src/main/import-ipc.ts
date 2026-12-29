@@ -25,6 +25,7 @@ const Options = z.strictObject({
   from: Day.optional(),
   to: Day.optional(),
   wholePayouts: z.boolean().optional(),
+  addToKnown: z.boolean().optional(),
   appliesFrom: Day.optional(),
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
 });

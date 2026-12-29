@@ -56,6 +56,7 @@ export function importCosts({ db, table: t, options, shop, fileAt, importId }: I
   const find = db.prepare('SELECT id, amount, created_at <> updated_at AS edited, (SELECT file_at FROM imports i WHERE i.id = import_id) AS fileAt FROM costs WHERE natural_key = ?');
   const correct = db.prepare('UPDATE costs SET amount = ?, import_id = ? WHERE id = ?');
   const n = { added: 0, known: 0, updated: 0 };
+  let differ = 0;
   const seen = new Map<string, number>();
   const fresh: (CostInput & { naturalKey: string })[] = [];
   for (const { line: _line, ...c } of costs) {
@@ -63,10 +64,14 @@ export function importCosts({ db, table: t, options, shop, fileAt, importId }: I
     const nth = seen.get(key) ?? 0;
     seen.set(key, nth + 1);
     const naturalKey = `${key}|${nth}`;
-    const there = find.get(naturalKey) as { id: string; amount: number; edited: 0 | 1; fileAt: string | null } | undefined;
-    if (!there) {
+    // Added next to another file's: found again by the time this file was made.
+    const ownKey = `${naturalKey}|${fileAt}`;
+    const there = (find.get(ownKey) ?? find.get(naturalKey)) as { id: string; amount: number; edited: 0 | 1; fileAt: string | null } | undefined;
+    const other = there !== undefined && there.amount !== c.amount && !there.edited;
+    if (other) differ += 1;
+    if (!there || (options.addToKnown && (other || there.fileAt !== fileAt))) {
       n.added += 1;
-      fresh.push({ ...c, naturalKey });
+      fresh.push({ ...c, naturalKey: there ? ownKey : naturalKey });
       continue;
     }
     n.known += 1;
@@ -81,7 +86,7 @@ export function importCosts({ db, table: t, options, shop, fileAt, importId }: I
   return {
     ...n,
     skips,
-    notes: days > 0 ? [{ code: 'ads_overlap', days }] : [],
+    notes: [...(differ > 0 ? [{ code: 'costs_differ' as const, count: differ }] : []), ...(days > 0 ? [{ code: 'ads_overlap' as const, days }] : [])],
     samples: costs.slice(0, SAMPLES).map((c) => ({ at: c.onDay, title: c.note ?? '', detail: '', amount: c.amount, cost: c.kind })),
     ...(onDays.length > 0 && { coversFrom: onDays[0]!, coversTo: onDays.at(-1)! }),
   };

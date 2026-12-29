@@ -143,6 +143,9 @@ export function ImportFile({ file, shops, onAnother }: { file: OpenedFile & { ok
           {!result && kind === 'payouts' && shown.columns.some((c) => c.field === 'payoutRef') && shown.columns.some((c) => c.field === 'orderId') && (
             <Switch testId="import-whole" checked={more.wholePayouts ?? false} onChange={(wholePayouts) => change({ wholePayouts })} label={t.wholePayouts} description={t.wholePayoutsHint} />
           )}
+          {!result && shown.notes.some((n) => n.code === 'costs_differ') && (
+            <Switch testId="import-add" checked={more.addToKnown ?? false} onChange={(addToKnown) => change({ addToKnown })} label={t.addToKnown} description={t.addToKnownHint} />
+          )}
           {!result && (kind === 'ads' || kind === 'costs') && !shown.columns.some((c) => c.field === 'day') && (
             <Labelled label={t.month}>
               <input type="month" data-testid="import-month" value={more.month ?? ''} onChange={(e) => change({ month: e.target.value || undefined })} className="field self-start text-[14px] font-medium" />

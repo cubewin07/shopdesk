@@ -154,3 +154,13 @@ test('a dropped file goes over as bytes; two files at once are refused', async (
   // With nothing chosen yet, the first choice can still be reached from the keyboard.
   expect(screen.getAllByRole('radio').map((r) => r.tabIndex)[0]).toBe(0);
 });
+
+test('costs that differ from another file: the owner says whether to add them', async () => {
+  api.choose.mockResolvedValue({ ok: true, id: 'f3', name: 'ads.csv', guess: 'ads' });
+  api.preview.mockResolvedValue({ ...PREVIEW, days: null, notes: [{ code: 'costs_differ', count: 3 }] });
+  await openFile();
+  expect((await screen.findByTestId('import-notes')).textContent).toContain('3 khoản trong file này trùng');
+  expect(lastOptions().addToKnown).toBeUndefined();
+  fireEvent.click(screen.getByTestId('import-add'));
+  await waitFor(() => expect(lastOptions().addToKnown).toBe(true));
+});

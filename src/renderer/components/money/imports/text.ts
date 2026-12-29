@@ -44,6 +44,8 @@ export function noteText(n: ImportNote): string {
       return t.notes.oneStatus(vi.orderStatus[n.status]);
     case 'ads_overlap':
       return t.notes.adsOverlap(formatCount(n.days));
+    case 'costs_differ':
+      return t.notes.costsDiffer(formatCount(n.count));
   }
 }
 

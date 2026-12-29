@@ -54,7 +54,9 @@ export type ImportNote =
   /** Every order has the same status, so the file was probably filtered. */
   | { code: 'one_status'; status: OrderStatus }
   /** Days that already have ad costs from elsewhere, which this file would count on top. */
-  | { code: 'ads_overlap'; days: number };
+  | { code: 'ads_overlap'; days: number }
+  /** Costs of the same kind, day, owner and note that another file gave another amount: a correction, or a second report. */
+  | { code: 'costs_differ'; count: number };
 
 /** What the owner chose. Everything left out is worked out from the file. */
 export interface ImportOptions {
@@ -71,6 +73,8 @@ export interface ImportOptions {
   wholePayouts?: boolean;
   /** Cost prices: from which day they hold, where the file doesn't say. */
   appliesFrom?: VnDate;
+  /** Ads and costs: this is another report than the ones before, so what looks the same is added and not replaced. */
+  addToKnown?: boolean;
   /** Ads and costs without a date column: the month (`YYYY-MM`) the file is about. */
   month?: string;
 }

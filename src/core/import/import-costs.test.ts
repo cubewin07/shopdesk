@@ -27,6 +27,23 @@ describe('ad spend', () => {
     expect(f.preview(`${HEAD}05/12/2026;A;1\n06/12/2026;A;1\n30/11/2026;A;1\n`, { kind: 'ads' }).notes).toEqual([{ code: 'ads_overlap', days: 2 }]);
   });
 
+  test('another report of the same days replaces the first unless the owner says to add it', () => {
+    const report = (a: string) => `Ngày;Chi phí\n15/12/2026;${a}\n16/12/2026;30.000\n`;
+    const total = () => f.db.prepare('SELECT SUM(amount) FROM costs').pluck().get();
+    const [first, second] = ['2026-12-17T00:00:00Z', '2026-12-18T00:00:00Z'];
+    f.run(report('200.000'), { kind: 'ads' }, first);
+    expect(f.preview(report('50.000'), { kind: 'ads' }, second)).toMatchObject({ counts: { added: 0, known: 2, updated: 1 }, notes: [{ code: 'costs_differ', count: 1 }] });
+    const add = { kind: 'ads', addToKnown: true } as const;
+    expect(f.run(report('50.000'), add, second)).toMatchObject({ counts: { added: 2, known: 0, updated: 0 }, notes: [{ code: 'costs_differ', count: 1 }, { code: 'ads_overlap', days: 2 }] });
+    expect(total()).toBe(310_000);
+    // Either file again, added or not, changes nothing.
+    for (const o of [add, { kind: 'ads' } as const]) {
+      expect(f.run(report('50.000'), o, second).counts).toMatchObject({ added: 0, known: 2, updated: 0 });
+      expect(f.run(report('200.000'), o, first).counts).toMatchObject({ added: 0, known: 2, updated: 0 });
+    }
+    expect(total()).toBe(310_000);
+  });
+
   test('a file without days needs its month', () => {
     const csv = 'Tên chiến dịch;Chi phí\nTìm kiếm;-200.000\nKhám phá;-50.000\n';
     expect(f.preview(csv, { kind: 'ads' }).missing).toEqual([['day']]);
