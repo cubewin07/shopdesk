@@ -114,3 +114,11 @@ The user found Hộp thư "too messy and dense, hard to navigate and tell". Meas
 - [x] Chat: paler bubbles for Claude and the owner; the draft in the reply box's own shape, with Gửi in the same place
 - [x] Rail: no counts, headings or dots for shops that are fine
 - [x] Frame: a hairline rim, a white open page, a white orders panel
+
+### Task 11: Read and unread, and answering in a row
+
+- [x] Reading a chat (or marking it unread) reaches every screen at once (`inbox.read`); messages that come while the owner is in another app stay unread
+- [x] List: a dot, a bold name and dark words for unread; the heading shows only the unread ones on request
+- [x] Chat: a line where the unread messages start; a short chat stands on the reply box
+- [x] Opening a chat puts the cursor in the reply box; Khách tiếp theo leads once a buyer is answered; Đánh dấu chưa đọc
+- [x] Fix: a chat opened from an order no longer pulls the owner back from the next buyer
