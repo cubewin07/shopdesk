@@ -2,7 +2,7 @@ import type { OrderStatus } from '../../connectors/types';
 import { normalizeVi } from '../policy/normalize';
 
 /** Whole texts, without accents or capitals. Which are public and which assumed: docs/platforms/import-files.md. */
-const EXACT: Record<string, OrderStatus> = Object.fromEntries(
+const EXACT = new Map<string, OrderStatus>(
   (
     [
       ['unpaid', ['chua thanh toan', 'cho thanh toan', 'unpaid', 'awaiting payment']],
@@ -16,7 +16,7 @@ const EXACT: Record<string, OrderStatus> = Object.fromEntries(
       ['cancel_requested', ['yeu cau huy', 'cho huy', 'dang cho huy', 'cancellation requested', 'in cancel']],
       ['return_refund', ['tra hang/hoan tien', 'tra hang', 'hoan tien', 'da hoan tien', 'da tra hang', 'returned', 'refunded', 'return/refund', 'shipped back', 'shipped back success', 'package returned']],
     ] satisfies [OrderStatus, string[]][]
-  ).flatMap(([status, texts]) => texts.map((t) => [t, status])),
+  ).flatMap(([status, texts]) => texts.map((t) => [t, status] as const)),
 );
 /** Statuses written as a sentence. */
 const STARTS: [string, OrderStatus][] = [
@@ -30,7 +30,7 @@ const keyOf = (text: string) => normalizeVi(text).replaceAll('_', ' ').trim();
 /** Null: a text ShopDesk doesn't know. It is never guessed from words inside it. */
 export function orderStatusOf(text: string): OrderStatus | null {
   const key = keyOf(text);
-  return EXACT[key] ?? STARTS.find(([s]) => key.startsWith(s))?.[1] ?? null;
+  return EXACT.get(key) ?? STARTS.find(([s]) => key.startsWith(s))?.[1] ?? null;
 }
 
 /** What the column about cancelling and returning says: a return that went through, nothing of the kind, or something unknown (null). */

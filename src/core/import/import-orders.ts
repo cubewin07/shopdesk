@@ -67,7 +67,9 @@ function newer(before: Order, o: FileOrder, fileAt: string, sync: string | undef
   if (known > fileAt && (ENDED.has(before.status) || !ENDED.has(o.status))) return { ...before, ...extra, items: saysLess(before, o) ? o.items : before.items };
   return {
     ...before,
-    ...pick(o, ['status', 'platformStatus', 'buyerName', 'deliveredAt', 'trackingNo']),
+    ...pick(o, ['buyerName', 'deliveredAt', 'trackingNo']),
+    // A status nobody knows says nothing: a cancelled order would become a sale.
+    ...(o.status !== 'other' && pick(o, ['status', 'platformStatus'])),
     total: o.total || before.total,
     items: saysLess(o, before) ? before.items : o.items,
     readAt: fileAt,

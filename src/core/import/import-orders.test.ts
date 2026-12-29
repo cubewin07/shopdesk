@@ -51,6 +51,19 @@ test('of two files the newer one wins, in whatever order they come in', () => {
   expect(orders.get(f.shop.id, 'A1')!.status).toBe('completed');
 });
 
+test('a status ShopDesk doesn’t know never replaces one it knows: a cancelled order doesn’t become a sale', () => {
+  f.run(HEAD + row('A1', '05', 'Đã hủy') + row('A2', '05'), O, '2026-12-06T00:00:00Z');
+  const p = f.run(HEAD + row('A1', '05', 'Giao không thành công') + row('A2', '05') + row('A3', '05', 'Giao không thành công'), O, '2026-12-08T00:00:00Z');
+  expect(p.notes).toEqual([{ code: 'unknown_status', values: [{ text: 'Giao không thành công', count: 2 }] }]);
+  expect(['A1', 'A2', 'A3'].map((id) => orders.get(f.shop.id, id)!.status)).toEqual(['cancelled', 'completed', 'other']);
+  expect(orders.get(f.shop.id, 'A1')!.platformStatus).toBe('Đã hủy');
+});
+
+test('a status that happens to be a word of the programming language is only an unknown one', () => {
+  expect(f.run(HEAD + row('A1', '05', 'constructor'), O).notes).toEqual([{ code: 'unknown_status', values: [{ text: 'constructor', count: 1 }] }]);
+  expect(orders.get(f.shop.id, 'A1')!.status).toBe('other');
+});
+
 describe('an order a connector reads too', () => {
   test('stays one order, and keeps what only the connector knows', () => {
     orders.upsert(f.shop.id, fromConnector({}));

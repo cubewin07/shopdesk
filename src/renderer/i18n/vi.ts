@@ -454,7 +454,7 @@ export const vi = {
       },
       notes: {
         otherPlatform: (platform: string) => `File này giống file của ${platform}. Kiểm tra lại shop đã chọn.`,
-        unknownStatus: (list: string) => `Có trạng thái ShopDesk chưa biết, sẽ ghi là “Khác”: ${list}.`,
+        unknownStatus: (list: string) => `Có trạng thái ShopDesk chưa biết: ${list}. Đơn mới sẽ ghi là “Khác”, đơn đã có thì giữ trạng thái cũ.`,
         unknownFee: (list: string) => `Có loại phí ShopDesk chưa biết, sẽ tính vào “Phí khác”: ${list}.`,
         unexplained: (n: string) => `${n} đơn có tiền hàng trừ phí không bằng tiền sàn trả. Có thể một cột phí chưa được chọn.`,
         grossDiffers: 'Cột tiền hàng trong file không tính giống tổng tiền đơn trong ShopDesk, nên ShopDesk không dùng cột đó.',
