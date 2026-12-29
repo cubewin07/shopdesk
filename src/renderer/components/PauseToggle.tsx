@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { vi } from '../i18n/vi';
+import { RAIL_ROW } from './rail-row';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { useToast } from './ui/Toast';
 
@@ -47,9 +48,9 @@ export function PauseToggle() {
             setConfirming(true);
           }
         }}
-        className={`${paused ? 'btn-claude' : 'btn bg-jade-tint text-jade-deep hover:bg-white'} w-full text-sm`}
+        className={paused ? 'btn-claude w-full text-sm' : `${RAIL_ROW} text-jade-deep hover:bg-table-deep`}
       >
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill={paused ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill={paused ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           {paused ? <path d="M7 5v14l12-7z" /> : <path d="M8 5v14M16 5v14" />}
         </svg>
         {paused ? vi.pause.resume : vi.pause.pause}

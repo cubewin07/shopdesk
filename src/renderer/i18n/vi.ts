@@ -47,7 +47,7 @@ export const vi = {
   },
   rail: {
     label: 'Danh sách shop',
-    shops: (n: number) => (n > 0 ? `${n} shop` : 'Shop'),
+    shops: 'Shop',
     unread: (n: number) => `${n} tin chưa đọc`,
     needLogin: (n: number) => `${n} cần đăng nhập`,
     broken: (n: number) => `${n} có lỗi`,

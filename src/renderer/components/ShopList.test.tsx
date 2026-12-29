@@ -31,7 +31,8 @@ describe('ShopList', () => {
   test('shows the unread count per shop, and none when there is nothing unread', () => {
     const other: Shop = { ...base, id: 's2', displayName: 'Gia Dụng Minh Phát' };
     render(<ShopList shops={[base, other]} unread={{ s1: 3 }} activeShopId={null} onSelect={() => {}} />);
-    expect(screen.getByTestId('shop-unread-Áo Len Mộc').textContent).toBe('3');
+    expect(screen.getByTestId('shop-unread-Áo Len Mộc').textContent).toBe(', 3 tin chưa đọc');
+    expect(screen.getByTestId('shop-unread-Áo Len Mộc').className).toContain('sr-only');
     expect(screen.queryByTestId('shop-unread-Gia Dụng Minh Phát')).toBeNull();
   });
 
@@ -48,7 +49,7 @@ describe('ShopList', () => {
     expect(item.getAttribute('aria-current')).toBe('page');
   });
 
-  test('shows status dot per shop (jade ok, turmeric needs_login, lacquer degraded)', () => {
+  test('only a shop that needs something shows a dot (turmeric: login, lacquer: broken)', () => {
     render(
       <ShopList
         shops={[
@@ -67,11 +68,13 @@ describe('ShopList', () => {
     const degradedDot = screen.getByTestId('shop-status-dot-Shop 3');
 
     expect(okDot.getAttribute('data-status')).toBe('active');
-    expect(okDot.className).toContain('bg-jade');
+    expect(okDot.className).toMatch(/(^| )hidden( |$)/);
     expect(loginDot.getAttribute('data-status')).toBe('needs_login');
     expect(loginDot.className).toContain('bg-turmeric');
+    expect(loginDot.className).not.toMatch(/(^| )hidden( |$)/);
     expect(degradedDot.getAttribute('data-status')).toBe('degraded');
     expect(degradedDot.className).toContain('bg-lacquer');
+    expect(degradedDot.className).not.toMatch(/(^| )hidden( |$)/);
   });
 
   test('groups shops by platform, in a fixed order, and keeps the shops in theirs', () => {
@@ -87,6 +90,8 @@ describe('ShopList', () => {
       />,
     );
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Shopee', 'TikTok Shop']);
+    // The marks tell the platforms apart: a heading is only seen when it has a problem to say.
+    expect(screen.getAllByRole('heading').every((h) => h.className.includes('sr-only'))).toBe(true);
     const names = (platform: string) => within(screen.getByRole('list', { name: platform })).getAllByRole('button').map((b) => b.querySelector('.truncate')!.textContent);
     expect(names('Shopee')).toEqual(['Sho 1']);
     expect(names('TikTok Shop')).toEqual(['Tik 1', 'Tik 2']);
@@ -98,6 +103,7 @@ describe('ShopList', () => {
     const list = (shops: Shop[]) => <ShopList shops={shops} activeShopId={null} onSelect={() => {}} />;
     const { rerender } = render(list([shop('a', 'needs_login'), shop('b', 'needs_login'), shop('c', 'active')]));
     expect(problem()).toBe('2 cần đăng nhập');
+    expect(screen.getByRole('heading').className).not.toContain('sr-only');
     rerender(list([shop('a', 'degraded')]));
     expect(problem()).toBe('1 có lỗi');
     rerender(list([shop('a', 'degraded'), shop('b', 'needs_login')]));
@@ -138,14 +144,14 @@ describe('ShopList', () => {
     expect(item.textContent).not.toContain('Tự động');
   });
 
-  test('a shop without a data connector says "Chỉ xem web" with a grey dot', () => {
+  test('a shop without a data connector says "Chỉ xem web", and nothing is wrong with it', () => {
     render(<ShopList shops={[{ ...base, platform: 'tiktok', mode: 'draft_only' }]} activeShopId={null} onSelect={() => {}} />);
     const item = screen.getByTestId('shop-item-Áo Len Mộc');
     expect(item.textContent).toContain('Chỉ xem web');
     expect(item.textContent).not.toContain('Chỉ soạn nháp');
     const dot = screen.getByTestId('shop-status-dot-Áo Len Mộc');
     expect(dot.getAttribute('data-status')).toBe('web_only');
-    expect(dot.className).toContain('bg-control');
+    expect(dot.className).toMatch(/(^| )hidden( |$)/);
   });
 
   test('a web-only shop that needs login still says so', () => {

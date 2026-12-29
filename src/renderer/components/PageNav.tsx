@@ -27,7 +27,7 @@ const ICONS: Record<TabId, string> = {
 /** Drafts to approve and unanswered 1–3★ ratings wait for the owner, so their count is lacquer; other counts are quiet. */
 const URGENT: ReadonlySet<TabId> = new Set(['approvals', 'reviews']);
 
-/** A group of pages in the rail. The open one gets the tray's own rim. */
+/** A group of pages in the rail. The open one is a piece of the tray itself. */
 export function PageNav({ label, tabs, active, onSelect, badges = {} }: { label: string; tabs: readonly TabId[]; active: TabId | null; onSelect: (t: TabId) => void; badges?: Partial<Record<TabId, number>> }) {
   const approvals = badges.approvals ?? 0;
   const before = useRef(approvals);

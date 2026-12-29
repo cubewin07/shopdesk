@@ -64,7 +64,7 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
       </div>
 
       <div className="mt-5 flex shrink-0 items-center justify-between pr-0.5 pl-3 [@media(max-height:760px)]:mt-2">
-        <h2 className="text-note font-semibold text-muted">{vi.rail.shops(shops.length)}</h2>
+        <h2 className="text-note font-semibold text-muted">{vi.rail.shops}</h2>
         <button
           type="button"
           data-testid="add-shop"
@@ -108,14 +108,12 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
         )}
         <PageNav label={vi.tabs.settings} tabs={SETTINGS_TABS} active={activeTab} onSelect={onSelectTab} />
         {updateReady && (
-          <button type="button" data-testid="rail-update" onClick={onOpenUpdate} className={`${RAIL_ROW} border-transparent font-semibold text-cobalt hover:bg-table-deep`}>
+          <button type="button" data-testid="rail-update" onClick={onOpenUpdate} className={`${RAIL_ROW} font-semibold text-cobalt hover:bg-table-deep`}>
             <RailIcon path={UPDATE_ICON} />
             {vi.update.railLink}
           </button>
         )}
-        <div className="mt-2 [@media(max-height:760px)]:mt-1">
-          <PauseToggle />
-        </div>
+        <PauseToggle />
       </div>
     </div>
   );
