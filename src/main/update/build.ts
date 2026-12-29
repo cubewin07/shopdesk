@@ -8,10 +8,10 @@ const READY = /^READY ([0-9a-f]{40}) (\/.+\.app)$/;
 /** Exit codes of scripts/app-build.sh with a cause of their own. */
 const CAUSES = { 3: 'missing_tool', 4: 'already_building' } as const;
 
-/** Runs scripts/app-build.sh; everything it prints goes to `logFile`, replacing the last run's. */
-export function runBuild(script: string, logFile: string, onStep: (s: BuildStep) => void): { done: Promise<{ commit: string; appPath: string }>; stop(): void } {
+/** Runs scripts/app-build.sh for one commit; everything it prints goes to `logFile`, replacing the last run's. */
+export function runBuild(script: string, logFile: string, commit: string, onStep: (s: BuildStep) => void): { done: Promise<{ commit: string; appPath: string }>; stop(): void } {
   // A login shell, for the PATH that Terminal has. Its own process group, so stop() ends pnpm too.
-  const child = spawn('/bin/zsh', ['-lc', 'exec "$0"', script], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const child = spawn('/bin/zsh', ['-lc', 'exec "$0" "$1"', script, commit], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   const log = createWriteStream(logFile);
   log.on('error', () => {}); // a full disk must not take ShopDesk down
   let ready: { commit: string; appPath: string } | null = null;

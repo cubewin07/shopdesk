@@ -50,10 +50,10 @@ export class UpdateError extends Error {
 export interface UpdateFlowDeps {
   current: BuildInfo;
   unsupported: UpdateState['unsupported'];
-  /** Newer commits on main, or null when this is the newest. */
+  /** The newest commit on main that passed CI, or null when this one is as new. */
   check(): Promise<NewVersion | null>;
-  /** Builds the newest main next to the running app. Changes nothing installed. */
-  build(onStep: (step: BuildStep) => void): Promise<{ commit: string; appPath: string }>;
+  /** Builds that commit, and no newer one, next to the running app. Changes nothing installed. */
+  build(commit: string, onStep: (step: BuildStep) => void): Promise<{ commit: string; appPath: string }>;
   /** Resolves when no reply is on its way and no new one will start. */
   holdWork(): Promise<void>;
   resumeWork(): void;
@@ -119,7 +119,7 @@ export class UpdateFlow {
     let failure: UpdateFailure = 'build';
     try {
       step('fetch');
-      const built = await this.d.build(step);
+      const built = await this.d.build(version.commit, step);
       failure = 'sends_busy';
       step('finish_sends');
       held = true;

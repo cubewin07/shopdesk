@@ -710,7 +710,7 @@ export const vi = {
     version: (commit: string, date: string) => `Đang dùng bản ${commit}, ngày ${date}.`,
     versionNoDate: (commit: string) => `Đang dùng bản ${commit}.`,
     unknownVersion: 'Không rõ đang dùng bản nào.',
-    upToDate: (at: string) => `Bạn đang dùng bản mới nhất. Kiểm tra lúc ${at}.`,
+    upToDate: (at: string) => `Bạn đang dùng bản mới nhất đã qua kiểm thử. Kiểm tra lúc ${at}.`,
     available: (commit: string) => `Có bản mới: ${commit}`,
     check: 'Kiểm tra cập nhật',
     checking: 'Đang kiểm tra…',
