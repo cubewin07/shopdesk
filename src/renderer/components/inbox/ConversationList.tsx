@@ -87,7 +87,8 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
         {title && <h2 className="sticky top-0 z-10 flex items-baseline gap-2 bg-sheet px-3 pt-4 pb-2 text-sm font-semibold text-ink">{title}</h2>}
         <ul className="flex flex-col">
           {chats.map((it) => (
-            <li key={it.id}>
+            // A hairline between buyers, except beside the open one, whose highlight parts them already.
+            <li key={it.id} data-selected={selectedId === it.id || undefined} className="relative before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-line-soft first:before:hidden data-selected:before:hidden [[data-selected]+&]:before:hidden">
               <ConversationRow
                 item={it}
                 shop={shopById.get(it.shopId)}

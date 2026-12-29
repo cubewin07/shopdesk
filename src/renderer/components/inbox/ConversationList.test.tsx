@@ -77,12 +77,12 @@ test('a row opens on click', () => {
   expect(onSelect).toHaveBeenCalledWith('c1');
 });
 
-test('a row is two lines: who, to which shop and how long ago; then the message alone', () => {
+test('a row is two lines: who and to which shop; then the message and how long ago', () => {
   render(<List items={[item]} />);
-  expect([...row().querySelectorAll('[data-line]')].map((el) => el.textContent)).toEqual(['Khách HàTNShop thử, Thử nghiệm2 phút', item.lastText]);
+  expect([...row().querySelectorAll('[data-line]')].map((el) => el.textContent)).toEqual(['Khách HàTNShop thử, Thử nghiệm', `${item.lastText}2 phút`]);
 });
 
-test('the time turns red when a buyer has waited 15 minutes, and only then; a draft is said before the message', () => {
+test('the time turns red when a buyer has waited an hour, and only then; a draft is said before the message', () => {
   const time = (over: Partial<InboxItem>) => {
     cleanup();
     render(<List items={[{ ...item, ...over }]} />);
@@ -91,8 +91,8 @@ test('the time turns red when a buyer has waited 15 minutes, and only then; a dr
     return [el.textContent, el.className.includes('text-lacquer')];
   };
   expect(time({ lastMessageAt: ago(0) })).toEqual(['vừa xong', false]);
-  expect(time({ lastMessageAt: ago(14) })).toEqual(['14 phút', false]);
-  expect(time({ lastMessageAt: ago(15) })).toEqual(['15 phút', true]);
+  expect(time({ lastMessageAt: ago(59) })).toEqual(['59 phút', false]);
+  expect(time({ lastMessageAt: ago(60) })).toEqual(['1 giờ', true]);
   expect(time({ needsReply: false, lastMessageFrom: 'seller_ai', lastMessageAt: ago(90) })).toEqual(['1 giờ', false]);
   expect(time({ counterpart: 'non_buyer', lastMessageAt: ago(90) })).toEqual(['1 giờ', false]);
   expect(row().textContent).not.toContain('Cần duyệt');
