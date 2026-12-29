@@ -79,6 +79,14 @@ interface Row {
 /** Guard reasons about what the text says (as opposed to length and timing limits). */
 const CONTENT_REASONS: GuardReason[] = ['phone', 'url', 'email', 'banned_word'];
 
+/**
+ * SQL over `outbox`: a reply the buyer has, or may have, received. `send_failed` and `verification_required`
+ * can follow a send that did go out (Sapo's confirmation timed out, Shopee asked after Enter), and so
+ * can a reply dropped between two tries.
+ */
+export const MAY_HAVE_REACHED = `(status IN ('sending','sent') OR (status = 'superseded' AND attempts > 0)
+  OR (status = 'failed' AND error IN ('unconfirmed','interrupted','send_failed','verification_required')))`;
+
 const SELECT = `SELECT o.*, c.shop_id, c.platform_conversation_id FROM outbox o JOIN conversations c ON c.id = o.conversation_id`;
 const toItem = (r: Row): OutboxItem => ({
   id: r.id,
@@ -309,17 +317,12 @@ export class Outbox {
     return messages.slice(lastBuyer + 1).flatMap((m) => (m.origin === 'sent_by_app' && m.text ? [m.text] : []));
   }
 
-  /**
-   * Replies the buyer has, or may have, received. Oldest first. `send_failed` and `verification_required`
-   * can follow a send that did go out (Sapo's confirmation timed out, Shopee asked after Enter), and so
-   * can a reply dropped between two tries.
-   */
+  /** Replies the buyer has, or may have, received. Oldest first. */
   private reached(conversationId: string): ReplyRow[] {
     return this.deps.db
       .prepare(
         `SELECT origin, text, based_on_message_id AS basedOnMessageId, platform_message_id AS platformMessageId FROM outbox
-         WHERE conversation_id = ? AND (status IN ('sending','sent') OR (status = 'superseded' AND attempts > 0)
-           OR (status = 'failed' AND error IN ('unconfirmed','interrupted','send_failed','verification_required')))
+         WHERE conversation_id = ? AND ${MAY_HAVE_REACHED}
          ORDER BY created_at, rowid`,
       )
       .all(conversationId) as ReplyRow[];
