@@ -339,7 +339,7 @@ export const vi = {
     allStatuses: 'Tất cả trạng thái',
     allChip: 'Tất cả',
     searchLabel: 'Tìm đơn hàng',
-    searchPlaceholder: 'Tìm mã đơn, khách, sản phẩm, SKU…',
+    searchPlaceholder: 'Mã đơn, khách, sản phẩm, SKU…',
     filterPeriod: 'Lọc theo ngày đặt',
     periods: { all: 'Mọi ngày', today: 'Hôm nay', '7d': '7 ngày', '30d': '30 ngày', custom: 'Chọn ngày' },
     from: 'Từ ngày',

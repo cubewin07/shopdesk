@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { ListedOrder, OrderFlag, OrderSort } from '../../../core/orders/orders-store';
 import { unusualReason } from '../../../shared/unusual.vi';
@@ -21,8 +22,8 @@ interface Props {
   onSelectOrder?: (order: ListedOrder) => void;
 }
 
-const th = 'border-b border-line px-3.5 text-[12.5px] font-bold text-muted';
-const td = 'px-3.5 py-3 align-middle';
+const th = 'border-b border-line px-2 xl:px-3.5 text-[12.5px] font-bold text-muted';
+const td = 'px-2 py-3 align-middle xl:px-3.5';
 /** What a column starts with: the newest and largest first, but statuses in the order they happen. */
 const FIRST = { date: 'desc', total: 'desc', status: 'asc' } as const;
 
@@ -30,7 +31,7 @@ function SortHeader({ by, label, sort, onSort, right = false }: { by: OrderSort[
   const active = sort.by === by;
   const up = active && sort.dir === 'asc';
   return (
-    <th scope="col" aria-sort={active ? (up ? 'ascending' : 'descending') : 'none'} className={`${th} py-1 ${right ? 'pr-6 text-right' : 'text-left'}`}>
+    <th scope="col" aria-sort={active ? (up ? 'ascending' : 'descending') : 'none'} className={`${th} py-1 ${right ? 'text-right xl:pr-6' : 'text-left'}`}>
       <button
         type="button"
         data-testid={`sort-${by}`}
@@ -91,57 +92,62 @@ export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, 
           const [first, ...rest] = o.items;
           const key = `${o.shopId}|${o.platformOrderId}`;
           const selected = selectedOrderKey === key;
+          const explained = explain && o.flags.length > 0;
           return (
-            <tr
-              key={key}
-              data-testid={`order-${o.platformOrderId}`}
-              tabIndex={onSelectOrder ? 0 : undefined}
-              aria-selected={selected || undefined}
-              onClick={() => onSelectOrder?.(o)}
-              onKeyDown={(e) => {
-                // Not the keys of a button inside the row.
-                if (onSelectOrder && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  onSelectOrder(o);
-                }
-              }}
-              className={`border-t border-line-soft transition-colors duration-150 motion-reduce:transition-none ${
-                onSelectOrder ? 'cursor-pointer' : ''
-              } ${selected ? 'bg-cobalt-tint' : 'hover:bg-white'}`}
-            >
-              <td className={td}>
-                <span className="flex items-center gap-2">
-                  {shop && <PlatformBadge platform={shop.platform} size="sm" />}
-                  {shop?.displayName ?? ''}
-                </span>
-              </td>
-              <td className={`${td} font-mono text-[13px] [overflow-wrap:anywhere]`}>#{o.platformOrderId}</td>
-              <td className={`${td} min-w-0 [overflow-wrap:anywhere]`}>
-                <Buyer order={o} onOpenConversation={onOpenConversation} />
-              </td>
-              <td className={`${td} min-w-0 [overflow-wrap:anywhere]`}>
-                {first ? itemLabel(first) : ''}
-                {rest.length > 0 && <span className="ml-1 text-xs text-muted">{vi.orders.moreItems(rest.length)}</span>}
-                {explain && o.flags.length > 0 && (
-                  <div className="mt-1.5">
+            <Fragment key={key}>
+              <tr
+                data-testid={`order-${o.platformOrderId}`}
+                tabIndex={onSelectOrder ? 0 : undefined}
+                aria-selected={selected || undefined}
+                onClick={() => onSelectOrder?.(o)}
+                onKeyDown={(e) => {
+                  // Not the keys of a button inside the row.
+                  if (onSelectOrder && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onSelectOrder(o);
+                  }
+                }}
+                className={`border-t border-line-soft transition-colors duration-150 motion-reduce:transition-none ${
+                  onSelectOrder ? 'cursor-pointer' : ''
+                } ${selected ? 'bg-cobalt-tint' : 'hover:bg-white'}`}
+              >
+                <td className={td}>
+                  <span className="flex items-center gap-2">
+                    {shop && <PlatformBadge platform={shop.platform} size="sm" />}
+                    {shop?.displayName ?? ''}
+                  </span>
+                </td>
+                <td className={`${td} min-w-[76px] font-mono text-[13px] [overflow-wrap:anywhere]`}>#{o.platformOrderId}</td>
+                <td className={`${td} min-w-[76px] [overflow-wrap:anywhere]`}>
+                  <Buyer order={o} onOpenConversation={onOpenConversation} />
+                </td>
+                <td className={`${td} min-w-[130px] [overflow-wrap:anywhere]`}>
+                  {first ? itemLabel(first) : ''}
+                  {rest.length > 0 && <span className="ml-1 text-xs text-muted">{vi.orders.moreItems(rest.length)}</span>}
+                </td>
+                <td className={`${td} text-right font-semibold whitespace-nowrap tabular-nums xl:pr-6`}>{formatMoney(o.total, o.currency)}</td>
+                <td className={td}>
+                  <span className={`pill ${statusClass(o.status)}`}>{shop ? orderStatusLabel(shop.platform, o.status) : vi.orderStatus[o.status]}</span>
+                  {!explain &&
+                    o.flags.map((f) => (
+                      <span key={f.reason} title={f.detail} className="mt-1 block text-[12.5px] font-semibold text-lacquer">
+                        {unusualReason[f.reason]}
+                      </span>
+                    ))}
+                </td>
+                <td title={formatDateTime(o.createdAt)} className={`${td} text-[13.5px] text-muted tabular-nums xl:whitespace-nowrap`}>
+                  {formatWhen(o.createdAt)}
+                </td>
+              </tr>
+              {/* A row of its own: the reasons need the table's whole width in a small window. */}
+              {explained && (
+                <tr>
+                  <td colSpan={7} className="px-2 pb-3 xl:px-3.5">
                     <Flags order={o} onDismiss={(f) => onDismiss(o, f)} />
-                  </div>
-                )}
-              </td>
-              <td className={`${td} pr-6 text-right font-semibold whitespace-nowrap tabular-nums`}>{formatMoney(o.total, o.currency)}</td>
-              <td className={td}>
-                <span className={`pill ${statusClass(o.status)}`}>{shop ? orderStatusLabel(shop.platform, o.status) : vi.orderStatus[o.status]}</span>
-                {!explain &&
-                  o.flags.map((f) => (
-                    <span key={f.reason} title={f.detail} className="mt-1 block text-[12.5px] font-semibold text-lacquer">
-                      {unusualReason[f.reason]}
-                    </span>
-                  ))}
-              </td>
-              <td title={formatDateTime(o.createdAt)} className={`${td} text-[13.5px] whitespace-nowrap text-muted tabular-nums`}>
-                {formatWhen(o.createdAt)}
-              </td>
-            </tr>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           );
         })}
       </tbody>
