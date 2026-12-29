@@ -10,8 +10,9 @@ type Dates = Extract<PeriodSpec, { kind: 'custom' }>;
 /** One list of periods, and two dates when the owner chooses the days. */
 export function PeriodSelect({ value, onChange }: { value: CarePeriod; onChange: (p: CarePeriod) => void }) {
   const today = vnDate(Date.now());
+  const monthSoFar: Dates = { kind: 'custom', from: `${today.slice(0, 8)}01`, to: today };
   /** What stands in the two fields, also while it makes no period yet. */
-  const [dates, setDates] = useState<Dates>(value.kind === 'custom' ? value : { kind: 'custom', from: `${today.slice(0, 8)}01`, to: today });
+  const [dates, setDates] = useState<Dates>(value.kind === 'custom' ? value : monthSoFar);
   const wrong = !PeriodSpecSchema.safeParse(dates).success;
   const change = (d: Dates) => {
     setDates(d);
@@ -19,7 +20,7 @@ export function PeriodSelect({ value, onChange }: { value: CarePeriod; onChange:
   };
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Select data-testid="care-period" aria-label={t.period} value={value.kind} onChange={(e) => onChange(e.target.value === 'custom' ? dates : { kind: e.target.value as Exclude<CarePeriod['kind'], 'custom'> })}>
+      <Select data-testid="care-period" aria-label={t.period} value={value.kind} onChange={(e) => (e.target.value === 'custom' ? change(wrong ? monthSoFar : dates) : onChange({ kind: e.target.value as Exclude<CarePeriod['kind'], 'custom'> }))}>
         {CARE_PERIODS.map((kind) => (
           <option key={kind} value={kind}>
             {t.periods[kind]}

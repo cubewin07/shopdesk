@@ -155,3 +155,17 @@ test('two shops with one name are told apart by their platform', () => {
 test('no ratings is no average, not zero', () => {
   expect(ratingFigures([])).toMatchObject({ total: 0, average: null, lowUnanswered: 0 });
 });
+
+test('choosing own dates again after one was emptied starts from this month', async () => {
+  const { list } = mount();
+  const choose = (value: string) => fireEvent.change(screen.getByTestId('care-period'), { target: { value } });
+  await screen.findByTestId('reviews-total');
+  choose('custom');
+  fireEvent.change(screen.getByTestId('care-from'), { target: { value: '' } });
+  choose('7d');
+  await waitFor(() => expect(list.mock.calls.at(-1)![0]).toMatchObject({ from: midnight(-6) }));
+  choose('custom');
+  const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+  expect((screen.getByTestId('care-from') as HTMLInputElement).value).toBe(`${today.slice(0, 8)}01`);
+  expect(screen.queryByRole('alert')).toBeNull();
+});
