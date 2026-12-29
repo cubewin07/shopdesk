@@ -10,8 +10,8 @@ import { COMPLAINT_TOPICS, QUESTION_TOPICS, type ComplaintTopic, type QuestionTo
 const listOf = <T extends string>(raw: string, topics: readonly T[]): Record<T, string[]> =>
   z.strictObject(Object.fromEntries(topics.map((t) => [t, z.array(z.string().trim().min(2)).min(1)]))).parse(parse(raw)) as Record<T, string[]>;
 
-/** "không bị móp" is no complaint about "móp". */
-const NOT = '(?<![a-z0-9])(?:khong|ko|k|chua|chang) (?:bi |he |he bi )?';
+/** "không bị móp" is no complaint about "móp", and "không có trầy xước" none about either word. */
+const NOT = '(?<![a-z0-9])(?:khong|ko|k|chua|chang) (?:(?:co|he|bi) ){0,2}(?:(?:tray|bong|mop) )?';
 
 function finder<T extends string>(raw: string, topics: readonly T[], unless?: string): (text: string) => T[] {
   let patterns: [T, RegExp][] | null = null;

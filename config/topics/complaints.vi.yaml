@@ -1,7 +1,7 @@
 # What buyers complain about (issue #28): counted in ratings of 1 to 3 stars only.
 # Whole words, compared without accents and capitals. So write phrases that still mean one thing without
-# accents: "vỡ" alone also finds "vỏ", "lâu" also "lau", "bẩn" also "bạn", "nứt" also "nút".
-# "không bị móp" is not counted as "móp".
+# accents: "vỡ" alone also finds "vỏ", "lâu" also "lau", "bẩn" also "bạn", "nứt" also "nút", "bị vỡ" also "bị vợ".
+# "không bị móp" is not counted as "móp", nor "không có trầy xước" as "xước".
 delivery:
   - giao chậm
   - giao hàng chậm
@@ -27,7 +27,13 @@ delivery:
   - trễ hẹn
   - giao trễ
   - chưa nhận được hàng
-  - shipper
+  - shipper thái độ
+  - shipper khó chịu
+  - shipper cộc
+  - shipper quăng
+  - shipper ném
+  - shipper vứt
+  - shipper không gọi
 quality:
   - hàng lỗi
   - bị lỗi
@@ -81,7 +87,17 @@ packaging:
   - bị méo
   - bị bẹp
   - bị lõm
-  - bị vỡ
+  - bị vỡ nát
+  - bị vỡ nắp
+  - bị vỡ kính
+  - bị vỡ góc
+  - nắp bị vỡ
+  - kính bị vỡ
+  - vung bị vỡ
+  - nồi bị vỡ
+  - chảo bị vỡ
+  - hộp bị vỡ
+  - hàng bị vỡ
   - vỡ nát
   - vỡ kính
   - vỡ nắp

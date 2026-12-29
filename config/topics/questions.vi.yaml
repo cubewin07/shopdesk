@@ -1,5 +1,6 @@
 # What buyers ask in chats (issue #34), so that Sổ tay and the quick replies can be improved.
-# Whole words, compared without accents and capitals. Write phrases that still mean one thing without accents.
+# Whole words, compared without accents and capitals. Write phrases that still mean one thing without accents:
+# "có mã" alone also finds "có mà", "tôi chảo" also "tôi chào", "hàng giả" also "hàng gia dụng".
 price:
   - giá bao nhiêu
   - bao nhiêu tiền
@@ -13,7 +14,9 @@ discount:
   - giảm giá
   - mã giảm
   - voucher
-  - có mã
+  - có mã nào
+  - xin mã
+  - áp mã
   - bớt được
   - bớt chút
   - khuyến mãi
@@ -108,14 +111,20 @@ usage:
   - cách sử dụng
   - lần đầu dùng
   - dùng lần đầu
-  - tôi chảo
+  - cách tôi chảo
+  - cần tôi chảo
+  - tôi chảo gang
+  - tôi chảo trước
   - cách vệ sinh
   - làm sạch
   - chiên
 genuine:
   - chính hãng
   - hàng thật
-  - hàng giả
+  - phải hàng giả
+  - sợ hàng giả
+  - hàng giả không
+  - hàng giả hay
   - xuất xứ
   - sản xuất ở đâu
   - hãng nào
