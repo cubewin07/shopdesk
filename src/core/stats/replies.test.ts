@@ -112,7 +112,7 @@ describe('a closing word after the shop spoke', () => {
     say('buyer', undefined, 'c2');
     later(5 * MIN);
     say('buyer', 'cảm ơn shop', 'c2');
-    expect(stats.open(0)).toMatchObject([{ from: START }, { from: START, lastAsked: START + 5 * MIN }]);
+    expect(stats.open(0).map((w) => [w.from, w.lastAsked]).sort()).toEqual([[START, START], [START, START + 5 * MIN]]);
   });
 
   test.each(['ok?', '?', 'ok vậy lấy 2 cái', 'cảm ơn shop, giao trước thứ 6 nhé'])('not when there is more to it: %s', (text) => {
