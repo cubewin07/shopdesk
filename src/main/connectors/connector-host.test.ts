@@ -47,7 +47,13 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
     random: () => 0,
     ...extra,
   });
-  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, reviews, host };
+  // attach() returns once the chats are read; most tests are about what the background reads then bring.
+  const attachOnly = host.attach.bind(host);
+  host.attach = async (s) => {
+    await attachOnly(s);
+    await flush();
+  };
+  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, reviews, host, attachOnly };
 }
 
 const PRODUCT_RESYNC = 30 * 60_000;
@@ -292,6 +298,22 @@ describe('ConnectorHost', () => {
     expect(timers.filter((t) => t.ms === PRODUCT_RESYNC)).toHaveLength(1);
   });
 
+  test('a shop is ready once its chats are read: slow orders hold up neither the next shop nor the products', async () => {
+    const s = setup();
+    vi.spyOn(s.fake, 'listOrders').mockReturnValue(new Promise(() => {}));
+    await s.attachOnly(s.shop);
+    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
+    await flush();
+    expect(s.products.search({ query: '' }).length).toBeGreaterThan(0);
+  });
+
+  test('a shop whose chats nobody can read keeps its warning', async () => {
+    const s = setup('tiktok');
+    s.repo.update(s.shop.id, { status: 'degraded' });
+    await s.host.attach(s.repo.get(s.shop.id)!);
+    expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+  });
+
   describe('ratings', () => {
     const REVIEW_RESYNC = 45 * 60_000;
     const DAY = 86_400_000;
@@ -384,6 +406,54 @@ describe('ConnectorHost', () => {
       expect(s.orders.get(s.shop.id, 'new')).not.toBeNull();
       expect(s.events.filter((e) => e.type === 'orders.synced')).toHaveLength(announced + 1);
       expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+    });
+
+    test('orders in an unknown format mark the shop, the others are stored, and the mark goes once all can be read', async () => {
+      const s = withTimers();
+      const list = vi.spyOn(s.fake, 'listOrders');
+      await s.host.attach(s.shop);
+      list.mockImplementation(async (o) => (o.onUnreadable?.('total_price'), [order('fine', 1)]));
+      await s.tick();
+      expect(s.orders.get(s.shop.id, 'fine')).not.toBeNull();
+      expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+      await s.tick();
+      expect(s.events.filter((e) => e.type === 'connector.error')).toHaveLength(1); // said once, not every 10 minutes
+      list.mockResolvedValue([]);
+      await s.tick();
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    });
+
+    test('when no order can be read at all, that marks the shop too', async () => {
+      const s = withTimers();
+      await s.host.attach(s.shop);
+      vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => {
+        o.onUnreadable?.('total_price');
+        throw new Error('no order could be read');
+      });
+      await s.tick();
+      expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+    });
+
+    test('the source gets the orders it can ask about again, and names the unfinished ones', async () => {
+      const s = setup();
+      s.orders.upsert(s.shop.id, { ...order('again', 5), sourceId: '77' });
+      s.orders.upsert(s.shop.id, { ...order('imported', 5), status: 'shipping' });
+      const list = vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => (o.onOpen?.([]), []));
+      await s.host.attach(s.shop);
+      expect(list.mock.calls[0]![0].stored?.map((o) => o.sourceId)).toEqual(['77']);
+      expect(s.orders.get(s.shop.id, 'imported')!.status).toBe('other');
+    });
+
+    test('a shop removed while its orders load ends quietly', async () => {
+      const s = setup();
+      let fail!: (e: Error) => void;
+      vi.spyOn(s.fake, 'listOrders').mockReturnValue(new Promise((_, r) => (fail = r)));
+      await s.host.attach(s.shop);
+      await s.host.detach(s.shop.id);
+      s.events.length = 0;
+      fail(new Error('gone'));
+      await flush();
+      expect(s.events).toEqual([]);
     });
 
     test('orders that could not be read at the start are tried again, all of them, and the shop recovers', async () => {

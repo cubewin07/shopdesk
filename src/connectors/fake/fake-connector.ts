@@ -147,7 +147,7 @@ export class FakeConnector implements PlatformConnector {
     return { ok: true, platformMessageId: msg.platformMessageId };
   }
 
-  async listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: (completeFrom?: string) => void }): Promise<Order[]> {
+  async listOrders(opts: Parameters<PlatformConnector['listOrders']>[0]): Promise<Order[]> {
     const list = this.orders
       .filter((o) => (!opts.status || o.status === opts.status) && (!opts.since || new Date(o.updatedAt) >= opts.since))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))

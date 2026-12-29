@@ -53,6 +53,9 @@ const REVIEW_RESYNC_DAYS = 7;
 const REVIEW_RESYNC_MS = 45 * 60_000;
 const REVIEW_FULL_EVERY_MS = 24 * 60 * 60_000;
 
+/** The orders that could be read are stored; the others came in a format ShopDesk doesn't know. */
+class UnreadableOrdersError extends Error {}
+
 type SyncPart = 'messages' | 'orders' | 'products';
 /** `unsupported`: this platform can't, so don't ask again. `skipped`: not now (logged out, a helper source closed). */
 type PartResult = 'ok' | 'unsupported' | 'skipped' | 'failed';
@@ -113,8 +116,9 @@ export class ConnectorHost {
     // A warning from an earlier launch says nothing about this one: reading the chats decides again.
     if (shop.status === 'degraded' && this.deps.repo.get(shop.id)?.status === 'degraded') this.syncFailed.set(shop.id, new Set(['messages']));
     await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
-    await this.syncCatalog(shop, connector);
     void this.kick(shop.id); // replies queued before a restart
+    // Reading orders can take minutes: the next shop and the replies don't wait for it.
+    void this.syncCatalog(shop, connector);
   }
 
   /** After sleep or an outage: fetch the chats that arrived meanwhile. A failure is only logged, the session check watches the shop. */
@@ -126,13 +130,22 @@ export class ConnectorHost {
     );
   }
 
-  /** Orders, then products with a re-sync timer once a listing works. Also re-run after a login. */
+  /** Orders and products, each with a re-sync timer. Also re-run after a login. */
   private async syncCatalog(shop: Shop, connector: PlatformConnector): Promise<void> {
+    await Promise.all([this.firstOrders(shop, connector), this.firstProducts(shop, connector)]).catch((e: unknown) => this.log('catalog sync failed', { shopId: shop.id, error: String(e) }));
+  }
+
+  private async firstOrders(shop: Shop, connector: PlatformConnector): Promise<void> {
     const orders = await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector, ORDER_BACKFILL_DAYS));
+    if (this.connectors.get(shop.id) !== connector) return; // removed meanwhile
     if (orders !== 'unsupported') this.keepOrdersFresh(shop, connector, orders === 'ok');
     this.keepReviewsFresh(shop.id, connector);
     await this.syncToday(shop.id, connector);
-    if ((await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) === 'ok' && !this.productTimers.has(shop.id)) {
+    this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
+  }
+
+  private async firstProducts(shop: Shop, connector: PlatformConnector): Promise<void> {
+    if ((await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) === 'ok' && this.connectors.get(shop.id) === connector && !this.productTimers.has(shop.id)) {
       const every = this.deps.every ?? defaultEvery;
       this.productTimers.set(
         shop.id,
@@ -141,7 +154,6 @@ export class ConnectorHost {
         }, PRODUCT_RESYNC_MS),
       );
     }
-    this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
   }
 
   private keepOrdersFresh(shop: Shop, connector: PlatformConnector, complete: boolean): void {
@@ -157,11 +169,18 @@ export class ConnectorHost {
         gap = true;
         // A refresh that fails is tried again in 10 minutes: no reason to mark the shop as broken.
         this.syncOrders(shop.id, connector, days)
-          .then(() => {
-            gap = false;
-            this.recovered(shop.id, 'orders');
-            return this.syncToday(shop.id, connector);
-          })
+          .then(
+            () => {
+              gap = false;
+              this.recovered(shop.id, 'orders');
+            },
+            (e: unknown) => {
+              // Waiting doesn't help against a changed format, so that one does.
+              if (!(e instanceof UnreadableOrdersError)) throw e;
+              if (this.connectors.get(shop.id) === connector && !this.marked(shop.id, 'orders')) this.partFailed(shop.id, 'orders', e);
+            },
+          )
+          .then(() => this.syncToday(shop.id, connector))
           .then(() => this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id }))
           .catch((e: unknown) => this.log('orders refresh failed', { shopId: shop.id, error: String(e) }));
       }, ORDER_RESYNC_MS),
@@ -246,26 +265,38 @@ export class ConnectorHost {
 
   /** Each sync part fails on its own: a platform without orders support still gets its chat. */
   private async safely(shop: Shop, part: SyncPart, run: () => Promise<void>): Promise<PartResult> {
+    const connector = this.connectors.get(shop.id);
     try {
       await run();
       this.recovered(shop.id, part);
       return 'ok';
     } catch (e) {
+      if (this.connectors.get(shop.id) !== connector) return 'skipped'; // removed meanwhile
       if (e instanceof NotImplementedError) {
         this.log(`${part} sync not available for this platform yet`, { shopId: shop.id, platform: shop.platform });
-        this.recovered(shop.id, part);
+        // Orders or products can be missing; a shop whose chats nobody reads is not fine.
+        if (part !== 'messages') this.recovered(shop.id, part);
         return 'unsupported';
       }
       if (e instanceof NotLoggedInError || e instanceof SourceUnavailableError) {
         this.log(e instanceof NotLoggedInError ? `${part} sync skipped: not logged in` : `${part} sync skipped: source not available`, { shopId: shop.id, error: e.message });
         return 'skipped';
       }
-      const failed = this.syncFailed.get(shop.id);
-      if (failed) failed.add(part);
-      else if (this.deps.repo.get(shop.id)?.status !== 'degraded') this.syncFailed.set(shop.id, new Set([part]));
-      this.fail(shop.id, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+      this.partFailed(shop.id, part, e);
       return 'failed';
     }
+  }
+
+  private partFailed(shopId: string, part: SyncPart, e: unknown): void {
+    const failed = this.syncFailed.get(shopId);
+    if (failed) failed.add(part);
+    else if (this.deps.repo.get(shopId)?.status !== 'degraded') this.syncFailed.set(shopId, new Set([part]));
+    this.fail(shopId, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  /** The shop already carries a warning that covers this part. */
+  private marked(shopId: string, part: SyncPart): boolean {
+    return this.syncFailed.get(shopId)?.has(part) ?? this.deps.repo.get(shopId)?.status === 'degraded';
   }
 
   /** A part works again. The shop's warning goes once no part is failing. */
@@ -279,23 +310,34 @@ export class ConnectorHost {
 
   private async syncOrders(shopId: string, connector: PlatformConnector, days: number): Promise<void> {
     const startedAt = new Date();
-    const since = new Date(startedAt.getTime() - days * 86_400_000);
+    const daysAgo = (n: number) => new Date(startedAt.getTime() - n * 86_400_000);
+    const since = daysAgo(days);
     let truncated = false;
     let completeFrom: string | undefined;
-    const list = await connector.listOrders({
+    let unreadable: string | undefined;
+    let open: string[] | undefined;
+    const reading = connector.listOrders({
       since,
       limit: ORDER_BACKFILL_LIMIT,
+      stored: this.deps.orders.withSource(shopId, daysAgo(ORDER_BACKFILL_DAYS).toISOString()),
+      onUnreadable: (error) => (unreadable = error),
+      onOpen: (ids) => (open = ids),
       onTruncated: (from) => {
         truncated = true;
         completeFrom = from;
       },
     });
+    const list = await reading.catch((e: unknown) => {
+      throw unreadable ? new UnreadableOrdersError(unreadable) : e;
+    });
     if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
     for (const o of list) this.deps.orders.upsert(shopId, o);
+    if (open) this.deps.orders.closeOthers(shopId, open, startedAt.toISOString());
     if (connector.ordersUnreadable) return;
     // Lists are newest first, so one cut short is complete back to its oldest order, unless the source knows better.
     const from = truncated ? completeFrom ?? list.reduce((min, o) => (o.createdAt < min ? o.createdAt : min), startedAt.toISOString()) : since.toISOString();
     this.deps.sync.recordOrders(shopId, from, startedAt.toISOString());
+    if (unreadable) throw new UnreadableOrdersError(unreadable);
   }
 
   /** Extra figures only: a failure is logged and the last reading stays, with its time. */
