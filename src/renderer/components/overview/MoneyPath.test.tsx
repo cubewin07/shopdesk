@@ -93,6 +93,11 @@ test('with everything shown, costs of shops whose orders are not read are named 
   expect(text('money-notes')).toBe('Chưa trừ 7.000.000 ₫ chi phí của shop mà ShopDesk chưa đọc được đơn.');
 });
 
+test('just short of what profit needs is not rounded up to it', () => {
+  show(finance({ net: null, coveredSales: 79_600_000, gaps: ['goods'] }));
+  expect(text('money-unknown')).toContain('Mới đủ số liệu cho 79% doanh thu');
+});
+
 test('no profit while orders are read only part of the way: it says until when', () => {
   const open = show(finance({ net: null }), { readUntil: '2026-12-18T03:00:00.000Z' });
   expect(text('money-unknown')).toContain('Chưa tính được lãi, vì ShopDesk mới đọc đơn đến 18/12.');

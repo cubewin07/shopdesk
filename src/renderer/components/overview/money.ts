@@ -69,7 +69,9 @@ function whyUnknown(r: OverviewReport): { text: string; fixes: MoneySection[] } 
   // Enough is known of each order, but too few of the period's orders are.
   if (!why && r.readUntil && !r.completeFrom) return { text: t.unknown.readUntil(vnDate(r.readUntil)), fixes: ['imports'] };
   if (!why) return r.completeFrom ? { text: t.unknown.incomplete(vnDate(r.completeFrom)), fixes: ['imports'] } : { text: t.unknown.other, fixes: ['costPrices', 'imports'] };
-  const covered = f.coveredSales > 0 && f.sales > 0 ? ` ${t.unknown.covered(formatPct(f.coveredSales / f.sales))}` : '';
+  // Rounded down: 79,6% is short of the 80% that profit needs.
+  const share = f.sales > 0 ? f.coveredSales / f.sales : 0;
+  const covered = share > 0 ? ` ${t.unknown.covered(formatPct(share < 0.1 ? share : Math.floor(share * 100) / 100))}` : '';
   return { text: why + covered, fixes };
 }
 
