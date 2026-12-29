@@ -32,7 +32,7 @@ export function PeriodSelect({ value, onChange }: { value: CarePeriod; onChange:
           <input type="date" aria-label={t.from} data-testid="care-from" className="field" max={today} value={dates.from} onChange={(e) => change({ ...dates, from: e.target.value })} />
           <input type="date" aria-label={t.to} data-testid="care-to" className="field" max={today} value={dates.to} onChange={(e) => change({ ...dates, to: e.target.value })} />
           {wrong && (
-            <span role="alert" className="text-[13px] font-semibold text-lacquer">
+            <span role="alert" className="text-note font-semibold text-lacquer">
               {t.wrongDates}
             </span>
           )}

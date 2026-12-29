@@ -66,15 +66,15 @@ function Summary({ report, shops, during }: { report: RepliesView; shops: Shop[]
       <dl className="flex flex-wrap gap-x-10 gap-y-4 border-y border-line py-3.5">
         {figures.map((x) => (
           <div key={x.id} data-testid={`replies-${x.id}`} className="flex flex-col gap-0.5">
-            <dt className="text-[13.5px] text-muted">{t.figures[x.id]}</dt>
-            <dd className="text-[18px] font-bold tabular-nums">
+            <dt className="text-note text-muted">{t.figures[x.id]}</dt>
+            <dd className="text-xl font-semibold tabular-nums">
               {x.value}
-              {x.note && <span className="ml-2 text-[13.5px] font-normal text-muted">{x.note}</span>}
+              {x.note && <span className="ml-2 text-note font-normal text-muted">{x.note}</span>}
             </dd>
           </div>
         ))}
       </dl>
-      <div className="flex flex-col gap-1 text-[13.5px] text-muted">
+      <div className="flex flex-col gap-1 text-note text-muted">
         {f.completeFrom && <p className="font-semibold text-turmeric">{t.since(formatWhen(f.completeFrom))}</p>}
         {names.length > 0 && <p className="font-semibold text-turmeric">{t.unreadShops(names.join(', '))}</p>}
         <p className="max-w-[90ch]">{t.rule}</p>
@@ -111,29 +111,29 @@ function Waiting({ shops, onOpenConversation }: { shops: Shop[]; onOpenConversat
             <button type="button" data-testid={`waiting-${w.conversationId}`} onClick={() => onOpenConversation?.(w.conversationId)} className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left hover:text-cobalt">
               <PlatformBadge platform={w.shop.platform} />
               <span className="min-w-0 flex-1 truncate font-semibold">{w.buyerName || t.waiting.noName}</span>
-              <span className="min-w-0 truncate text-[13.5px] text-muted">{w.shop.displayName}</span>
+              <span className="min-w-0 truncate text-note text-muted">{w.shop.displayName}</span>
               <span className="shrink-0 font-semibold text-lacquer tabular-nums">{t.waiting.for(formatWait(now - Date.parse(w.since)))}</span>
             </button>
           </li>
         ))}
       </List>
-      <p className="text-[13.5px] text-muted">{t.waiting.change}</p>
+      <p className="text-note text-muted">{t.waiting.change}</p>
     </div>
   );
 }
 
 function ByShop({ report, shops }: { report: RepliesView; shops: Shop[] }) {
   const c = t.byShop;
-  const th = 'pb-2 pl-5 text-right text-[13px] font-semibold whitespace-nowrap text-muted';
+  const th = 'pb-2 pl-5 text-right text-note font-semibold whitespace-nowrap text-muted';
   const td = 'border-t border-line py-2.5 pl-5 text-right whitespace-nowrap tabular-nums';
   const cells = (received: number, f: ReplyFigures) => [formatCount(received), formatCount(f.asked), f.asked ? formatPct(f.answered / f.asked) : '–', wait(f.medianMs), wait(f.averageMs), formatCount(f.claude.answered), formatCount(f.people.answered)];
   return (
     <section className="flex flex-col gap-2">
       <h2 className="section-title">{c.title}</h2>
-      <table data-testid="replies-shops" className="w-full border-collapse text-[15px]">
+      <table data-testid="replies-shops" className="w-full border-collapse">
         <thead>
           <tr>
-            <th scope="col" className="pb-2 text-left text-[13px] font-semibold text-muted">
+            <th scope="col" className="pb-2 text-left text-note font-semibold text-muted">
               {c.shop}
             </th>
             {[c.received, c.asked, c.replied, c.usual, c.average, c.claude, c.people].map((label) => (
@@ -188,12 +188,12 @@ function Questions({ q, allShops, onOpenConversation }: { q: ServiceQuery; allSh
             <button type="button" data-testid={`question-${topic}`} onClick={() => setOpen(topic)} className="flex min-h-11 w-full items-center gap-4 py-1.5 text-left hover:text-cobalt">
               <span className="min-w-0 flex-1">{t.questions.topics[topic]}</span>
               <ShareBar share={chats / most} />
-              <span className="w-24 text-right font-bold tabular-nums">{t.questions.chats(formatCount(chats))}</span>
+              <span className="w-24 text-right font-semibold tabular-nums">{t.questions.chats(formatCount(chats))}</span>
             </button>
           </li>
         ))}
       </List>
-      {counts.topics.length > 0 && <p className="text-[13.5px] text-muted">{t.questions.note}</p>}
+      {counts.topics.length > 0 && <p className="text-note text-muted">{t.questions.note}</p>}
       {open && <AskedDrawer q={q} topic={open} allShops={allShops} onClose={() => setOpen(null)} onOpenConversation={onOpenConversation} />}
     </div>
   );
@@ -225,7 +225,7 @@ function AskedDrawer({ q, topic, allShops, onClose, onOpenConversation }: { q: S
                     {formatWhen(c.at)}
                   </time>
                 </span>
-                <span className="line-clamp-3 text-[14.5px] [overflow-wrap:anywhere]">{c.text}</span>
+                <span className="line-clamp-3 text-sm [overflow-wrap:anywhere]">{c.text}</span>
               </button>
             </li>
           );

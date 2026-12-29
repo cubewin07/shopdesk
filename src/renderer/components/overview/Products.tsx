@@ -35,15 +35,15 @@ export function Products({ report, onOpenMoney }: { report: OverviewReport; onOp
           <li key={r.key} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line">
             <span className="min-w-0 flex-1 truncate" title={r.name}>{r.name}</span>
             {r.share !== null && <ShareBar share={r.share} />}
-            {r.share === null && <span className="shrink-0 text-right text-[14px] whitespace-nowrap text-muted tabular-nums">{r.beside}</span>}
-            <span className={`w-[84px] shrink-0 text-right font-bold whitespace-nowrap tabular-nums ${r.down ? TONE.down : ''}`}>{r.main}</span>
-            {r.share !== null && <span className={`${beside} shrink-0 text-right text-[14px] whitespace-nowrap text-muted tabular-nums`}>{r.beside}</span>}
+            {r.share === null && <span className="shrink-0 text-right text-sm whitespace-nowrap text-muted tabular-nums">{r.beside}</span>}
+            <span className={`w-[84px] shrink-0 text-right font-semibold whitespace-nowrap tabular-nums ${r.down ? TONE.down : ''}`}>{r.main}</span>
+            {r.share !== null && <span className={`${beside} shrink-0 text-right text-sm whitespace-nowrap text-muted tabular-nums`}>{r.beside}</span>}
           </li>
         ))}
       </List>
-      {rank === 'revenue' && p.revenueUnknown > 0 && <p className="text-[13.5px] text-muted">{t.revenueUnknown(formatCount(p.revenueUnknown))}</p>}
+      {rank === 'revenue' && p.revenueUnknown > 0 && <p className="text-note text-muted">{t.revenueUnknown(formatCount(p.revenueUnknown))}</p>}
       {rank === 'profit' && readsOrders(report) && (note || gap.fixes.length > 0) && (
-        <p data-testid="profit-note" className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-muted">
+        <p data-testid="profit-note" className="flex flex-wrap gap-x-4 gap-y-1 text-note text-muted">
           {note}
           {gap.fixes.map((section) => (
             <button key={section} type="button" onClick={() => onOpenMoney(section)} className="rounded font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">

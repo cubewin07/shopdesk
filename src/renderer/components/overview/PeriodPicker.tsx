@@ -34,7 +34,7 @@ export function PeriodPicker({ value, onChange }: { value: PeriodSpec; onChange:
           aria-label={t.otherPeriods}
           value={other ? value.kind : ''}
           onChange={(e) => (e.target.value === PICK ? setAsking(true) : onChange({ kind: e.target.value as PeriodKind }))}
-          className={`min-h-9 cursor-pointer appearance-none rounded-full py-1 pr-8 pl-4 text-[14px] font-semibold [field-sizing:content] transition-colors duration-[var(--dur-fast)] ${other ? 'bg-cobalt text-white' : 'bg-transparent text-quiet hover:bg-cobalt-tint hover:text-cobalt'}`}
+          className={`min-h-9 cursor-pointer appearance-none rounded-full py-1 pr-8 pl-4 text-sm font-semibold [field-sizing:content] transition-colors duration-[var(--dur-fast)] ${other ? 'bg-cobalt text-white' : 'bg-transparent text-quiet hover:bg-cobalt-tint hover:text-cobalt'}`}
         >
           {!other && (
             <option value="" disabled hidden>
@@ -101,7 +101,7 @@ function DatesDialog({ start, onClose, onChoose }: { start: CustomPeriod | null;
           {field(t.dates.to, to, setTo, false)}
         </div>
         {/* The day and month in words' order, whatever order the computer's own date field uses. */}
-        <p role="status" className={`min-h-6 text-[14.5px] ${wrong ? 'font-semibold text-lacquer' : 'text-quiet'}`}>
+        <p role="status" className={`min-h-6 text-sm ${wrong ? 'font-semibold text-lacquer' : 'text-quiet'}`}>
           {wrong ?? t.dates.says(sayDates(chosen), formatCount(Math.round((vnDateStart(to) - vnDateStart(from)) / DAY_MS) + 1))}
         </p>
         <div className="flex justify-end gap-2.5">

@@ -39,7 +39,7 @@ function UnderWay({ todo, onOpenOrders }: { todo: OverviewTodo; onOpenOrders: To
   const shown = items.filter((it) => it.n > 0);
   if (shown.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-muted">
+    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
       {shown.map((it) => {
         const text = t[it.status](formatCount(it.n));
         return (
@@ -88,11 +88,11 @@ function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare }: Om
     <ul className="border-t border-line">
       {waiting.map((it) => (
         <li key={it.id} className="border-b border-line">
-          <button type="button" data-testid={`todo-${it.id}`} onClick={it.open} className="group flex min-h-[50px] w-full items-center gap-3.5 py-1 text-left font-semibold transition-colors duration-[var(--dur-fast)] hover:text-cobalt">
-            <span className={`min-w-[44px] text-right font-display text-[30px] leading-none font-bold ${it.urgent ? 'text-lacquer' : 'text-cobalt'}`}>{formatCount(it.n)}</span>
+          <button type="button" data-testid={`todo-${it.id}`} onClick={it.open} className="group flex min-h-11 w-full items-center gap-3.5 py-1 text-left font-semibold transition-colors duration-[var(--dur-fast)] hover:text-cobalt">
+            <span className={`min-w-8 text-right text-xl leading-none font-semibold ${it.urgent ? 'text-lacquer' : 'text-cobalt'}`}>{formatCount(it.n)}</span>
             <span className="flex min-w-0 flex-1 flex-col">
               {t[it.id]}
-              {it.id === 'toShip' && todo.toShipOnPlatform > 0 && <span className="text-[13px] font-normal text-muted">{t.onPlatform(todo.toShipOnPlatform, todo.toShip)}</span>}
+              {it.id === 'toShip' && todo.toShipOnPlatform > 0 && <span className="text-note font-normal text-muted">{t.onPlatform(todo.toShipOnPlatform, todo.toShip)}</span>}
             </span>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mr-1 text-control transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5 group-hover:text-cobalt">
               <path d="M9 6l6 6-6 6" />

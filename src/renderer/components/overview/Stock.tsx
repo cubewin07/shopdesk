@@ -25,15 +25,15 @@ export function Stock({ report, shops }: { report: OverviewReport; shops: Shop[]
                   {v.product}
                   {v.variant && <span className="text-muted">, {v.variant}</span>}
                 </span>
-                {shop && <span className="truncate text-[13px] text-muted">{shop.displayName}</span>}
+                {shop && <span className="truncate text-note text-muted">{shop.displayName}</span>}
               </span>
-              <span className={`shrink-0 font-bold tabular-nums ${v.stock === 0 ? 'text-lacquer' : 'text-turmeric'}`}>{v.stock === 0 ? t.out : t.left(v.stock)}</span>
+              <span className={`shrink-0 font-semibold tabular-nums ${v.stock === 0 ? 'text-lacquer' : 'text-turmeric'}`}>{v.stock === 0 ? t.out : t.left(v.stock)}</span>
             </li>
           );
         })}
       </List>
       {(lowTotal > low.length || outOfStock > 0) && (
-        <p className="text-[13.5px] text-muted">
+        <p className="text-note text-muted">
           {lowTotal > low.length && `${t.more(lowTotal - low.length)} `}
           {outOfStock > 0 && t.outTotal(formatCount(outOfStock))}
         </p>

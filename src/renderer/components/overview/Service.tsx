@@ -18,7 +18,7 @@ export function Service({ report, shops, onOpenCare }: { report: OverviewReport;
     return names.length > 0 ? t.without(names.join(', ')) : null;
   };
   const details = (
-    <button type="button" aria-label={t.detailsLabel} onClick={() => onOpenCare('replies')} className="rounded text-[14px] font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
+    <button type="button" aria-label={t.detailsLabel} onClick={() => onOpenCare('replies')} className="rounded text-sm font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
       {t.details}
     </button>
   );
@@ -41,7 +41,7 @@ function Line({ id, label, children }: { id: string; label: string; children: Re
   );
 }
 const Sentence = ({ children }: { children: ReactNode }) => <li className="border-b border-line py-2.5 text-muted">{children}</li>;
-const Aside = ({ children }: { children: ReactNode }) => <span className="text-[13.5px] text-muted">{children}</span>;
+const Aside = ({ children }: { children: ReactNode }) => <span className="text-note text-muted">{children}</span>;
 
 function Replies({ r, without }: { r: ReplyFigures | null; without: string | null }) {
   if (!r) return <Sentence>{t.noReplies}</Sentence>;
@@ -51,15 +51,15 @@ function Replies({ r, without }: { r: ReplyFigures | null; without: string | nul
   return (
     <>
       <Line id="replied" label={t.replied}>
-        <strong>{formatPct(r.answered / r.asked)}</strong>
+        <strong className="font-semibold">{formatPct(r.answered / r.asked)}</strong>
         <Aside>{t.asked(formatCount(r.asked))}</Aside>
-        {limits && <span className="w-full text-[13.5px] text-muted">{limits}</span>}
+        {limits && <span className="w-full text-note text-muted">{limits}</span>}
       </Line>
       {r.medianMs !== null && (
         <Line id="wait" label={t.wait}>
-          <strong>{formatWait(r.medianMs)}</strong>
+          <strong className="font-semibold">{formatWait(r.medianMs)}</strong>
           {r.averageMs !== null && <Aside>{t.average(formatWait(r.averageMs))}</Aside>}
-          {by.length > 0 && <span className="w-full text-[13.5px] text-muted">{by.join(', ')}</span>}
+          {by.length > 0 && <span className="w-full text-note text-muted">{by.join(', ')}</span>}
         </Line>
       )}
     </>
@@ -75,22 +75,18 @@ function Ratings({ r, without }: { r: RatingFigures | null; without: string | nu
       <span className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span>{t.rating}</span>
         <span className="flex flex-wrap items-baseline justify-end gap-x-2 tabular-nums">
-          <strong>{`${r.average.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ★`}</strong>
+          <strong className="font-semibold">{`${r.average.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ★`}</strong>
           <Aside>{[`${t.ratings(formatCount(r.count))}${since || without ? '.' : ''}`, since, without].filter(Boolean).join(' ')}</Aside>
         </span>
       </span>
-      <ul className="grid grid-cols-5 gap-3">
+      <ul className="flex flex-col gap-0.5 text-note tabular-nums">
         {([5, 4, 3, 2, 1] as const).map((star) => {
           const n = r.stars[star - 1]!;
           return (
-            <li key={star} aria-label={t.star(star, formatCount(n))} className="flex flex-col gap-1 text-[13px]">
-              <span aria-hidden="true" className="h-1.5 rounded-full bg-line-soft">
-                <span className="block h-full rounded-full bg-cobalt" style={{ width: `${(n / r.count) * 100}%` }} />
-              </span>
-              <span aria-hidden="true" className="flex justify-between text-muted tabular-nums">
-                <span>{star} ★</span>
-                <span className={n > 0 ? 'font-semibold text-ink' : ''}>{formatCount(n)}</span>
-              </span>
+            <li key={star} aria-label={t.star(star, formatCount(n))} className="grid grid-cols-[32px_minmax(0,1fr)_40px] items-center gap-2">
+              <span aria-hidden="true" className="text-muted">{star} ★</span>
+              <span aria-hidden="true">{n > 0 && <span className="block h-2 rounded-r-[4px] rounded-l-[1px] bg-cobalt" style={{ width: `max(2px, ${(n / r.count) * 100}%)` }} />}</span>
+              <span aria-hidden="true" className={`text-right ${n > 0 ? '' : 'text-muted'}`}>{formatCount(n)}</span>
             </li>
           );
         })}

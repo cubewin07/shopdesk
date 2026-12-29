@@ -78,7 +78,7 @@ export function RatingsPart({ shops, allShops, period, onPeriod, onOpenShop }: C
               {figures.average === null ? '–' : formatAverage(figures.average)}
             </span>
             {figures.average !== null && <Stars rating={figures.average} size={18} />}
-            <span data-testid="reviews-total" className="text-[13.5px] text-muted">
+            <span data-testid="reviews-total" className="text-note text-muted">
               {t.total(figures.total, vi.care.during[period.kind])}
             </span>
           </div>
@@ -94,12 +94,10 @@ export function RatingsPart({ shops, allShops, period, onPeriod, onOpenShop }: C
                   aria-pressed={on}
                   aria-label={t.starCount(n, figures.byStar[n]!)}
                   onClick={() => setStars((s) => (on ? s.filter((x) => x !== n) : [...s, n]))}
-                  className={`flex min-h-7 items-center gap-2.5 rounded-full px-2.5 text-[13px] font-semibold tabular-nums transition-colors duration-[var(--dur-fast)] ${on ? 'bg-cobalt-tint text-cobalt' : 'text-quiet hover:bg-paper'}`}
+                  className={`flex min-h-7 items-center gap-2.5 rounded-full px-2.5 text-note font-semibold tabular-nums transition-colors duration-[var(--dur-fast)] ${on ? 'bg-cobalt-tint text-cobalt' : 'text-quiet hover:bg-paper'}`}
                 >
                   <span className="w-7 text-left">{n} ★</span>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-line-soft">
-                    <span className="block h-full rounded-full bg-cobalt" style={{ width: `${share * 100}%` }} />
-                  </span>
+                  <span className="flex-1">{share > 0 && <span className="block h-2 rounded-r-[4px] rounded-l-[1px] bg-cobalt" style={{ width: `max(2px, ${share * 100}%)` }} />}</span>
                   <span className="w-10 text-right">{formatCount(figures.byStar[n]!)}</span>
                 </button>
               );
@@ -114,8 +112,8 @@ export function RatingsPart({ shops, allShops, period, onPeriod, onOpenShop }: C
                 <PlatformBadge platform={s.platform} />
                 <span className="min-w-0 flex-1 truncate">{s.displayName}</span>
                 {f.unanswered > 0 && <span className={`pill ${f.lowUnanswered > 0 ? 'bg-lacquer-tint text-lacquer' : 'bg-turmeric-tint text-turmeric'}`}>{t.unanswered(f.unanswered)}</span>}
-                <span className="w-16 text-right text-[13.5px] text-muted tabular-nums">{t.count(f.total)}</span>
-                <span className="w-10 text-right font-bold text-cobalt tabular-nums">{f.average === null ? '–' : formatAverage(f.average)}</span>
+                <span className="w-16 text-right text-note text-muted tabular-nums">{t.count(f.total)}</span>
+                <span className="w-10 text-right font-semibold text-cobalt tabular-nums">{f.average === null ? '–' : formatAverage(f.average)}</span>
               </li>
             );
           })}
@@ -140,8 +138,8 @@ export function RatingsPart({ shops, allShops, period, onPeriod, onOpenShop }: C
                   <span className="min-w-0 flex-1 truncate font-semibold" title={p.name}>
                     {p.name}
                   </span>
-                  <span className="text-[13.5px] text-lacquer">{days && t.bad.counts(p.low, p.total, days)}</span>
-                  <span className="w-14 text-right font-bold tabular-nums">{formatAverage(p.average)} ★</span>
+                  <span className="text-note text-lacquer">{days && t.bad.counts(p.low, p.total, days)}</span>
+                  <span className="w-14 text-right font-semibold tabular-nums">{formatAverage(p.average)} ★</span>
                 </button>
               </li>
             ))}
@@ -163,12 +161,12 @@ export function RatingsPart({ shops, allShops, period, onPeriod, onOpenShop }: C
                 >
                   <span className={`min-w-0 flex-1 ${kind === 'other' ? 'text-muted' : ''}`}>{t.complaints.kinds[kind]}</span>
                   <ShareBar share={n / most} />
-                  <span className="w-10 text-right font-bold tabular-nums">{formatCount(n)}</span>
+                  <span className="w-10 text-right font-semibold tabular-nums">{formatCount(n)}</span>
                 </button>
               </li>
             ))}
           </List>
-          {kinds.length > 0 && <p className="text-[13.5px] text-muted">{t.complaints.note}</p>}
+          {kinds.length > 0 && <p className="text-note text-muted">{t.complaints.note}</p>}
         </div>
       )}
 
@@ -204,17 +202,17 @@ export function RatingsPart({ shops, allShops, period, onPeriod, onOpenShop }: C
                 setStars(showsLow ? [] : LOW);
                 setAnswered(showsLow ? 'all' : 'no');
               }}
-              className={`inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors duration-[var(--dur-fast)] ${
+              className={`inline-flex min-h-9 items-center rounded-full border px-3.5 text-note font-semibold transition-colors duration-[var(--dur-fast)] ${
                 showsLow ? 'border-lacquer bg-lacquer text-white' : 'border-lacquer-line bg-lacquer-tint text-lacquer hover:border-lacquer/50'
               }`}
             >
               {t.low(figures.lowUnanswered)}
             </button>
           )}
-          <span className="text-[13px] text-muted">{t.readOnly}</span>
+          <span className="text-note text-muted">{t.readOnly}</span>
         </div>
         {reviews && reviews.length >= REVIEWS_PAGE_LIMIT && (
-          <p role="status" className="rounded-xl border border-turmeric-line bg-turmeric-tint px-4 py-2.5 text-[13.5px] text-turmeric">
+          <p role="status" className="rounded-xl border border-turmeric-line bg-turmeric-tint px-4 py-2.5 text-note text-turmeric">
             {t.truncated(REVIEWS_PAGE_LIMIT)}
           </p>
         )}
@@ -235,7 +233,7 @@ function ReviewRow({ review: r, shop, onOpenShop }: { review: StoredReview; shop
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Stars rating={r.rating} />
         {shop && (
-          <button type="button" onClick={() => onOpenShop?.(shop.id)} title={t.openShop} className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-cobalt hover:underline">
+          <button type="button" onClick={() => onOpenShop?.(shop.id)} title={t.openShop} className="flex min-w-0 items-center gap-1.5 text-note font-semibold text-cobalt hover:underline">
             <PlatformBadge platform={shop.platform} size="xs" />
             <span className="truncate">{shop.displayName}</span>
           </button>
@@ -245,8 +243,8 @@ function ReviewRow({ review: r, shop, onOpenShop }: { review: StoredReview; shop
           {formatWhen(r.createdAt)}
         </time>
       </div>
-      {r.comment ? <p className="max-w-[80ch] text-[15px] whitespace-pre-line [overflow-wrap:anywhere]">{r.comment}</p> : <p className="text-sm text-muted">{t.noComment}</p>}
-      <p className="flex min-w-0 gap-3 text-[13px] text-muted">
+      {r.comment ? <p className="max-w-[80ch] whitespace-pre-line [overflow-wrap:anywhere]">{r.comment}</p> : <p className="text-sm text-muted">{t.noComment}</p>}
+      <p className="flex min-w-0 gap-3 text-note text-muted">
         <span className="min-w-0 truncate" title={r.productName}>
           {r.productName}
         </span>
@@ -263,7 +261,7 @@ function Freshness({ shops, summary, from }: { shops: Shop[]; summary: ReviewSum
   const never = shops.filter((s) => !reads.has(s.id));
   const cut = shops.filter((s) => (reads.get(s.id)?.completeFrom ?? '') > from);
   return (
-    <p data-testid="reviews-freshness" className="-mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
+    <p data-testid="reviews-freshness" className="-mt-3 flex flex-wrap gap-x-4 gap-y-1 text-note text-muted">
       {known.length > 0 && <span>{vi.orders.freshness.updated(formatWhen(known.reduce((a, b) => (a < b ? a : b))))}</span>}
       {cut.map((s) => (
         <span key={s.id} className="font-semibold text-turmeric">

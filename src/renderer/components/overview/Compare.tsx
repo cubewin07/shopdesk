@@ -19,7 +19,7 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
   const rows = compareRows(view, report, shops);
   const most = Math.max(...rows.map((r) => r.f.totals?.revenue ?? 0));
   const shared = sharedLeftOut(view, rows);
-  const th = 'pb-2 pl-5 text-right text-[13px] font-semibold whitespace-nowrap text-muted';
+  const th = 'pb-2 pl-5 text-right text-note font-normal whitespace-nowrap text-muted';
   const wide = 'max-xl:hidden';
   return (
     <section aria-label={views.includes('platforms') ? t.title : t.titleShops} data-testid="compare" className="flex flex-col gap-2">
@@ -27,7 +27,7 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
         <h2 className="section-title">{views.includes('platforms') ? t.title : t.titleShops}</h2>
         {views.length > 1 && <SegmentedControl testId="compare-by" ariaLabel={t.by} value={view} options={views.map((value) => ({ value, label: t.views[value] }))} onChange={setView} />}
       </div>
-      <table className="w-full border-collapse text-[15px]">
+      <table className="w-full border-collapse">
         <thead>
           <tr>
             <th scope="col" className="pb-2 text-left">
@@ -50,7 +50,7 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
           ))}
         </tbody>
       </table>
-      {shared && <p className="text-[13.5px] text-muted">{shared}</p>}
+      {shared && <p className="text-note text-muted">{shared}</p>}
     </section>
   );
 }
@@ -58,7 +58,7 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
 function Row({ row, most, wide }: { row: CompareRow; most: number; wide: string }) {
   const { totals } = row.f;
   const c = compareCells(row);
-  const cell = 'border-t border-line py-2.5 pl-5 text-right font-semibold whitespace-nowrap tabular-nums';
+  const cell = 'border-t border-line py-2.5 pl-5 text-right whitespace-nowrap tabular-nums';
   return (
     <tr data-testid={row.testId}>
       <th scope="row" className="border-t border-line py-2.5 text-left font-semibold">
@@ -66,14 +66,14 @@ function Row({ row, most, wide }: { row: CompareRow; most: number; wide: string 
           <PlatformBadge platform={row.platform} size="sm" />
           <span className="flex max-w-[210px] min-w-0 flex-col leading-snug max-xl:max-w-[150px]">
             <span className="truncate" title={row.name}>{row.name}</span>
-            {row.note && <span className="truncate text-[13px] font-normal text-muted" title={row.note}>{row.note}</span>}
+            {row.note && <span className="truncate text-note font-normal text-muted" title={row.note}>{row.note}</span>}
           </span>
         </span>
       </th>
-      <td className={cell}><Said c={c.revenue} /></td>
+      <td className={`${cell} font-semibold`}><Said c={c.revenue} /></td>
       <td className={`border-t border-line pl-5 ${wide}`}>{totals && <span className="flex"><ShareBar share={most > 0 ? totals.revenue / most : 0} /></span>}</td>
       {(['orders', 'lost', 'fees', 'ads', 'profit'] as const).map((k) => (
-        <td key={k} className={cell}><Said c={c[k]} /></td>
+        <td key={k} className={`${cell} ${k === 'profit' ? 'font-semibold' : ''}`}><Said c={c[k]} /></td>
       ))}
       {(['reply', 'rating'] as const).map((k) => (
         <td key={k} className={`${cell} ${wide}`}><Said c={c[k]} /></td>
@@ -85,9 +85,9 @@ function Row({ row, most, wide }: { row: CompareRow; most: number; wide: string 
 /** Not read is a dash to the eye and words to a screen reader. */
 function Said({ c }: { c: Cell }) {
   return (
-    <span className={c.quiet ? 'font-normal text-muted' : c.bad ? 'text-lacquer' : ''} title={c.title} aria-label={c.unread ? t.unread : undefined}>
+    <span className={c.quiet ? 'font-normal text-muted' : c.bad ? 'font-semibold text-lacquer' : ''} title={c.title} aria-label={c.unread ? t.unread : undefined}>
       {c.text}
-      {c.under && <span className={`block text-[13px] ${c.bad ? '' : c.under.tone === 'plain' ? 'font-normal text-muted' : TONE[c.under.tone]}`}>{c.under.text}</span>}
+      {c.under && <span className={`block text-note ${c.bad ? '' : c.under.tone === 'plain' ? 'font-normal text-muted' : TONE[c.under.tone]}`}>{c.under.text}</span>}
     </span>
   );
 }
