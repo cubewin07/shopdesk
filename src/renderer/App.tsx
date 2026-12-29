@@ -181,7 +181,6 @@ function AppShell() {
               key={openConversation?.seq ?? 0}
               shops={shops}
               openConversationId={openConversation?.id ?? null}
-              onOpenApprovals={() => openTab('approvals')}
             />
           )}
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialStatus={ordersStart.status} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}

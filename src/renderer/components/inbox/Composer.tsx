@@ -16,14 +16,16 @@ interface Props {
   latestMessageId: string | null;
   send: (text: string, basedOnMessageId: string | null) => Promise<EnqueueResult>;
   maxLength?: number | null;
-  pendingDraftNote?: string | null;
+  /** Claude has a draft for this chat too: offers to go back to it. */
+  onShowDraft?: () => void;
+  autoFocus?: boolean;
   /** What was typed here before the owner left this chat. */
   initialText?: string;
   onTextChange?: (text: string) => void;
   ref?: Ref<ComposerHandle>;
 }
 
-export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, initialText = '', onTextChange, ref }: Props) {
+export function Composer({ latestMessageId, send, maxLength, onShowDraft, autoFocus, initialText = '', onTextChange, ref }: Props) {
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);
@@ -97,9 +99,12 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, i
 
   return (
     <div className="flex flex-col gap-1.5 border-t border-line bg-sheet px-6 pt-3.5 pb-4">
-      {pendingDraftNote && (
-        <p data-testid="composer-draft-note" className="text-[12.5px] text-muted">
-          {pendingDraftNote}
+      {onShowDraft && (
+        <p className="text-[13px] text-muted">
+          {vi.inbox.inlineDraft.waiting}{' '}
+          <button type="button" data-testid="composer-show-draft" onClick={onShowDraft} className="font-semibold text-cobalt hover:underline">
+            {vi.inbox.inlineDraft.show}
+          </button>
         </p>
       )}
       {alerts && (
@@ -112,9 +117,11 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, i
       <div className="flex items-end gap-2.5">
         <textarea
           ref={textareaRef}
+          autoFocus={autoFocus}
           data-testid="composer-input"
           value={text}
           placeholder={vi.inbox.placeholder}
+          title={vi.inbox.composerHint}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -135,17 +142,11 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, i
           {busy ? vi.inbox.sending : vi.inbox.send}
         </button>
       </div>
-      <div className="flex items-center justify-between gap-2 text-[12.5px] text-muted">
-        <span>{vi.inbox.composerHint}</span>
-        {showCounter && (
-          <span
-            data-testid="composer-counter"
-            className={`shrink-0 text-xs tabular-nums ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}
-          >
-            {charCount}/{limit}
-          </span>
-        )}
-      </div>
+      {showCounter && (
+        <span data-testid="composer-counter" className={`self-end text-xs tabular-nums ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}>
+          {charCount}/{limit}
+        </span>
+      )}
     </div>
   );
 }

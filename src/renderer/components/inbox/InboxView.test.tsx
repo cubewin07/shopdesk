@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { AppEvent } from '../../../core/events';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
+import type { EnqueueResult } from '../../../core/outbox/outbox';
 import type { EscalationView, ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { InboxView } from './InboxView';
@@ -66,10 +67,10 @@ beforeEach(() => {
   } as unknown as ShopDeskApi;
 });
 
-function renderInbox(onOpenApprovals?: () => void) {
+function renderInbox() {
   return render(
     <ToastProvider>
-      <InboxView shops={[shop]} onOpenApprovals={onOpenApprovals} />
+      <InboxView shops={[shop]} />
     </ToastProvider>,
   );
 }
@@ -181,49 +182,89 @@ test('inserting a product from ProductLookup appends the formatted line into the
   );
 });
 
-test('inline draft appears only for matching conversationId while composer stays usable', async () => {
-  const escOther: EscalationView = {
-    id: 'e2',
-    shopId: 's1',
-    shopName: 'Shop thử',
-    conversationId: 'c2',
-    buyerName: 'Khách Minh',
-    category: 'returns',
-    reason: 'sensitive_topic',
-    draftText: 'Nháp của khách khác',
-    basedOnMessageId: null,
-    ownerText: null,
-    resolvedAt: null,
-    status: 'pending',
-    holdingSent: false,
-    holdingDueAt: null,
-    createdAt: new Date().toISOString(),
-    lastBuyerTexts: [],
-    orders: [],
-  };
-  escalationsList = [escOther];
+const draft: EscalationView = {
+  id: 'e1',
+  shopId: 's1',
+  shopName: 'Shop thử',
+  conversationId: 'c1',
+  buyerName: 'Khách Hà',
+  category: 'returns',
+  reason: 'sensitive_topic',
+  draftText: 'Dạ shop kiểm tra ngay ạ',
+  basedOnMessageId: null,
+  ownerText: null,
+  resolvedAt: null,
+  status: 'pending',
+  holdingSent: false,
+  holdingDueAt: null,
+  createdAt: new Date().toISOString(),
+  lastBuyerTexts: [],
+  orders: [],
+};
+const draftArrives = async () => {
+  escalationsList = [draft];
+  await act(async () => emit({ type: 'escalation.changed', escalationId: 'e1', conversationId: 'c1', status: 'pending' }));
+};
+const box = () => screen.queryByTestId('composer-input') as HTMLTextAreaElement | null;
 
+test("one reply box: this chat's draft takes its place, Tự viết and Xem bản nháp switch", async () => {
+  escalationsList = [{ ...draft, id: 'e2', conversationId: 'c2' }];
   renderInbox();
-  (await screen.findByTestId('conversation-Khách Hà')).click();
-  await screen.findByTestId('composer-input');
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  expect(await screen.findByTestId('composer-input')).toBeTruthy();
   expect(screen.queryByTestId('inline-draft')).toBeNull();
-  expect(screen.queryByTestId('composer-draft-note')).toBeNull();
 
-  // An escalation for c1 arrives
-  escalationsList = [{ ...escOther, id: 'e1', conversationId: 'c1', buyerName: 'Khách Hà', draftText: 'Dạ shop kiểm tra ngay ạ' }];
-  act(() => emit({ type: 'escalation.changed', escalationId: 'e1', conversationId: 'c1', status: 'pending' }));
-
+  await draftArrives();
   expect(await screen.findByTestId('inline-draft')).toBeTruthy();
-  expect(screen.getByTestId('composer-draft-note')).toBeTruthy();
+  expect(box()).toBeNull();
 
-  // Composer stays usable while inline draft is pending
-  fireEvent.change(screen.getByTestId('composer-input'), { target: { value: 'Mình nhắn trực tiếp' } });
+  fireEvent.click(screen.getByTestId('inline-draft-write-own'));
+  expect(screen.queryByTestId('inline-draft')).toBeNull();
+  expect(document.activeElement).toBe(box());
+  fireEvent.change(box()!, { target: { value: 'Mình nhắn trực tiếp' } });
+  fireEvent.click(screen.getByTestId('composer-show-draft'));
+  expect(screen.getByTestId('inline-draft')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('inline-draft-write-own'));
+  expect(box()!.value).toBe('Mình nhắn trực tiếp');
   await act(async () => fireEvent.click(screen.getByTestId('composer-send')));
-  expect(window.shopdesk.inbox.send).toHaveBeenCalledWith({
-    conversationId: 'c1',
-    text: 'Mình nhắn trực tiếp',
-    basedOnMessageId: null,
-  });
+  expect(window.shopdesk.inbox.send).toHaveBeenCalledWith({ conversationId: 'c1', text: 'Mình nhắn trực tiếp', basedOnMessageId: null });
+});
+
+test('a draft that arrives while the owner is typing leaves their box alone, and says it is there', async () => {
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  fireEvent.change(await screen.findByTestId('composer-input'), { target: { value: 'Dạ shop' } });
+  await draftArrives();
+  await screen.findByTestId('composer-show-draft');
+  expect(box()!.value).toBe('Dạ shop');
+  // Emptying the box is still writing: nothing swaps under the cursor.
+  fireEvent.change(box()!, { target: { value: '' } });
+  act(() => emit({ type: 'inbox.updated', shopId: 's1', conversationId: 'c1', live: true }));
+  expect(box()).toBeTruthy();
+});
+
+test('a draft that arrives while a reply is being sent does not hide why it was refused', async () => {
+  let answer!: (r: EnqueueResult) => void;
+  window.shopdesk.inbox.send = vi.fn(() => new Promise<EnqueueResult>((r) => (answer = r)));
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  fireEvent.change(await screen.findByTestId('composer-input'), { target: { value: 'zalo nhé' } });
+  fireEvent.click(screen.getByTestId('composer-send'));
+  await draftArrives();
+  await act(async () => answer({ status: 'blocked', reasons: ['banned_word'] }));
+  expect(screen.getByTestId('composer-error').textContent).toContain('Có từ bị sàn cấm');
+  expect(box()!.value).toBe('zalo nhé');
+});
+
+test('Chèn vào tin while a draft is shown puts the line in the owner\'s own box', async () => {
+  window.shopdesk.products.search = vi.fn(async () => [{ shopId: 's1', platformProductId: 'p1', name: 'CHẢO', updatedAt: '', variants: [{ name: '24cm', price: 189000, stock: 12 }] }]);
+  escalationsList = [draft];
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  await screen.findByTestId('inline-draft');
+  fireEvent.change(screen.getByTestId('product-search'), { target: { value: 'chao' } });
+  fireEvent.click(await screen.findByTestId('insert-p1-24cm'));
+  expect(box()!.value).toBe('CHẢO 24cm: 189.000đ, còn hàng');
 });
 
 test('shadow week: the reply box of a ShopManager conversation says replies are only recorded', async () => {

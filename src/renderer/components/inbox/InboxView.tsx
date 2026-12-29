@@ -30,7 +30,6 @@ const LIST_LIMIT = 500;
 export function InboxView({
   shops,
   openConversationId,
-  onOpenApprovals,
   onOpenShop,
   shopManagerDryRun,
 }: {
@@ -38,7 +37,6 @@ export function InboxView({
   /** ShopManager is in dry run (the shadow week): its shops' replies are only recorded. */
   shopManagerDryRun?: readonly Platform[];
   openConversationId?: string | null;
-  onOpenApprovals?: () => void;
   onOpenShop?: (shopId: string) => void;
 }) {
   const api = window.shopdesk;
@@ -98,6 +96,13 @@ export function InboxView({
   const shop = selected ? shops.find((s) => s.id === selected.shopId) : undefined;
   const shadow = shop ? inShadowWeek(shop, shopManagerDryRun) : false;
   const pendingEscalation = selected ? (escalations.items.find((e) => e.conversationId === selected.id) ?? null) : null;
+  const draftId = pendingEscalation?.id ?? null;
+  // One reply box: Claude's draft, or the owner's own. Decided when a draft appears, so nothing swaps
+  // under the owner's hands: what they are typing, or sending, stays.
+  const sending = useRef(false);
+  const [reply, setReply] = useState<{ draftId: string | null; own: boolean; focus: boolean }>({ draftId: null, own: false, focus: false });
+  if (reply.draftId !== draftId) setReply({ draftId, own: selectedId !== null && (sending.current || typedReply(selectedId).trim() !== ''), focus: false });
+  const showDraft = pendingEscalation !== null && !reply.own;
   const [maxLength, setMaxLength] = useState<number | null>(null);
   useEffect(() => {
     const platform = shop?.platform;
@@ -172,12 +177,12 @@ export function InboxView({
                 />
               }
             />
-            {pendingEscalation && (
+            {showDraft && (
               <InlineDraft
                 key={pendingEscalation.id}
                 item={pendingEscalation}
                 onActed={escalations.refresh}
-                onOpenApprovals={onOpenApprovals}
+                onWriteOwn={() => setReply({ draftId, own: true, focus: true })}
               />
             )}
             {shadow && (
@@ -185,20 +190,26 @@ export function InboxView({
                 {vi.inbox.unsent.composerDryRun}
               </p>
             )}
-            <Composer
+            {!showDraft && <Composer
               key={selected.id}
               ref={composerRef}
+              autoFocus={reply.focus}
               latestMessageId={latestMessageId}
               initialText={typedReply(selected.id)}
               onTextChange={(text) => keepTypedReply(selected.id, text)}
               maxLength={maxLength}
-              pendingDraftNote={pendingEscalation ? vi.inbox.inlineDraft.composerNote : null}
+              onShowDraft={pendingEscalation ? () => setReply({ draftId, own: false, focus: false }) : undefined}
               send={async (text, basedOnMessageId) => {
-                const res = await api.inbox.send({ conversationId: selected.id, text, basedOnMessageId });
-                void refreshUnsent();
-                return res;
+                sending.current = true;
+                try {
+                  const res = await api.inbox.send({ conversationId: selected.id, text, basedOnMessageId });
+                  void refreshUnsent();
+                  return res;
+                } finally {
+                  sending.current = false;
+                }
               }}
-            />
+            />}
           </div>
           <BuyerPanel
             item={selected}
@@ -206,7 +217,10 @@ export function InboxView({
             onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)}
             onInsertProduct={(line) => {
               setPanelOpen(false);
-              composerRef.current?.insert(line);
+              if (!showDraft) return composerRef.current?.insert(line);
+              const typed = typedReply(selected.id);
+              keepTypedReply(selected.id, typed ? `${typed}\n${line}` : line);
+              setReply({ draftId, own: true, focus: true });
             }}
             onOpenShop={onOpenShop}
             open={panelOpen}

@@ -81,7 +81,7 @@ test('Shift+Enter does not send and Enter sends; hint and max 6 rows are applied
   render(<Composer latestMessageId="m-1" send={send} maxLength={600} />);
   const input = screen.getByTestId('composer-input') as HTMLTextAreaElement;
 
-  expect(screen.getByText('Enter để gửi · Shift+Enter để xuống dòng')).toBeTruthy();
+  expect(screen.getByPlaceholderText('Nhập tin trả lời, Enter để gửi')).toBeTruthy();
 
   fireEvent.change(input, { target: { value: Array.from({ length: 10 }, (_, i) => `dòng ${i + 1}`).join('\n') } });
   expect(input.rows).toBe(6);
