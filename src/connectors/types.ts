@@ -136,6 +136,8 @@ export interface PlatformConnector {
 
   listConversations(opts: { since?: Date; limit?: number }): Promise<Conversation[]>;
   getMessages(conversationId: string, opts?: { before?: string; limit?: number }): Promise<Message[]>;
+  /** Whether a conversation id is one of this connector's own. Without it, every id is. */
+  ownsConversation?(platformConversationId: string): boolean;
   sendText(conversationId: string, text: string): Promise<SendResult>;
 
   /** Newest first. Calls `onTruncated` when it knows that more orders match than it returns. */

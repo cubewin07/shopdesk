@@ -162,6 +162,11 @@ export class ShopeeConnector implements PlatformConnector {
     return opts.limit ? all.slice(0, opts.limit) : all;
   }
 
+  /** Shopee's ids are numbers; ShopManager's (chats imported before ShopDesk read Shopee itself) are UUIDs. */
+  ownsConversation(platformConversationId: string): boolean {
+    return /^\d+$/.test(platformConversationId);
+  }
+
   /** One page of history (up to 20, oldest first) merged with pushed messages. Never marks anything read. */
   async getMessages(conversationId: string, opts: { limit?: number } = {}): Promise<Message[]> {
     const shopId = this.loggedInShopId();

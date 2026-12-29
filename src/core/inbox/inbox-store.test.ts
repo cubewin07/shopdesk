@@ -71,6 +71,37 @@ describe('InboxStore.ingestMessage', () => {
 });
 
 describe('InboxStore queries', () => {
+  test('a reply made anywhere means the buyer was read; what they write next is unread again', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    inbox.ingestMessage(shopId, msg());
+    expect(inbox.get(conversationId)!.unreadCount).toBe(2);
+    inbox.ingestMessage(shopId, msg({ sender: 'platform_bot' }));
+    expect(inbox.get(conversationId)!.unreadCount).toBe(2);
+    inbox.ingestMessage(shopId, msg({ sender: 'seller_human' }));
+    expect(inbox.get(conversationId)!.unreadCount).toBe(0);
+    inbox.ingestMessage(shopId, msg());
+    expect(inbox.get(conversationId)!.unreadCount).toBe(1);
+  });
+
+  test('older messages read later, below a reply, are not unread', () => {
+    const early = msg();
+    const { conversationId } = inbox.ingestMessage(shopId, msg({ sender: 'seller_human' }));
+    inbox.ingestMessage(shopId, early);
+    expect(inbox.get(conversationId)!.unreadCount).toBe(0);
+  });
+
+  test('chats the shop can no longer reach wait for nobody, but stay readable', () => {
+    const gone = inbox.ingestMessage(shopId, msg({ platformConversationId: 'old-uuid' })).conversationId;
+    const draft = inbox.ingestMessage(shopId, msg({ platformConversationId: 'old-draft' })).conversationId;
+    inbox.setState(draft, 'waiting_owner');
+    const live = inbox.ingestMessage(shopId, msg({ platformConversationId: '123' })).conversationId;
+    expect(inbox.retireUnreachable(shopId, (id) => /^\d+$/.test(id))).toBe(1);
+    expect(inbox.get(gone)).toMatchObject({ state: 'handled', needsReply: false, unreadCount: 0 });
+    expect(inbox.get(draft)!.state).toBe('waiting_owner');
+    expect(inbox.get(live)).toMatchObject({ needsReply: true, unreadCount: 1 });
+    expect(inbox.retireUnreachable(shopId, (id) => /^\d+$/.test(id))).toBe(0);
+  });
+
   test('markRead zeroes unread', () => {
     const { conversationId } = inbox.ingestMessage(shopId, msg());
     inbox.markRead(conversationId);
@@ -87,7 +118,7 @@ describe('InboxStore queries', () => {
     inbox.markRead(a);
     expect(inbox.list({ view: 'all' }).map((i) => i.id)).toEqual([c, b, a]);
     expect(inbox.list({ view: 'needs_reply' }).map((i) => i.id)).toEqual([b, a]);
-    expect(inbox.list({ view: 'unread' }).map((i) => i.id)).toEqual([c, b]);
+    expect(inbox.list({ view: 'unread' }).map((i) => i.id)).toEqual([b]);
     expect(inbox.list({ view: 'all', shopId: other }).map((i) => i.id)).toEqual([b]);
     repo.remove(other);
     expect(inbox.list({ view: 'all' }).map((i) => i.id)).toEqual([c, a]);
@@ -105,12 +136,12 @@ describe('InboxStore queries', () => {
     inbox.setState(b, 'waiting_owner');
     inbox.markRead(a);
 
-    expect(inbox.counts()).toEqual({ all: 3, unread: 2, needs_reply: 1, waiting_owner: 1 });
-    expect(inbox.counts(shopId)).toEqual({ all: 2, unread: 1, needs_reply: 1, waiting_owner: 0 });
+    expect(inbox.counts()).toEqual({ all: 3, unread: 1, needs_reply: 1, waiting_owner: 1 });
+    expect(inbox.counts(shopId)).toEqual({ all: 2, unread: 0, needs_reply: 1, waiting_owner: 0 });
     expect(inbox.counts(other)).toEqual({ all: 1, unread: 1, needs_reply: 0, waiting_owner: 1 });
 
     repo.remove(other);
-    expect(inbox.counts()).toEqual({ all: 2, unread: 1, needs_reply: 1, waiting_owner: 0 });
+    expect(inbox.counts()).toEqual({ all: 2, unread: 0, needs_reply: 1, waiting_owner: 0 });
 
     db.transaction(() => {
       for (let i = 0; i < 205; i++) {

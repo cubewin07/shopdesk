@@ -64,6 +64,15 @@ describe('ConnectorHost', () => {
     expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
   });
 
+  test("chats under another source's ids stop waiting for a reply when the shop starts", async () => {
+    const s = setup();
+    s.inbox.ingestMessage(s.shop.id, { platformMessageId: 'x', platformConversationId: 'imported-1', sender: 'buyer', kind: 'text', text: 'alo', sentAt: '2026-12-13T00:00:00.000Z' });
+    Object.assign(s.fake, { ownsConversation: (id: string) => id.startsWith('conv-') });
+    await s.host.attach(s.shop);
+    expect(s.inbox.list({ view: 'needs_reply' }).map((i) => i.platformConversationId)).not.toContain('imported-1');
+    expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
+  });
+
   test('replies written while sending is held go out once it resumes', async () => {
     const s = setup();
     await s.host.attach(s.shop);

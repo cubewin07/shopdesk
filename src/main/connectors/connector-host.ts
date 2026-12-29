@@ -90,6 +90,7 @@ export class ConnectorHost {
     if (this.connectors.has(shop.id)) return;
     const connector = this.deps.connectorFor ? this.deps.connectorFor(shop) : defaultConnectorFor(shop.platform);
     this.connectors.set(shop.id, connector);
+    if (connector.ownsConversation) this.deps.inbox.retireUnreachable(shop.id, (id) => connector.ownsConversation!(id));
     const views = this.deps.views;
     await connector.attach({
       shopId: shop.id,
