@@ -27,6 +27,8 @@ const SUGGESTED = 8;
 /** The store's last sales are what prices and suggestions come from. */
 const RECENT_SALES = 500;
 
+/** `countedAt`: when the owner last counted it. Kept with the count, so the two never part. */
+type Counted = ProductVariant & { countedAt?: string };
 type Named = { name: string; variant?: string | null };
 const keyOf = (g: Named): string => `${normalizeVi(g.name)}|${normalizeVi(g.variant ?? '')}`;
 const label = (g: Named): string => (g.variant ? `${g.name} (${g.variant})` : g.name);
@@ -48,7 +50,7 @@ export class StoreSales {
       const n = this.d.db.prepare('SELECT COUNT(*) FROM store_sales WHERE shop_id = ?').pluck().get(shopId) as number;
       const saleId = `CH${String(n + 1).padStart(4, '0')}`;
       this.write(shopId, saleId, input);
-      this.move(shopId, input.items, -1);
+      this.move(shopId, input, -1);
       this.log('store_sale.added', shopId, { sale: { id: saleId, is: noteOf(input) } });
       return saleId;
     }, opening);
@@ -63,20 +65,20 @@ export class StoreSales {
       // An order keeps its buyer through a sync that doesn't name them. Here an empty name means none.
       this.d.db.prepare('UPDATE orders SET buyer_name = NULL WHERE shop_id = ? AND platform_order_id = ?').run(shopId, id);
       this.write(shopId, id, input);
-      this.move(shopId, was.items, 1);
-      this.move(shopId, input.items, -1);
+      this.move(shopId, was, 1);
+      this.move(shopId, input, -1);
       this.log('store_sale.changed', shopId, { sale: { id, was: noteOf(was), is: noteOf(input) } });
     });
     return this.known(id);
   }
 
-  /** The sale stays in the list as cancelled, and its goods are back in the store. */
+  /** The sale stays in the list as cancelled, and its goods are back in the store, unless they were counted since. */
   cancel(id: string): Sale {
     const was = this.open(id);
     this.together(() => {
       const shopId = this.shopId();
       this.write(shopId, id, was, 'cancelled');
-      this.move(shopId, was.items, 1);
+      this.move(shopId, was, 1);
       this.log('store_sale.cancelled', shopId, { sale: { id, was: noteOf(was) } });
     });
     return this.known(id);
@@ -113,10 +115,11 @@ export class StoreSales {
       const known = this.counted(shopId).find((p) => normalizeVi(p.name) === normalizeVi(input.name));
       const variants = known?.variants ?? [];
       const was = variants.find((v) => keyOf({ name: input.name, variant: v.name }) === key);
-      if ((was?.stock ?? null) === input.stock) return;
+      if (!was && input.stock === null) return;
       const rest = variants.filter((v) => v !== was);
       const price = this.sold(shopId).find((g) => keyOf(g) === key)?.price ?? 0;
-      this.keep(shopId, known?.name ?? input.name, input.stock === null ? rest : [...rest, { name: was?.name ?? input.variant ?? '', ...((input.sku || was?.sku) && { sku: input.sku || was?.sku }), price, stock: input.stock }]);
+      this.keep(shopId, known?.name ?? input.name, input.stock === null ? rest : [...rest, { name: was?.name ?? input.variant ?? '', ...((input.sku || was?.sku) && { sku: input.sku || was?.sku }), price, stock: input.stock, countedAt: this.now().toISOString() }]);
+      if (was?.stock === input.stock) return;
       this.log('store_stock.counted', shopId, { stock: { item: label(input), was: was?.stock ?? null, is: input.stock } });
     }, opening);
   }
@@ -207,7 +210,7 @@ export class StoreSales {
 
   /** ShopDesk holds every sale of the store from the day of its earliest one: nothing else records them. */
   private countFrom(shopId: string, at: number): void {
-    new ShopSyncStore(this.d.db).recordOrders(shopId, new Date(vnDayStart(at)).toISOString(), this.now().toISOString());
+    new ShopSyncStore(this.d.db).recordTypedIn(shopId, new Date(vnDayStart(at)).toISOString(), this.now().toISOString());
   }
 
   /** The store's last sales, item by item, the newest price first. */
@@ -222,21 +225,24 @@ export class StoreSales {
   }
 
   /** The store's own count is kept as its products, so stock warnings and Giá vốn know it like any shop's. */
-  private counted(shopId: string): { name: string; variants: ProductVariant[] }[] {
+  private counted(shopId: string): { name: string; variants: Counted[] }[] {
     const rows = this.d.db.prepare('SELECT name, variants_json AS variants FROM products WHERE shop_id = ?').all(shopId) as { name: string; variants: string }[];
-    return rows.map((r) => ({ name: r.name, variants: JSON.parse(r.variants) as ProductVariant[] }));
+    return rows.map((r) => ({ name: r.name, variants: JSON.parse(r.variants) as Counted[] }));
   }
 
-  private keep(shopId: string, name: string, variants: ProductVariant[]): void {
+  private keep(shopId: string, name: string, variants: Counted[]): void {
     const platformProductId = normalizeVi(name);
     if (variants.length > 0) this.d.products.upsert(shopId, { platformProductId, name, variants });
     else this.d.db.prepare('DELETE FROM products WHERE shop_id = ? AND platform_product_id = ?').run(shopId, platformProductId);
   }
 
-  /** Takes goods out of the count, or puts them back. What isn't counted stays unknown. */
-  private move(shopId: string, items: readonly SaleItem[], by: 1 | -1): void {
+  /**
+   * Takes goods out of the count, or puts them back. What isn't counted stays unknown, and what was counted after
+   * the sale already is what was left: the sale must not change it a second time.
+   */
+  private move(shopId: string, { items, soldAt }: Pick<SaleInput, 'items' | 'soldAt'>, by: 1 | -1): void {
     for (const p of this.counted(shopId)) {
-      const sold = (v: ProductVariant) => items.filter((i) => keyOf(i) === keyOf({ name: p.name, variant: v.name })).reduce((n, i) => n + i.quantity, 0);
+      const sold = (v: Counted) => v.countedAt && soldAt < v.countedAt ? 0 : items.filter((i) => keyOf(i) === keyOf({ name: p.name, variant: v.name })).reduce((n, i) => n + i.quantity, 0);
       const next = p.variants.map((v) => ({ ...v, stock: v.stock + by * sold(v) }));
       if (next.some((v, i) => v.stock !== p.variants[i]!.stock)) this.keep(shopId, p.name, next);
     }

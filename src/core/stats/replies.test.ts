@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Sender } from '../../connectors/types';
+import type { MessageKind, Sender } from '../../connectors/types';
 import { replyFixture } from '../replies/test-helpers';
 import { ChatSyncStore } from './chat-sync-store';
 import { ReplyStats } from './replies';
@@ -29,8 +29,8 @@ afterEach(() => void vi.useRealTimers());
 
 const later = (ms: number) => void vi.setSystemTime(Date.now() + ms);
 /** A message arriving now. */
-const say = (sender: Sender, text = 'Nồi này dùng bếp từ được không', chat = 'c1', id = `x${++n}`, shopId = f.shop.id) =>
-  f.inbox.ingestMessage(shopId, { platformMessageId: id, platformConversationId: chat, sender, kind: 'text', text, sentAt: at(Date.now()) }).conversationId;
+const say = (sender: Sender, text: string | null = 'Nồi này dùng bếp từ được không', chat = 'c1', id = `x${++n}`, shopId = f.shop.id, kind: MessageKind = 'text') =>
+  f.inbox.ingestMessage(shopId, { platformMessageId: id, platformConversationId: chat, sender, kind, text, sentAt: at(Date.now()) }).conversationId;
 /** What the outbox does once a reply is out: the platform shows it as a person's, under its own id or ours. */
 const deliver = (knowsId = true) => {
   for (let item = f.outbox.next(f.shop.id); item; item = f.outbox.next(f.shop.id)) {
@@ -81,6 +81,44 @@ describe('a wait', () => {
     say('seller_human', 'Dạ được ạ');
     expect(figures({ to: START + HOUR })).toMatchObject({ asked: 1, answered: 1 });
     expect(figures({ from: START + HOUR })).toMatchObject({ asked: 0, answered: 0, medianMs: null });
+  });
+});
+
+describe('a closing word after the shop spoke', () => {
+  const answered = () => {
+    say('buyer');
+    later(MIN);
+    say('seller_human', 'Dạ được ạ');
+    later(MIN);
+  };
+
+  test('asks for nothing; a real message after it is a wait from then on', () => {
+    answered();
+    say('buyer', 'Ok cảm ơn shop 😊');
+    say('buyer', null, 'c1', 'sticker', f.shop.id, 'sticker');
+    expect(figures()).toMatchObject({ asked: 1, answered: 1 });
+    expect(stats.open(0)).toEqual([]);
+    later(DAY);
+    say('buyer', 'Shop ơi còn nồi 24 không');
+    expect(stats.open(0)).toMatchObject([{ from: Date.now() }]);
+    later(2 * MIN);
+    say('seller_human', 'Dạ còn ạ');
+    expect(figures()).toMatchObject({ asked: 2, answered: 2, averageMs: 1.5 * MIN });
+  });
+
+  test('changes nothing for a buyer who already waits, or who starts with it', () => {
+    say('buyer', 'ok');
+    expect(stats.open(0)).toMatchObject([{ from: START }]);
+    say('buyer', undefined, 'c2');
+    later(5 * MIN);
+    say('buyer', 'cảm ơn shop', 'c2');
+    expect(stats.open(0).map((w) => [w.from, w.lastAsked]).sort()).toEqual([[START, START], [START, START + 5 * MIN]]);
+  });
+
+  test.each(['ok?', '?', 'ok vậy lấy 2 cái', 'cảm ơn shop, giao trước thứ 6 nhé'])('not when there is more to it: %s', (text) => {
+    answered();
+    say('buyer', text);
+    expect(stats.open(0)).toHaveLength(1);
   });
 });
 
@@ -143,7 +181,7 @@ describe('left out', () => {
     later(MIN);
     say('seller_human', 'Dạ được ạ');
     later(MIN);
-    const chat = say('buyer', 'Ok cảm ơn shop');
+    const chat = say('buyer', 'Mai mình qua lấy nhé');
     later(MIN);
     f.replies.markHandled(chat);
     expect(figures()).toMatchObject({ asked: 1, answered: 1 });

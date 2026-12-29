@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest';
+import { ordersForClaude } from '../core/orders/orders-for-claude';
 import { replyFixture } from '../core/replies/test-helpers';
 import { createClaudeModel } from './claude-model';
 import { authError, decisionMessage, message, startFakeMessagesApi, type FakeMessagesApi } from './fake-messages-api';
@@ -14,7 +15,7 @@ afterEach(() => api?.close());
 const request = (over: Partial<DecideRequest> = {}): DecideRequest => {
   const f = replyFixture();
   f.products.upsert(f.shop.id, { platformProductId: 'p1', name: 'ÁO THUN', variants: [{ name: 'M', price: 129000, stock: 2 }] });
-  return { model: 'claude-opus-5-6', instructions: 'INSTRUCTIONS', handbook: 'HANDBOOK', turn: 'TURN', tools: lookupTools(f.shop.id, f, 'c'), ...over };
+  return { model: 'claude-opus-5-6', instructions: 'INSTRUCTIONS', handbook: 'HANDBOOK', turn: 'TURN', tools: lookupTools(f.shop.id, { ...f, orders: ordersForClaude(f.orders) }, 'c'), ...over };
 };
 
 const model = async () => {

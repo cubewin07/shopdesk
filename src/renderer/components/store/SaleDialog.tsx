@@ -243,6 +243,7 @@ export function SaleDialog({ sale, onSave, onClose }: { sale?: Sale; onSave: (s:
           ) : (
             <input id={`${form}-at`} type="datetime-local" value={soldAt} onChange={(e) => setSoldAt(e.target.value)} aria-invalid={wrong.soldAt !== undefined} className={`field ${wrong.soldAt ? 'border-lacquer' : ''}`} />
           )}
+          {soldAt !== null && !wrong.soldAt && <span className="text-note text-muted">{t.countedSince}</span>}
           {wrong.soldAt && <span role="alert" className="text-note font-semibold text-lacquer">{wrong.soldAt}</span>}
         </div>
         {failed && <p role="alert" className="font-semibold text-lacquer">{vi.store.failed}</p>}

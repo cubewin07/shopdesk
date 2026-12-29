@@ -46,13 +46,13 @@ describe('ShopManager mapping', () => {
   });
 
   test.each([
-    ['Chờ xác nhận', 'to_confirm', 'to_confirm'],
-    [' CHO XAC NHAN ', 'to_confirm', 'to_confirm'],
+    ['Chờ xác nhận', 'to_confirm', 'unpaid'],
+    [' CHO XAC NHAN ', 'to_confirm', 'unpaid'],
     ['Chờ gửi hàng', 'to_ship', 'unpaid'],
     [undefined, 'to_ship', 'unpaid'],
     [null, 'to_ship', 'unpaid'],
     ['Đang xử lý riêng', 'to_ship', 'unpaid'],
-  ])('WAITING_APRROVAL labelled %j is Chờ xác nhận only in the platform\'s own words', (statusText, tiktok, shopee) => {
+  ])('WAITING_APRROVAL labelled %j is Chờ xác nhận only in TikTok\'s own words; Shopee calls its unpaid orders that', (statusText, tiktok, shopee) => {
     const read = (platform: 'tiktok' | 'shopee') => toOrder(platform, SmOrderRowSchema.parse({ ...orders[platform], status: 'ORDER_STATUS_WAITING_APRROVAL', statusText })).status;
     expect(read('tiktok')).toBe(tiktok);
     expect(read('shopee')).toBe(shopee);

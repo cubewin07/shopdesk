@@ -1,7 +1,8 @@
 import type { EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
 import type { ShopsRepo } from '../core/store/shops-repo';
-import { unusualReason } from '../shared/unusual.vi';
+import { UNUSUAL_REASONS } from '../core/orders/unusual';
+import { unusualReason, unusualSummary } from '../shared/unusual.vi';
 
 export interface NotificationDeps {
   inbox: InboxStore;
@@ -30,10 +31,18 @@ export function startNotifications(bus: EventBus, deps: NotificationDeps): () =>
     const shop = deps.repo.get(e.shopId);
     if (shop) deps.notify('ShopDesk', `Shop ${shop.displayName} cần đăng nhập lại`);
   });
-  // Emitted once per order and reason, so it is shown even when focused: it won't come again.
-  const offUnusual = bus.on('order.unusual', (e) => {
-    const shop = deps.repo.get(e.shopId);
-    if (shop) deps.notify(`${shop.displayName}: ${unusualReason[e.reason].toLocaleLowerCase('vi-VN')}`, truncate(`Đơn #${e.platformOrderId}: ${e.detail}`, MAX_REASON));
+  // Each order and reason is emitted once, so it is shown even when focused: it won't come again.
+  const offUnusual = bus.on('order.unusual', ({ shopId, orders }) => {
+    const shop = deps.repo.get(shopId);
+    const [first] = orders;
+    if (!shop || !first) return;
+    const n = new Set(orders.map((o) => o.platformOrderId)).size;
+    if (n === 1) {
+      const reasons = orders.map((o) => unusualReason[o.reason].toLocaleLowerCase('vi-VN')).join(', ');
+      return deps.notify(`${shop.displayName}: ${reasons}`, truncate(`Đơn #${first.platformOrderId}: ${orders.map((o) => o.detail).join('. ')}`, MAX_REASON));
+    }
+    const counted = UNUSUAL_REASONS.map((reason) => ({ reason, count: orders.filter((o) => o.reason === reason).length })).filter((r) => r.count > 0);
+    deps.notify(`${shop.displayName}: ${n} đơn bất thường`, counted.map((r) => unusualSummary[r.reason](r.count)).join(', '));
   });
   return () => {
     offMessages();

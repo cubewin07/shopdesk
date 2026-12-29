@@ -4,6 +4,7 @@ import type { ReviewsStore } from '../reviews/reviews-store';
 import type { Settings } from '../settings';
 import type { Database } from '../store/db';
 import type { ShopsRepo } from '../store/shops-repo';
+import type { ChatSyncStore } from './chat-sync-store';
 import type { ReplyStats, Wait } from './replies';
 import { isQuiet, serviceSettings } from './service-settings';
 import { DAY_MS } from './vn-time';
@@ -16,6 +17,7 @@ export interface ServiceWatchDeps {
   db: Database;
   bus: EventBus;
   replies: ReplyStats;
+  chats: Pick<ChatSyncStore, 'reads'>;
   reviews: ReviewsStore;
   settings: Settings;
   repo: ShopsRepo;
@@ -26,11 +28,16 @@ export interface ServiceWatchDeps {
 export class ServiceWatch {
   private readonly now: () => number;
   private lastCheck: number | null = null;
+  /** This start, or the first check after a sleep: a message from before it may be answered by now. */
+  private awakeSince: number;
+  /** A read of a shop's chats counts from here. After a sleep that is its last check: the read on waking comes before the next one. */
+  private readSince: number;
   /** How many late waits the check before saw, to tell when no more are coming in. */
   private lateBefore = 0;
 
   constructor(private readonly d: ServiceWatchDeps) {
     this.now = d.now ?? Date.now;
+    this.awakeSince = this.readSince = this.now();
   }
 
   /**
@@ -52,7 +59,12 @@ export class ServiceWatch {
   /** Runs every minute. In quiet hours nothing is said, and it is summed up afterwards. */
   check(): void {
     const now = this.now();
-    const since = this.lastCheck !== null && now - this.lastCheck < GAP_MS ? this.lastCheck : now;
+    const slept = this.lastCheck !== null && now - this.lastCheck >= GAP_MS;
+    if (slept) {
+      this.awakeSince = now;
+      this.readSince = this.lastCheck! + 1;
+    }
+    const since = this.lastCheck !== null && !slept ? this.lastCheck : now;
     this.lastCheck = now;
     if (isQuiet(now, serviceSettings(this.d.settings).quiet)) return;
     this.warnWaiting(since);
@@ -66,10 +78,13 @@ export class ServiceWatch {
   /**
    * A buyer who went over the limit while someone was watching is told about at once. The others were found
    * late (a start, quiet hours, a chat just read): they go together, once a check finds no further ones.
+   * A wait from before a start or a sleep is held back until that shop's chats were read again.
    */
   private warnWaiting(since: number): void {
     const warned = new Map((this.d.db.prepare('SELECT conversation_id AS id, warned_at AS at FROM wait_warnings').all() as { id: string; at: string }[]).map((w) => [w.id, Date.parse(w.at)]));
-    const untold = this.waitingTooLong().filter((w) => (warned.get(w.conversationId) ?? -Infinity) < w.from);
+    const readAgain = new Set(this.d.chats.reads().flatMap((r) => (Date.parse(r.syncedAt) >= this.readSince ? [r.shopId] : [])));
+    const known = this.waitingTooLong().filter((w) => w.from > this.awakeSince || readAgain.has(w.shopId));
+    const untold = known.filter((w) => (warned.get(w.conversationId) ?? -Infinity) < w.from);
     const justNow = untold.filter((w) => w.from + this.limitMs() > since);
     const late = untold.filter((w) => !justNow.includes(w));
     for (const w of justNow) this.tell([w]);

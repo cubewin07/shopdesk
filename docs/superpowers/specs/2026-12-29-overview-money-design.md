@@ -102,7 +102,7 @@ An order settled twice (payment, then a refund) has two rows in `settlements`; i
 
 - **Six statuses** the owner works with, each with its count: chờ xác nhận, chờ lấy hàng, đang giao, giao thành công, đã hủy, trả hàng/hoàn tiền. `to_confirm` is a status of its own; delivered and completed share one.
 - **Unusual orders** (#23): each names its reason and the figures behind it. Thresholds in Cài đặt; a warning can be dismissed.
-- **Waiting too long** (#34): from the buyer's first unanswered message, 30 minutes to start with, with quiet hours. Platform bots and the "please wait" message are not replies. Non-buyer chats and chats marked handled are left out.
+- **Waiting too long** (#34): from the buyer's first unanswered message, 30 minutes to start with, with quiet hours. Platform bots and the "please wait" message are not replies. A sticker, or a message that is nothing but a closing word or thanks ("ok", "cảm ơn shop": `config/topics/closings.vi.yaml`), starts no wait when the shop spoke last, here and in the reply figures; the inbox still shows it. Non-buyer chats and chats marked handled are left out.
 - **Badly rated products** (#28): enough low ratings, in number and in share, so a single bad review never warns.
 - **Where warnings go:** the page they belong to, Tổng quan, and a Mac notification, once per occurrence. **Not Telegram**, although the issues ask for it: nothing new is built there since the phone app was decided (2026-12-29). Phase 14c carries them to the iPhone, so each is an `AppEvent`.
 
@@ -116,5 +116,5 @@ An order settled twice (payment, then a refund) has two rows in `settlements`; i
 A shop of platform `store` ("Tại cửa hàng"): no website, no login, no Claude stage, not in the inbox. Its sales are orders like any other, without platform fees, with their own stock count.
 
 - Recorded from Đơn hàng ("Ghi đơn tại cửa hàng", ⌘N): products found by name or scanned SKU, quantity, price, discount, payment; customer, note and time only when wanted. The first sale opens the store. A sale can be corrected or cancelled from its drawer, and a cancelled one stays in the list.
-- The store's stock is counted by hand in Đơn hàng → "Hàng tại cửa hàng". A sale takes from it and a cancelled one gives back. What was never counted stays unknown, and the online shops' stock never changes.
+- The store's stock is counted by hand in Đơn hàng → "Hàng tại cửa hàng". A sale takes from it and a cancelled one gives back. A sale from before the last count leaves it alone: what was counted is what was left. What was never counted stays unknown, and the online shops' stock never changes.
 - **The online shops decide whether the headline has a comparison, a complete period and a profit.** The store's own young age only counts when it is shown alone; otherwise starting it would hide all three for weeks. The page says in words from when the store's sales count (`OverviewReport.storeSince`).

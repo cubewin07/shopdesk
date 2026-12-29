@@ -34,6 +34,18 @@ export class ShopSyncStore {
   }
 
   /**
+   * For orders that are only ever typed in here: days without one are days without a sale, not a gap.
+   * So everything since the earliest known day counts, also what was set aside before.
+   */
+  recordTypedIn(shopId: string, from: string, at: string): void {
+    const earliest = this.db
+      .prepare('SELECT MIN(f) FROM (SELECT complete_from AS f FROM order_sync WHERE shop_id = @shopId UNION ALL SELECT from_at FROM order_spans WHERE shop_id = @shopId)')
+      .pluck()
+      .get({ shopId }) as string | null;
+    this.recordOrders(shopId, earliest !== null && earliest < from ? earliest : from, at);
+  }
+
+  /**
    * An imported file holds every order placed from `from` until `to`. It joins what is there when the two touch,
    * also backwards. Across a gap nothing is claimed: the newer stretch counts, and the older one waits until the gap is filled.
    */

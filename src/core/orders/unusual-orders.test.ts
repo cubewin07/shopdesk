@@ -3,6 +3,7 @@ import type { Order } from '../../connectors/types';
 import { AuditLog } from '../audit';
 import { EventBus, type AppEvent } from '../events';
 import { Settings } from '../settings';
+import { DEFAULT_SERVICE_SETTINGS, saveServiceSettings } from '../stats/service-settings';
 import { ShopSyncStore } from '../stats/shop-sync-store';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
@@ -18,6 +19,8 @@ let orders: OrdersStore;
 let audit: AuditLog;
 let unusual: UnusualOrders;
 let told: string[];
+/** How many orders each telling was about. */
+let tellings: number[];
 let changes: number;
 let a: string;
 
@@ -47,9 +50,13 @@ beforeEach(() => {
   audit = new AuditLog(db);
   const bus = new EventBus();
   told = [];
+  tellings = [];
   changes = 0;
   bus.onAny((e: AppEvent) => {
-    if (e.type === 'order.unusual') told.push(`${e.platformOrderId} ${e.reason}`);
+    if (e.type === 'order.unusual') {
+      tellings.push(e.orders.length);
+      told.push(...e.orders.map((o) => `${o.platformOrderId} ${o.reason}`));
+    }
     if (e.type === 'orders.unusual_changed') changes += 1;
   });
   unusual = new UnusualOrders({ db, settings: new Settings(db, bus), bus, audit, now: () => now });
@@ -119,6 +126,23 @@ describe('telling', () => {
     expect(told).toEqual([]);
   });
 
+  test('a shop only files are read for is looked at however old its file is, the first time quietly', () => {
+    const b = repo.create({ platform: 'lazada', displayName: 'Laz' }).id;
+    const file = (from: number, to: number) => new ShopSyncStore(db).recordFile(b, iso(now - from * DAY), iso(now - to * DAY));
+    put(b, 'old', 9);
+    file(30, 1);
+    unusual.scan();
+    expect(listed()).toEqual([['old', 'late_to_ship']]);
+    expect(told).toEqual([]);
+    // Waiting is measured until the file was made: 2.5 days there, though 3.5 have passed.
+    put(b, 'next', 3.5);
+    unusual.scan();
+    expect(unusual.unusualCount()).toBe(1);
+    file(1, 0);
+    unusual.scan();
+    expect(told).toEqual(['next late_to_ship']);
+  });
+
   test('a change to what is shown is announced, and nothing when nothing changed', () => {
     put(a, 'x', 5);
     read(a);
@@ -126,6 +150,56 @@ describe('telling', () => {
     expect(changes).toBe(1);
     unusual.scan();
     expect(changes).toBe(1);
+  });
+});
+
+describe('several at once', () => {
+  const vn = (time: string, day = 29) => Date.parse(`2026-12-${day}T${time}:00.000+07:00`);
+  beforeEach(() => {
+    read(a);
+    unusual.scan();
+  });
+
+  test('are told together, each with its reason and figures', () => {
+    for (let i = 0; i < 12; i++) put(a, `l${i}`, 4);
+    unusual.scan();
+    expect(tellings).toEqual([12]);
+    expect(told).toContain('l7 late_to_ship');
+  });
+
+  test('at night nothing is told; after it all of them once, also when ShopDesk was started again meanwhile', () => {
+    now = vn('23:00');
+    read(a);
+    put(a, 'x', 4);
+    unusual.scan();
+    now = vn('03:00', 30);
+    put(a, 'y', 4);
+    put(a, 'sent', 4);
+    put(a, 'seen', 4);
+    read(a);
+    unusual.scan();
+    expect(unusual.unusualCount()).toBe(4);
+    expect(told).toEqual([]);
+    put(a, 'sent', 4, { status: 'completed' });
+    unusual.dismiss(a, 'seen', 'late_to_ship');
+
+    now = vn('07:10', 30);
+    const bus = new EventBus();
+    const later: AppEvent[] = [];
+    bus.on('order.unusual', (e) => later.push(e));
+    const again = new UnusualOrders({ db, settings: new Settings(db, bus), bus, audit, now: () => now });
+    again.scan();
+    again.scan();
+    expect(later).toMatchObject([{ shopId: a, orders: [{ platformOrderId: 'x', reason: 'late_to_ship' }, { platformOrderId: 'y', reason: 'late_to_ship' }] }]);
+  });
+
+  test('without quiet hours they are told at night too', () => {
+    saveServiceSettings(new Settings(db, new EventBus()), { ...DEFAULT_SERVICE_SETTINGS, quiet: null });
+    now = vn('23:00');
+    read(a);
+    put(a, 'x', 4);
+    unusual.scan();
+    expect(told).toEqual(['x late_to_ship']);
   });
 });
 
@@ -154,6 +228,47 @@ describe('dismissing', () => {
     put(a, 'x', 12, { status: 'shipping' });
     unusual.scan();
     expect(listed()).toEqual([['x', 'slow_delivery']]);
+  });
+});
+
+describe('a jump in cancelled orders', () => {
+  const sold = (daysAgo: number, cancelled: number) => {
+    for (let i = 0; i < 10; i++) put(a, `d${iso(now - daysAgo * DAY)}-${i}`, daysAgo + i / 100, { status: i < cancelled ? 'cancelled' : 'completed' });
+  };
+  const nextDay = (cancelled: number) => {
+    now += DAY;
+    sold(0.1, cancelled);
+    read(a);
+    unusual.scan();
+  };
+  beforeEach(() => {
+    for (let d = 50; d > 0; d--) sold(d, d % 2);
+    read(a);
+    unusual.scan();
+  });
+
+  test('stays one warning while it lasts, also when its order is older than the week looked at', () => {
+    for (let d = 0; d < 6; d++) nextDay(3);
+    expect(told).toHaveLength(1);
+    const [first] = listed();
+    for (let d = 0; d < 8; d++) nextDay(3);
+    expect(listed()).toHaveLength(1);
+    expect(listed()).not.toEqual([first]);
+    expect(told).toHaveLength(1);
+  });
+
+  test('once dismissed it stays dismissed, until the rate was normal again and jumped anew', () => {
+    for (let d = 0; d < 6; d++) nextDay(3);
+    unusual.dismiss(a, String(listed()[0]![0]), 'cancel_rate');
+    for (let d = 0; d < 20; d++) {
+      nextDay(3);
+      expect(unusual.unusualCount()).toBe(0);
+    }
+    for (let d = 0; d < 40; d++) nextDay(0);
+    expect(told).toHaveLength(1);
+    for (let d = 0; d < 6; d++) nextDay(4);
+    expect(told).toHaveLength(2);
+    expect(unusual.unusualCount()).toBe(1);
   });
 });
 

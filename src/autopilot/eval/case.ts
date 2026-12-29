@@ -9,6 +9,7 @@ import { EscalationsStore } from '../../core/escalations/escalations-store';
 import { ONLINE_PLATFORMS } from '../../core/domain';
 import { HandbookStore } from '../../core/handbooks/handbook-store';
 import { InboxStore } from '../../core/inbox/inbox-store';
+import { ordersForClaude } from '../../core/orders/orders-for-claude';
 import { OrdersStore } from '../../core/orders/orders-store';
 import { ProductsStore } from '../../core/orders/products-store';
 import { openDb } from '../../core/store/db';
@@ -93,5 +94,5 @@ export function caseFixture(c: EvalCase): { ctx: RunContext; tools: LookupTool[]
   }
   const ctx = buildContext(conversationId, { inbox, orders, escalations, handbooks, shops });
   if (!ctx) throw new Error(`case ${c.id}: no context`);
-  return { ctx, tools: lookupTools(shop.id, { products, orders, inbox }, conversationId) };
+  return { ctx, tools: lookupTools(shop.id, { products, orders: ordersForClaude(orders), inbox }, conversationId) };
 }

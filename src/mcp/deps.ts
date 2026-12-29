@@ -2,7 +2,7 @@ import type { DutyRoster } from '../core/duty';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import type { HandbookStore } from '../core/handbooks/handbook-store';
 import type { InboxStore } from '../core/inbox/inbox-store';
-import type { OrdersStore } from '../core/orders/orders-store';
+import type { OrdersForClaude } from '../core/orders/orders-for-claude';
 import type { ProductsStore } from '../core/orders/products-store';
 import type { EventFeed } from '../core/replies/event-feed';
 import type { ReplyService } from '../core/replies/reply-service';
@@ -12,7 +12,7 @@ import type { ShopsRepo } from '../core/store/shops-repo';
 export interface McpDeps {
   shops: ShopsRepo;
   inbox: InboxStore;
-  orders: OrdersStore;
+  orders: OrdersForClaude;
   products: ProductsStore;
   handbooks: HandbookStore;
   escalations: EscalationsStore;

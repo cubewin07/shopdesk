@@ -33,8 +33,11 @@ const start = () => {
   told = [];
   bus.onAny((e) => told.push(e));
   reviews = new ReviewsStore(db, () => now);
-  return new ServiceWatch({ db, bus, replies: new ReplyStats(db, new ChatSyncStore(db)), reviews, settings, repo, now: () => now });
+  const chatSync = new ChatSyncStore(db);
+  return new ServiceWatch({ db, bus, replies: new ReplyStats(db, chatSync), chats: chatSync, reviews, settings, repo, now: () => now });
 };
+/** The shop's chats are read again, as after a start or wake. */
+const read = (id = shop) => new ChatSyncStore(db).start(id, new Date(now))([]);
 beforeEach(() => {
   n = 0;
   now = vn('09:00');
@@ -44,6 +47,7 @@ beforeEach(() => {
   inbox = new InboxStore(db);
   settings = new Settings(db, new EventBus());
   watch = start();
+  read();
 });
 
 const say = (chat: string, sender: Sender = 'buyer', at = now) =>
@@ -122,6 +126,7 @@ describe('summed up in one warning', () => {
     watch = start();
     now += 2 * HOUR;
     const late = [say('c1', 'buyer', now - HOUR)];
+    read();
     watch.check();
     late.unshift(say('c2', 'buyer', now - 90 * MIN));
     run(10 * MIN);
@@ -132,8 +137,39 @@ describe('summed up in one warning', () => {
     watch.check();
     const both = [say('c1'), say('c2')];
     now += 6 * HOUR;
+    read();
     run(3 * MIN);
     expect(chats()).toEqual([both]);
+  });
+
+  test('never from what was known before a start or a sleep: first the chats of that shop are read again', () => {
+    const other = repo.create({ platform: 'tiktok', displayName: 'B' }).id;
+    run(MIN);
+    now += 20_000;
+    say('c1'); // between the last check and the sleep
+    now += 6 * HOUR; // asleep; meanwhile someone answered on the phone
+    run(10 * MIN);
+    expect(told).toEqual([]);
+    read(other);
+    run(10 * MIN);
+    expect(told).toEqual([]);
+    const fresh = say('c2'); // a new message comes in by itself, so its wait is certain
+    run(31 * MIN);
+    expect(chats()).toEqual([[fresh]]);
+    inbox.ingestMessage(shop, { platformMessageId: 'phone', platformConversationId: 'c1', sender: 'seller_human', kind: 'text', text: 'Dạ còn ạ', sentAt: iso(vn('09:20')) });
+    read();
+    run(10 * MIN);
+    expect(chats()).toEqual([[fresh]]);
+
+    const waiting = say('c3');
+    now += MIN;
+    watch = start(); // ShopDesk starts again
+    now += 40 * MIN;
+    run(5 * MIN);
+    expect(told).toEqual([]);
+    read();
+    run(5 * MIN);
+    expect(chats()).toEqual([[waiting]]);
   });
 });
 

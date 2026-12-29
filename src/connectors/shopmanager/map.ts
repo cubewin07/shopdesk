@@ -27,9 +27,11 @@ const TO_CONFIRM_TEXT = normalizeVi('Chờ xác nhận');
 /** Status values as ShopManager stores them, including its spelling WAITING_APRROVAL. */
 export function orderStatusOf(platform: 'shopee' | 'tiktok', s: string, text?: string | null): OrderStatus {
   if (s === 'ORDER_STATUS_WAITING_APRROVAL') {
+    // Shopee's Seller Center uses "Chờ xác nhận" for its tab of unpaid orders, and an unpaid order must not count as
+    // sold. No Shopee row with this value has been seen yet: until then its label is not trusted.
+    if (platform === 'shopee') return 'unpaid';
     // The value alone doesn't say what is waited for: a TikTok row with it was seen labelled "Chờ gửi hàng". Only the label can.
-    if (text && normalizeVi(text) === TO_CONFIRM_TEXT) return 'to_confirm';
-    return platform === 'shopee' ? 'unpaid' : 'to_ship';
+    return text && normalizeVi(text) === TO_CONFIRM_TEXT ? 'to_confirm' : 'to_ship';
   }
   if (s === 'ORDER_STATUS_PENDING' || s === 'ORDER_STATUS_APPROVAL') return 'to_ship';
   if (s === 'ORDER_STATUS_SHIPPING') return 'shipping';

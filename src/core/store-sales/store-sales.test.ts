@@ -117,6 +117,42 @@ describe('the store’s own stock', () => {
     ]);
   });
 
+  test('is left alone by a sale from before the last count: what was counted is what was left after it', () => {
+    const HOUR = 3_600_000;
+    store.count({ name: 'Chảo vân đá', variant: '24cm', stock: 10 });
+    store.record(sale({ items: [pan, { name: 'Vung kính', quantity: 1, price: 50_000 }] }));
+    const morning = new Date(now).toISOString();
+    store.count({ name: 'Vung kính', stock: 5 });
+    now += 6 * HOUR;
+    store.count({ name: 'Chảo vân đá', variant: '24cm', stock: 7 });
+
+    // Forgotten, and written down in the evening with its own time.
+    store.record(sale({ items: [{ ...pan, quantity: 1 }], soldAt: morning }));
+    expect(stockOf('Chảo vân đá', '24cm')).toBe(7);
+    now += HOUR;
+    store.change('CH0001', sale({ items: [{ ...pan, quantity: 3 }, { name: 'Vung kính', quantity: 2, price: 50_000 }], soldAt: morning }));
+    expect(stockOf('Chảo vân đá', '24cm')).toBe(7);
+    expect(stockOf('Vung kính')).toBe(4); // counted before that sale: it follows the correction
+    store.cancel('CH0002');
+    expect(stockOf('Chảo vân đá', '24cm')).toBe(7);
+
+    store.record(sale());
+    expect(stockOf('Chảo vân đá', '24cm')).toBe(5);
+    // Moved to before the count, the sale no longer takes anything from it.
+    store.change('CH0003', sale({ soldAt: morning }));
+    expect(stockOf('Chảo vân đá', '24cm')).toBe(7);
+  });
+
+  test('counted again with the same number is counted again, without a line in Nhật ký', () => {
+    store.count({ name: 'Chảo vân đá', variant: '24cm', stock: 7 });
+    const before = new Date(now).toISOString();
+    now += 60_000;
+    store.count({ name: 'Chảo vân đá', variant: '24cm', stock: 7 });
+    store.record(sale({ soldAt: before }));
+    expect(stockOf('Chảo vân đá', '24cm')).toBe(7);
+    expect(log().filter(([a]) => a === 'store_stock.counted')).toHaveLength(1);
+  });
+
   test('never changes what an online shop has', () => {
     const online = repo.create({ platform: 'shopee', displayName: 'Bếp Hà' }).id;
     products.upsert(online, { platformProductId: '1', name: 'Chảo vân đá', variants: [{ name: '24cm', price: 199_000, stock: 7 }] });
@@ -175,6 +211,32 @@ describe('on Tổng quan', () => {
     expect(row()).toMatchObject({ source: 'orders', revenue: 300_000, completeFrom: '2026-12-21T17:00:00.000Z', staleSince: null });
     store.record(sale({ soldAt: new Date(now - 3 * DAY).toISOString() }));
     expect(row()).toMatchObject({ revenue: 600_000, completeFrom: '2026-12-18T17:00:00.000Z' });
+  });
+
+  test('its first day stays its first day, however many days it sells on', () => {
+    online();
+    const first = '2026-12-21T17:00:00.000Z';
+    store.record(sale());
+    now += DAY;
+    store.record(sale());
+    now += 5 * DAY;
+    store.record(sale());
+    expect(report({ platform: 'store' }).completeFrom).toBe(first);
+    now += 10 * DAY;
+    store.record(sale());
+    expect(report({ platform: 'store', period: { kind: '7d' } })).toMatchObject({ completeFrom: null, previous: { revenue: 300_000 } });
+  });
+
+  test('a store that was cut into days before heals at its next sale', () => {
+    store.record(sale());
+    const at = (days: number) => new Date(now + days * DAY).toISOString();
+    db.prepare('UPDATE order_sync SET complete_from = ?, synced_at = ?').run(at(3), at(3.2));
+    for (const d of [0, 1, 2]) db.prepare('INSERT INTO order_spans (shop_id, from_at, to_at) VALUES (?, ?, ?)').run(shopId(), at(d), at(d + 0.2));
+    const first = at(0);
+    now += 4 * DAY;
+    store.record(sale());
+    expect(db.prepare('SELECT complete_from, synced_at FROM order_sync').raw().all()).toEqual([[first, new Date(now).toISOString()]]);
+    expect(db.prepare('SELECT COUNT(*) FROM order_spans').pluck().get()).toBe(0);
   });
 
   test('a store that just opened hides neither the comparison nor the profit of the rest', () => {
