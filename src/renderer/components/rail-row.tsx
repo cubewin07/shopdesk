@@ -7,7 +7,7 @@ export const RAIL_LIST = 'flex flex-col gap-1 [@media(max-height:760px)]:gap-0.5
 
 /** The open page or shop gets the tray's own rim. */
 export function railRowTone(on: boolean): string {
-  return on ? 'border-cobalt bg-sheet font-bold text-cobalt' : 'border-transparent font-medium text-ink hover:bg-table-deep';
+  return on ? 'border-cobalt bg-sheet font-semibold text-cobalt' : 'border-transparent text-ink hover:bg-table-deep';
 }
 
 export function RailIcon({ path }: { path: string }) {

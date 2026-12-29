@@ -101,7 +101,7 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
                     <span
                       data-testid={`shop-unread-${s.displayName}`}
                       aria-label={vi.rail.unread(count)}
-                      className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold ${on ? 'bg-cobalt text-white' : 'bg-sheet text-cobalt'}`}
+                      className="min-w-[22px] pr-1.5 text-right text-sm text-muted tabular-nums"
                     >
                       {count}
                     </span>

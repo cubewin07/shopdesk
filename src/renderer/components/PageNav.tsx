@@ -67,9 +67,7 @@ export function PageNav({ label, tabs, active, onSelect, badges = {} }: { label:
                     key={id === 'approvals' ? pulse.seq : undefined}
                     data-testid={`${id}-badge`}
                     data-pulsing={pulsing ? 'true' : undefined}
-                    className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-[7px] text-xs font-bold ${
-                      URGENT.has(id) ? 'bg-lacquer text-white' : on ? 'bg-cobalt text-white' : 'bg-sheet text-cobalt'
-                    } ${pulsing ? 'animate-[badge-pulse_420ms_var(--ease-out)_1]' : ''}`}
+                    className={`min-w-[22px] pr-1.5 text-right text-sm font-semibold tabular-nums ${URGENT.has(id) ? 'text-lacquer' : on ? 'text-cobalt' : 'text-quiet'} ${pulsing ? 'animate-[badge-pulse_420ms_var(--ease-out)_1]' : ''}`}
                   >
                     {count}
                   </span>
