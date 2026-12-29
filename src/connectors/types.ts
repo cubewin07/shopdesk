@@ -35,6 +35,8 @@ export interface OrderItem {
   variant?: string;
   quantity: number;
   price: number;
+  /** Not a product: "+2 món khác", where the source names only the first product of the order. */
+  unnamed?: true;
 }
 
 export interface Order {

@@ -56,6 +56,48 @@ describe('ShopManagerConnector', () => {
     expect(convs.map((c) => c.platformConversationId)).toEqual(['loc-conv-1']);
   });
 
+  describe('all chats (ShopDesk shows them, not only answers the waiting ones)', () => {
+    const row = (n: number, at: string) => ({ ...shopeeSearch.items[0], _id: `loc-${n}`, conversationId: `90${n}`, username: `b${n}`, timeLasted: at });
+    const waiting = row(0, '2026-12-01T00:00:00.000Z');
+    const answered = Array.from({ length: 30 }, (_, i) => row(i + 1, `2026-12-12T00:00:${String(59 - i).padStart(2, '0')}.000Z`));
+
+    function allChats() {
+      const byTime = [...answered, waiting];
+      const c = fakeClient({ messages: { 'loc-0': [buyer('w1', '2026-12-01T00:00:00Z')], 'loc-1': [buyer('a1', '2026-12-12T00:00:00Z'), shop('a2', '2026-12-12T00:00:59Z')] } });
+      const base = c.call.getMockImplementation()!;
+      c.call.mockImplementation(async (tool, args, schema) => {
+        if (!tool.endsWith('_chat_search')) return base(tool, args, schema);
+        const all = args.sort === 'unReply' ? [waiting, ...byTime.filter((r) => r !== waiting)] : byTime;
+        const skip = (args.skip as number) ?? 0;
+        return schema.parse({ items: all.slice(skip, skip + 20), total: all.length });
+      });
+      const events: ConnectorEvent[] = [];
+      const connector = new ShopManagerConnector(c as unknown as Pick<ShopManagerClient, 'call' | 'health'>, SHOPEE, { dryRun: true, allChats: true, every: () => () => {} });
+      const ctx = { shopId: 's', worker: {} as ShopContext['worker'], emit: (e: ConnectorEvent) => events.push(e) } as ShopContext;
+      return { c, connector, ctx, byTime, messages: () => events.flatMap((e) => (e.type === 'message.received' || e.type === 'message.sent' ? [`${e.type}:${e.message.platformMessageId}`] : [])) };
+    }
+
+    test('lists answered chats as well, page after page, the waiting ones first in line', async () => {
+      const h = allChats();
+      expect((await h.connector.listConversations({ limit: 50 })).length).toBe(31);
+      const few = await h.connector.listConversations({ limit: 5 });
+      expect(few).toHaveLength(5);
+      expect(few.map((x) => x.platformConversationId)).toContain('loc-0');
+    });
+
+    test("a reply made on another device arrives with the next poll, and what the list already showed isn't new", async () => {
+      const h = allChats();
+      await h.connector.attach(h.ctx);
+      for (const x of await h.connector.listConversations({ limit: 50 })) await h.connector.getMessages(x.platformConversationId);
+      await h.connector.refresh();
+      expect(h.messages()).toEqual([]);
+      h.c.state.messages['loc-1']!.push(shop('a3', '2026-12-13T00:00:00Z'));
+      h.byTime[0] = row(1, '2026-12-13T00:00:00.000Z');
+      await h.connector.refresh();
+      expect(h.messages()).toEqual(['message.sent:a3']);
+    });
+  });
+
   test('getMessages reads the newest page for shopee', async () => {
     const msgs = Array.from({ length: 25 }, (_, i) => buyer(`m${i}`, `2026-12-13T00:00:${String(i).padStart(2, '0')}.000Z`));
     const c = fakeClient({ messages: { 'loc-conv-1': msgs } });

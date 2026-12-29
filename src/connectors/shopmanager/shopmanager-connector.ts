@@ -22,6 +22,8 @@ export interface ShopManagerConnectorOptions {
   dryRun: boolean;
   onDryRun?: (c: { conversationId: string; chars: number }) => void;
   pollMs?: number;
+  /** Also read chats the shop already answered. Off: only chats waiting for a reply, all that answering needs. */
+  allChats?: boolean;
   every?: (fn: () => void, ms: number) => () => void;
 }
 
@@ -91,8 +93,18 @@ export class ShopManagerConnector implements PlatformConnector {
   }
 
   async listConversations(opts: { limit?: number } = {}): Promise<Conversation[]> {
-    const rows = await this.search('unReply', 0);
-    return rows.slice(0, opts.limit ?? PAGE).map(toConversation);
+    const limit = opts.limit ?? PAGE;
+    const rows = new Map((await this.search('unReply', 0)).map((r) => [r.localId, r]));
+    if (!this.o.allChats) return [...rows.values()].slice(0, limit).map(toConversation);
+    for (let page = 0; page < MAX_SEARCH_PAGES && rows.size < limit; page++) {
+      const found = await this.searchPage('time', page * PAGE);
+      for (const r of found.rows) rows.set(r.localId, r);
+      if (found.raw < PAGE) break;
+    }
+    // The caller reads these threads now, so the next poll looks only for what changes from here on.
+    for (const r of rows.values()) this.lastSeenTime.set(r.localId, r.timeLasted);
+    this.baselined = true;
+    return [...rows.values()].slice(0, limit).map(toConversation);
   }
 
   /** Newest messages, oldest first. Everything returned here counts as seen. */
@@ -106,6 +118,11 @@ export class ShopManagerConnector implements PlatformConnector {
   /** One poll pass. The first pass only records what is already there (no replies to old chats). */
   async refresh(): Promise<void> {
     const rows = await this.search('unReply', 0);
+    // The newest chats of all: a reply made on another device takes a chat off the waiting list.
+    if (this.o.allChats) {
+      const listed = new Set(rows.map((r) => r.localId));
+      rows.push(...(await this.search('time', 0)).filter((r) => !listed.has(r.localId)));
+    }
     const first = !this.baselined;
     this.baselined = true;
     for (const r of rows) {
@@ -236,17 +253,17 @@ export class ShopManagerConnector implements PlatformConnector {
     const want = opts.limit ?? MAX_ROWS;
     const out = new Map<string, Order>();
     let total: number | undefined;
-    for (let skip = 0; ; ) {
-      const r = await this.client.call(this.orderTool(), { filter, limit: Math.min(want, MAX_ROWS), ...(skip ? { skip } : {}) }, SmOrderSearchSchema);
+    for (let cursor = ''; ; ) {
+      const r = await this.client.call(this.orderTool(), { filter, limit: Math.min(want, MAX_ROWS), cursor }, SmOrderSearchSchema);
       const before = out.size;
       for (const row of r.items) {
         const o = toOrder(this.platform, row);
         out.set(o.platformOrderId, o);
       }
       total = r.total ?? total;
-      skip += r.items.length;
-      // No new order means the end, or a list that ignores `skip` and would repeat itself forever.
-      if (out.size === before || out.size >= want || (total !== undefined && out.size >= total)) break;
+      // No new order means the end, or a list that would repeat itself forever.
+      if (!r.nextCursor || r.hasMore === false || out.size === before || out.size >= want) break;
+      cursor = r.nextCursor;
     }
     if (out.size > want || (total !== undefined && total > Math.min(out.size, want))) opts.onTruncated?.();
     return [...out.values()].slice(0, want);

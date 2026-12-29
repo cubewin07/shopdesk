@@ -193,6 +193,7 @@ function topProducts(rows: OrderRow[]): OverviewReport['topProducts'] {
     const returned = o.status === 'return_refund';
     if (!returned && !isSale(o)) continue;
     for (const i of o.items) {
+      if (i.unnamed) continue;
       const key = normalizeVi(i.name);
       const cur = by.get(key) ?? { name: i.name, units: 0, revenue: 0, returned: 0, shopIds: new Set<string>() };
       by.set(key, cur);
@@ -382,7 +383,7 @@ export class Overview {
     const names = new Map<string, Set<string>>();
     for (const o of sold.filter(isSale)) {
       const set = names.get(o.shopId) ?? new Set<string>();
-      for (const i of o.items) set.add(normalizeVi(i.name));
+      for (const i of o.items) if (!i.unnamed) set.add(normalizeVi(i.name));
       names.set(o.shopId, set);
     }
     // Some sources put the variant in the item name ("Chảo vân đá (24cm)"), so the product's name may be only its start.

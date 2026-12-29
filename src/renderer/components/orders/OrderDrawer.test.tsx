@@ -31,6 +31,13 @@ const sampleOrder: StoredOrder = {
 };
 
 describe('OrderDetail', () => {
+  test('a price the source does not give is left out, not shown as 0 ₫', () => {
+    const items = [{ name: 'NỒI INOX', quantity: 2, price: 0 }, { name: '+3 món khác', quantity: 3, price: 0, unnamed: true as const }];
+    const { container } = render(<OrderDetail order={{ ...sampleOrder, items }} shop={tiktokShop} buyerName={undefined} conversationId={undefined} onOpenConversation={() => {}} />);
+    expect(container.textContent).toContain('NỒI INOX× 2+3 món khác');
+    expect(container.textContent).not.toMatch(/(^|[^\d.])0\s₫/);
+  });
+
   test('renders items with variant, quantity, price, total, buyer, date, per-platform status, and tracking', () => {
     render(
       <OrderDetail

@@ -62,9 +62,11 @@ export const SmOrderRowSchema = z.object({
   timeOrder: z.string(),
   trackingNumber: z.string().nullish(),
   itemSummary: z.string().nullish(),
+  totalQty: z.number().nullish(),
 });
 export type SmOrderRow = z.infer<typeof SmOrderRowSchema>;
-export const SmOrderSearchSchema = z.object({ items: z.array(SmOrderRowSchema), total: z.number().optional() });
+/** `nextCursor` goes back as `cursor` for the next page. */
+export const SmOrderSearchSchema = z.object({ items: z.array(SmOrderRowSchema), total: z.number().optional(), hasMore: z.boolean().optional(), nextCursor: z.string().nullish() });
 
 export const SmProductRowSchema = z.object({
   productId: id,

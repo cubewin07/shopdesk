@@ -251,6 +251,12 @@ describe('products', () => {
     ]);
   });
 
+  test("\"+2 món khác\" counts as units sold but is no product", () => {
+    put(a, { total: 500_000, items: [{ name: 'NỒI INOX', quantity: 1, price: 0 }, { name: '+2 món khác', quantity: 2, price: 0, unnamed: true }] });
+    const r = overview.report('today');
+    expect(r.topProducts.units.map((p) => [p.name, p.revenue])).toEqual([['NỒI INOX', null]]);
+  });
+
   test('ranked by revenue, a product whose revenue is not known comes last and is counted', () => {
     put(a, { items: [{ name: 'VUNG', quantity: 5, price: 20_000 }] });
     put(a, { items: [{ name: 'NỒI INOX', quantity: 1, price: 300_000 }] });

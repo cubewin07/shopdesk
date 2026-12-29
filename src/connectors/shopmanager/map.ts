@@ -32,15 +32,20 @@ export function orderStatusOf(platform: 'shopee' | 'tiktok', s: string): OrderSt
   return 'other';
 }
 
-/** "Name × 2" lines of itemSummary; prices per line are not in the compact row, so they stay 0. */
-function itemsOf(summary: string | null | undefined): OrderItem[] {
+/**
+ * "Name × 2" lines of itemSummary; prices per line are not in the compact row, so they stay 0. An order
+ * with more products names only the first, as "Name × 2 (+3 món)" (seen live 2026-12-29).
+ */
+function itemsOf(summary: string | null | undefined, totalQty: number | null | undefined): OrderItem[] {
   return (summary ?? '')
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-    .map((l) => {
-      const m = /^(.*?)\s*×\s*(\d+)$/.exec(l);
-      return m ? { name: m[1]!, quantity: Number(m[2]), price: 0 } : { name: l, quantity: 1, price: 0 };
+    .flatMap((l): OrderItem[] => {
+      const m = /^(.*?)\s*×\s*(\d+)(?:\s*\(\+(\d+) món\))?$/.exec(l);
+      if (!m) return [{ name: l, quantity: 1, price: 0 }];
+      const named = { name: m[1]!, quantity: Number(m[2]), price: 0 };
+      return m[3] ? [named, { name: `+${m[3]} món khác`, quantity: Math.max(1, (totalQty ?? 0) - named.quantity), price: 0, unnamed: true }] : [named];
     });
 }
 
@@ -52,7 +57,7 @@ export function toOrder(platform: 'shopee' | 'tiktok', r: SmOrderRow): Order {
     platformStatus: r.status,
     total: r.totalAmount,
     currency: 'VND',
-    items: itemsOf(r.itemSummary),
+    items: itemsOf(r.itemSummary, r.totalQty),
     trackingNo: r.trackingNumber || undefined,
     createdAt: r.timeOrder,
     updatedAt: r.timeOrder,
