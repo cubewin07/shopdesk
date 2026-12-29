@@ -6,6 +6,7 @@ import type { InboxStore, StoredMessage } from '../inbox/inbox-store';
 import { checkContent, type GuardReason } from '../policy/guard';
 import type { Database } from '../store/db';
 import { isFresh, isFreshForAi } from './freshness';
+import { isAi, personAnswered, type ReplyRow } from './person-replies';
 
 export type OutboxOrigin = 'ai_auto' | 'ai_after_instruction' | 'human_app' | 'owner_telegram';
 
@@ -72,7 +73,6 @@ interface Row {
   attempts: number;
 }
 
-const AI_ORIGINS: OutboxOrigin[] = ['ai_auto', 'ai_after_instruction'];
 /** Guard reasons about what the text says (as opposed to length and timing limits). */
 const CONTENT_REASONS: GuardReason[] = ['phone', 'url', 'email', 'banned_word'];
 
@@ -141,7 +141,7 @@ export class Outbox {
       audit.record({ actor: ACTOR_OF[input.origin], action: 'outbox.blocked', ...base, details: { origin: input.origin, reasons: blocked.reasons } });
       return { status: 'blocked', reasons: blocked.reasons };
     }
-    const fresh = AI_ORIGINS.includes(input.origin) ? isFreshForAi(messages, input.basedOnMessageId, pending) : isFresh(messages, input.basedOnMessageId);
+    const fresh = isAi(input.origin) ? isFreshForAi(messages, input.basedOnMessageId, pending) : isFresh(messages, input.basedOnMessageId);
     if (!fresh) {
       audit.record({ actor: ACTOR_OF[input.origin], action: 'outbox.stale', ...base, details: { origin: input.origin } });
       return { status: 'stale' };
@@ -154,6 +154,21 @@ export class Outbox {
   /** Replies to this conversation still waiting to be sent. */
   pendingCount(conversationId: string): number {
     return (this.deps.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending')").get(conversationId) as { n: number }).n;
+  }
+
+  /** A person has answered the buyer's last message, with a reply newer than `sinceMessageId`. Claude's own replies never count. */
+  personAnswered(conversationId: string, sinceMessageId: string | null = null): boolean {
+    return personAnswered(this.deps.inbox.messages(conversationId, 1000), this.reached(conversationId), sinceMessageId);
+  }
+
+  /** A person's reply to this conversation is on its way. */
+  personPending(conversationId: string): boolean {
+    return this.pendingRows(conversationId).some((r) => !isAi(r.origin));
+  }
+
+  /** The text of Claude's reply that is leaving right now and can't be recalled, or null. */
+  claudeSending(conversationId: string): string | null {
+    return this.pendingRows(conversationId).find((r) => r.status === 'sending' && isAi(r.origin))?.text ?? null;
   }
 
   /** A reply is still waiting to be sent, but the buyer wrote again after the message it answers. */
@@ -244,6 +259,23 @@ export class Outbox {
   private sentSinceBuyer(messages: readonly StoredMessage[]): string[] {
     const lastBuyer = messages.findLastIndex((m) => m.sender === 'buyer');
     return messages.slice(lastBuyer + 1).flatMap((m) => (m.origin === 'sent_by_app' && m.text ? [m.text] : []));
+  }
+
+  /** Replies the buyer has, or may have, received. Oldest first. */
+  private reached(conversationId: string): ReplyRow[] {
+    return this.deps.db
+      .prepare(
+        `SELECT origin, text, based_on_message_id AS basedOnMessageId, platform_message_id AS platformMessageId FROM outbox
+         WHERE conversation_id = ? AND (status IN ('sending','sent') OR (status = 'failed' AND error IN ('unconfirmed','interrupted')))
+         ORDER BY created_at, rowid`,
+      )
+      .all(conversationId) as ReplyRow[];
+  }
+
+  private pendingRows(conversationId: string): { id: string; text: string; origin: OutboxOrigin; status: 'queued' | 'sending' }[] {
+    return this.deps.db
+      .prepare("SELECT id, text, origin, status FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending') ORDER BY created_at, rowid")
+      .all(conversationId) as { id: string; text: string; origin: OutboxOrigin; status: 'queued' | 'sending' }[];
   }
 
   private pendingTexts(conversationId: string): string[] {
