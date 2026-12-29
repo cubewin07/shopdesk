@@ -135,16 +135,13 @@ export function InboxView({
         <div className="relative flex min-w-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col bg-sheet">
             <div className="flex h-[76px] shrink-0 items-center gap-2 border-b border-line-soft px-6">
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              {shop && <PlatformBadge platform={shop.platform} size="md" />}
+              <div className="ml-1 flex min-w-0 flex-1 flex-col">
                 <h1 className="truncate text-xl leading-7 font-semibold tracking-[-0.01em]">{selected.buyerName}</h1>
                 {shop && (
-                  <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
-                    <PlatformBadge platform={shop.platform} size="xs" />
-                    <span className="relative truncate">
-                      {shop.displayName}
-                      <span className="sr-only">, {vi.platform[shop.platform]}</span>
-                    </span>
-                  </span>
+                  <p data-testid="chat-shop" className="truncate text-sm text-muted">
+                    {shop.displayName} {vi.inbox.onPlatform(vi.platform[shop.platform])}
+                  </p>
                 )}
               </div>
               <button
@@ -197,6 +194,7 @@ export function InboxView({
               initialText={typedReply(selected.id)}
               onTextChange={(text) => keepTypedReply(selected.id, text)}
               maxLength={maxLength}
+              placeholder={shop && vi.inbox.placeholderFrom(shop.displayName, vi.platform[shop.platform])}
               onShowDraft={pendingEscalation ? () => setReply({ draftId, own: false, focus: false }) : undefined}
               send={async (text, basedOnMessageId) => {
                 sending.current = true;

@@ -63,6 +63,10 @@ test('every row says its platform and shop, so two shops of one name are told ap
   render(<List shops={[shopee, tiktok]} items={[waiting('1', 5, { shopId: 'a' }), waiting('2', 4, { shopId: 't' })]} />);
   expect(row('Khách 1').textContent).toContain('Bếp Xinh, Shopee');
   expect(row('Khách 2').textContent).toContain('Bếp Xinh, TikTok Shop');
+  // The shop is never what gives way to a long buyer's name; its text is quiet, and the mark beside it tells the platform.
+  const shopName = row('Khách 1').querySelector('[data-shop]')!.className;
+  expect(shopName).toContain('shrink-0');
+  expect(shopName).toContain('text-muted');
 });
 
 test('a row opens on click', () => {

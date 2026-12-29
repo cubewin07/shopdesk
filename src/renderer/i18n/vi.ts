@@ -206,6 +206,8 @@ export const vi = {
       noneYetHint: 'Khi shop đăng nhập xong, tin nhắn của khách sẽ tự hiện ở đây.',
     },
     placeholder: 'Nhập tin trả lời, Enter để gửi',
+    placeholderFrom: (shop: string, platform: string) => `Trả lời từ ${shop} trên ${platform}, Enter để gửi`,
+    onPlatform: (platform: string) => `trên ${platform}`,
     send: 'Gửi',
     sending: 'Đang gửi…',
     stale: 'Khách vừa nhắn thêm, vui lòng đọc lại trước khi gửi',

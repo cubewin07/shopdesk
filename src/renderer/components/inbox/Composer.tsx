@@ -16,6 +16,8 @@ interface Props {
   latestMessageId: string | null;
   send: (text: string, basedOnMessageId: string | null) => Promise<EnqueueResult>;
   maxLength?: number | null;
+  /** Says which shop the reply goes out from. */
+  placeholder?: string;
   /** Claude has a draft for this chat too: offers to go back to it. */
   onShowDraft?: () => void;
   autoFocus?: boolean;
@@ -25,7 +27,7 @@ interface Props {
   ref?: Ref<ComposerHandle>;
 }
 
-export function Composer({ latestMessageId, send, maxLength, onShowDraft, autoFocus, initialText = '', onTextChange, ref }: Props) {
+export function Composer({ latestMessageId, send, maxLength, placeholder, onShowDraft, autoFocus, initialText = '', onTextChange, ref }: Props) {
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);
@@ -120,7 +122,7 @@ export function Composer({ latestMessageId, send, maxLength, onShowDraft, autoFo
           autoFocus={autoFocus}
           data-testid="composer-input"
           value={text}
-          placeholder={vi.inbox.placeholder}
+          placeholder={placeholder ?? vi.inbox.placeholder}
           title={vi.inbox.composerHint}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

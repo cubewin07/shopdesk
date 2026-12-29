@@ -321,6 +321,13 @@ test('orders and products open from a button that counts the orders, and stay op
   expect(screen.getByTestId('toggle-buyer-panel').textContent).toBe('1 đơn');
 });
 
+test('an open chat says which shop and platform it is, at the top and in the reply box', async () => {
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  expect((await screen.findByTestId('chat-shop')).textContent).toBe('Shop thử trên Thử nghiệm');
+  expect(box()!.placeholder).toBe('Trả lời từ Shop thử trên Thử nghiệm, Enter để gửi');
+});
+
 test("going from a chat to one with a draft leaves nothing of the first buyer's chat behind", async () => {
   listed = [item, { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan' }];
   escalationsList = [{ ...draft, conversationId: 'c2', buyerName: 'Chị Lan' }];
