@@ -8,7 +8,7 @@ import { changeNote, type Figure } from './sales';
 
 const t = vi.overview.money;
 
-export type MoneyPart = 'goods' | 'fees' | 'ads' | 'operating' | 'net';
+export type MoneyPart = 'goods' | 'fees' | 'returns' | 'ads' | 'operating' | 'net';
 
 export interface MoneyFigure {
   part: MoneyPart;
@@ -75,7 +75,7 @@ function whyUnknown(r: OverviewReport): { text: string; fixes: MoneySection[] } 
 function figuresOf(f: FinanceFigures, net: number, before: FinanceFigures | null): MoneyFigure[] {
   // Every share is of the sales these figures cover, so together they make the whole.
   const share = (n: number) => formatPct(Math.abs(n) / f.coveredSales);
-  const cost = (part: Exclude<MoneyPart, 'net'>, first: boolean): MoneyFigure => {
+  const cost = (part: Exclude<MoneyPart, 'net' | 'returns'>, first: boolean): MoneyFigure => {
     const amount = f[part];
     const label = t.parts[part];
     if (amount === null) return { part, label, value: t.notEntered, note: null, missing: true, size: 0, readout: `${label}: ${t.notEntered.toLowerCase()}` };
@@ -90,10 +90,20 @@ function figuresOf(f: FinanceFigures, net: number, before: FinanceFigures | null
   return [
     cost('goods', true),
     cost('fees', false),
+    ...returnsOf(f, share),
     cost('ads', false),
     cost('operating', false),
     { part: 'net', label, value: formatVnd(Math.abs(net)), note: change ?? { text: share(net), tone: 'plain' }, missing: false, size: Math.max(0, net), readout: `${label}: ${formatVnd(Math.abs(net))}, ${t.ofSales(share(net))}` },
   ];
+}
+
+/** Refunds and the fees of orders that came back. Most periods have hardly any, so without them there is no part. */
+function returnsOf(f: FinanceFigures, share: (n: number) => string): MoneyFigure[] {
+  const amount = f.refunds + f.returnedFees;
+  if (amount <= 0) return [];
+  const label = t.parts.returns;
+  const parts = [f.refunds > 0 && t.returnParts.refunds(formatShort(f.refunds)), f.returnedFees > 0 && t.returnParts.fees(formatShort(f.returnedFees))].filter(Boolean).join(', ');
+  return [{ part: 'returns', label, value: formatVnd(amount), note: { text: share(amount), tone: 'plain' }, missing: false, size: amount, readout: `${label}: ${formatVnd(amount)}, ${t.ofSales(share(amount))} (${parts})` }];
 }
 
 /** The two largest parts of the fees. */

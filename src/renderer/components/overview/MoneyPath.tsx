@@ -8,7 +8,7 @@ import { TONE } from './tone';
 const t = vi.overview.money;
 
 /** Costs in steps of the one ink, from the goods outwards; what is kept in jade. */
-const FILL: Record<MoneyPart, string> = { goods: 'bg-cobalt', fees: 'bg-cost-2', ads: 'bg-cost-3', operating: 'bg-cost-4', net: 'bg-jade' };
+const FILL: Record<MoneyPart, string> = { goods: 'bg-cobalt', fees: 'bg-cost-2', returns: 'bg-cost-3', ads: 'bg-cost-4', operating: 'bg-cost-5', net: 'bg-jade' };
 
 const link = 'rounded font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt';
 

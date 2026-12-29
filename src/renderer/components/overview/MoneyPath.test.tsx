@@ -29,6 +29,17 @@ test('profit: the sentence, the bar from cost to profit, and figures that make t
   expect(screen.queryByTestId('money-notes')).toBeNull();
 });
 
+test('money given back and fees kept on returned orders are a part of their own, only when there are any', () => {
+  show(finance({ refunds: 1_200_000, returnedFees: 800_000, net: 23_000_000 }));
+  expect(segments()).toEqual(['goods', 'fees', 'returns', 'ads', 'operating', 'net']);
+  expect(text('money-returns')).toBe('Hoàn, trả hàng2.000.000 ₫2%');
+  fireEvent.mouseEnter(screen.getByTestId('money-bar-returns'));
+  expect(text('money-readout')).toBe('Hoàn, trả hàng: 2.000.000 ₫, 2% doanh thu (hoàn cho khách 1,2 tr, sàn trừ ở đơn hủy và đơn trả 800k)');
+  cleanup();
+  show(finance());
+  expect(screen.queryByTestId('money-returns')).toBeNull();
+});
+
 test('loss: said in words, and the bar holds costs only', () => {
   show(finance({ goods: 80_000_000, ads: 20_000_000, net: -15_000_000 }));
   expect(text('money-title')).toBe('Cứ 100.000 ₫ bán ra, bạn lỗ 15.000 ₫');

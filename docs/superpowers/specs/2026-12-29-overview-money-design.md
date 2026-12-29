@@ -59,7 +59,8 @@ Amounts are whole đồng.
 - **Phí ước tính**: an order the platform hasn't settled yet has no known fees. If the same shop has at least 20 settled orders in the last 90 days, ShopDesk uses their share of sales, marks the figure **≈** and says for how many orders. Otherwise the fees are unknown. *(open to change)*
 - **Quảng cáo, vận hành, khác**: from Chi phí. A monthly cost is spread evenly over its days, so a week carries its share of the rent. An amount of 0 may be entered to say "none".
 - **Chi phí chung**: costs that belong to no shop or platform. They count for all shops together only. Under a filter, and in So các sàn, they are left out and the page says how much.
-- **Lãi gộp** = sales − cost of goods. **Lãi ròng** = Lãi gộp − platform fees − ads − operating − other.
+- **Hoàn, trả hàng**: money given back on orders that still count as sold, and what the platforms kept for orders that were cancelled or returned. Both are real money lost, so they come off profit. Shown only when there are any. Not in the profit of single products.
+- **Lãi gộp** = sales − cost of goods. **Lãi ròng** = Lãi gộp − platform fees − Hoàn, trả hàng − ads − operating − other.
 - **Tiền sàn đã trả** (money received): the net payouts of the orders of this period, so far.
 
 ### What isn't known

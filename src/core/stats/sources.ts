@@ -46,10 +46,10 @@ export interface FinanceFigures {
   gaps: FinanceGap[];
   /** What the platforms have paid out for these orders so far. */
   received: number | null;
-  /** Kept by the platforms for orders of the period that were cancelled or returned. Not in `fees`, which are of sold orders. */
-  returnedFees?: number;
-  /** Given back to buyers on orders that still count as sold, so not taken off `sales`. */
-  refunds?: number;
+  /** Kept by the platforms for orders of the period that were cancelled or returned. Not in `fees`, which are of sold orders; taken off `net`. */
+  returnedFees: number;
+  /** Given back to buyers on covered orders. They still count as sold, so it isn't taken off `sales`, but off `net`. */
+  refunds: number;
 }
 
 /** Profit of one product: only of its lines whose cost is known. */
@@ -134,6 +134,8 @@ export const UNKNOWN_SOURCES: OverviewSources = {
       salesWithoutFees: 0,
       gaps: ['goods', 'fees', 'ads', 'operating'],
       received: null,
+      returnedFees: 0,
+      refunds: 0,
     }),
     products: () => ({ top: [], unknown: 0 }),
   },

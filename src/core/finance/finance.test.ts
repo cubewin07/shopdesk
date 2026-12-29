@@ -86,14 +86,14 @@ test('an order that names only its first product has an unknown cost', () => {
   expect(f.finance.figures(december())).toMatchObject({ ordersWithoutCost: 2, goods: null, gross: null, net: null });
 });
 
-test('returned, cancelled and unpaid orders cost nothing; what the platform kept for them is told apart', () => {
+test('returned, cancelled and unpaid orders cost no goods; what the platform kept for them comes off profit', () => {
   price(PAN, 95_000);
   f.settle(a, f.order(a, '2026-12-10', 200_000), { commission: 20_000, net: 180_000 });
   const back = f.order(a, '2026-12-10', 200_000, [{}], { status: 'return_refund' });
   f.settle(a, back, { commission: 0, returnCost: 30_000, net: -30_000 });
   f.order(a, '2026-12-10', 200_000, [{}], { status: 'cancelled' });
   f.order(a, '2026-12-10', 200_000, [{}], { status: 'unpaid' });
-  expect(f.finance.figures(december())).toMatchObject({ sales: 200_000, goods: 95_000, fees: 20_000, net: 85_000, received: 150_000, returnedFees: 30_000, ordersWithoutCost: 0, ordersWithoutFees: 0 });
+  expect(f.finance.figures(december())).toMatchObject({ sales: 200_000, goods: 95_000, fees: 20_000, net: 55_000, received: 150_000, returnedFees: 30_000, ordersWithoutCost: 0, ordersWithoutFees: 0 });
 });
 
 describe('fees of orders the platform has not settled', () => {
@@ -145,8 +145,17 @@ test('an order settled, then refunded in a later payout, has the fees of both an
   f.settle(a, o, { settledAt: '2026-12-20T03:00:00.000Z', refund: 100_000, commission: -8_000, returnCost: 15_000, net: -107_000 });
   const x = f.finance.figures(december());
   expect(x).toMatchObject({ sales: 500_000, goods: 95_000, fees: 67_000, feeParts: { commission: 32_000, paymentFee: 20_000, returnCost: 15_000 }, received: 333_000 });
-  // Sales are the order's total, so what went back to the buyer is said beside them.
-  expect(x.refunds).toBe(100_000);
+  // Sales are the order's total, so what went back to the buyer comes off profit: 500.000 − 95.000 − 67.000 − 100.000.
+  expect(x).toMatchObject({ refunds: 100_000, net: 238_000 });
+});
+
+test('a refund on an order profit is not worked out from is not charged to the others', () => {
+  price(PAN, 95_000);
+  f.settle(a, f.order(a, '2026-12-05', 900_000, [{}]), { commission: 0, net: 900_000 });
+  f.settle(a, f.order(a, '2026-12-06', 100_000, [{ name: POT }]), { commission: 0, refund: 40_000, net: 60_000 });
+  expect(f.finance.figures(december())).toMatchObject({ coveredSales: 900_000, refunds: 0, net: 805_000 });
+  // Chi phí counts every order, whether or not its goods have a cost price.
+  expect(f.finance.fees(december()).refunds).toBe(40_000);
 });
 
 test('the same order read again is still one order', () => {

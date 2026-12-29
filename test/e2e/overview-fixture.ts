@@ -20,10 +20,10 @@ const totals = (revenue: number, orders: number, cancelled: number, returned: nu
 /** `kept`: the part of sales that is profit; the goods take what is left. */
 function money(sales: number, orders: number, kept: number, over: Partial<FinanceFigures> = {}): FinanceFigures {
   const [fees, ads, operating, net] = [sales * 0.11, sales * 0.06, over.operating ?? 0, sales * kept].map(Math.round) as [number, number, number, number];
-  const goods = sales - fees - ads - operating - net;
+  const goods = sales - fees - ads - operating - net - (over.refunds ?? 0) - (over.returnedFees ?? 0);
   return {
     sales, coveredSales: sales, goods, fees, feesEstimated: 0, ordersEstimated: 0, feeParts: { commission: Math.round(fees * 0.6), paymentFee: Math.round(fees * 0.25), tax: Math.round(fees * 0.15) }, ads, operating,
-    sharedLeftOut: 0, gross: sales - goods, net, ordersWithoutCost: 0, salesWithoutCost: 0, ordersWithoutFees: 0, salesWithoutFees: 0, gaps: [], received: Math.round(sales * 0.66), ...over,
+    sharedLeftOut: 0, gross: sales - goods, net, ordersWithoutCost: 0, salesWithoutCost: 0, ordersWithoutFees: 0, salesWithoutFees: 0, gaps: [], received: Math.round(sales * 0.66), returnedFees: 0, refunds: 0, ...over,
   };
 }
 const replies = (asked: number, minutes: number): ReplyFigures => ({ asked, answered: Math.round(asked * 0.96), medianMs: minutes * MIN, averageMs: minutes * 3 * MIN, claude: { answered: Math.round(asked * 0.6), medianMs: 2 * MIN }, people: { answered: Math.round(asked * 0.36), medianMs: 24 * MIN } });
@@ -61,7 +61,7 @@ export function fullReport(): OverviewReport {
     totals: ALL,
     previous: totals(155_700_000, 371, 18, 12),
     completeFrom: null,
-    finance: money(ALL.revenue, 400, 0.251, { operating: 7_000_000, feesEstimated: 4_000_000, ordersEstimated: 96, ordersWithoutCost: 14, salesWithoutCost: 3_200_000 }),
+    finance: money(ALL.revenue, 400, 0.251, { operating: 7_000_000, feesEstimated: 4_000_000, ordersEstimated: 96, refunds: 2_100_000, returnedFees: 900_000, ordersWithoutCost: 14, salesWithoutCost: 3_200_000 }),
     previousFinance: money(155_700_000, 371, 0.258, { operating: 7_000_000 }),
     service: { replies: replies(318, 6), ratings: { count: 87, average: 4.7, stars: [2, 3, 1, 8, 73], completeFrom: null } },
     series: { unit: 'day', buckets: ['day', 'week'], points: days.map((i) => ({ at: iso(FROM + i * DAY), until: iso(FROM + (i + 1) * DAY), revenue: i > 28 ? null : wave(i, 6_000_000), orders: i > 28 ? null : wave(i, 14), previousRevenue: i > 29 ? null : wave(i + 1, 5_400_000) })) },

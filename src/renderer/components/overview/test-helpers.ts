@@ -61,6 +61,8 @@ export function finance(over: Partial<FinanceFigures> = {}): FinanceFigures {
     salesWithoutFees: 0,
     gaps: [],
     received: null,
+    returnedFees: 0,
+    refunds: 0,
     ...over,
   };
 }

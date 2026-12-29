@@ -177,7 +177,7 @@ export class Finance implements FinanceSource {
     const all = this.ordersIn(scope);
     const sold = all.filter(isSold);
     const known = this.shopsRead(scope).length > 0;
-    const t = { sales: 0, covered: 0, goods: 0, fees: 0, estimated: 0, ordersEstimated: 0, noCost: 0, salesNoCost: 0, noFees: 0, salesNoFees: 0 };
+    const t = { sales: 0, covered: 0, goods: 0, fees: 0, estimated: 0, ordersEstimated: 0, noCost: 0, salesNoCost: 0, noFees: 0, salesNoFees: 0, refunds: 0 };
     const feeParts: FeeParts = {};
     for (const o of sold) {
       const { goods, fees } = this.judge(o, books);
@@ -194,6 +194,7 @@ export class Finance implements FinanceSource {
       t.covered += o.total;
       t.goods += goods;
       t.fees += fees.total;
+      t.refunds += books.refundsOf(o.shopId).get(o.id) ?? 0;
       if (fees.estimated) {
         t.estimated += fees.total;
         t.ordersEstimated += 1;
@@ -208,7 +209,7 @@ export class Finance implements FinanceSource {
     if (!known || t.noFees > 0) gaps.push('fees');
     if (ads === null) gaps.push('ads');
     if (operating === null) gaps.push('operating');
-    const { received, returned, refunds } = this.settled(all);
+    const { received, returned } = this.settled(all);
     return {
       sales: t.sales,
       coveredSales: t.covered,
@@ -221,7 +222,7 @@ export class Finance implements FinanceSource {
       operating,
       sharedLeftOut,
       gross,
-      net: gross === null ? null : gross - t.fees - (ads ?? 0) - (operating ?? 0),
+      net: gross === null ? null : gross - t.fees - returned - t.refunds - (ads ?? 0) - (operating ?? 0),
       ordersWithoutCost: t.noCost,
       salesWithoutCost: t.salesNoCost,
       ordersWithoutFees: t.noFees,
@@ -229,7 +230,7 @@ export class Finance implements FinanceSource {
       gaps,
       received,
       returnedFees: returned,
-      refunds,
+      refunds: t.refunds,
     };
   }
 
