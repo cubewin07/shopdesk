@@ -46,12 +46,12 @@ export function ProductLookup({ shopId, onInsert }: { shopId: string; onInsert?:
         maxLength={100}
         placeholder={t.searchPlaceholder}
         onChange={(e) => setQuery(e.target.value)}
-        className="field w-full border-transparent text-sm"
+        className="field-soft w-full text-sm"
       />
       {results?.length === 0 && <p className="text-sm text-muted">{t.noProducts}</p>}
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col">
         {results?.map((p) => (
-          <li key={p.platformProductId} className="rounded-[16px] bg-white px-4 py-3 text-sm">
+          <li key={p.platformProductId} className="border-t border-line-soft py-3 text-sm first:border-t-0">
             <div className="min-w-0 font-semibold break-words">{p.name}</div>
             <div className="mt-1 flex flex-col gap-1.5">
               {p.variants.map((v) => (

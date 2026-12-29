@@ -137,8 +137,8 @@ export function EscalationDraftControls({
   const canSend = edited ? trimmed.length > 0 : Boolean(original);
   const controlsDisabled = busy || disabled;
   const btnMinH = compact ? 'px-4 text-sm' : 'min-h-11';
-  // In Hộp thư the draft stands on a tint of its own, so its buttons need no outline.
-  const btnSecondary = compact ? 'btn bg-white text-cobalt hover:bg-cobalt-tint' : 'btn-secondary';
+  // In Hộp thư the draft sits inside the reply box, whose outline is the only one.
+  const btnSecondary = compact ? 'btn bg-paper text-cobalt hover:bg-cobalt-tint' : 'btn-secondary';
 
   const triggerPrimary = () => {
     if (controlsDisabled || !canSend) return;
@@ -146,24 +146,49 @@ export function EscalationDraftControls({
     else void run('send');
   };
 
+  const label = (
+    <label htmlFor={`esc-text-${item.id}`} className={compact ? 'sr-only' : 'label-sm'}>
+      {item.draftText ? t.draft : t.noDraft}
+    </label>
+  );
+  const revert = canRevert && (
+    <button
+      type="button"
+      data-testid="esc-revert"
+      disabled={controlsDisabled}
+      onClick={() => setText(item.draftText ?? '')}
+      className={compact ? `btn px-4 text-sm text-cobalt hover:bg-paper ${PRESS_TRANSITION}` : `ml-auto rounded-md px-2 py-0.5 text-xs font-semibold text-jade hover:bg-jade-tint disabled:opacity-45 ${PRESS_TRANSITION}`}
+    >
+      {t.revert}
+    </button>
+  );
+  const send = (
+    <button
+      type="button"
+      data-testid="esc-send"
+      disabled={controlsDisabled || !canSend}
+      onClick={triggerPrimary}
+      className={`btn-claude ${compact ? 'ml-auto' : ''} ${btnMinH} ${PRESS_TRANSITION}`}
+    >
+      <span>{busy ? t.working : edited ? t.sendEdited : t.send}</span>
+      {!busy && canSend && (
+        <kbd aria-hidden="true" className="rounded bg-jade-deep px-1.5 py-0.5 font-mono text-[11px] font-medium text-white/70">
+          ⌘↵
+        </kbd>
+      )}
+    </button>
+  );
+
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor={`esc-text-${item.id}`} className={compact ? 'sr-only' : 'label-sm'}>
-          {item.draftText ? t.draft : t.noDraft}
-        </label>
-        {canRevert && (
-          <button
-            type="button"
-            data-testid="esc-revert"
-            disabled={controlsDisabled}
-            onClick={() => setText(item.draftText ?? '')}
-            className={`ml-auto rounded-full px-2 py-0.5 text-note font-semibold text-jade hover:bg-jade-tint disabled:opacity-45 ${PRESS_TRANSITION}`}
-          >
-            {t.revert}
-          </button>
-        )}
-      </div>
+      {compact ? (
+        label
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          {label}
+          {revert}
+        </div>
+      )}
       <textarea
         id={`esc-text-${item.id}`}
         data-testid="escalation-text"
@@ -177,8 +202,8 @@ export function EscalationDraftControls({
           }
         }}
         rows={compact ? 2 : 3}
-        className={`border-2 border-transparent transition-[border-color,background-color] duration-150 focus:border-cobalt focus:bg-white disabled:opacity-60 motion-reduce:transition-none ${
-          compact ? 'field-sizing-content resize-none max-h-48 min-h-[76px] rounded-[16px] bg-white px-3.5 py-2.5 text-base leading-[26px]' : 'resize-y rounded-[18px] bg-jade-tint px-3.5 py-2.5 leading-normal'
+        className={`disabled:opacity-60 ${
+          compact ? 'field-sizing-content max-h-48 min-h-[42px] resize-none bg-transparent px-2 py-2 text-base leading-[26px] focus:outline-none' : 'resize-y rounded-[18px] border-2 border-transparent bg-jade-tint px-3.5 py-2.5 leading-normal transition-[border-color,background-color] duration-150 focus:border-cobalt focus:bg-white motion-reduce:transition-none'
         }`}
       />
       {error && (
@@ -206,7 +231,7 @@ export function EscalationDraftControls({
               }
             }}
             placeholder={t.instructPlaceholder}
-            className={`field min-w-0 flex-1 ${compact ? 'border-transparent text-sm' : ''}`}
+            className={`${compact ? 'field-soft text-sm' : 'field'} min-w-0 flex-1`}
           />
           <button
             type="button"
@@ -228,20 +253,8 @@ export function EscalationDraftControls({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="esc-send"
-            disabled={controlsDisabled || !canSend}
-            onClick={triggerPrimary}
-            className={`btn-claude ${btnMinH} ${PRESS_TRANSITION}`}
-          >
-            <span>{busy ? t.working : edited ? t.sendEdited : t.send}</span>
-            {!busy && canSend && (
-              <kbd aria-hidden="true" className="rounded bg-jade-deep px-1.5 py-0.5 font-mono text-[11px] font-medium text-white/70">
-                ⌘↵
-              </kbd>
-            )}
-          </button>
+          {/* In the reply box Gửi stands last, where the owner's own Gửi is. */}
+          {!compact && send}
           <button
             type="button"
             data-testid="esc-instruct"
@@ -252,6 +265,8 @@ export function EscalationDraftControls({
             {instructLabel}
           </button>
           {extraActions?.({ run, busy, disabled: controlsDisabled })}
+          {compact && revert}
+          {compact && send}
         </div>
       )}
     </div>

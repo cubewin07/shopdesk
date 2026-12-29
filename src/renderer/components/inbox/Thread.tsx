@@ -163,11 +163,12 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
 
           const mine = m.sender !== 'buyer';
           const ai = m.sender === 'seller_ai';
+          // The buyer's words are the ones to read, so theirs is the stronger fill.
           const bubble = mine
             ? ai
-              ? 'rounded-[20px_20px_6px_20px] bg-jade-tint'
-              : 'rounded-[20px_20px_6px_20px] bg-cobalt text-white'
-            : 'rounded-[20px_20px_20px_6px] bg-line-soft';
+              ? 'rounded-[20px_20px_6px_20px] bg-jade-tint/60'
+              : 'rounded-[20px_20px_6px_20px] bg-paper'
+            : 'rounded-[20px_20px_20px_6px] bg-cobalt-tint';
 
           return (
             <div key={m.id} className="flex flex-col">

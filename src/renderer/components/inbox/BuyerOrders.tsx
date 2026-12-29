@@ -56,14 +56,14 @@ export function BuyerOrders({
       {orders.length === 0 && (
         <p className="text-sm text-muted">{t.noOrders}</p>
       )}
-      <ul className="flex flex-col gap-2">
+      <ul className="-mx-3 flex flex-col">
         {orders.map((o) => (
-          <li key={o.platformOrderId}>
+          <li key={o.platformOrderId} className="relative before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-line-soft first:before:hidden">
             <button
               type="button"
               data-testid={`buyer-order-${o.platformOrderId}`}
               onClick={() => onOpen?.(o)}
-              className="flex w-full flex-col gap-1 rounded-[16px] bg-white px-4 py-3 text-left text-sm transition-shadow duration-[var(--dur-fast)] hover:shadow-raise active:scale-[0.99] motion-reduce:transition-none"
+              className="flex w-full flex-col gap-1 rounded-[16px] px-3 py-3 text-left text-sm transition-colors duration-[var(--dur-fast)] hover:bg-paper"
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <span className="font-mono text-note text-muted">
