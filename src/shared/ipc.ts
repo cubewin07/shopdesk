@@ -3,7 +3,8 @@ import type { NewShopInput, Platform, Shop, ShopMode, ShopStage } from '../core/
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/inbox/inbox-store';
 import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
-import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
+import type { BuyerGap, OrderFilter, OrdersPage, StoredOrder } from '../core/orders/orders-store';
+import type { UnusualLimits, UnusualReason } from '../core/orders/unusual';
 import type { OverviewQuery, OverviewReport } from '../core/stats/overview';
 import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
 import type { OrderRead } from '../core/stats/shop-sync-store';
@@ -60,6 +61,11 @@ export const CHANNELS = {
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
   ordersReads: 'orders:reads',
+  ordersPage: 'orders:page',
+  ordersBuyerGap: 'orders:buyerGap',
+  ordersDismissUnusual: 'orders:dismissUnusual',
+  ordersUnusualLimits: 'orders:unusualLimits',
+  ordersSetUnusualLimits: 'orders:setUnusualLimits',
   reviewsList: 'reviews:list',
   reviewsSummary: 'reviews:summary',
   productsSearch: 'products:search',
@@ -267,6 +273,14 @@ export interface ShopDeskApi {
     forConversation(conversationId: string): Promise<StoredOrder[]>;
     /** When each shop's orders were last read; a shop that is missing was never read. */
     reads(): Promise<OrderRead[]>;
+    /** A filter's orders with their buyers' chats and warnings, and how many there are of each status. */
+    page(filter: OrderFilter): Promise<OrdersPage>;
+    /** Whether orders may be missing from `forConversation`, and why. */
+    buyerGap(conversationId: string): Promise<BuyerGap | null>;
+    /** Puts one warning aside, or brings it back with `dismissed` false. */
+    dismissUnusual(shopId: string, platformOrderId: string, reason: UnusualReason, dismissed: boolean): Promise<boolean>;
+    unusualLimits(): Promise<UnusualLimits>;
+    setUnusualLimits(limits: UnusualLimits): Promise<void>;
   };
   /** The buyers' ratings, read-only. */
   reviews: {

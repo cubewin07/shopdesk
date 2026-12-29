@@ -43,6 +43,11 @@ const api: ShopDeskApi = {
     list: (filter) => ipcRenderer.invoke(CHANNELS.ordersList, filter),
     forConversation: (conversationId) => ipcRenderer.invoke(CHANNELS.ordersForConversation, conversationId),
     reads: () => ipcRenderer.invoke(CHANNELS.ordersReads),
+    page: (filter) => ipcRenderer.invoke(CHANNELS.ordersPage, filter),
+    buyerGap: (conversationId) => ipcRenderer.invoke(CHANNELS.ordersBuyerGap, conversationId),
+    dismissUnusual: (shopId, platformOrderId, reason, dismissed) => ipcRenderer.invoke(CHANNELS.ordersDismissUnusual, shopId, platformOrderId, reason, dismissed),
+    unusualLimits: () => ipcRenderer.invoke(CHANNELS.ordersUnusualLimits),
+    setUnusualLimits: (limits) => ipcRenderer.invoke(CHANNELS.ordersSetUnusualLimits, limits),
   },
   reviews: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.reviewsList, filter),

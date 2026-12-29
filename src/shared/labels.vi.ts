@@ -43,6 +43,7 @@ export const webOnlyLabel = 'Chỉ xem web';
 
 export const orderStatus = {
   unpaid: 'Chờ thanh toán',
+  to_confirm: 'Chờ xác nhận',
   to_ship: 'Chờ lấy hàng',
   shipping: 'Đang giao',
   delivered: 'Đã giao',

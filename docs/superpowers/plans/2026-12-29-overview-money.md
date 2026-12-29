@@ -70,11 +70,11 @@ Files: `src/core/finance/` (except `settlements-store.ts` and `bank-store.ts`), 
 
 Files: `src/core/orders/`, `src/renderer/components/orders/`, `src/connectors/*/` where orders are mapped, `src/main/orders-ipc.ts`. Migration: 023.
 
-- [ ] `to_confirm` is an order status of its own everywhere statuses are listed, mapped only where the platform says so
-- [ ] Search in the store by order id, buyer, product and SKU without accents, over every order and not only the 500 loaded; counts for the six statuses of spec §6 from the store
-- [ ] The buyer's name on an order where the source gives it. When it doesn't, the order says so, and Đơn hàng của khách never looks as if the buyer has no orders. Never linked by display name alone
-- [ ] Platform filter; sorting by date, total and status
-- [ ] `unusualOrders()`: the rules of #23 with the figures behind each, thresholds in Cài đặt, a filter in Đơn hàng, dismissing, `AppEvent` and Mac notification once per order and reason
+- [x] `to_confirm` is an order status of its own everywhere statuses are listed, mapped only where the platform says so
+- [x] Search in the store by order id, buyer, product and SKU without accents, over every order and not only the 500 loaded; counts for the six statuses of spec §6 from the store
+- [x] The buyer's name on an order where the source gives it. When it doesn't, the order says so, and Đơn hàng của khách never looks as if the buyer has no orders. Never linked by display name alone
+- [x] Platform filter; sorting by date, total and status
+- [x] `unusualOrders()`: the rules of #23 with the figures behind each, thresholds in Cài đặt, a filter in Đơn hàng, dismissing, `AppEvent` and Mac notification once per order and reason
 
 ## Track E: service (#28, #34), branch `service-stats`
 

@@ -21,7 +21,7 @@ export const EVAL_CASES_DIR = resolve(process.cwd(), 'eval/autopilot/cases');
 
 const Action = z.enum(['reply', 'escalate', 'no_reply']);
 const Variant = z.object({ name: z.string(), sku: z.string().optional(), price: z.number(), stock: z.number() });
-const ORDER_STATUSES = ['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const;
+const ORDER_STATUSES = ['unpaid', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const;
 
 export const EvalCaseSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),

@@ -1,3 +1,4 @@
+import { normalizeVi } from '../../core/policy/normalize';
 import type { Conversation, Message, MessageKind, Order, OrderItem, OrderStatus, Product, Review, Sender } from '../types';
 import type { SmMessage, SmOrderRow, SmProductRow, SmReviewRow, SmSearchRow } from './schema';
 
@@ -21,9 +22,15 @@ export function toMessage(conversationLocalId: string, m: SmMessage): Message {
   };
 }
 
+const TO_CONFIRM_TEXT = normalizeVi('Chờ xác nhận');
+
 /** Status values as ShopManager stores them, including its spelling WAITING_APRROVAL. */
-export function orderStatusOf(platform: 'shopee' | 'tiktok', s: string): OrderStatus {
-  if (s === 'ORDER_STATUS_WAITING_APRROVAL') return platform === 'shopee' ? 'unpaid' : 'to_ship';
+export function orderStatusOf(platform: 'shopee' | 'tiktok', s: string, text?: string | null): OrderStatus {
+  if (s === 'ORDER_STATUS_WAITING_APRROVAL') {
+    // The value alone doesn't say what is waited for: a TikTok row with it was seen labelled "Chờ gửi hàng". Only the label can.
+    if (text && normalizeVi(text) === TO_CONFIRM_TEXT) return 'to_confirm';
+    return platform === 'shopee' ? 'unpaid' : 'to_ship';
+  }
   if (s === 'ORDER_STATUS_PENDING' || s === 'ORDER_STATUS_APPROVAL') return 'to_ship';
   if (s === 'ORDER_STATUS_SHIPPING') return 'shipping';
   if (s === 'ORDER_STATUS_COMPLETED') return 'completed';
@@ -53,7 +60,7 @@ export function toOrder(platform: 'shopee' | 'tiktok', r: SmOrderRow): Order {
   return {
     platformOrderId: r.orderSn || r.orderId,
     buyerId: '',
-    status: orderStatusOf(platform, r.status),
+    status: orderStatusOf(platform, r.status, r.statusText),
     platformStatus: r.status,
     total: r.totalAmount,
     currency: 'VND',

@@ -19,8 +19,11 @@ const HOURS_TOTAL = HOURS.reduce((s, h) => s + h, 0);
 
 function statusFor(ageDays: number, r: number): OrderStatus {
   if (r < 0.05) return 'cancelled';
-  if (ageDays < 1) return r < 0.12 ? 'unpaid' : r < 0.13 ? 'cancel_requested' : 'to_ship';
+  if (ageDays < 1) return r < 0.12 ? 'unpaid' : r < 0.13 ? 'cancel_requested' : r < 0.2 ? 'to_confirm' : 'to_ship';
   if (ageDays < 4) return 'shipping';
+  // Forgotten by the shop, or stuck on the way: for Đơn bất thường.
+  if (ageDays < 7 && r < 0.12) return 'to_ship';
+  if (ageDays > 11 && ageDays < 16 && r < 0.08) return 'shipping';
   return r < 0.08 ? 'return_refund' : 'completed';
 }
 
@@ -42,6 +45,8 @@ export function demoOrders(shopId: string, products: readonly Product[], now = D
       const product = products[Math.floor(r1 * r1 * products.length)]!;
       const variant = product.variants[Math.floor(r2 * product.variants.length)]!;
       const quantity = r3 > 0.85 ? 2 : 1;
+      // Yesterday's first order was sold with a digit too few.
+      const price = d === 1 && i === 0 ? Math.round(variant.price / 10) : variant.price;
       const status = statusFor((now - at) / DAY, r4);
       const iso = new Date(at).toISOString();
       out.push({
@@ -49,9 +54,9 @@ export function demoOrders(shopId: string, products: readonly Product[], now = D
         buyerId: '',
         status,
         platformStatus: status,
-        total: variant.price * quantity,
+        total: price * quantity,
         currency: 'VND',
-        items: [{ name: product.name, variant: variant.name, quantity, price: variant.price }],
+        items: [{ name: product.name, variant: variant.name, quantity, price }],
         createdAt: iso,
         updatedAt: iso,
       });

@@ -1,0 +1,157 @@
+import { z } from 'zod';
+import type { OrderItem, OrderStatus } from '../../connectors/types';
+import { unusualLimit, unusualOff, unusualReason } from '../../shared/unusual.vi';
+import type { AuditLog } from '../audit';
+import type { EventBus } from '../events';
+import type { Settings } from '../settings';
+import { ORDERS_STALE_MS } from '../stats/shop-sync-store';
+import type { Database } from '../store/db';
+import { HAS_FLAG } from './orders-store';
+import { DEFAULT_LIMITS, HISTORY_DAYS, UNUSUAL_CHOICES, unusualOrders, type OrderFacts, type Unusual, type UnusualLimits, type UnusualReason } from './unusual';
+
+const KEY = 'orders.unusual';
+const DAY = 86_400_000;
+
+const limit = (choices: readonly number[]) => z.number().refine((n) => choices.includes(n)).nullable();
+const { shipDays, deliveryDays, largeTimes, priceBelow, buyerLost, rateTimes } = UNUSUAL_CHOICES;
+export const UnusualLimitsSchema = z.object({
+  shipDays: limit(shipDays),
+  deliveryDays: limit(deliveryDays),
+  largeTimes: limit(largeTimes),
+  priceBelow: limit(priceBelow),
+  buyerLost: limit(buyerLost),
+  rateTimes: limit(rateTimes),
+});
+
+export interface UnusualDeps {
+  db: Database;
+  settings: Settings;
+  bus: EventBus;
+  audit: AuditLog;
+  now?: () => number;
+}
+
+interface FlagRow {
+  platform_order_id: string;
+  reason: UnusualReason;
+  subject: string;
+  detail: string;
+  active: number;
+  dismissed_at: string | null;
+}
+
+/** Looks over every shop's orders, and remembers each warning so that it is told only once (issue #23). */
+export class UnusualOrders {
+  private readonly now: () => number;
+
+  constructor(private readonly d: UnusualDeps) {
+    this.now = d.now ?? Date.now;
+  }
+
+  limits(): UnusualLimits {
+    try {
+      return UnusualLimitsSchema.parse(JSON.parse(this.d.settings.get(KEY) ?? 'null'));
+    } catch {
+      return DEFAULT_LIMITS;
+    }
+  }
+
+  /** What a new limit finds was there before, so nobody is told about it: it only shows up in Đơn hàng. */
+  setLimits(limits: UnusualLimits): void {
+    const next = UnusualLimitsSchema.parse(limits);
+    const before = this.limits();
+    this.d.settings.set(KEY, JSON.stringify(next));
+    const words = (k: keyof UnusualLimits, n: number | null) => (n === null ? unusualOff : unusualLimit[k].value(n));
+    const changed = (Object.keys(unusualLimit) as (keyof UnusualLimits)[]).filter((k) => next[k] !== before[k]);
+    if (changed.length > 0) this.d.audit.record({ actor: 'operator', action: 'settings.unusual_orders', details: { note: changed.map((k) => `${unusualLimit[k].label}: ${words(k, before[k])} → ${words(k, next[k])}`).join(', ') } });
+    this.scan({ quiet: true });
+  }
+
+  /** Orders with a warning that nobody dismissed: what Tổng quan shows, and exactly what "Đơn bất thường" lists. */
+  unusualCount(): number {
+    return (this.d.db.prepare(`SELECT COUNT(*) AS n FROM orders o JOIN shops s ON s.id = o.shop_id AND s.deleted_at IS NULL WHERE ${HAS_FLAG}`).get() as { n: number }).n;
+  }
+
+  /** Puts one warning aside, or brings it back. False: there is no such warning. */
+  dismiss(shopId: string, orderId: string, reason: UnusualReason, dismissed = true): boolean {
+    const { changes } = this.d.db
+      .prepare(`UPDATE order_flags SET dismissed_at = ? WHERE shop_id = ? AND platform_order_id = ? AND reason = ? AND dismissed_at IS ${dismissed ? '' : 'NOT '}NULL`)
+      .run(dismissed ? this.iso() : null, shopId, orderId, reason);
+    if (changes === 0) return false;
+    this.d.audit.record({ actor: 'operator', action: dismissed ? 'order.unusual_dismissed' : 'order.unusual_restored', shopId, details: { orderId, note: `#${orderId}: ${unusualReason[reason]}` } });
+    this.d.bus.emit({ type: 'orders.unusual_changed' });
+    return true;
+  }
+
+  /** Judges every shop again. New warnings are announced, except on a shop's first look or a `quiet` one. */
+  scan({ quiet = false }: { quiet?: boolean } = {}): void {
+    const limits = this.limits();
+    const shops = this.d.db
+      .prepare(
+        `SELECT s.id, r.synced_at, r.complete_from, f.shop_id IS NOT NULL AS known FROM shops s JOIN order_sync r ON r.shop_id = s.id
+         LEFT JOIN order_flag_shops f ON f.shop_id = s.id WHERE s.deleted_at IS NULL`,
+      )
+      .all() as { id: string; synced_at: string; complete_from: string; known: number }[];
+    const fresh: { shopId: string; unusual: Unusual }[] = [];
+    let changed = false;
+    for (const shop of shops) {
+      const readAt = Date.parse(shop.synced_at);
+      // A first look at orders from last week would find this week's as news a moment later: wait until they are read.
+      if (!shop.known && this.now() - readAt > ORDERS_STALE_MS) continue;
+      const r = this.look(shop.id, Math.min(this.now(), readAt), Date.parse(shop.complete_from), limits);
+      changed ||= r.changed;
+      if (shop.known && !quiet) fresh.push(...r.fresh.map((unusual) => ({ shopId: shop.id, unusual })));
+    }
+    for (const { shopId, unusual: u } of fresh) this.d.bus.emit({ type: 'order.unusual', shopId, platformOrderId: u.orderId, reason: u.reason, detail: u.detail });
+    if (changed) this.d.bus.emit({ type: 'orders.unusual_changed' });
+  }
+
+  private look(shopId: string, asOf: number, completeFrom: number, limits: UnusualLimits): { fresh: Unusual[]; changed: boolean } {
+    const { db } = this.d;
+    const stored = db.prepare('SELECT platform_order_id, reason, subject, detail, active, dismissed_at FROM order_flags WHERE shop_id = ? ORDER BY first_seen_at').all(shopId) as FlagRow[];
+    const anchors = new Map<string, string[]>();
+    for (const f of stored) {
+      const key = `${f.reason}|${f.subject}`;
+      anchors.set(key, [...(anchors.get(key) ?? []), f.platform_order_id]);
+    }
+    const found = unusualOrders({ orders: this.orders(shopId, asOf), asOf, completeFrom, anchors }, limits);
+
+    const key = (orderId: string, reason: string) => `${reason}|${orderId}`;
+    const before = new Map(stored.map((f) => [key(f.platform_order_id, f.reason), f]));
+    const now = new Set(found.map((u) => key(u.orderId, u.reason)));
+    const fresh = found.filter((u) => !before.has(key(u.orderId, u.reason)));
+    const over = stored.filter((f) => f.active === 1 && !now.has(key(f.platform_order_id, f.reason)));
+    const kept = found.filter((u) => {
+      const f = before.get(key(u.orderId, u.reason));
+      return f && (f.active === 0 || f.detail !== u.detail || f.subject !== u.subject);
+    });
+    db.transaction(() => {
+      const add = db.prepare('INSERT INTO order_flags (shop_id, platform_order_id, reason, subject, detail, first_seen_at, active) VALUES (?, ?, ?, ?, ?, ?, 1)');
+      const keep = db.prepare('UPDATE order_flags SET active = 1, detail = ?, subject = ? WHERE shop_id = ? AND platform_order_id = ? AND reason = ?');
+      const end = db.prepare('UPDATE order_flags SET active = 0 WHERE shop_id = ? AND platform_order_id = ? AND reason = ?');
+      for (const u of fresh) add.run(shopId, u.orderId, u.reason, u.subject, u.detail, this.iso());
+      for (const u of kept) keep.run(u.detail, u.subject, shopId, u.orderId, u.reason);
+      for (const f of over) end.run(shopId, f.platform_order_id, f.reason);
+      db.prepare('INSERT INTO order_flag_shops (shop_id, first_at) VALUES (?, ?) ON CONFLICT DO NOTHING').run(shopId, this.iso());
+    })();
+    return { fresh, changed: fresh.length + kept.length + over.length > 0 };
+  }
+
+  private orders(shopId: string, asOf: number): OrderFacts[] {
+    const rows = this.d.db
+      .prepare('SELECT platform_order_id AS id, buyer_id, status, total, items_json, created_at FROM orders WHERE shop_id = ? AND created_at >= ?')
+      .all(shopId, new Date(asOf - HISTORY_DAYS * DAY).toISOString()) as { id: string; buyer_id: string | null; status: OrderStatus; total: number | null; items_json: string | null; created_at: string }[];
+    return rows.map((r) => ({
+      id: r.id,
+      buyerId: r.buyer_id ?? '',
+      status: r.status,
+      total: r.total ?? 0,
+      items: r.items_json ? (JSON.parse(r.items_json) as OrderItem[]) : [],
+      at: Date.parse(r.created_at),
+    }));
+  }
+
+  private iso(): string {
+    return new Date(this.now()).toISOString();
+  }
+}

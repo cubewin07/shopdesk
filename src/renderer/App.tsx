@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { OrderStatus } from '../connectors/types';
 import type { Platform, Shop } from '../core/domain';
 import { ActivityView } from './components/activity/ActivityView';
 import { AddShopDialog } from './components/AddShopDialog';
@@ -11,7 +10,7 @@ import { EmptyState } from './components/EmptyState';
 import { HandbooksView } from './components/handbooks/HandbooksView';
 import { HistoryView } from './components/history/HistoryView';
 import { InboxView } from './components/inbox/InboxView';
-import { OrdersView } from './components/orders/OrdersView';
+import { OrdersView, type OrdersStart } from './components/orders/OrdersView';
 import { OverviewView } from './components/overview/OverviewView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
@@ -63,7 +62,7 @@ function AppShell() {
     void api.shopManager.status().then((s) => setShopManagerDryRun(s.readOnly ? ['tiktok'] : s.enabled && s.dryRun ? ['shopee', 'tiktok'] : []));
   }, [api]);
   /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
-  const [ordersStart, setOrdersStart] = useState<{ status: OrderStatus | ''; seq: number }>({ status: '', seq: 0 });
+  const [ordersStart, setOrdersStart] = useState<{ filter: OrdersStart; seq: number }>({ filter: '', seq: 0 });
   /** The part Thu chi opens at, when a link asked for one. */
   const [moneyStart, setMoneyStart] = useState<{ section: MoneySection; seq: number }>({ section: 'costs', seq: 0 });
   /** The section Cài đặt opens at, when a link asked for one. */
@@ -116,15 +115,15 @@ function AppShell() {
     setTab(t);
     setActiveShopId(null);
     setSettingsStart(null);
-    if (t === 'orders') setOrdersStart((cur) => (cur.status === '' ? cur : { status: '', seq: cur.seq + 1 }));
+    if (t === 'orders') setOrdersStart((cur) => (cur.filter === '' ? cur : { filter: '', seq: cur.seq + 1 }));
   };
   const openUpdate = () => {
     openTab('settings');
     setSettingsStart((cur) => ({ section: 'settings-update', seq: (cur?.seq ?? 0) + 1 }));
   };
-  const openOrders = (status: OrderStatus) => {
+  const openOrders = (filter: OrdersStart) => {
     openTab('orders');
-    setOrdersStart((cur) => ({ status, seq: cur.seq + 1 }));
+    setOrdersStart((cur) => ({ filter, seq: cur.seq + 1 }));
   };
   const openMoney = (section: MoneySection) => {
     openTab('money');
@@ -192,7 +191,7 @@ function AppShell() {
               openConversationId={openConversation?.id ?? null}
             />
           )}
-          {tab === 'orders' && <OrdersView key={ordersStart.seq} initialStatus={ordersStart.status} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
+          {tab === 'orders' && <OrdersView key={ordersStart.seq} initialFilter={ordersStart.filter} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
           {tab === 'reviews' && loaded && <ReviewsView shops={shops} onOpenShop={openShop} />}
           {tab === 'money' && loaded && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={shops} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}

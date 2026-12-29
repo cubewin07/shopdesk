@@ -112,13 +112,105 @@ describe('OrdersStore.forConversation', () => {
     const at = '2026-12-29T00:00:00.000Z';
     store.upsert(a, order({ platformOrderId: 'gone', status: 'shipping' }));
     store.upsert(a, order({ platformOrderId: 'open', status: 'to_ship' }));
+    store.upsert(a, order({ platformOrderId: 'confirm', status: 'to_confirm' }));
     store.upsert(a, order({ platformOrderId: 'done', status: 'completed' }));
     store.upsert(a, order({ platformOrderId: 'unpaid', status: 'unpaid' }));
     store.upsert(a, order({ platformOrderId: 'new', status: 'to_ship', updatedAt: '2026-12-29T00:01:00.000Z' }));
     store.upsert(b, order({ platformOrderId: 'other-shop', status: 'shipping' }));
-    expect(store.closeOthers(a, ['open'], at)).toBe(1);
+    expect(store.closeOthers(a, ['open'], at)).toBe(2);
     const status = (shop: string, id: string) => store.get(shop, id)!.status;
-    expect(['gone', 'open', 'done', 'unpaid', 'new'].map((id) => status(a, id))).toEqual(['other', 'to_ship', 'completed', 'unpaid', 'to_ship']);
+    expect(['gone', 'confirm', 'open', 'done', 'unpaid', 'new'].map((id) => status(a, id))).toEqual(['other', 'other', 'to_ship', 'completed', 'unpaid', 'to_ship']);
     expect(status(b, 'other-shop')).toBe('shipping');
+  });
+});
+
+describe('OrdersStore.page', () => {
+  const chat = (shop: string, buyerId: string, buyerName: string, id = `c-${buyerId}`) =>
+    new InboxStore(db).ingestConversation(shop, { platformConversationId: id, buyerId, buyerName, lastMessageAt: '2026-12-05T00:00:00Z', lastMessageFrom: 'buyer', unreadCount: 0 });
+  const ids = (f: Parameters<OrdersStore['page']>[0]) => store.page(f).orders.map((o) => o.platformOrderId);
+
+  beforeEach(() => {
+    store.upsert(a, order({ platformOrderId: 'A1', buyerId: 'u1', items: [{ name: 'Chảo chống dính vân đá', variant: '26cm', sku: 'CVD-26', quantity: 1, price: 219000 }], total: 219000 }));
+    store.upsert(a, order({ platformOrderId: 'A2', buyerId: 'u2', buyerName: 'Trần Đức', status: 'completed', items: [{ name: 'Nồi inox 3 đáy', quantity: 2, price: 289000 }], total: 578000, createdAt: '2026-12-04T08:00:00.000Z' }));
+    store.upsert(b, order({ platformOrderId: 'B1', buyerId: '', status: 'delivered', items: [{ name: 'Quánh inox', quantity: 1, price: 0 }, { name: '+2 món khác', quantity: 2, price: 0, unnamed: true }], total: 150000, createdAt: '2026-12-01T08:00:00.000Z' }));
+  });
+
+  test.each([
+    ['#a1', ['A1']],
+    ['chao chong dinh', ['A1']],
+    ['VÂN ĐÁ 26CM', ['A1']],
+    ['cvd-26', ['A1']],
+    ['inox', ['A2', 'B1']],
+    ['tran duc', ['A2']],
+    ['món khác', []],
+    ['100%', []],
+    ['_', []],
+  ])('finds %s whatever its accents and capitals', (search, found) => {
+    expect(ids({ search })).toEqual(found);
+  });
+
+  test("a buyer is also found by the name in their chat, in that chat's shop only", () => {
+    const id = chat(a, 'u1', 'Khách Hà');
+    store.upsert(b, order({ platformOrderId: 'B2', buyerId: 'u1' }));
+    const { orders } = store.page({ search: 'khach ha' });
+    expect(orders).toMatchObject([{ platformOrderId: 'A1', buyerName: 'Khách Hà', conversationId: id }]);
+  });
+
+  test('two buyers with one name are never mixed up', () => {
+    chat(a, 'u9', 'Trần Đức');
+    expect(store.page({ search: 'A2' }).orders[0]).toMatchObject({ buyerName: 'Trần Đức', conversationId: null });
+  });
+
+  test('counts every order of the filter, not only the ones returned or the status chosen', () => {
+    expect(store.page({ limit: 1, statuses: ['shipping'] })).toMatchObject({ orders: [{ platformOrderId: 'A1' }], counts: { shipping: 1, completed: 1, delivered: 1 }, unusual: 0 });
+    expect(store.page({ search: 'inox' }).counts).toEqual({ completed: 1, delivered: 1 });
+    expect(ids({ statuses: ['delivered', 'completed'] })).toEqual(['A2', 'B1']);
+  });
+
+  test('sorts by date, total and status, both ways', () => {
+    expect(ids({ sort: { by: 'date', dir: 'asc' } })).toEqual(['B1', 'A1', 'A2']);
+    expect(ids({ sort: { by: 'total', dir: 'desc' } })).toEqual(['A2', 'A1', 'B1']);
+    expect(ids({ sort: { by: 'total', dir: 'asc' } })).toEqual(['B1', 'A1', 'A2']);
+    expect(ids({ sort: { by: 'status', dir: 'asc' } })).toEqual(['A1', 'B1', 'A2']);
+  });
+
+  test('filters by platform', () => {
+    const t = repo.create({ platform: 'tiktok', displayName: 'T' }).id;
+    store.upsert(t, order({ platformOrderId: 'T1' }));
+    expect(ids({ platform: 'tiktok' })).toEqual(['T1']);
+    expect(ids({ platform: 'fake' })).toEqual(['A2', 'A1', 'B1']);
+  });
+
+  test("a later read that doesn't name the buyer forgets nothing", () => {
+    store.upsert(a, order({ platformOrderId: 'A2', buyerId: '', status: 'completed', updatedAt: '2026-12-06T00:00:00.000Z' }));
+    expect(store.page({ search: 'tran duc' }).orders).toMatchObject([{ platformOrderId: 'A2', buyerId: 'u2' }]);
+  });
+});
+
+describe('OrdersStore.buyerGap', () => {
+  const chat = (shop: string, buyerId: string) =>
+    new InboxStore(db).ingestConversation(shop, { platformConversationId: 'c', buyerId, buyerName: 'Hà', lastMessageAt: '2026-12-05T00:00:00Z', lastMessageFrom: 'buyer', unreadCount: 0 });
+
+  test('says when an empty list of orders proves nothing', () => {
+    const c = chat(a, 'u1');
+    expect(store.buyerGap(c)).toEqual({ kind: 'not_read' });
+    store.upsert(a, order({ platformOrderId: '1', buyerId: '' }));
+    expect(store.buyerGap(c)).toEqual({ kind: 'unnamed' });
+    store.upsert(a, order({ platformOrderId: '2', buyerId: 'u2' }));
+    expect(store.buyerGap(c)).toEqual({ kind: 'partly', n: 1 });
+  });
+
+  test('nothing is missing when every order names its buyer, or the shop has no orders', () => {
+    const c = chat(a, 'u1');
+    db.prepare("INSERT INTO order_sync (shop_id, complete_from, synced_at) VALUES (?, '2026-10-01', '2026-12-05')").run(a);
+    expect(store.buyerGap(c)).toBeNull();
+    store.upsert(a, order({ platformOrderId: '2', buyerId: 'u2' }));
+    expect(store.buyerGap(c)).toBeNull();
+  });
+
+  test('a chat without a buyer id can have no orders', () => {
+    store.upsert(a, order({ platformOrderId: '2', buyerId: 'u2' }));
+    const { conversationId } = new InboxStore(db).ingestMessage(a, { platformMessageId: 'm1', platformConversationId: 'c2', sender: 'buyer', kind: 'text', text: 'hi', sentAt: '2026-12-05T00:00:00Z' });
+    expect(store.buyerGap(conversationId)).toEqual({ kind: 'chat_unknown' });
   });
 });
