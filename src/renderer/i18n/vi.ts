@@ -262,7 +262,6 @@ export const vi = {
       sold: (n: string) => `bán ${n} cái`,
       revenueUnknown: (n: string) => `${n} sản phẩm chưa rõ doanh thu, vì đơn nhiều món không ghi giá từng món.`,
     },
-    platforms: { title: 'Doanh thu theo sàn' },
     compare: {
       title: 'So các sàn',
       titleShops: 'So các shop',

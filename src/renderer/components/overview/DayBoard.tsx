@@ -1,10 +1,12 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Shop } from '../../../core/domain';
+import type { Bucket } from '../../../core/stats/period';
 import type { OverviewActivity, OverviewPoint, OverviewReport, OverviewShop } from '../../../core/stats/overview';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { formatWhen } from '../orders/format';
 import { displayStatus } from '../shop-display';
+import { SegmentedControl } from '../ui/SegmentedControl';
 import { TONE } from './tone';
 import { changeNote } from './sales';
 import { axisTop, formatCount, formatShort, formatVnd, vnDate, vnHour, vnMonth, vnRange } from './format';
@@ -36,9 +38,9 @@ function slotName(unit: Unit, p: OverviewPoint): string {
  * The period of every shop, one line each: orders stand up from it, buyers' messages hang down, on one
  * scale, so a busy hour shows at a glance across shops. A dotted line is a shop ShopDesk can't read.
  */
-export function DayBoard({ report, shops, onOpenShop }: { report: OverviewReport; shops: Shop[]; onOpenShop: (id: string) => void }) {
+export function DayBoard({ report, shops, total, onOpenShop, onBucket }: { report: OverviewReport; shops: Shop[]; /** Whose sales the first line adds up. */ total: string; onOpenShop: (id: string) => void; onBucket: (b: Bucket) => void }) {
   const [spot, setSpot] = useState<Spot | null>(null);
-  const { points, unit } = report.series;
+  const { points, unit, buckets } = report.series;
   const rows = report.shops
     .map((row) => ({ row, shop: shops.find((s) => s.id === row.shopId) }))
     .filter((x): x is Row => x.shop !== undefined)
@@ -99,8 +101,11 @@ export function DayBoard({ report, shops, onOpenShop }: { report: OverviewReport
             </span>
           )}
         </span>
-        <span role="status" data-testid="board-readout" className="font-semibold text-ink">
-          {spot ? readout(spot, points, unit, rows, report) : money && best(points, unit)}
+        <span className="flex items-center gap-4">
+          <span role="status" data-testid="board-readout" className="font-semibold text-ink">
+            {spot ? readout(spot, points, unit, rows, report) : money && best(points, unit)}
+          </span>
+          {buckets.length > 1 && <SegmentedControl testId="board-bucket" ariaLabel={t.bucketLabel} value={unit} options={buckets.map((value) => ({ value, label: t.buckets[value] }))} onChange={onBucket} />}
         </span>
       </div>
       <table data-testid="overview-shops" className="w-full border-collapse text-[15px]">
@@ -122,10 +127,10 @@ export function DayBoard({ report, shops, onOpenShop }: { report: OverviewReport
           {money && (
             <tr data-testid="overview-total">
               <th scope="row" className="border-t border-line py-2 pr-5 text-left">
-                <span className="block font-display text-xl leading-tight font-bold text-cobalt">{t.total}</span>
+                <span className="block font-display text-xl leading-tight font-bold text-cobalt">{total}</span>
                 <span className="block text-[13px] font-normal text-muted">{t.totalNote}</span>
               </th>
-              {lane(-1, 104, <RevenueLane points={points} />, `${t.total}: ${formatVnd(report.totals.revenue)}`)}
+              {lane(-1, 104, <RevenueLane points={points} />, `${total}: ${formatVnd(report.totals.revenue)}`)}
               <td className={`${num} font-bold text-cobalt`}>{formatVnd(report.totals.revenue)}</td>
               <td className={num}>{formatCount(report.totals.orders)}</td>
               <td className={num}><Count value={sum(rows.map((x) => x.row.toShip))} /></td>
@@ -221,11 +226,13 @@ function best(points: OverviewPoint[], unit: Unit): string {
 
 function Axis({ points, unit }: { points: OverviewPoint[]; unit: Unit }) {
   const n = points.length;
-  // Hours are marked where they begin, days in the middle of their column.
+  // Hours are marked where they begin, the others in the middle of their column. Many days are marked now and then, counted from the last.
+  const few = n <= 12;
+  const every = Math.max(5, Math.ceil(n / 8));
   const marks =
     unit === 'hour'
       ? Array.from({ length: Math.floor(n / 3) + 1 }, (_, i) => ({ key: i, at: (i * 3) / n, text: `${i * 3}h`, minor: i % 2 === 1 }))
-      : points.map((p, i) => ({ key: i, at: (i + 0.5) / n, text: vnDate(p.at), minor: n <= 7 && i % 2 === 1 })).filter((_, i) => n <= 7 || (n - 1 - i) % 5 === 2);
+      : points.map((p, i) => ({ key: i, at: (i + 0.5) / n, text: unit === 'month' ? t.monthShort(vnMonth(p.at)) : vnDate(p.at), minor: few && i % 2 === 1 })).filter((_, i) => few || (n - 1 - i) % every === 2);
   return (
     <div className="relative h-5 text-[13px] font-medium text-muted tabular-nums">
       {marks.map((m) => (
