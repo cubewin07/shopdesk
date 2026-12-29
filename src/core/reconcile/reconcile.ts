@@ -28,8 +28,7 @@ export interface ReconciledOrder extends OrderCheck {
 }
 
 export interface FlaggedFee extends UnusualFee {
-  shopId: string;
-  platformOrderId: string;
+  order: ReconciledOrder;
 }
 
 /**
@@ -162,7 +161,7 @@ export class Reconcile {
     const shown = orders.filter((o) => within(o.placedAt ?? o.settledAt));
     const byResult = (r: OrderResult) => shown.filter((o) => o.result === r).toSorted((a, b) => size(b) - size(a));
     const lists = Object.fromEntries(ORDER_RESULTS.map((r) => [r, byResult(r)])) as Record<OrderResult, ReconciledOrder[]>;
-    const keys = new Set(shown.map((o) => `${o.shopId}|${o.platformOrderId}`));
+    const showing = new Set(shown);
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
     const everyPayout = this.d.settlements.payouts();
@@ -175,6 +174,8 @@ export class Reconcile {
     const byPayout = Map.groupBy(all.flatMap((c) => c.lines).filter((l) => l.payoutRef !== null), (l) => `${l.shopId}|${l.payoutRef}`);
     const inBank = new Map(moneyIn.map((e) => [e.id, e]));
     const payouts = mine.map((p) => this.payoutRow(p, { lines: byPayout.get(`${p.shopId}|${p.ref}`) ?? [], bank: inBank.get(p.bankEntryId ?? '') ?? null, free, statement, now }));
+    const { tolerance } = this.d.rules();
+    const needsLook = (p: PayoutRow) => NEEDS_LOOK.includes(p.state) || (p.linesNet !== null && Math.abs(p.amount - p.linesNet) > tolerance);
     const withoutFile = shops.filter((s) => !checks.get(s.id)!.hasFile).map((s) => s.id);
     return {
       rules: this.d.rules(),
@@ -192,9 +193,10 @@ export class Reconcile {
       earlierProblems: orders.filter((o) => (o.result === 'differs' || o.result === 'overdue') && o.placedAt !== null && day(o.placedAt) < w.from).length,
       fees: all
         .flatMap((c) => c.fees)
-        .filter((f) => keys.has(`${f.shopId}|${f.platformOrderId}`))
-        .toSorted((a, b) => b.charged - b.usual - (a.charged - a.usual)),
-      payouts: payouts.toSorted((a, b) => Number(NEEDS_LOOK.includes(b.state)) - Number(NEEDS_LOOK.includes(a.state))),
+        .filter((f) => showing.has(f.order))
+        .toSorted((a, b) => b.charged - b.usual - (a.charged - a.usual))
+        .slice(0, LIST_LIMIT),
+      payouts: payouts.toSorted((a, b) => Number(needsLook(b)) - Number(needsLook(a))),
       adjustments: all.flatMap((c) => c.lines).filter((l) => l.platformOrderId === null && within(l.settledAt)).toSorted((a, b) => b.settledAt.localeCompare(a.settledAt)),
       moneyIn: { entries: unmatched.slice(0, LIST_LIMIT), count: unmatched.length, total: sum(unmatched.map((e) => e.amount)) },
       history: this.history(platformOf, all.flatMap((c) => c.lines).filter((l) => within(l.settledAt)), mine, inBank),
@@ -273,7 +275,7 @@ export class Reconcile {
     const refunded = (o: ReconciledOrder) => (o.refund ?? 0) > 0 || o.status === 'return_refund';
     const usual = usualFees(recent.filter((o) => o.status !== 'cancelled' && !refunded(o)).map(charged));
     return recent.flatMap((o) =>
-      unusualFees({ ...charged(o), cancelled: o.status === 'cancelled', refunded: refunded(o) }, usual, tolerance).map((f) => ({ ...f, shopId: o.shopId, platformOrderId: o.platformOrderId })),
+      unusualFees({ ...charged(o), cancelled: o.status === 'cancelled', refunded: refunded(o) }, usual, tolerance).map((f) => ({ ...f, order: o })),
     );
   }
 

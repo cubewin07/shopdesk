@@ -124,8 +124,8 @@ describe('orders', () => {
     order('dear');
     settle('dear', { commission: 150_000, net: 350_000 });
     expect(report().fees).toMatchObject([
-      { platformOrderId: 'dear', kind: 'high', charged: 150_000, usual: 60_000 },
-      { platformOrderId: 'cancelled', kind: 'cancelled', part: 'returnCost', charged: 15_000 },
+      { order: { platformOrderId: 'dear' }, kind: 'high', charged: 150_000, usual: 60_000 },
+      { order: { platformOrderId: 'cancelled' }, kind: 'cancelled', part: 'returnCost', charged: 15_000 },
     ]);
   });
 });
@@ -148,6 +148,8 @@ describe('payouts and the bank', () => {
       { platformOrderId: null, result: null, net: -5_000 },
     ]);
     expect(reconcile.payoutLines('nope')).toBeNull();
+    settlements.addPayouts(shop, [{ ref: 'newer', paidAt: at('12-28'), amount: 1_000 }]);
+    expect(report().payouts.map((x) => x.ref)).toEqual(['P1', 'newer']);
   });
 
   test('says how each payout stands, those that need a look first', () => {
