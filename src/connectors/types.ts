@@ -43,7 +43,10 @@ export interface OrderItem {
 
 export interface Order {
   platformOrderId: string;
+  /** The platform's id for the buyer, the same one its chats use. Empty where the source doesn't say who bought. */
   buyerId: string;
+  /** The buyer's name, where the source gives one. For showing and searching only: two buyers can share it. */
+  buyerName?: string;
   status: OrderStatus;
   platformStatus: string;
   total: number;
