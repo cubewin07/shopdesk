@@ -51,3 +51,9 @@ test('a shadow-week dry run reads as recorded, not sent', () => {
 test('an unconfirmed send tells the owner to look on the platform before resending', () => {
   expect(shortDetails({ cause: 'unconfirmed' })).toBe('chưa chắc đã gửi — xem trên sàn trước khi gửi lại');
 });
+
+test('a payout matched by hand reads as what was matched to what', () => {
+  expect(shortDetails({ payoutRef: 'P1', payoutAmount: 440_000, bankAmount: 435_000, bankText: 'SHOPEE CK', platform: 'shopee' })).toBe('Lần trả P1 · 440.000 ₫ · ngân hàng ghi 435.000 ₫ · SHOPEE CK');
+  expect(shortDetails({ tolerance: 5_000, overdueDays: 21 })).toBe('bỏ qua chênh lệch đến 5.000 ₫ · quá hạn sau 21 ngày');
+  expect(activityKind('settings.reconcile')).toBe('settings');
+});

@@ -51,6 +51,15 @@ const api: ShopDeskApi = {
   products: {
     search: (q) => ipcRenderer.invoke(CHANNELS.productsSearch, q),
   },
+  reconcile: {
+    get: (query) => ipcRenderer.invoke(CHANNELS.reconcileGet, query),
+    order: (shopId, platformOrderId) => ipcRenderer.invoke(CHANNELS.reconcileOrder, shopId, platformOrderId),
+    payout: (id) => ipcRenderer.invoke(CHANNELS.reconcilePayout, id),
+    bankChoices: (payoutId) => ipcRenderer.invoke(CHANNELS.reconcileBankChoices, payoutId),
+    match: (payoutId, bankEntryId) => ipcRenderer.invoke(CHANNELS.reconcileMatch, payoutId, bankEntryId),
+    undo: (payoutId) => ipcRenderer.invoke(CHANNELS.reconcileUndo, payoutId),
+    setRules: (rules) => ipcRenderer.invoke(CHANNELS.reconcileSetRules, rules),
+  },
   policy: {
     limits: (platform) => ipcRenderer.invoke(CHANNELS.policyLimits, platform),
   },

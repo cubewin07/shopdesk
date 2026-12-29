@@ -78,6 +78,7 @@ beforeEach(() => {
       correctCostPrice: vi.fn(async () => {}),
       removeCostPrice: vi.fn(async () => {}),
     },
+    reconcile: {} as ShopDeskApi['reconcile'],
     reviews: { list: vi.fn(async () => []), summary: vi.fn(async () => ({ counts: [], reads: [] })) },
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },

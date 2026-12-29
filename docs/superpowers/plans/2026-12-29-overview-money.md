@@ -91,11 +91,11 @@ Files: `src/core/stats/replies.ts`, `src/core/reviews/`, `src/renderer/component
 
 Files: `src/core/reconcile/`, `src/core/finance/settlements-store.ts`, `bank-store.ts`, `src/main/reconcile-ipc.ts`, `money/ReconcilePage.tsx`. Migration: 026.
 
-- [ ] Every order is one of khớp, lệch, chờ sàn trả, quá hạn chưa trả. Defaults, adjustable: 1.000 ₫ and 14 days after delivery or, without that date, after the order
-- [ ] Differences, largest first, with their total and which part differs
-- [ ] A payout opens to its orders, and is matched to a bank entry by itself only when exactly one fits (amount, and up to 5 days later), else by hand; undoing a match
-- [ ] Bank entries in that match nothing; payouts per platform
-- [ ] Every match by hand is in Nhật ký
+- [x] Every order is one of khớp, lệch, chờ sàn trả, quá hạn chưa trả. Defaults, adjustable: 1.000 ₫ and 14 days after delivery or, without that date, after the order
+- [x] Differences, largest first, with their total and which part differs
+- [x] A payout opens to its orders, and is matched to a bank entry by itself only when exactly one fits (amount, and up to 5 days later), else by hand; undoing a match
+- [x] Bank entries in that match nothing; payouts per platform
+- [x] Every match by hand is in Nhật ký
 
 ## Second round (after A to F are merged)
 
