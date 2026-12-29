@@ -55,7 +55,13 @@ Causes: the owner's send doesn't look at Claude's queued replies, delivery re-ch
 
 ### Rules
 
-**What counts as an answer: a reply from a person at the shop**, sent from ShopDesk or on the platform. Claude's own messages never count here, the holding message included; the existing freshness check covers those. Shopee pushes a copy of every message, ours too, labelled as a human's and before the send is marked done. So a message is Claude's when its platform ID belongs to one of Claude's outbox rows, or when it has exactly the text of one that is `sending` or `unconfirmed`. The sender label alone is never trusted.
+**What counts as an answer: a reply from a person at the shop**, sent from ShopDesk or on the platform. Claude's own messages never count here, the holding message included; the existing freshness check covers those.
+
+Platforms label every shop message as a human's, ours too, sometimes before the send is marked done. So the label is never trusted, and each shop message is matched to our outbox:
+- **By platform ID.** If that fails, by exact text, because ShopManager returns a made-up ID for every send. One outbox row explains one message at most, so a person who repeats yesterday's sentence still counts.
+- **Matched to one of Claude's rows:** Claude's.
+- **Matched to a person's row:** it answers what they had seen when they sent it. A buyer message that crossed it is still open.
+- **No match:** a person typed it on the platform. Messages the platform marks as its bot's (`platform_bot`) never count.
 
 **R1. The owner's reply wins.** When a reply from the owner or operator passes the guard and freshness checks, Claude's replies still `queued` for that chat become `superseded`, in the same transaction that queues the owner's. They don't count towards the consecutive-message limit. If the owner's reply is refused, Claude's stay as they were.
 
@@ -63,14 +69,14 @@ Causes: the owner's send doesn't look at Claude's queued replies, delivery re-ch
 
 **R3. Already leaving.** A reply in `sending` can't be recalled. The owner's send then returns `claude_sending` with Claude's text and queues nothing. His text stays in the box, he sees Claude's message arrive, and he presses Gửi again if he still wants to. Approving a draft skips this rule, because there only the holding message can be on its way.
 
-**R4. A late Claude does nothing.** `sendReply` and `escalate` first check whether a person has already replied, or a person's reply is on its way. If so they return `stale`: no draft, no holding message. This can only drop a message, never send one. Claude's reply to an unused "Bảo Claude" instruction is not affected.
+**R4. A late Claude does nothing.** `sendReply` and `escalate` first check whether a person has already answered, or a person's reply is on its way. If so they return `stale`: no draft, no holding message. This can only drop a message, never send one. After "Bảo Claude", only replies sent since that instruction count, and one of those also cancels the instruction.
 
 **R5. Answering closes the draft.** When a person answers a chat directly, in ShopDesk or on the platform, its pending draft is resolved as `answered`. A later Gửi on it is refused like any settled draft.
 
 **R6. Typing holds the chat.** Typing in the reply box, on the phone or in the Mac app, holds that chat for **2 minutes** *(pick)*, renewed as he types.
 - During a hold Claude can't send or open a draft there (`held`), and no holding message goes out.
-- Starting a hold supersedes Claude's queued replies, so a held chat never blocks the shop's queue.
-- The hold ends when the owner sends or clears the text, or 2 minutes after his last keystroke. If the buyer still has no answer, the chat is announced to Claude again.
+- Starting a hold supersedes Claude's queued replies, so a held chat never blocks the shop's queue. Pressing Gửi while Claude is mid-send (R3) also starts one, so the rest of Claude's reply stops there.
+- The hold ends when the owner sends, clears the text or settles the chat's draft, or 2 minutes after his last keystroke. If the buyer still has no answer, the chat is announced to Claude again.
 - Only typing renews it. Text left in the box doesn't, or a half-written reply on a Mac that never sleeps would silence Claude for that buyer for good.
 - Holds live in memory. A restart drops them, and the next keystroke restores them.
 
@@ -78,7 +84,7 @@ Causes: the owner's send doesn't look at Claude's queued replies, delivery re-ch
 
 **If the owner's own reply then fails,** the chat needs a reply again, he is told, and Claude may answer once no hold is left. Nothing superseded is ever revived.
 
-**Remaining gap.** When the owner answers on Shopee itself, ShopDesk learns of it only when Shopee pushes the copy. A reply from Claude leaving in those seconds can't be stopped. Whether replies from the *Seller phone app* are pushed at all is still open (`docs/platforms/shopee.md`, Q6) and must be tested with our own buyer account.
+**Remaining gap.** When the owner answers on Shopee itself, ShopDesk learns of it only when Shopee pushes the copy. A reply from Claude leaving in those seconds can't be stopped. Two things must be tested with our own buyer account before this reaches real shops: whether replies from the *Seller phone app* are pushed at all (`docs/platforms/shopee.md`, Q6), and whether a shop's automatic greeting arrives marked as the bot's. An unmarked greeting would look like a person's answer and silence Claude for that buyer.
 
 ### Data
 - `outbox`: new status `superseded` and new origin `owner_phone`. `escalations`: new status `answered`. Both tables have `CHECK` lists, so one migration in step A rebuilds them. R7's unique `client_request_id` column comes with step D.
