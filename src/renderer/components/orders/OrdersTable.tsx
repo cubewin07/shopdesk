@@ -117,7 +117,7 @@ export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, 
                     {shop?.displayName ?? ''}
                   </span>
                 </td>
-                <td className={`${td} min-w-[76px] font-mono text-[13px] [overflow-wrap:anywhere]`}>#{o.platformOrderId}</td>
+                <td className={`${td} min-w-[76px] font-mono text-[13px] [overflow-wrap:anywhere] xl:whitespace-nowrap`}>#{o.platformOrderId}</td>
                 <td className={`${td} min-w-[76px] [overflow-wrap:anywhere]`}>
                   <Buyer order={o} onOpenConversation={onOpenConversation} />
                 </td>
