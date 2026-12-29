@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { AuditLog } from '../core/audit';
 import type { CostItems } from '../core/finance/cost-items';
 import type { CostsReport } from '../core/finance/costs-report';
@@ -56,6 +56,44 @@ test('one cost price for several variants; later prices and corrections keep the
     ['cost_price.added', { costPrice: { item: 'Chảo vân đá (28cm)', was: null, is: 80_000, from: '2000-01-01' } }],
     ['cost_price.added', { costPrice: { item, was: null, is: 80_000, from: '2000-01-01' } }],
   ]);
+});
+
+describe('a price typed for an item with prices of its own', () => {
+  const PAN = 'Chảo vân đá';
+  const goods = () => f.finance.figures(f.scope([shop], '2026-12-28', '2026-12-28')).goods;
+  const type = (cost: number, appliesFrom = '2026-12-20') => {
+    const i = items().find((x) => x.name === PAN)!;
+    invoke(CHANNELS.financeSetCostPrice, { items: [{ name: i.name, variant: i.variant || undefined, sku: i.sku ?? undefined, instead: i.prices.map((p) => p.id) }], cost, appliesFrom });
+  };
+
+  test('one shop’s price from a file does not outlive it', () => {
+    f.prices.add([{ shopId: shop, name: PAN, cost: 100_000, appliesFrom: '2026-01-01' }], 'file');
+    f.order(shop, '2026-12-28', 200_000);
+    f.order(shop, '2026-12-10', 200_000);
+    expect(goods()).toBeNull(); // no fees known, so nothing is covered yet
+    for (const day of ['2026-12-10', '2026-12-28']) expect(f.finance.costBook().costOf(shop, { name: PAN }, day)).toEqual({ cost: 100_000 });
+    type(120_000);
+    expect(f.finance.costBook().costOf(shop, { name: PAN }, '2026-12-10')).toEqual({ cost: 100_000 });
+    expect(f.finance.costBook().costOf(shop, { name: PAN }, '2026-12-28')).toEqual({ cost: 120_000 });
+    expect(log()[0]).toEqual(['cost_price.changed', { costPrice: { item: PAN, was: 100_000, is: 120_000, from: '2026-12-20' } }]);
+  });
+
+  test('nor do prices per code, when shops use different ones', () => {
+    const other = f.shop('tiktok', 'B');
+    f.prices.add([{ sku: 'A24', name: PAN, variant: '24cm', cost: 100_000, appliesFrom: '2026-01-01' }, { sku: 'T24', name: PAN, variant: '24cm', cost: 100_000, appliesFrom: '2026-01-01' }], 'file');
+    f.order(shop, '2026-12-28', 200_000, [{ name: PAN, variant: '24cm', sku: 'A24' }]);
+    f.order(other, '2026-12-28', 200_000, [{ name: PAN, variant: '24cm', sku: 'T24' }]);
+    type(120_000);
+    for (const [id, sku] of [[shop, 'A24'], [other, 'T24']] as const) expect(f.finance.costBook().costOf(id, { name: PAN, variant: '24cm', sku }, '2026-12-28')).toEqual({ cost: 120_000 });
+  });
+
+  test('another product under the same code keeps its price', () => {
+    f.prices.add([{ sku: 'C1', name: PAN, cost: 100_000, appliesFrom: '2026-01-01' }, { sku: 'C1', name: 'Nồi inox', cost: 250_000, appliesFrom: '2026-01-01' }], 'file');
+    f.order(shop, '2026-12-28', 200_000, [{ name: PAN, sku: 'C1' }]);
+    type(120_000);
+    expect(f.finance.costBook().costOf(shop, { name: PAN, sku: 'C1' }, '2026-12-28')).toEqual({ cost: 120_000 });
+    expect(f.finance.costBook().costOf(shop, { name: 'Nồi inox', sku: 'C1' }, '2026-12-28')).toEqual({ cost: 250_000 });
+  });
 });
 
 test('nonsense is refused and changes nothing', () => {

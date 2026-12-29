@@ -89,7 +89,7 @@ test('a product with a price: a new one from a day, a mistake put right, one rem
   fireEvent.change(drawer.getByLabelText('Giá vốn một cái'), { target: { value: '55k' } });
   fireEvent.change(drawer.getByLabelText('Áp dụng từ ngày'), { target: { value: '2026-12-15' } });
   fireEvent.click(drawer.getByRole('button', { name: 'Lưu giá' }));
-  await waitFor(() => expect(setCostPrice).toHaveBeenCalledWith({ items: [{ name: 'Quánh' }], cost: 55_000, appliesFrom: '2026-12-15' }));
+  await waitFor(() => expect(setCostPrice).toHaveBeenCalledWith({ items: [{ name: 'Quánh', instead: ['p1'] }], cost: 55_000, appliesFrom: '2026-12-15' }));
   fireEvent.click(drawer.getByRole('button', { name: 'Sửa giá 50.000 ₫' }));
   fireEvent.change(drawer.getByLabelText('Giá đúng'), { target: { value: '52k' } });
   fireEvent.click(drawer.getAllByRole('button', { name: 'Lưu giá' })[1]!);

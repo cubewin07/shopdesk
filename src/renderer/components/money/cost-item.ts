@@ -10,5 +10,5 @@ export const itemName = (i: Pick<CostItem, 'name' | 'variant'>): string => (i.va
 /** Shops can have prices of their own, so there may be more than one. */
 export const pricesText = (i: CostItem): string => i.costs.toSorted((a, b) => a - b).map(formatVnd).join(' / ');
 export const sinceText = (day: string): string => (day === ALWAYS ? vi.money.costPrices.always : vi.money.costPrices.since(longDay(day)));
-/** What a price typed for this item is kept under. */
-export const priceTarget = (i: CostItem) => ({ name: i.name, ...(i.variant && { variant: i.variant }), ...(i.sku && { sku: i.sku }) });
+/** What a price typed for this item is kept under, and which prices it takes over from. */
+export const priceTarget = (i: CostItem) => ({ name: i.name, ...(i.variant && { variant: i.variant }), ...(i.sku && { sku: i.sku }), ...(i.prices.length > 0 && { instead: i.prices.map((p) => p.id) }) });

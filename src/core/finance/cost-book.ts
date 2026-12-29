@@ -92,6 +92,11 @@ export class CostBook {
     this.reused = new Set([...days.values()].filter((d) => distinct(d).length > 1).map((d) => d[0]!.skuKey));
   }
 
+  /** Whether a price kept for `row` speaks for these goods: by name, or by a code that stands for them alone. */
+  sameGoods(row: CostRow, goods: Goods): boolean {
+    return this.identify(row).full === this.identify(goods).full || (row.sku !== null && !this.reused.has(skuKey(row.sku)));
+  }
+
   /** Some sources write the variant into the name: "Chảo vân đá (24cm)". */
   identify(g: Pick<Goods, 'name' | 'variant'>): GoodsId {
     const name = words(g.name);

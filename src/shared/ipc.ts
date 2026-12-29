@@ -175,7 +175,8 @@ export type SetKeyResult = { ok: true } | { ok: false; error: 'invalid_format' |
 
 /** One cost price for one or more things the shops sell. */
 export interface SetCostPrice extends Pick<CostPriceInput, 'cost' | 'appliesFrom'> {
-  items: Pick<CostPriceInput, 'name' | 'variant' | 'sku'>[];
+  /** `instead`: the ids of the prices the item has now. Those of one shop or code would otherwise go on beating the new one. */
+  items: (Pick<CostPriceInput, 'name' | 'variant' | 'sku'> & { instead?: string[] })[];
 }
 
 export interface ContentBounds {

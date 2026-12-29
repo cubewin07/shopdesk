@@ -3,7 +3,7 @@ import type { AuditLog } from '../core/audit';
 import { PLATFORMS } from '../core/domain';
 import { costItems } from '../core/finance/cost-items';
 import { CostPricesStore } from '../core/finance/cost-prices-store';
-import type { CostRow } from '../core/finance/cost-book';
+import { skuKey, type CostRow } from '../core/finance/cost-book';
 import { CostsStore, type StoredCost } from '../core/finance/costs-store';
 import { costsReport } from '../core/finance/costs-report';
 import type { Finance } from '../core/finance/finance';
@@ -36,7 +36,7 @@ const Cost = z
   .refine((c) => !(c.shopId && c.platform), 'a cost belongs to a shop or to a platform');
 const Price = z.object({
   items: z
-    .array(z.object({ name: z.string().trim().min(1).max(500), variant: z.string().trim().max(500).optional(), sku: z.string().trim().min(1).max(200).optional() }))
+    .array(z.object({ name: z.string().trim().min(1).max(500), variant: z.string().trim().max(500).optional(), sku: z.string().trim().min(1).max(200).optional(), instead: z.array(Id).max(1000).optional() }))
     .min(1)
     .max(200),
   cost: Amount,
@@ -94,12 +94,16 @@ export function registerFinanceIpc(ipc: IpcMainLike, { db, finance, audit, now =
   ipc.handle(CHANNELS.financeSetCostPrice, (_e, raw) => {
     const { items, cost, appliesFrom } = Price.parse(raw);
     together(() => {
-      for (const i of items) {
+      for (const { instead = [], ...i } of items) {
+        const book = finance.costBook();
         const row = { ...i, cost, appliesFrom };
-        // What it was on that day, wherever that came from; no shop of its own, so only prices for all of them.
-        const was = prices.same(row)?.cost ?? finance.costBook().costOf('', i, appliesFrom).cost;
-        prices.add([row], 'manual');
-        priceChanged(was === null ? 'cost_price.added' : 'cost_price.changed', { item: nameOf(i), was, is: cost, from: appliesFrom });
+        // One shop's price, or one code's, goes before the price for all: each of those gets the new price too.
+        const own = instead.flatMap((id) => prices.get(id) ?? []).filter((p) => (p.shopId !== null || (p.sku !== null && skuKey(p.sku) !== skuKey(i.sku))) && book.sameGoods(p, i));
+        const before = [...new Set(own.filter((p) => p.appliesFrom <= appliesFrom).map((p) => book.costOf(p.shopId ?? '', { ...i, sku: p.sku ?? i.sku }, appliesFrom).cost))];
+        // What it was on that day, wherever that came from.
+        const was = prices.same(row)?.cost ?? book.costOf('', i, appliesFrom).cost ?? (before.length === 1 ? before[0]! : null);
+        prices.add([row, ...own.map((p) => ({ name: p.name, variant: p.variant, cost, appliesFrom, ...(p.shopId && { shopId: p.shopId }), ...(p.sku && { sku: p.sku }) }))], 'manual');
+        priceChanged(was === null && own.length === 0 ? 'cost_price.added' : 'cost_price.changed', { item: nameOf(i), was, is: cost, from: appliesFrom });
       }
     });
   });
