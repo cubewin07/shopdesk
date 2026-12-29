@@ -50,6 +50,11 @@ describe('xlsx', () => {
     });
   });
 
+  test('a blank cell marked as text is empty, not the first text of the file', () => {
+    const [s] = readSheets(book({ shared: '<si><t>Mã đơn hàng</t></si>', sheet: '<row><c t="s"><v>0</v></c><c t="s"/><c t="s"><v></v></c><c><v>5</v></c></row>' }));
+    expect(s!.rows).toEqual([{ line: 1, cells: ['Mã đơn hàng', null, null, 5] }]);
+  });
+
   test('a Mac workbook counts its days from 1904', () => {
     const [s] = readSheets(book({ workbookPr: '<workbookPr date1904="1"/>', styles: '<cellXfs><xf numFmtId="14"/></cellXfs>', sheet: '<row><c s="0"><v>44923</v></c></row>' }));
     expect(s!.rows).toEqual([{ line: 1, cells: [{ wall: '2026-12-29T00:00:00' }] }]);

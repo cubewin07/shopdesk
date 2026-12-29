@@ -192,7 +192,7 @@ function columnOf(ref: string): number {
 }
 
 function toCell(value: string, type: string, dated: boolean, c: Context): Cell {
-  if (type === 's') return c.shared[Number(value)] || null;
+  if (type === 's') return value.trim() ? c.shared[Number(value)] || null : null; // a blank cell can still be marked as text
   if (type === 'inlineStr') return plain(value) || null;
   if (type === 'str' || type === 'e') return plain(value) || null; // a formula's text, or an error such as #N/A
   if (type === 'b') return value === '1';
