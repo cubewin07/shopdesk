@@ -29,7 +29,7 @@ const order: StoredOrder = {
 
 beforeEach(() => {
   window.shopdesk = {
-    orders: { forConversation: vi.fn(async () => [order]) },
+    orders: { forConversation: vi.fn(async () => [order]), buyerGap: vi.fn(async () => null) },
     products: { search: vi.fn(async () => []) },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     onEvent: () => () => {},

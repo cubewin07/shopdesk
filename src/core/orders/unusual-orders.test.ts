@@ -175,7 +175,7 @@ describe('limits', () => {
     unusual.setLimits({ ...DEFAULT_LIMITS, shipDays: null });
     expect(unusual.unusualCount()).toBe(0);
     expect(told).toEqual([]);
-    expect(audit.recent(1)[0]).toMatchObject({ action: 'settings.unusual_orders', details: { shipDays: null } });
+    expect(audit.recent(1)[0]).toMatchObject({ action: 'settings.unusual_orders', details: { note: 'Đơn chưa gửi sau: 2 ngày → Không báo' } });
   });
 });
 

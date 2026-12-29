@@ -4,6 +4,7 @@ import { normalizeVi } from '../policy/normalize';
 import type { Database } from '../store/db';
 import { STATUS_ORDER } from './groups';
 import { orderSearchText } from './search-text';
+import type { UnusualReason } from './unusual';
 
 export interface StoredOrder extends Order {
   shopId: string;
@@ -37,7 +38,7 @@ export interface OrderFilter {
 
 /** Why an order is worth a look, in Vietnamese with its figures. */
 export interface OrderFlag {
-  reason: string;
+  reason: UnusualReason;
   detail: string;
 }
 
@@ -231,7 +232,7 @@ export class OrdersStore {
     const rows = this.db.prepare('SELECT shop_id, platform_order_id, reason, detail FROM order_flags WHERE active = 1 AND dismissed_at IS NULL ORDER BY first_seen_at, reason').all() as {
       shop_id: string;
       platform_order_id: string;
-      reason: string;
+      reason: UnusualReason;
       detail: string;
     }[];
     const out = new Map<string, OrderFlag[]>();

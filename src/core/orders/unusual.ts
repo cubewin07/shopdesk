@@ -1,7 +1,7 @@
 import type { OrderItem, OrderStatus } from '../../connectors/types';
+import { unusualText as t } from '../../shared/unusual.vi';
 import { normalizeVi } from '../policy/normalize';
 import { isSold, productKey } from './sold';
-import { unusualText as t } from './unusual-text.vi';
 
 /** Orders worth a look (issue #23). Pure rules over one shop's orders: `unusual-orders.ts` remembers what was told. */
 export const UNUSUAL_REASONS = ['late_to_ship', 'slow_delivery', 'large_order', 'low_price', 'repeat_buyer', 'cancel_rate', 'return_rate'] as const;

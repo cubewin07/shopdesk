@@ -68,6 +68,12 @@ describe('startNotifications', () => {
   });
 });
 
+test('an unusual order says which shop, which order and why, even when focused', () => {
+  focused = true;
+  bus.emit({ type: 'order.unusual', shopId, platformOrderId: '2781', reason: 'late_to_ship', detail: 'Khách đặt đã 4 ngày mà shop chưa gửi hàng (báo từ 3 ngày)' });
+  expect(notify.mock.calls).toEqual([['Shop thử: chưa gửi hàng', 'Đơn #2781: Khách đặt đã 4 ngày mà shop chưa gửi hàng (báo từ 3 ngày)']]);
+});
+
 test('a message in a non-buyer conversation raises no notification', () => {
   inbox.ingestConversation(shopId, { platformConversationId: 'c9', buyerId: 'shop_x', buyerName: 'HAHA Store', lastMessageAt: new Date().toISOString(), lastMessageFrom: 'buyer', unreadCount: 0, counterpart: 'non_buyer' });
   arrive(msg({ platformConversationId: 'c9', text: 'Giảm 50%!' }), true);

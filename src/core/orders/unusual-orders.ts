@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { OrderItem, OrderStatus } from '../../connectors/types';
+import { unusualLimit, unusualOff, unusualReason } from '../../shared/unusual.vi';
 import type { AuditLog } from '../audit';
 import type { EventBus } from '../events';
 import type { Settings } from '../settings';
@@ -57,8 +58,12 @@ export class UnusualOrders {
 
   /** What a new limit finds was there before, so nobody is told about it: it only shows up in Đơn hàng. */
   setLimits(limits: UnusualLimits): void {
-    this.d.settings.set(KEY, JSON.stringify(UnusualLimitsSchema.parse(limits)));
-    this.d.audit.record({ actor: 'operator', action: 'settings.unusual_orders', details: limits });
+    const next = UnusualLimitsSchema.parse(limits);
+    const before = this.limits();
+    this.d.settings.set(KEY, JSON.stringify(next));
+    const words = (k: keyof UnusualLimits, n: number | null) => (n === null ? unusualOff : unusualLimit[k].value(n));
+    const changed = (Object.keys(unusualLimit) as (keyof UnusualLimits)[]).filter((k) => next[k] !== before[k]);
+    if (changed.length > 0) this.d.audit.record({ actor: 'operator', action: 'settings.unusual_orders', details: { note: changed.map((k) => `${unusualLimit[k].label}: ${words(k, before[k])} → ${words(k, next[k])}`).join(', ') } });
     this.scan({ quiet: true });
   }
 
@@ -73,7 +78,7 @@ export class UnusualOrders {
       .prepare(`UPDATE order_flags SET dismissed_at = ? WHERE shop_id = ? AND platform_order_id = ? AND reason = ? AND dismissed_at IS ${dismissed ? '' : 'NOT '}NULL`)
       .run(dismissed ? this.iso() : null, shopId, orderId, reason);
     if (changes === 0) return false;
-    this.d.audit.record({ actor: 'operator', action: dismissed ? 'order.unusual_dismissed' : 'order.unusual_restored', shopId, details: { orderId, reason } });
+    this.d.audit.record({ actor: 'operator', action: dismissed ? 'order.unusual_dismissed' : 'order.unusual_restored', shopId, details: { orderId, note: `#${orderId}: ${unusualReason[reason]}` } });
     this.d.bus.emit({ type: 'orders.unusual_changed' });
     return true;
   }

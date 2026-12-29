@@ -1,3 +1,27 @@
+import type { UnusualLimits, UnusualReason } from '../core/orders/unusual';
+
+/** Unusual orders in Vietnamese: the app's window, its notifications and Nhật ký use the same words. */
+export const unusualReason = {
+  late_to_ship: 'Chưa gửi hàng',
+  slow_delivery: 'Giao quá lâu',
+  large_order: 'Đơn lớn bất thường',
+  low_price: 'Giá quá thấp',
+  repeat_buyer: 'Khách hay hủy, trả',
+  cancel_rate: 'Hủy tăng nhanh',
+  return_rate: 'Trả hàng tăng nhanh',
+} satisfies Record<UnusualReason, string>;
+
+/** Each rule's limit, read as one sentence: "Đơn chưa gửi sau" + "3 ngày". */
+export const unusualLimit = {
+  shipDays: { label: 'Đơn chưa gửi sau', value: (n: number) => `${n} ngày` },
+  deliveryDays: { label: 'Đơn đang giao quá', value: (n: number) => `${n} ngày` },
+  largeTimes: { label: 'Tổng tiền hoặc số lượng gấp', value: (n: number) => `${n} lần đơn thường` },
+  priceBelow: { label: 'Giá bán thấp hơn giá thường', value: (n: number) => `${n}%` },
+  buyerLost: { label: 'Khách hủy hoặc trả từ', value: (n: number) => `${n} đơn` },
+  rateTimes: { label: 'Tỷ lệ hủy hoặc trả tăng gấp', value: (n: number) => `${n} lần` },
+} satisfies Record<keyof UnusualLimits, { label: string; value: (n: number) => string }>;
+export const unusualOff = 'Không báo';
+
 /** The reasons of `unusual.ts` in words. Each says the figures behind it, so the owner can judge it without opening anything. */
 const money = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} ₫`;
 const percent = (share: number) => `${Math.round(share * 100)}%`;

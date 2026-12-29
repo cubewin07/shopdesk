@@ -56,7 +56,7 @@ beforeEach(() => {
       act: vi.fn(async () => ({ status: 'done' as const })),
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
-    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
+    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []), buyerGap: vi.fn(async () => null) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
     onEvent: (fn: (e: AppEvent) => void) => {
