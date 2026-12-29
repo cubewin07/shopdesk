@@ -163,3 +163,22 @@ test('without a bank statement, what reached the bank is not known, and not 0 �
   show();
   expect((await screen.findByTestId('reconcile-history')).querySelector('tbody td:last-child')!.textContent).toBe('0 ₫');
 });
+
+test('a date is typed key by key without moving the other one, and only whole periods are asked for', async () => {
+  show();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Chọn ngày' }));
+  const day = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+  fireEvent.change(day('Từ ngày'), { target: { value: '2026-12-10' } });
+  fireEvent.change(day('Đến ngày'), { target: { value: '2026-12-29' } });
+  await waitFor(() => expect(api.get.mock.lastCall![0].period).toEqual({ kind: 'custom', from: '2026-12-10', to: '2026-12-29' }));
+  // "15" passes through the first; a typed year passes through the year 2.
+  for (const half of ['2026-12-01', '0002-12-15', '']) {
+    fireEvent.change(day('Đến ngày'), { target: { value: half } });
+    expect(day('Từ ngày').value).toBe('2026-12-10');
+    expect(screen.getByRole('alert').textContent).toContain('Ngày bắt đầu phải trước ngày kết thúc');
+  }
+  expect(api.get.mock.lastCall![0].period).toEqual({ kind: 'custom', from: '2026-12-10', to: '2026-12-29' });
+  fireEvent.change(day('Đến ngày'), { target: { value: '2026-12-15' } });
+  expect(screen.queryByRole('alert')).toBeNull();
+  await waitFor(() => expect(api.get.mock.lastCall![0].period).toEqual({ kind: 'custom', from: '2026-12-10', to: '2026-12-15' }));
+});
