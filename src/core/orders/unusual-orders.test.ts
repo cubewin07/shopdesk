@@ -157,6 +157,47 @@ describe('dismissing', () => {
   });
 });
 
+describe('a jump in cancelled orders', () => {
+  const sold = (daysAgo: number, cancelled: number) => {
+    for (let i = 0; i < 10; i++) put(a, `d${iso(now - daysAgo * DAY)}-${i}`, daysAgo + i / 100, { status: i < cancelled ? 'cancelled' : 'completed' });
+  };
+  const nextDay = (cancelled: number) => {
+    now += DAY;
+    sold(0.1, cancelled);
+    read(a);
+    unusual.scan();
+  };
+  beforeEach(() => {
+    for (let d = 50; d > 0; d--) sold(d, d % 2);
+    read(a);
+    unusual.scan();
+  });
+
+  test('stays one warning while it lasts, also when its order is older than the week looked at', () => {
+    for (let d = 0; d < 6; d++) nextDay(3);
+    expect(told).toHaveLength(1);
+    const [first] = listed();
+    for (let d = 0; d < 8; d++) nextDay(3);
+    expect(listed()).toHaveLength(1);
+    expect(listed()).not.toEqual([first]);
+    expect(told).toHaveLength(1);
+  });
+
+  test('once dismissed it stays dismissed, until the rate was normal again and jumped anew', () => {
+    for (let d = 0; d < 6; d++) nextDay(3);
+    unusual.dismiss(a, String(listed()[0]![0]), 'cancel_rate');
+    for (let d = 0; d < 20; d++) {
+      nextDay(3);
+      expect(unusual.unusualCount()).toBe(0);
+    }
+    for (let d = 0; d < 40; d++) nextDay(0);
+    expect(told).toHaveLength(1);
+    for (let d = 0; d < 6; d++) nextDay(4);
+    expect(told).toHaveLength(2);
+    expect(unusual.unusualCount()).toBe(1);
+  });
+});
+
 describe('limits', () => {
   test('start with the defaults, also when what is stored makes no sense', () => {
     expect(unusual.limits()).toEqual(DEFAULT_LIMITS);

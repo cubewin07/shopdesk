@@ -119,8 +119,16 @@ export class UnusualOrders {
     const key = (orderId: string, reason: string) => `${reason}|${orderId}`;
     const before = new Map(stored.map((f) => [key(f.platform_order_id, f.reason), f]));
     const now = new Set(found.map((u) => key(u.orderId, u.reason)));
-    const fresh = found.filter((u) => !before.has(key(u.orderId, u.reason)));
-    const over = stored.filter((f) => f.active === 1 && !now.has(key(f.platform_order_id, f.reason)));
+    const gone = stored.filter((f) => f.active === 1 && !now.has(key(f.platform_order_id, f.reason)));
+    // A jump outlasts the days its order counts as new. It goes on under a newer order: the same warning, dismissed or not.
+    const moved = new Map<Unusual, FlagRow>();
+    for (const u of found) {
+      if ((u.reason !== 'cancel_rate' && u.reason !== 'return_rate') || before.has(key(u.orderId, u.reason))) continue;
+      const same = gone.find((f) => f.reason === u.reason && f.subject === u.subject);
+      if (same) moved.set(u, same);
+    }
+    const fresh = found.filter((u) => !before.has(key(u.orderId, u.reason)) && !moved.has(u));
+    const over = gone.filter((f) => ![...moved.values()].includes(f));
     const kept = found.filter((u) => {
       const f = before.get(key(u.orderId, u.reason));
       return f && (f.active === 0 || f.detail !== u.detail || f.subject !== u.subject);
@@ -130,11 +138,13 @@ export class UnusualOrders {
       const keep = db.prepare('UPDATE order_flags SET active = 1, detail = ?, subject = ? WHERE shop_id = ? AND platform_order_id = ? AND reason = ?');
       const end = db.prepare('UPDATE order_flags SET active = 0 WHERE shop_id = ? AND platform_order_id = ? AND reason = ?');
       for (const u of fresh) add.run(shopId, u.orderId, u.reason, u.subject, u.detail, this.iso());
+      const move = db.prepare('UPDATE order_flags SET platform_order_id = ?, detail = ? WHERE shop_id = ? AND platform_order_id = ? AND reason = ?');
+      for (const [u, f] of moved) move.run(u.orderId, u.detail, shopId, f.platform_order_id, f.reason);
       for (const u of kept) keep.run(u.detail, u.subject, shopId, u.orderId, u.reason);
       for (const f of over) end.run(shopId, f.platform_order_id, f.reason);
       db.prepare('INSERT INTO order_flag_shops (shop_id, first_at) VALUES (?, ?) ON CONFLICT DO NOTHING').run(shopId, this.iso());
     })();
-    return { fresh, changed: fresh.length + kept.length + over.length > 0 };
+    return { fresh, changed: fresh.length + moved.size + kept.length + over.length > 0 };
   }
 
   private orders(shopId: string, asOf: number): OrderFacts[] {
