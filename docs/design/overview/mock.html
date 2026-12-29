@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8" />
+<title>Tổng quan: mock with invented figures</title>
+<!-- Design mock (2026-12-29). Every shop, product and number is invented. Tokens: src/renderer/index.css. -->
+<link rel="stylesheet" href="../../../node_modules/@fontsource/be-vietnam-pro/400.css" />
+<link rel="stylesheet" href="../../../node_modules/@fontsource/be-vietnam-pro/500.css" />
+<link rel="stylesheet" href="../../../node_modules/@fontsource/be-vietnam-pro/600.css" />
+<link rel="stylesheet" href="../../../node_modules/@fontsource/be-vietnam-pro/700.css" />
+<link rel="stylesheet" href="../../../node_modules/@fontsource-variable/baloo-2/index.css" />
+<style>
+  :root {
+    --ink: #1a2350; --cobalt: #2338a0; --tint: #e8eefa; --sky: #6f8fd6; --table: #e3eaf4; --paper: #f3f6fb; --sheet: #fcfdfe;
+    --line: #cfd8e8; --soft: #e6ecf5; --control: #aebbd6; --muted: #5d668a; --quiet: #444e78;
+    --jade: #0d7a5a; --lacquer: #c22f2b; --turmeric: #875700;
+    --m1: #2338a0; --m2: #5470c4; --m3: #8ba4de; --m4: #bccbee;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--table); color: var(--ink); font: 400 15px/1.45 "Be Vietnam Pro", sans-serif; padding: 10px; }
+  .tray { background: var(--sheet); border: 3px solid var(--cobalt); border-radius: 26px; width: 1200px; margin-left: 220px; padding: 28px 40px 48px; }
+  .d { font-family: "Baloo 2 Variable", sans-serif; font-weight: 700; }
+  .row { display: flex; align-items: center; } .sp { justify-content: space-between; } .m { color: var(--muted); } .q { color: var(--quiet); }
+  .b { font-weight: 700; } .sb { font-weight: 600; } .s { font-size: 13.5px; } .r { text-align: right; } .n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .up { color: var(--jade); font-weight: 600; } .down { color: var(--lacquer); font-weight: 600; }
+  .seg span { padding: 6px 15px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--quiet); } .seg .on { background: var(--cobalt); color: #fff; }
+  .chip { display: inline-flex; gap: 8px; align-items: center; padding: 4px 13px 4px 6px; border-radius: 99px; border: 1px solid var(--line); font-weight: 600; font-size: 13.5px; }
+  .chip.on { border: 2px solid var(--cobalt); color: var(--cobalt); padding-left: 13px; }
+  .dish { width: 24px; height: 24px; border-radius: 99px; border: 2px solid; display: inline-flex; align-items: center; justify-content: center; font: 700 11px "Baloo 2 Variable"; background: #fff; flex: none; }
+  .S { color: #d9431f; } .T { color: #16181d; } .L { color: #b3197f; } .C { color: var(--cobalt); }
+  h2 { font: 700 21px/1.2 "Baloo 2 Variable"; color: var(--cobalt); }
+  ul { list-style: none; padding: 0; } .rule > li, .rule > div { border-bottom: 1px solid var(--line); } .rule { border-top: 1px solid var(--line); }
+  .path { display: flex; gap: 2px; height: 30px; margin-top: 12px; } .path i { display: block; } .path i:first-child { border-radius: 99px 0 0 99px; } .path i:last-child { border-radius: 0 99px 99px 0; }
+  table { width: 100%; border-collapse: collapse; } th { font-size: 13px; font-weight: 600; color: var(--muted); padding: 0 0 8px 20px; text-align: right; white-space: nowrap; }
+  td { border-top: 1px solid var(--line); padding: 10px 0 10px 20px; text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  td small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+  .bar { height: 10px; width: 92px; background: var(--soft); border-radius: 99px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--cobalt); border-radius: 99px; }
+</style>
+<div class="tray">
+  <div class="row sp"><span class="sb q">Thứ Ba, 29 tháng 12<span class="m" style="font-weight:400">, cập nhật lúc 15:02</span></span>
+    <span class="seg row"><span>Hôm nay</span><span>Hôm qua</span><span>7 ngày</span><span>30 ngày</span><span class="on">Tháng này</span><span>Khác ▾</span></span></div>
+  <div class="row" style="gap:8px;margin-top:14px">
+    <span class="chip on">Tất cả sàn</span><span class="chip"><b class="dish S">S</b>Shopee</span><span class="chip"><b class="dish T">T</b>TikTok Shop</span><span class="chip"><b class="dish L">L</b>Lazada</span><span class="chip"><b class="dish C">CH</b>Tại cửa hàng</span>
+    <span class="chip" style="padding:5px 13px;border-radius:10px">Mọi shop ▾</span><span style="flex:1"></span><span class="sb s" style="color:var(--cobalt)">Xuất báo cáo</span></div>
+
+  <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:56px;margin-top:20px">
+    <div><p class="d" style="font-size:60px;line-height:1.08;color:var(--cobalt)">182.450.000 ₫</p>
+      <p class="q" style="font-size:16.5px;margin-top:6px"><span class="up">Tăng 12%</span> so với 1 đến 29/11 (162.900.000 ₫).</p>
+      <div class="row sp" style="margin-top:18px;align-items:flex-start">
+        <div><span class="m s">Đơn hàng</span><p class="d" style="font-size:25px;line-height:1.25">412</p><span class="s up">Tăng 8%</span></div>
+        <div><span class="m s">Sản phẩm bán ra</span><p class="d" style="font-size:25px;line-height:1.25">538</p><span class="s up">Tăng 9%</span></div>
+        <div><span class="m s">Trung bình một đơn</span><p class="d" style="font-size:25px;line-height:1.25">442.840 ₫</p><span class="s up">Tăng 4%</span></div>
+        <div><span class="m s">Đơn hủy</span><p class="d" style="font-size:25px;line-height:1.25">21</p><span class="s m">4,7% số đơn đặt</span></div>
+        <div><span class="m s">Đơn trả hàng</span><p class="d" style="font-size:25px;line-height:1.25">12</p><span class="s m">2,7% số đơn đặt</span></div></div></div>
+    <ul class="rule sb"><li class="row" style="min-height:47px;gap:14px"><b class="d down" style="font-size:29px;width:44px;text-align:right">1</b><span style="flex:1">tin cần duyệt</span>›</li>
+      <li class="row" style="min-height:47px;gap:14px"><b class="d down" style="font-size:29px;width:44px;text-align:right">2</b><span style="flex:1">khách chờ quá 30 phút</span>›</li>
+      <li class="row" style="min-height:47px;gap:14px"><b class="d down" style="font-size:29px;width:44px;text-align:right">3</b><span style="flex:1">đơn bất thường</span>›</li>
+      <li class="row" style="min-height:47px;gap:14px"><b class="d" style="font-size:29px;width:44px;text-align:right;color:var(--cobalt)">12</b><span style="flex:1">đơn chờ lấy hàng</span>›</li></ul></div>
+
+  <section style="margin-top:34px"><div class="row sp"><h2>Cứ 100.000 ₫ bán ra, bạn giữ lại 25.100 ₫</h2><span class="s m">Sàn đã trả 121.300.000 ₫</span></div>
+    <div class="path"><i style="flex:54;background:var(--m1)"></i><i style="flex:11;background:var(--m2)"></i><i style="flex:6;background:var(--m3)"></i><i style="flex:3.9;background:var(--m4)"></i><i style="flex:25.1;background:var(--jade)"></i></div>
+    <div class="row sp" style="margin-top:12px;align-items:flex-start"><div><span class="s m"><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--m1);margin-right:7px"></i>Giá vốn</span><p class="b n ">98.500.000 ₫</p><span class="s m n">54% doanh thu</span></div><div><span class="s m"><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--m2);margin-right:7px"></i>Phí sàn</span><p class="b n ">≈ 20.100.000 ₫</p><span class="s m n">11%</span></div><div><span class="s m"><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--m3);margin-right:7px"></i>Quảng cáo</span><p class="b n ">11.000.000 ₫</p><span class="s m n">6%</span></div><div><span class="s m"><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--m4);margin-right:7px"></i>Vận hành và khác</span><p class="b n ">7.000.000 ₫</p><span class="s m n">3,9%</span></div><div><span class="s m"><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--jade);margin-right:7px"></i>Lãi ròng</span><p class="b n up">45.850.000 ₫</p><span class="s m n"><b class="up">Tăng 9%</b></span></div></div>
+    <p class="s" style="margin-top:10px;color:var(--turmeric);font-weight:600">Chưa tính 14 đơn chưa có giá vốn (3,2 tr). <u>Điền giá vốn</u> <span class="m" style="font-weight:400">Phí của 96 đơn sàn chưa trả tiền là ước tính theo tỷ lệ 90 ngày qua.</span></p></section>
+
+  <section style="margin-top:34px;border:1px dashed var(--control);border-radius:14px;padding:26px;text-align:center" class="m">Bảng từng shop theo giờ, ngày, tuần hoặc tháng: giữ nguyên như hiện nay (DayBoard)</section>
+
+  <section style="margin-top:34px"><div class="row sp" style="margin-bottom:10px"><h2>So các sàn</h2><span class="seg row"><span class="on">Theo sàn</span><span>Theo shop</span></span></div>
+    <table><tr><th></th><th>Doanh thu</th><th></th><th>Đơn</th><th>Hủy, trả</th><th>Phí sàn</th><th>Quảng cáo</th><th>Lãi</th><th>Trả lời sau</th><th>Đánh giá</th></tr>
+      <tr><td><span class="row" style="gap:11px"><b class="dish S">S</b>Shopee</span></td><td>104.200.000 ₫<small class="up">Tăng 15%</small></td><td><div class="bar"><i style="width:100%"></i></div></td><td>241</td><td>6,1%</td><td>12,4%</td><td>5,8%<small>1 ₫ ra 17 ₫</small></td><td>24,9 tr<small>23,9%</small></td><td>4 phút</td><td>4,8 ★</td></tr>
+      <tr><td><span class="row" style="gap:11px"><b class="dish T">T</b>TikTok Shop</span></td><td>51.900.000 ₫<small class="up">Tăng 21%</small></td><td><div class="bar"><i style="width:50%"></i></div></td><td>128</td><td>11,8%</td><td>9,6%</td><td>9,6%<small>1 ₫ ra 10 ₫</small></td><td>11,7 tr<small>22,5%</small></td><td class="down">41 phút</td><td>4,6 ★</td></tr>
+      <tr><td><span class="row" style="gap:11px"><b class="dish L">L</b>Lazada</span></td><td>18.350.000 ₫<small class="down">Giảm 7%</small></td><td><div class="bar"><i style="width:18%"></i></div></td><td>31</td><td>4,2%</td><td>≈ 12%</td><td class="m" style="font-weight:400">Chưa nhập</td><td>5,1 tr<small>27,8%</small></td><td class="m" style="font-weight:400">Chưa đọc được</td><td class="m">–</td></tr>
+      <tr><td><span class="row" style="gap:11px"><b class="dish C">CH</b>Tại cửa hàng</span></td><td>8.000.000 ₫</td><td><div class="bar"><i style="width:8%"></i></div></td><td>12</td><td>0</td><td class="m" style="font-weight:400">Không có</td><td class="m" style="font-weight:400">Không có</td><td>3,3 tr<small>41,3%</small></td><td class="m">–</td><td class="m">–</td></tr></table>
+    <p class="s m" style="margin-top:8px">Lãi từng sàn chưa trừ 7.000.000 ₫ chi phí chung (mặt bằng, lương), vì không thuộc riêng sàn nào.</p></section>
+
+  <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:56px;margin-top:36px">
+    <section><div class="row sp" style="margin-bottom:8px"><h2>Sản phẩm</h2><span class="seg row"><span>Bán chạy</span><span>Doanh thu</span><span>Lãi</span><span>Bị trả</span><span class="on">Đang giảm</span></span></div>
+      <ul class="rule"><li class="row" style="min-height:44px;gap:16px"><span style="flex:1">Nồi inox 3 đáy</span><span class="m n s">46 cái, trước đó 71</span><b class="down n" style="width:86px;text-align:right">Giảm 35%</b></li>
+        <li class="row" style="min-height:44px;gap:16px"><span style="flex:1">Quánh inox có vung</span><span class="m n s">18 cái, trước đó 25</span><b class="down n" style="width:86px;text-align:right">Giảm 28%</b></li>
+        <li class="row" style="min-height:44px;gap:16px"><span style="flex:1">Chảo chống dính vân đá</span><span class="m n s">96 cái, trước đó 112</span><b class="down n" style="width:86px;text-align:right">Giảm 14%</b></li></ul></section>
+    <section><h2 style="margin-bottom:12px">Chăm sóc khách</h2>
+      <ul class="rule"><li class="row sp" style="min-height:44px"><span>Trả lời khách</span><span class="n"><b>96%</b> <span class="m s">của 318 lượt hỏi</span></span></li>
+        <li class="row sp" style="min-height:44px"><span>Khách chờ, thường là</span><span class="n"><b>6 phút</b> <span class="m s">Claude 2, người 24</span></span></li>
+        <li class="row sp" style="min-height:44px"><span>Đánh giá</span><span class="n"><b>4,7 ★</b> <span class="m s">từ 87 đánh giá, 5 dưới 3 sao</span></span></li></ul></section></div>
+</div>
+</html>
