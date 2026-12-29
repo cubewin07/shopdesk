@@ -1,6 +1,6 @@
 import { PLATFORMS, type Platform } from '../domain';
 import { normalizeVi } from '../policy/normalize';
-import type { Cell, Sheet, SheetRow } from '../sheet/types';
+import type { Sheet, SheetRow } from '../sheet/types';
 import { FIELDS, missingFields, type Field } from './fields';
 import type { ColumnMatch, ImportKind } from './types';
 import { textOf, VN_OFFSET_MIN } from './values';
@@ -101,5 +101,3 @@ export function offsetOf(header: string): number {
   if (!m) return VN_OFFSET_MIN;
   return (m[1] === '-' ? -1 : 1) * (Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0));
 }
-
-export const isEmptyCell = (c: Cell | undefined): boolean => c === undefined || c === null || textOf(c) === '';

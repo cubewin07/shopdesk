@@ -1,0 +1,113 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import type { Order } from '../../connectors/types';
+import { OrdersStore } from '../orders/orders-store';
+import { ShopSyncStore } from '../stats/shop-sync-store';
+import { importFixture } from './test-helpers';
+
+const HEAD = 'Mã đơn hàng;Ngày đặt hàng;Trạng Thái Đơn Hàng;Tên sản phẩm;Số lượng;Tổng giá trị đơn hàng (VND);Người Mua\n';
+const row = (id: string, day: string, status = 'Hoàn thành', total = '199.000', name = 'Chảo vân đá') => `${id};${day}/12/2026 09:00;${status};${name};1;${total};nguoimua1\n`;
+const O = { kind: 'orders' } as const;
+
+let f: ReturnType<typeof importFixture>;
+let orders: OrdersStore;
+let sync: ShopSyncStore;
+beforeEach(() => {
+  f = importFixture();
+  orders = new OrdersStore(f.db);
+  sync = new ShopSyncStore(f.db);
+});
+const held = () => f.db.prepare('SELECT complete_from, synced_at, via FROM order_sync').raw().get();
+const fromConnector = (o: Partial<Order>): Order => ({
+  platformOrderId: 'A1', buyerId: 'b1', status: 'shipping', platformStatus: 'SHIPPED', total: 199000, currency: 'VND',
+  items: [{ name: 'Chảo vân đá', quantity: 1, price: 199000 }], createdAt: '2026-12-05T02:00:07.000Z', updatedAt: '2026-12-05T02:00:07.000Z', sourceId: 'src-1', ...o,
+});
+
+test('a preview says what will happen and changes nothing', () => {
+  const p = f.preview(HEAD + row('A1', '05') + row('A2', '06') + row('A3', '99'), O);
+  expect(p.counts).toEqual({ added: 2, known: 0, updated: 0, skipped: 1 });
+  expect(p.skipped).toEqual([{ line: 4, reason: 'bad_date', value: '99/12/2026 09:00' }]);
+  expect(p.samples[0]).toEqual({ at: '2026-12-05T02:00:00.000Z', title: 'A1', detail: 'Chảo vân đá ×1', amount: 199000, status: 'completed' });
+  for (const t of ['orders', 'imports', 'order_sync', 'import_columns', 'audit_log']) expect(f.db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get(), t).toBe(0);
+  expect(f.events).toEqual([]);
+});
+
+test('the same file twice adds nothing the second time', () => {
+  const csv = HEAD + row('A1', '05') + row('A2', '06', 'Đã hủy', '');
+  expect(f.run(csv, O).counts).toEqual({ added: 2, known: 0, updated: 0, skipped: 0 });
+  expect(f.run(csv, O).counts).toEqual({ added: 0, known: 2, updated: 0, skipped: 0 });
+  expect(orders.list({}).map((o) => [o.platformOrderId, o.status, o.total])).toEqual([['A2', 'cancelled', 0], ['A1', 'completed', 199000]]);
+  expect(f.events.filter((e) => e.type === 'orders.synced')).toHaveLength(2);
+  expect(f.events.some((e) => e.type === 'order.updated')).toBe(false);
+});
+
+test('of two files the newer one wins, in whatever order they come in', () => {
+  const older = HEAD + row('A1', '05', 'Đang giao');
+  const newer = HEAD + row('A1', '05', 'Hoàn thành');
+  f.run(older, O, '2026-12-06T00:00:00Z');
+  expect(f.run(newer, O, '2026-12-20T00:00:00Z').counts).toMatchObject({ known: 1, updated: 1 });
+  expect(f.run(older, O, '2026-12-06T00:00:00Z').counts).toMatchObject({ known: 1, updated: 0 });
+  expect(orders.get(f.shop.id, 'A1')!.status).toBe('completed');
+});
+
+describe('an order a connector reads too', () => {
+  test('stays one order, and keeps what only the connector knows', () => {
+    orders.upsert(f.shop.id, fromConnector({}));
+    sync.recordOrders(f.shop.id, '2026-12-01T00:00:00.000Z', '2026-12-10T00:00:00.000Z');
+    expect(f.run(HEAD + row('A1', '05'), O).counts).toMatchObject({ added: 0, known: 1, updated: 1 });
+    expect(orders.list({})).toMatchObject([{ status: 'completed', buyerId: 'b1', createdAt: '2026-12-05T02:00:07.000Z' }]);
+    const raw = JSON.parse(f.db.prepare('SELECT raw_json FROM orders').pluck().get() as string) as Order;
+    expect(raw).toMatchObject({ sourceId: 'src-1', buyerName: 'nguoimua1', readAt: '2026-12-29T03:00:00.000Z' });
+  });
+
+  test('read after the file was made: the file is the older one', () => {
+    orders.upsert(f.shop.id, fromConnector({ status: 'return_refund' }));
+    sync.recordOrders(f.shop.id, '2026-12-01T00:00:00.000Z', '2026-12-28T00:00:00.000Z');
+    f.run(HEAD + row('A1', '05'), O, '2026-12-20T00:00:00Z');
+    expect(orders.get(f.shop.id, 'A1')!.status).toBe('return_refund');
+  });
+
+  test('an older file still says how an order ended, when ShopDesk doesn’t know', () => {
+    orders.upsert(f.shop.id, fromConnector({ status: 'other', platformStatus: '' }));
+    sync.recordOrders(f.shop.id, '2026-12-01T00:00:00.000Z', '2026-12-28T00:00:00.000Z');
+    f.run(HEAD + row('A1', '05'), O, '2026-12-20T00:00:00Z');
+    expect(orders.get(f.shop.id, 'A1')!.status).toBe('completed');
+  });
+
+  test('the next read of the connector wins over the file', () => {
+    f.run(HEAD + row('A1', '05', 'Đang giao'), O);
+    expect(orders.upsert(f.shop.id, fromConnector({ status: 'delivered', createdAt: '2026-12-05T02:00:00.000Z', updatedAt: '2026-12-05T02:00:00.000Z' }))).toBe('updated');
+    expect(orders.get(f.shop.id, 'A1')!.status).toBe('delivered');
+  });
+});
+
+describe('the days a file covers', () => {
+  test('are complete from its first to its last order', () => {
+    const p = f.run(HEAD + row('A1', '05') + row('A2', '07', 'Đã hủy'), O);
+    expect(p.days).toEqual({ from: '2026-12-05', to: '2026-12-07' });
+    expect(held()).toEqual(['2026-12-04T17:00:00.000Z', '2026-12-07T17:00:00.000Z', 'file']);
+    expect(p.holds).toEqual({ from: '2026-12-04T17:00:00.000Z', to: '2026-12-07T17:00:00.000Z' });
+  });
+
+  test('a gap before the connector’s first day is never claimed; the file that fills it joins both', () => {
+    sync.recordOrders(f.shop.id, '2026-12-19T17:00:00.000Z', '2026-12-29T02:55:00.000Z');
+    const early = HEAD + row('A1', '05') + row('A2', '10', 'Đã hủy');
+    expect(f.run(early, O).holds!.from).toBe('2026-12-19T17:00:00.000Z');
+    expect(held()).toEqual(['2026-12-19T17:00:00.000Z', '2026-12-29T02:55:00.000Z', 'sync']);
+    f.run(HEAD + row('A3', '11') + row('A4', '19', 'Đã hủy'), O);
+    expect(held()).toEqual(['2026-12-04T17:00:00.000Z', '2026-12-29T02:55:00.000Z', 'sync']);
+  });
+
+  test('the owner can widen the days, within reason, or say the file isn’t complete', () => {
+    const csv = HEAD + row('A1', '05') + row('A2', '07', 'Đã hủy');
+    expect(f.preview(csv, { ...O, from: '2026-12-01', to: '2026-12-31' })).toMatchObject({ covers: [{ from: '2026-11-30T17:00:00.000Z', to: '2026-12-29T03:00:00.000Z' }] });
+    expect(f.preview(csv, { ...O, from: '2016-12-01' }).days!.from).toBe('2026-08-27');
+    expect(f.run(csv, { ...O, complete: false })).toMatchObject({ covers: [], holds: null });
+    expect(held()).toBeUndefined();
+  });
+
+  test('a file with one status only claims no days unless the owner says so', () => {
+    const csv = HEAD + row('A1', '05') + row('A2', '07');
+    expect(f.preview(csv, O)).toMatchObject({ complete: false, covers: [], notes: [{ code: 'one_status', status: 'completed' }] });
+    expect(f.preview(csv, { ...O, complete: true }).covers).toHaveLength(1);
+  });
+});

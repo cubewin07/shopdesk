@@ -42,6 +42,8 @@ export interface SkippedLine {
 export type ImportNote =
   | { code: 'other_platform'; platform: Platform }
   | { code: 'unknown_status' | 'unknown_fee'; values: { text: string; count: number }[] }
+  /** The file's sales are not what ShopDesk has as order totals, so they are left out: comparing the two would prove nothing. */
+  | { code: 'gross_differs'; count: number }
   /** Settlements whose parts don't add up to what was paid: a deduction sits in a column nobody matched. */
   | { code: 'unexplained'; count: number }
   /** Every order has the same status, so the file was probably filtered. */
@@ -108,7 +110,7 @@ export interface ImportPreview {
   columns: ColumnMatch[];
   /** Each entry: at least one of these fields must be matched first. Not empty: nothing below is worked out. */
   missing: string[][];
-  /** Bank: nothing says which amounts came in and which went out. */
+  /** Bank and fee lines: nothing says which amounts came in and which went out. */
   directionUnknown: boolean;
   counts: ImportCounts;
   /** The first `SKIPPED_SHOWN` of them. */
@@ -119,6 +121,8 @@ export interface ImportPreview {
   days: { from: VnDate; to: VnDate } | null;
   complete: boolean;
   covers: Span[];
+  /** Orders: the days of this shop ShopDesk will then hold every order of. */
+  holds: Span | null;
   /** Cost prices that would be set, and payouts that would be added up. */
   costPrices: number;
   payouts: number;
