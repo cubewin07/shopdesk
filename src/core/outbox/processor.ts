@@ -3,6 +3,7 @@ import type { InboxStore } from '../inbox/inbox-store';
 import type { PlatformPolicy } from '../policy/config';
 import { isFresh } from './freshness';
 import type { Outbox, OutboxItem } from './outbox';
+import { isAi } from './person-replies';
 
 export interface OutboxProcessorDeps {
   outbox: Outbox;
@@ -89,6 +90,7 @@ export class OutboxProcessor {
 
     if (this.held) return; // still queued
     if (outbox.get(item.id)?.status !== 'queued') return; // dropped while we waited
+    if (this.beaten(item)) return outbox.supersede(item.id, 'person_replied');
     if (!isFresh(inbox.messages(item.conversationId, 1000), item.basedOnMessageId)) {
       outbox.markFailed(item.id, 'stale');
       return;
@@ -103,6 +105,11 @@ export class OutboxProcessor {
     }
   }
 
+  /** A person answered the buyer after Claude wrote this reply (R2). */
+  private beaten(item: OutboxItem): boolean {
+    return isAi(item.origin) && this.deps.outbox.personAnswered(item.conversationId, item.basedOnMessageId);
+  }
+
   private async attempt(item: OutboxItem): Promise<void> {
     const { outbox, inbox, send, sleep } = this.deps;
     const maxAttempts = this.deps.maxAttempts ?? 3;
@@ -110,6 +117,7 @@ export class OutboxProcessor {
       if (attempt > 1) {
         await sleep(BACKOFF_MS * (attempt - 1));
         if (outbox.get(item.id)?.status !== 'sending') return; // dropped during backoff
+        if (this.beaten(item)) return outbox.supersede(item.id, 'person_replied');
       }
       // Chạy thử is enforced here, before any connector, so no connector can forget it. Checked on every
       // try: the owner may have moved the shop to Chạy thử during the backoff.
@@ -123,7 +131,7 @@ export class OutboxProcessor {
       }
       if (result.ok) {
         outbox.markSent(item.id, result.platformMessageId);
-        const sender = item.origin === 'human_app' || item.origin === 'owner_telegram' ? 'seller_human' : 'seller_ai';
+        const sender = isAi(item.origin) ? 'seller_ai' : 'seller_human';
         inbox.setSender(item.shopId, result.platformMessageId, sender);
         return;
       }

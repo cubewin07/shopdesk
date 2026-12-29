@@ -221,4 +221,71 @@ describe('OutboxProcessor', () => {
     expect(send).toHaveBeenCalledTimes(3);
     expect(s.db.prepare('SELECT status FROM outbox').get()).toEqual({ status: 'failed' });
   });
+
+  describe('a person answers before Claude\'s reply leaves (R2)', () => {
+    type Setup = ReturnType<typeof setup>;
+    const claude = (s: Setup, text: string) =>
+      s.outbox.enqueue({ conversationId: s.conversationId, text, origin: 'ai_auto', splitLines: true, basedOnMessageId: s.inbox.stats(s.conversationId).latestMessageId });
+    const personOnPlatform = (s: Setup) => void s.inbox.ingestMessage(s.shop.id, s.message({ sender: 'seller_human', text: 'còn em nhé' }));
+    const statuses = (s: Setup) => s.db.prepare('SELECT status FROM outbox ORDER BY rowid').all().map((r) => (r as { status: string }).status);
+
+    test('during the typing delay: dropped, not failed', async () => {
+      const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
+      const s = setup(send);
+      claude(s, 'Dạ còn ạ');
+      s.setOnSleep(() => personOnPlatform(s));
+      await s.processor.kick(s.shop.id);
+      expect(send).not.toHaveBeenCalled();
+      expect(statuses(s)).toEqual(['superseded']);
+      expect(s.events.map((e) => e.type)).not.toContain('outbox.failed');
+    });
+
+    test('while ShopDesk was closed: the reply left in the queue is dropped', async () => {
+      const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
+      const s = setup(send);
+      claude(s, 'Dạ còn ạ');
+      personOnPlatform(s);
+      await s.processor.kick(s.shop.id);
+      expect(send).not.toHaveBeenCalled();
+      expect(statuses(s)).toEqual(['superseded']);
+    });
+
+    test('between two tries: no second try', async () => {
+      const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'down' }));
+      const s = setup(send);
+      claude(s, 'Dạ còn ạ');
+      let sleeps = 0;
+      s.setOnSleep(() => {
+        if (++sleeps === 2) personOnPlatform(s);
+      });
+      await s.processor.kick(s.shop.id);
+      expect(send).toHaveBeenCalledOnce();
+      expect(statuses(s)).toEqual(['superseded']);
+    });
+
+    test.each([
+      ['with real ids', (id: string) => id],
+      ["with ShopManager's made-up ids", (id: string) => `sm-send:${id}`],
+    ])("the lines of Claude's own reply don't stop each other, %s", async (_name, returned) => {
+      const sent: string[] = [];
+      const s: Setup = setup(async (_shop, _conv, text) => {
+        sent.push(text);
+        const m = s.message({ sender: 'seller_human', text });
+        s.inbox.ingestMessage(s.shop.id, m);
+        return { ok: true, platformMessageId: returned(m.platformMessageId) };
+      });
+      claude(s, 'Dạ còn ạ\nMình lấy màu nào ạ\nShop gửi liền ạ');
+      await s.processor.kick(s.shop.id);
+      expect(sent).toEqual(['Dạ còn ạ', 'Mình lấy màu nào ạ', 'Shop gửi liền ạ']);
+    });
+
+    test("a person's own messages are never dropped this way", async () => {
+      const send = vi.fn(async (): Promise<SendResult> => ({ ok: true, platformMessageId: 'p' }));
+      const s = setup(send);
+      s.enqueue('còn em');
+      s.setOnSleep(() => personOnPlatform(s));
+      await s.processor.kick(s.shop.id);
+      expect(send).toHaveBeenCalledOnce();
+    });
+  });
 });
