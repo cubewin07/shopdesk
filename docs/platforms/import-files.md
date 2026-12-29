@@ -23,6 +23,7 @@ A column is matched only by its whole name (capitals, accents and punctuation do
 - **Products, ads, other costs:** every name.
 - **Bank statements:** every name. They are the usual words of Vietnamese statements (ghi nợ, ghi có, số tham chiếu), not copied from one bank.
 - **Statuses:** the Vietnamese texts, and which return texts mean that the return went through (`order-status.ts`).
+- **Shopee, "Chờ xác nhận":** read as unpaid, because Shopee's tab of that name holds unpaid orders too, and an unpaid order must never count as a sale. An order that was paid and only waits to be confirmed is then left out of sales until a newer file or read. On TikTok Shop and Lazada the same words mean "to be confirmed". Check with a real row.
 
 ## Rules that don't depend on names
 

@@ -1,4 +1,5 @@
 import type { OrderStatus } from '../../connectors/types';
+import type { Platform } from '../domain';
 import { normalizeVi } from '../policy/normalize';
 
 /** Whole texts, without accents or capitals. Which are public and which assumed: docs/platforms/import-files.md. */
@@ -28,8 +29,10 @@ const STARTS: [string, OrderStatus][] = [
 const keyOf = (text: string) => normalizeVi(text).replaceAll('_', ' ').trim();
 
 /** Null: a text ShopDesk doesn't know. It is never guessed from words inside it. */
-export function orderStatusOf(text: string): OrderStatus | null {
+export function orderStatusOf(text: string, platform: Platform | null): OrderStatus | null {
   const key = keyOf(text);
+  // On Shopee this is also the tab unpaid orders are in, and those must never count as sales.
+  if (platform === 'shopee' && key === 'cho xac nhan') return 'unpaid';
   return EXACT.get(key) ?? STARTS.find(([s]) => key.startsWith(s))?.[1] ?? null;
 }
 

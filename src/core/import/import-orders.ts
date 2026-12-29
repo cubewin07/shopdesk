@@ -13,7 +13,7 @@ const ENDED: ReadonlySet<OrderStatus> = new Set(['completed', 'cancelled', 'retu
 const MAX_EXTRA_DAYS = 100;
 
 export function importOrders({ db, table, options, shop, fileAt, now }: ImportJob): Outcome {
-  const { orders, skips, notes, broken } = readOrders(table, now);
+  const { orders, skips, notes, broken } = readOrders(table, now, shop!.platform);
   const shopId = shop!.id;
   const store = new OrdersStore(db);
   const readRaw = db.prepare('SELECT raw_json FROM orders WHERE shop_id = ? AND platform_order_id = ?').pluck();

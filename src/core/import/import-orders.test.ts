@@ -148,7 +148,13 @@ describe('the days a file covers', () => {
 });
 
 test('an order waits to be confirmed only when the platform says exactly that', () => {
-  expect(['Chờ xác nhận', 'Pending', 'On hold', 'Tạm giữ', 'Chờ lấy hàng'].map(orderStatusOf)).toEqual(['to_confirm', 'to_ship', 'to_ship', 'to_ship', 'to_ship']);
+  expect(['Chờ xác nhận', 'Pending', 'On hold', 'Tạm giữ', 'Chờ lấy hàng'].map((s) => orderStatusOf(s, 'tiktok'))).toEqual(['to_confirm', 'to_ship', 'to_ship', 'to_ship', 'to_ship']);
+});
+
+test('on Shopee, "Chờ xác nhận" is also where unpaid orders are: they never count as sales', () => {
+  f.run(HEAD + row('A1', '05', 'Chờ xác nhận') + row('A2', '05'), O);
+  expect(orders.get(f.shop.id, 'A1')!.status).toBe('unpaid');
+  expect(['lazada', 'tiktok', null].map((p) => orderStatusOf('Chờ xác nhận', p as 'lazada' | null))).toEqual(['to_confirm', 'to_confirm', 'to_confirm']);
 });
 
 test('a shop only files are read for has figures in Tổng quan, its cancelled orders included', () => {
