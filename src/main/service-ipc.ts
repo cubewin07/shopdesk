@@ -50,7 +50,7 @@ export function wireService(d: ServiceDeps): ServiceWiring {
   const now = d.now ?? Date.now;
   const replies = new ReplyStats(d.db, d.chats);
   const questions = new Questions(d.db, d.chats);
-  const watch = new ServiceWatch({ db: d.db, bus: d.bus, replies, reviews: d.reviews, settings: d.settings, repo: d.repo, now });
+  const watch = new ServiceWatch({ db: d.db, bus: d.bus, replies, chats: d.chats, reviews: d.reviews, settings: d.settings, repo: d.repo, now });
 
   const asked = (raw: unknown): { scope: FigureScope; window: PeriodWindow } => {
     const { period, shopIds } = Query.parse(raw);
