@@ -20,6 +20,9 @@ export interface CostInput {
   note?: string;
 }
 
+/** The first day of a cost price that holds for every order so far. */
+export const ALWAYS: VnDate = '2000-01-01';
+
 export interface CostPriceInput {
   /** With a SKU the price holds for every shop that sells it. */
   sku?: string;
@@ -76,4 +79,17 @@ export interface OrderFees {
   total: number;
   /** What the platform has paid for it so far. */
   net: number;
+}
+
+/** What Nhật ký keeps of a change to a cost: `was` is missing for a new one, `is` for a deleted one. */
+export interface CostChange {
+  was?: CostInput;
+  is?: CostInput;
+}
+/** The same for a cost price. `was`: null when its cost was unknown. */
+export interface CostPriceChange {
+  item: string;
+  was?: number | null;
+  is?: number;
+  from: VnDate;
 }

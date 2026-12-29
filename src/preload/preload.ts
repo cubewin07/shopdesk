@@ -28,6 +28,16 @@ const api: ShopDeskApi = {
   overview: {
     get: (period) => ipcRenderer.invoke(CHANNELS.overviewGet, period),
   },
+  finance: {
+    costs: (query) => ipcRenderer.invoke(CHANNELS.financeCosts, query),
+    addCost: (cost) => ipcRenderer.invoke(CHANNELS.financeAddCost, cost),
+    changeCost: (id, cost) => ipcRenderer.invoke(CHANNELS.financeChangeCost, id, cost),
+    removeCost: (id) => ipcRenderer.invoke(CHANNELS.financeRemoveCost, id),
+    costItems: (days) => ipcRenderer.invoke(CHANNELS.financeCostItems, days),
+    setCostPrice: (price) => ipcRenderer.invoke(CHANNELS.financeSetCostPrice, price),
+    correctCostPrice: (id, cost) => ipcRenderer.invoke(CHANNELS.financeCorrectCostPrice, id, cost),
+    removeCostPrice: (id) => ipcRenderer.invoke(CHANNELS.financeRemoveCostPrice, id),
+  },
   orders: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.ordersList, filter),
     forConversation: (conversationId) => ipcRenderer.invoke(CHANNELS.ordersForConversation, conversationId),

@@ -8,6 +8,9 @@ import type { OverviewPeriod, OverviewReport } from '../core/stats/overview';
 import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
 import type { OrderRead } from '../core/stats/shop-sync-store';
 import type { StoredProduct } from '../core/orders/products-store';
+import type { CostItems } from '../core/finance/cost-items';
+import type { CostsQuery, CostsReport } from '../core/finance/costs-report';
+import type { CostInput, CostPriceInput } from '../core/finance/types';
 import type { OrderStatus } from '../connectors/types';
 import type { AuditEntry } from '../core/audit';
 import type { Escalation } from '../core/escalations/escalations-store';
@@ -42,6 +45,14 @@ export const CHANNELS = {
   browserState: 'browser:state',
   browserShowInFolder: 'browser:showInFolder',
   overviewGet: 'overview:get',
+  financeCosts: 'finance:costs',
+  financeAddCost: 'finance:addCost',
+  financeChangeCost: 'finance:changeCost',
+  financeRemoveCost: 'finance:removeCost',
+  financeCostItems: 'finance:costItems',
+  financeSetCostPrice: 'finance:setCostPrice',
+  financeCorrectCostPrice: 'finance:correctCostPrice',
+  financeRemoveCostPrice: 'finance:removeCostPrice',
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
   ordersReads: 'orders:reads',
@@ -112,6 +123,11 @@ export interface AutopilotStatus {
 }
 
 export type SetKeyResult = { ok: true } | { ok: false; error: 'invalid_format' | 'invalid_key' | 'secrets_unavailable' };
+
+/** One cost price for one or more things the shops sell. */
+export interface SetCostPrice extends Pick<CostPriceInput, 'cost' | 'appliesFrom'> {
+  items: Pick<CostPriceInput, 'name' | 'variant' | 'sku'>[];
+}
 
 export interface ContentBounds {
   x: number;
@@ -217,6 +233,20 @@ export interface ShopDeskApi {
   };
   /** Tổng quan: figures over every shop. */
   overview: { get(period: OverviewPeriod): Promise<OverviewReport> };
+  /** Thu chi: Chi phí and Giá vốn. Every change is in Nhật ký with the old value. */
+  finance: {
+    costs(query: CostsQuery): Promise<CostsReport>;
+    addCost(cost: CostInput): Promise<void>;
+    changeCost(id: string, cost: CostInput): Promise<void>;
+    removeCost(id: string): Promise<void>;
+    /** Everything sold in the last `days` days, or stocked. */
+    costItems(days: number): Promise<CostItems>;
+    /** Holds from a day on; older orders keep theirs. */
+    setCostPrice(price: SetCostPrice): Promise<void>;
+    /** Puts a mistake right, for the orders since its first day too. */
+    correctCostPrice(id: string, cost: number): Promise<void>;
+    removeCostPrice(id: string): Promise<void>;
+  };
   /** Read-only orders and products (G4, G5). */
   orders: {
     list(filter: OrderFilter): Promise<StoredOrder[]>;
