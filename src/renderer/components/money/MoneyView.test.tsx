@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import type { ShopDeskApi } from '../../../shared/ipc';
 import { MoneyView } from './MoneyView';
 
 afterEach(cleanup);
+// Đối soát never gets an answer here: only which part shows matters.
+beforeEach(() => {
+  window.shopdesk = { reconcile: { get: () => new Promise(() => {}) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
+});
 
 test('opens at the part asked for, and switches between the four', () => {
   render(<MoneyView shops={[]} startAt="reconcile" />);
