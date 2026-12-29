@@ -95,12 +95,18 @@ export class Unreadable extends Error {
   }
 }
 
-const TOTALS = /^(tong|tong cong|tong so|cong|total|grand total|sum|so du (dau|cuoi) ky)\b/;
-/** "Tổng cộng" and the like: a sum of the rows above, not a row of its own. */
-export const isTotalRow = (r: SheetRow): boolean => {
-  const first = r.cells.find((c) => plainText(c) !== '');
-  return first !== undefined && TOTALS.test(plainText(first));
+const firstText = (r: SheetRow): string => {
+  const first = r.cells.find((c) => plainText(c) !== '') ?? null;
+  // "Công" (labour) is "Cộng" (a sum) once the accents are gone.
+  return /^công(?!\p{L})/iu.test(textOf(first).normalize('NFC')) ? '' : plainText(first);
 };
+const TOTAL = /^((grand )?total|sum|tong|cong)( (cong|so|tien|chi|chi phi|phat sinh|thang|quy|nam|vnd|\d+([/.-]\d+)*))*\s*[:.]*$|^so du (dau|cuoi) ky\b/;
+/** "Tổng cộng", "Tổng chi phí tháng 12": a sum of the rows above, not a row of its own. "Tổng vệ sinh kho" is one. */
+export const isTotalRow = (r: SheetRow): boolean => TOTAL.test(firstText(r));
+
+const TOTAL_START = /^(tong|cong|total|grand total|sum|so du (dau|cuoi) ky)\b/;
+/** For files in which every row that counts has a day: a row without one that only starts like a total is one. */
+export const startsLikeTotal = (r: SheetRow): boolean => TOTAL_START.test(firstText(r));
 
 /** Collects the lines that are left out, each with its number and reason. */
 export class Skips {

@@ -55,6 +55,14 @@ Tháng 12/2026;Thuê kho;Gò Vấp;7.000.000;
   expect(p.skipped).toEqual([{ line: 6, reason: 'unknown_owner', value: 'Shop lạ' }, { line: 7, reason: 'negative', value: '-5' }, { line: 8, reason: 'no_amount' }]);
 });
 
+test('only a row that is nothing but a total is left out as one', () => {
+  const csv = 'Khoản chi;Ngày;Số tiền\nCông nhân đóng gói;05/12/2026;5.000.000\nTổng vệ sinh kho;06/12/2026;300.000\nCông tháng 12;07/12/2026;1\nTổng cộng;;5.300.000\nCộng:;;5.300.000\nTổng chi phí tháng 12/2026;;5.300.000\n';
+  const p = f.preview(csv, { kind: 'costs' });
+  expect(p.counts).toMatchObject({ added: 3, skipped: 3 });
+  expect(p.skipped.map((s) => [s.line, s.reason])).toEqual([[5, 'total_row'], [6, 'total_row'], [7, 'total_row']]);
+  expect(f.preview('Tên sản phẩm;Giá vốn\nCông tắc bếp từ;50.000\nTổng;50.000\n', { kind: 'products' }).counts).toMatchObject({ added: 1, skipped: 1 });
+});
+
 test('Excel turns a typed 11/2026 into the first of the month: under "Tháng" that is still the month', () => {
   const run = (header: string, days: string[]) => {
     f = importFixture();

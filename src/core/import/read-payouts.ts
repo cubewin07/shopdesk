@@ -2,7 +2,7 @@ import { FEE_PARTS, type PayoutInput, type SettlementInput } from '../finance/ty
 import type { SheetRow } from '../sheet/types';
 import { DAY_MS } from '../stats/vn-time';
 import { linePartOf, type LinePart } from './fee-names';
-import { isTotalRow, Skips, Tally, Unreadable, type Table } from './table';
+import { Skips, startsLikeTotal, Tally, Unreadable, type Table } from './table';
 import { BAD } from './values';
 
 /** One line of a file that gives every fee its own line. `amount` as in the file: what was taken off is negative. */
@@ -56,7 +56,7 @@ export function readPayouts(t: Table, now: number): PayoutsRead {
     if (/^(sku|product|san pham)/.test(t.plain(r, 'level'))) return;
     const when = t.when(r, 'settledAt');
     if (i === 0 && when === BAD && /\s/.test(t.text(r, 'settledAt')) && t.money(r, byFee ? 'amount' : 'net') === BAD) return; // explains the columns
-    if ((when === null || when === BAD) && isTotalRow(r)) return skips.add(r, 'total_row');
+    if ((when === null || when === BAD) && startsLikeTotal(r)) return skips.add(r, 'total_row');
     const before = skips.lines.length;
     const row = skips.read(r, (): Row => {
       if (NOT_PAID.test(t.plain(r, 'paid'))) throw new Unreadable('not_paid', t.cell(r, 'paid'));

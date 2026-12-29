@@ -5,7 +5,7 @@ import { NOT_SOLD } from '../orders/sold';
 import { vnDate, vnDateStart, type VnDate } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
 import { orderStatusOf, returnOf, slowest } from './order-status';
-import { isTotalRow, Skips, Tally, Unreadable, type Table } from './table';
+import { Skips, startsLikeTotal, Tally, Unreadable, type Table } from './table';
 import type { ImportNote, Span } from './types';
 import { BAD, numberOf, type When } from './values';
 
@@ -41,7 +41,7 @@ export function readOrders(t: Table, now: number, platform: Platform | null): Or
     const when = t.when(r, 'createdAt');
     // TikTok Shop explains its columns in the row under the header.
     if (i === 0 && when === BAD && typeof id === 'string' && /\s/.test(id)) return;
-    if ((when === null || when === BAD) && isTotalRow(r)) return skips.add(r, 'total_row');
+    if ((when === null || when === BAD) && startsLikeTotal(r)) return skips.add(r, 'total_row');
     if (id === BAD || id === null) {
       skips.add(r, id === BAD ? 'rounded_id' : 'no_id', t.cell(r, 'orderId'));
       // A line with neither code nor day is a remark, not an order that is missing.
