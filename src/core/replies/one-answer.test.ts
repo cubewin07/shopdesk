@@ -146,3 +146,33 @@ describe('answering closes the draft (R3, R5)', () => {
     expect(f.replies.act(id, 'send')).toEqual({ status: 'done' });
   });
 });
+
+describe('the gate sees a question that crossed our last reply', () => {
+  /** The buyer asks, and writes `crossing` just before our reply to the first question lands. */
+  const cross = (origin: 'ai_auto' | 'human_app', crossing: string) => {
+    const f = replyFixture();
+    const b = f.buyer('còn hàng không');
+    f.outbox.enqueue({ conversationId: b.conversationId, text: 'Dạ còn ạ', origin, basedOnMessageId: b.messageId });
+    f.buyer(crossing);
+    f.deliverAll();
+    const latest = f.inbox.stats(b.conversationId).latestMessageId;
+    return { f, b, result: f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ vâng ạ', basedOnMessageId: latest }) };
+  };
+
+  test.each(['ai_auto', 'human_app'] as const)('a refund request that crossed a reply (%s) goes to the owner', (origin) => {
+    expect(cross(origin, 'em muốn hoàn tiền').result).toMatchObject({ status: 'escalated', reasons: ['sensitive_topic'] });
+  });
+
+  test('a harmless one is still answered', () => {
+    expect(cross('ai_auto', 'có màu đen không').result).toMatchObject({ status: 'sent' });
+  });
+
+  test('a refund the shop has already answered does not keep escalating', () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    f.replies.answer({ conversationId: b.conversationId, text: 'shop hoàn cho mình nhé', basedOnMessageId: b.messageId });
+    f.deliverAll();
+    const next = f.buyer('có màu đen không');
+    expect(f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ có ạ', basedOnMessageId: next.messageId })).toMatchObject({ status: 'sent' });
+  });
+});

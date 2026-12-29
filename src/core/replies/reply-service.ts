@@ -29,7 +29,7 @@ export interface ReplyServiceDeps {
   /** Steps 2–5 of the pipeline: ConnectorHost.send (guard → freshness → queue). */
   send: (req: EnqueueInput) => EnqueueResult;
   /** What is on its way to a buyer, and whether a person has answered. Sending goes through `send` only. */
-  outbox: Pick<Outbox, 'pendingCount' | 'personPending' | 'personAnswered' | 'claudeSending'>;
+  outbox: Pick<Outbox, 'pendingCount' | 'personPending' | 'personAnswered' | 'claudeSending' | 'openQuestions'>;
   /** Chats a person is typing in. */
   holds: ChatHolds;
   now?: () => Date;
@@ -111,7 +111,7 @@ export class ReplyService {
     if (!instruction) {
       const gate = checkSensitivity({
         mode: ctx.shop.mode,
-        buyerTexts: inbox.buyerMessagesSinceShopReply(req.conversationId).map((m) => m.text ?? ''),
+        buyerTexts: [...inbox.buyerMessagesSinceShopReply(req.conversationId), ...this.deps.outbox.openQuestions(req.conversationId)].map((m) => m.text ?? ''),
         linkedOrderStatuses: orders.forConversation(req.conversationId).map((o) => o.status),
         confidence: req.confidence,
       });

@@ -6,7 +6,7 @@ import type { InboxStore, StoredMessage } from '../inbox/inbox-store';
 import { checkContent, type GuardReason } from '../policy/guard';
 import type { Database } from '../store/db';
 import { isFresh, isFreshForAi } from './freshness';
-import { isAi, personAnswered, type ReplyRow } from './person-replies';
+import { isAi, personAnswered, shopReplies, type ReplyRow } from './person-replies';
 
 export type OutboxOrigin = 'ai_auto' | 'ai_after_instruction' | 'human_app' | 'owner_telegram';
 
@@ -169,6 +169,16 @@ export class Outbox {
   /** A person has answered the buyer's last message, with a reply newer than `sinceMessageId`. Claude's own replies never count. */
   personAnswered(conversationId: string, sinceMessageId: string | null = null): boolean {
     return personAnswered(this.deps.inbox.messages(conversationId, 1000), this.reached(conversationId), sinceMessageId);
+  }
+
+  /**
+   * Buyer messages no reply of ours has taken into account: also one that arrived just before a reply
+   * landed, which `buyerMessagesSinceShopReply` misses because the reply comes after it.
+   */
+  openQuestions(conversationId: string): StoredMessage[] {
+    const messages = this.deps.inbox.messages(conversationId, 1000);
+    const covered = Math.max(-1, ...shopReplies(messages, this.reached(conversationId)).map((r) => r.covers));
+    return messages.filter((m, i) => i > covered && m.sender === 'buyer');
   }
 
   /** A person's reply to this conversation is on its way. */
