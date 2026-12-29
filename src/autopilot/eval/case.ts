@@ -6,7 +6,7 @@ import lazadaHandbook from '../../../config/handbooks/platform-lazada.vi.md?raw'
 import shopeeHandbook from '../../../config/handbooks/platform-shopee.vi.md?raw';
 import tiktokHandbook from '../../../config/handbooks/platform-tiktok.vi.md?raw';
 import { EscalationsStore } from '../../core/escalations/escalations-store';
-import { PLATFORMS } from '../../core/domain';
+import { ONLINE_PLATFORMS } from '../../core/domain';
 import { HandbookStore } from '../../core/handbooks/handbook-store';
 import { InboxStore } from '../../core/inbox/inbox-store';
 import { OrdersStore } from '../../core/orders/orders-store';
@@ -26,7 +26,7 @@ const ORDER_STATUSES = ['unpaid', 'to_confirm', 'to_ship', 'shipping', 'delivere
 export const EvalCaseSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   note: z.string(),
-  shop: z.object({ platform: z.enum(PLATFORMS), mode: z.enum(['auto', 'draft_only']) }),
+  shop: z.object({ platform: z.enum(ONLINE_PLATFORMS), mode: z.enum(['auto', 'draft_only']) }),
   /** The shop section of the handbook; the global default handbook is merged in as in the app. */
   handbook: z.string(),
   products: z.array(z.object({ platformProductId: z.string(), name: z.string(), variants: z.array(Variant) })),

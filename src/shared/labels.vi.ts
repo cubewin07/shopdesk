@@ -8,6 +8,7 @@ export const platformName = {
   tiktok: 'TikTok Shop',
   lazada: 'Lazada',
   fake: 'Thử nghiệm',
+  store: 'Tại cửa hàng',
 } satisfies Record<Platform, string>;
 
 export const platformBadge = {
@@ -15,6 +16,7 @@ export const platformBadge = {
   tiktok: '⚫',
   lazada: '🔵',
   fake: '🧪',
+  store: '🏠',
 } satisfies Record<Platform, string>;
 
 /** The rollout stage the owner picks in Cài đặt; the same words everywhere, Telegram included. */

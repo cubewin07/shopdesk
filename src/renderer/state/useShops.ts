@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Shop } from '../../core/domain';
+import { isOnline, type OnlineShop, type Shop } from '../../core/domain';
 
 /** Shops list kept in sync with main-process events. */
 export function useShops() {
-  const [shops, setShops] = useState<Shop[]>([]);
+  const [shops, setShops] = useState<OnlineShop[]>([]);
+  /** With the owner's own store: for pages about sales, orders and money. */
+  const [everyShop, setEveryShop] = useState<Shop[]>([]);
   /** False until the first list arrives, so "no shops yet" is never shown by mistake. */
   const [loaded, setLoaded] = useState(false);
   const refresh = useCallback(
     () =>
       window.shopdesk.shops.list().then((list) => {
-        setShops(list);
+        setShops(list.filter(isOnline));
+        setEveryShop(list);
         setLoaded(true);
       }),
     [],
@@ -22,5 +25,5 @@ export function useShops() {
     });
   }, [refresh]);
 
-  return { shops, loaded, refresh };
+  return { shops, everyShop, loaded, refresh };
 }

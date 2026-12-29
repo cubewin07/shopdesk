@@ -1,5 +1,5 @@
 import { AuditLog } from '../audit';
-import type { Platform } from '../domain';
+import type { OnlinePlatform } from '../domain';
 import { EventBus, type AppEvent } from '../events';
 import { openDb } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
@@ -7,7 +7,7 @@ import { Importer } from './importer';
 import type { ImportOptions } from './types';
 
 /** An empty store with one shop, and files written as text. Every order, name and id in these tests is invented. */
-export function importFixture(platform: Platform = 'shopee', now = '2026-12-29T03:00:00Z') {
+export function importFixture(platform: OnlinePlatform = 'shopee', now = '2026-12-29T03:00:00Z') {
   const db = openDb(':memory:');
   const bus = new EventBus();
   const audit = new AuditLog(db);

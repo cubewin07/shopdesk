@@ -5,11 +5,15 @@ const BAG = 'M5.5 8.5h13l-1 11h-11zM8.7 8.5V8a3.3 3.3 0 0 1 6.6 0v.5';
 const NOTE = 'M13.2 4.5v10.8a3.6 3.6 0 1 1-3.6-3.6M13.2 4.5c.3 2.6 2.2 4.4 4.9 4.6';
 const HEART = 'M12 19.2 5.2 12.6a4.2 4.2 0 0 1 5.9-6l.9.9.9-.9a4.2 4.2 0 0 1 5.9 6z';
 
+// a shop front under its awning
+const STORE = 'M4 9.5 5.5 4.5h13L20 9.5a2.67 2.67 0 0 1-5.33 0 2.67 2.67 0 0 1-5.34 0A2.67 2.67 0 0 1 4 9.5zM5.8 12.6v6.9h12.4v-6.9';
+
 const BADGE: Record<Platform, { colour: string; path?: string; solid?: boolean; letters?: string }> = {
   shopee: { colour: 'bg-shopee/10 text-shopee', path: BAG },
   tiktok: { colour: 'bg-tiktok/10 text-tiktok', path: NOTE },
   lazada: { colour: 'bg-lazada/10 text-lazada', path: HEART, solid: true },
   fake: { colour: 'bg-test/10 text-test', letters: 'TN' },
+  store: { colour: 'bg-store/10 text-store', path: STORE },
 };
 
 const SIZE = {

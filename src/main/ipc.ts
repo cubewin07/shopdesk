@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { NavCommand } from '../core/browser';
-import { NewShopInputSchema, PLATFORMS, SHOP_STAGES } from '../core/domain';
+import { NewShopInputSchema, ONLINE_PLATFORMS, SHOP_STAGES } from '../core/domain';
 import { loadPolicy } from '../core/policy/config';
 import { normalizeAddress } from './browser/address';
 import type { DownloadRegistry } from './browser/downloads';
@@ -34,7 +34,7 @@ const ERR_DUPLICATE = 'Tên shop đã tồn tại trên sàn này';
 const ERR_INVALID = 'Thông tin shop không hợp lệ';
 
 const Id = z.string().min(1);
-const PlatformSchema = z.enum(PLATFORMS);
+const PlatformSchema = z.enum(ONLINE_PLATFORMS);
 const Bounds = z.object({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(0), height: z.number().int().min(0) });
 const Mode = z.enum(['auto', 'draft_only', 'off']);
 const Stage = z.enum(SHOP_STAGES);

@@ -1,4 +1,4 @@
-import { PLATFORMS, type Platform } from '../domain';
+import { ONLINE_PLATFORMS, type Platform } from '../domain';
 import { normalizeVi } from '../policy/normalize';
 import type { Sheet, SheetRow } from '../sheet/types';
 import { FIELDS, missingFields, type Field } from './fields';
@@ -14,7 +14,7 @@ const withoutBrackets = (header: string) => header.replace(/\([^)]*\)/g, ' ');
 
 /** Names by priority: the shop's own platform, then general ones, then the other platforms'. */
 function namesOf(f: Field, platform: Platform | null): string[] {
-  const others = PLATFORMS.filter((p) => p !== platform);
+  const others = ONLINE_PLATFORMS.filter((p) => p !== platform);
   return [platform, 'any' as const, ...others].flatMap((p) => (p ? (f.names[p] ?? []) : [])).map(headerKey);
 }
 
@@ -70,7 +70,7 @@ export function otherPlatform(kind: ImportKind, headers: readonly string[], shop
   const owners = new Map<string, Set<Platform | 'any'>>();
   for (const f of FIELDS[kind]) for (const [p, names] of Object.entries(f.names)) for (const n of names) owners.set(headerKey(n), (owners.get(headerKey(n)) ?? new Set()).add(p as Platform | 'any'));
   const count = (p: Platform) => [...keys].filter((k) => owners.get(k)?.size === 1 && owners.get(k)!.has(p)).length;
-  const likely = PLATFORMS.map((p) => ({ p, n: count(p) })).toSorted((a, b) => b.n - a.n)[0]!;
+  const likely = ONLINE_PLATFORMS.map((p) => ({ p, n: count(p) })).toSorted((a, b) => b.n - a.n)[0]!;
   return likely.p !== shop && likely.n >= 2 && count(shop) === 0 ? likely.p : null;
 }
 

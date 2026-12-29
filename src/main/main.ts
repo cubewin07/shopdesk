@@ -199,7 +199,7 @@ app.whenReady().then(async () => {
     ),
   });
   const repo = new ShopsRepo(db);
-  const audit = new AuditLog(db, (shopId) => repo.get(shopId)?.platform ?? null);
+  const audit = new AuditLog(db, (shopId) => repo.platformOf(shopId));
   const inbox = new InboxStore(db);
   const photoHost = viewHost;
   protocol.handle(PHOTO_SCHEME, (req) => servePhoto(req.url, { messageMedia: (id) => inbox.messageMedia(id), fetchAs: (shopId, url) => photoHost.fetchAs(shopId, url) }));

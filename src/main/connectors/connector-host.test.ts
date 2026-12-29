@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { AuditLog } from '../../core/audit';
-import type { Platform } from '../../core/domain';
+import type { OnlinePlatform } from '../../core/domain';
 import { EventBus, type AppEvent } from '../../core/events';
 import { InboxStore } from '../../core/inbox/inbox-store';
 import { OrdersStore } from '../../core/orders/orders-store';
@@ -18,7 +18,7 @@ import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
 const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {}, onDomReady: () => () => {} };
 
-function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = {}) {
+function setup(platform: OnlinePlatform = 'fake', extra: Partial<ConnectorHostDeps> = {}) {
   const db = openDb(':memory:');
   const repo = new ShopsRepo(db);
   const shop = repo.create({ platform, displayName: 'S' });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Platform } from '../../core/domain';
+import type { OnlinePlatform } from '../../core/domain';
 import type { SendResult } from '../types';
 import { toDetections, type Detection } from './detection';
 import { parseSapoFrame, SapoPayloadError, type SapoEvent } from './parse';
@@ -13,7 +13,7 @@ export interface SendCommand {
 
 export interface SapoPage {
   pageId: string;
-  platform: Platform;
+  platform: OnlinePlatform;
   name: string;
 }
 

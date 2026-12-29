@@ -193,8 +193,9 @@ export class OrdersStore {
     return { where, args };
   }
 
-  private rows(f: OrderFilter): Row[] {
+  private rows(f: OrderFilter, only?: string): Row[] {
     const { where, args } = this.where(f);
+    if (only) where.push(only);
     const statuses = f.statuses ?? (f.status ? [f.status] : null);
     if (statuses) {
       where.push(`o.status IN (${statuses.map(() => '?').join(', ')})`);
@@ -207,8 +208,9 @@ export class OrdersStore {
     return this.db.prepare(sql).all(...args, f.limit ?? 200) as Row[];
   }
 
+  /** For Claude and the shops' own pages: never what was sold over the counter. */
   list(f: OrderFilter): StoredOrder[] {
-    return this.rows(f).map(toOrder);
+    return this.rows(f, "s.platform <> 'store'").map(toOrder);
   }
 
   /** What Đơn hàng shows: the orders of a filter with their buyers' chats and warnings, and how many there are of each status. */

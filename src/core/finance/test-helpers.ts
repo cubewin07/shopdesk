@@ -1,5 +1,5 @@
 import type { Order, OrderItem } from '../../connectors/types';
-import type { Platform } from '../domain';
+import type { OnlinePlatform } from '../domain';
 import { OrdersStore } from '../orders/orders-store';
 import { ShopSyncStore } from '../stats/shop-sync-store';
 import type { FigureScope } from '../stats/sources';
@@ -25,7 +25,7 @@ export function financeFixture() {
   const prices = new CostPricesStore(db, now);
   let n = 0;
 
-  const shop = (platform: Platform, displayName: string): string => {
+  const shop = (platform: OnlinePlatform, displayName: string): string => {
     const id = repo.create({ platform, displayName }).id;
     sync.recordOrders(id, '2026-01-01T00:00:00.000Z', now().toISOString());
     return id;

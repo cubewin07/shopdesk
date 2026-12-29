@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { PLATFORMS, type Platform } from '../domain';
+import { ONLINE_PLATFORMS, type Platform } from '../domain';
 import { normalizeVi } from '../policy/normalize';
 import type { Database } from '../store/db';
 
 export const HandbookScopeSchema = z.union([
   z.literal('global'),
-  z.templateLiteral(['platform:', z.enum(PLATFORMS)]),
+  z.templateLiteral(['platform:', z.enum(ONLINE_PLATFORMS)]),
   z.string().regex(/^shop:[A-Za-z0-9_-]+$/),
 ]);
 export type HandbookScope = 'global' | `platform:${Platform}` | `shop:${string}`;

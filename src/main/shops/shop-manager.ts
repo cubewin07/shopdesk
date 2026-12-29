@@ -1,6 +1,6 @@
 import type { AuditLog } from '../../core/audit';
 import type { NavCommand, NavState } from '../../core/browser';
-import { canSend, hasDataConnector, NewShopInputSchema, stagePatch, type NewShopInput, type Shop, type ShopStage } from '../../core/domain';
+import { canSend, hasDataConnector, NewShopInputSchema, stagePatch, type NewShopInput, type OnlineShop, type Shop, type ShopStage } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
@@ -16,15 +16,15 @@ export interface ShopManagerDeps {
   views: ViewHost;
   userAgent: string;
   /** Called once a shop's views exist (connectors attach here). Failures are audited, never fatal. */
-  onShopReady?: (shop: Shop) => Promise<void>;
+  onShopReady?: (shop: OnlineShop) => Promise<void>;
   /** Called first when a shop is removed, before its views and data go. */
   onShopRemoved?: (shopId: string) => Promise<void>;
 }
 
 /** The platform's seller page, for every shop: the owner works there, also in shops whose data comes through Sapo or ShopManager. */
-const homeUrlFor = (shop: Shop): string => connectorFor(shop.platform).urls.home;
+const homeUrlFor = (shop: OnlineShop): string => connectorFor(shop.platform).urls.home;
 
-const proxyRulesFor = (shop: Shop): string | null => (shop.proxy ? `${shop.proxy.scheme}://${shop.proxy.host}:${shop.proxy.port}` : null);
+const proxyRulesFor = (shop: OnlineShop): string | null => (shop.proxy ? `${shop.proxy.scheme}://${shop.proxy.host}:${shop.proxy.port}` : null);
 
 /** Spec §6.1: one isolated, persistent session (and optional proxy) per shop. */
 export class ShopManager {
@@ -41,11 +41,13 @@ export class ShopManager {
     }
   }
 
+  /** What the app's own pages know of: the store too, which has no views. */
   list(): Shop[] {
-    return this.deps.repo.list();
+    const store = this.deps.repo.store();
+    return [...this.deps.repo.list(), ...(store ? [store] : [])];
   }
 
-  async add(input: NewShopInput): Promise<Shop> {
+  async add(input: NewShopInput): Promise<OnlineShop> {
     const parsed = NewShopInputSchema.parse(input);
     const shop = this.deps.repo.create(parsed);
     try {
@@ -64,7 +66,7 @@ export class ShopManager {
   }
 
   /** A Sapo page or ShopManager shop seen for the first time (the shop row already exists, in draft_only mode). */
-  async adoptExternalShop(shop: Shop): Promise<void> {
+  async adoptExternalShop(shop: OnlineShop): Promise<void> {
     await this.openViews(shop, homeUrlFor(shop));
     this.deps.bus.emit({ type: 'shop.added', shop });
     this.deps.audit.record({ actor: 'system', action: 'shop.add', shopId: shop.id, details: { platform: shop.platform, name: shop.displayName, source: shop.shopManagerId ? 'shopmanager' : 'sapo', mode: shop.mode } });
@@ -85,7 +87,7 @@ export class ShopManager {
     this.deps.audit.record({ actor: 'operator', action: 'shop.remove', shopId, details: { deleteData: opts.deleteData } });
   }
 
-  setMode(shopId: string, mode: Shop['mode']): Shop {
+  setMode(shopId: string, mode: Shop['mode']): OnlineShop {
     const current = this.deps.repo.get(shopId);
     // Nothing is read from a web-only shop, so "answer automatically" would be a promise we can't keep.
     if (current && mode === 'auto' && !canSend(current)) throw new Error(hasDataConnector(current) ? 'read_only' : 'web_only');
@@ -99,7 +101,7 @@ export class ShopManager {
    * The owner picks a rollout stage (phase 7). Tự động is never one step from Chạy thử: a shop goes
    * through Duyệt hết first. A web-only shop reads nothing, so only Chạy thử and Tắt make sense.
    */
-  setStage(shopId: string, stage: ShopStage): Shop {
+  setStage(shopId: string, stage: ShopStage): OnlineShop {
     const current = this.deps.repo.get(shopId);
     if (!current) throw new Error(`unknown shop ${shopId}`);
     const sends = canSend(current);
@@ -161,7 +163,7 @@ export class ShopManager {
     if (page && page !== this.deps.repo.lastPage(shopId)) this.deps.repo.setLastPage(shopId, page);
   }
 
-  private async ready(shop: Shop): Promise<void> {
+  private async ready(shop: OnlineShop): Promise<void> {
     try {
       await this.deps.onShopReady?.(shop);
     } catch (e) {
@@ -169,7 +171,7 @@ export class ShopManager {
     }
   }
 
-  private async openViews(shop: Shop, url: string): Promise<void> {
+  private async openViews(shop: OnlineShop, url: string): Promise<void> {
     await this.deps.views.createShopViews(shop, { userAgent: this.deps.userAgent, proxyRules: proxyRulesFor(shop) });
     await this.deps.views.loadWorkspace(shop.id, url);
   }

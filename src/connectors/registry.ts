@@ -1,4 +1,4 @@
-import type { Platform } from '../core/domain';
+import type { OnlinePlatform } from '../core/domain';
 import { FakeConnector } from './fake/fake-connector';
 import { ShopeeConnector } from './shopee/shopee-connector';
 import type { PlatformConnector, ShopReads } from './types';
@@ -26,14 +26,14 @@ export class SourceUnavailableError extends Error {
   }
 }
 
-const REAL_URLS: Record<Exclude<Platform, 'fake'>, string> = {
+const REAL_URLS: Record<Exclude<OnlinePlatform, 'fake'>, string> = {
   shopee: 'https://banhang.shopee.vn/',
   tiktok: 'https://seller-vn.tiktok.com/',
   lazada: 'https://sellercenter.lazada.vn/',
 };
 
 /** TikTok and Lazada only load their seller site for now (Shopee: phase 9, TikTok: phase 11). */
-function stubConnector(platform: Exclude<Platform, 'fake'>): PlatformConnector {
+function stubConnector(platform: Exclude<OnlinePlatform, 'fake'>): PlatformConnector {
   const url = REAL_URLS[platform];
   const notYet = (op: string) => () => Promise.reject(new NotImplementedError(`${platform}.${op}`));
   return {
@@ -52,7 +52,7 @@ function stubConnector(platform: Exclude<Platform, 'fake'>): PlatformConnector {
   };
 }
 
-export function connectorFor(platform: Platform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void; demoOrders?: boolean; reads?: ShopReads | null } = {}): PlatformConnector {
+export function connectorFor(platform: OnlinePlatform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void; demoOrders?: boolean; reads?: ShopReads | null } = {}): PlatformConnector {
   if (platform === 'fake') return new FakeConnector({ demoOrders: opts.demoOrders });
   if (platform === 'shopee') return new ShopeeConnector({ log: opts.log, reads: opts.reads ?? undefined });
   return stubConnector(platform);
