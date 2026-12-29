@@ -71,7 +71,7 @@ test('ads entered as 0 are none, not missing', () => {
 
 test('under a filter, shared costs are left out and it says how much', () => {
   show(finance({ sharedLeftOut: 7_000_000 }), {}, false);
-  expect(text('money-notes')).toBe('Chưa trừ 7.000.000 ₫ chi phí chung, vì không thuộc riêng sàn hay shop nào.');
+  expect(text('money-notes')).toBe('Chưa trừ 7.000.000 ₫ chi phí dùng chung với sàn hoặc shop khác.');
 });
 
 test('the bar is read by pointing and with the arrow keys', () => {

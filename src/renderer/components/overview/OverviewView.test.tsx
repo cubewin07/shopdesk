@@ -189,7 +189,7 @@ test('platforms side by side, best sales first, and nothing unknown shown as 0',
       compare: {
         platforms: [
           { platform: 'shopee', shopIds: ['a', 'b'], unread: ['b'], ...figures({ totals: sold(100_000_000), previous: sold(80_000_000), finance: finance({ ads: 5_000_000, feesEstimated: 1, sharedLeftOut: 7_000_000 }), ratings }) },
-          { platform: 'tiktok', shopIds: ['c'], unread: [], ...figures({ totals: sold(50_000_000), finance: finance({ sales: 50_000_000, coveredSales: 50_000_000, fees: 0, ads: null, net: -5_000_000 }), replies }) },
+          { platform: 'tiktok', shopIds: ['c'], unread: [], ...figures({ totals: sold(50_000_000), finance: finance({ sales: 50_000_000, coveredSales: 50_000_000, fees: 0, ads: null, net: -5_000_000, sharedLeftOut: 7_000_000 }), replies }) },
           { platform: 'lazada', shopIds: ['d'], unread: ['d'], ...figures({ totals: null }) },
         ],
         shops: shops.map((s) => ({ shopId: s.id, ...figures({ totals: s.id === 'd' ? null : sold(s.id === 'c' ? 50_000_000 : 1) }) })),
@@ -207,6 +207,13 @@ test('platforms side by side, best sales first, and nothing unknown shown as 0',
   expect(order()).toEqual(['platform-shopee', 'platform-tiktok', 'platform-lazada']);
   fireEvent.click(screen.getByRole('radio', { name: 'Theo shop' }));
   expect(order()[0]).toBe('compare-shop-Kimcook TikTok');
+});
+
+test('when the rows leave out different shared costs, no single amount is named', async () => {
+  const shops = [shop('a', 'Kimcook', { platform: 'shopee' }), shop('c', 'Kimcook TikTok', { platform: 'tiktok' })];
+  const left = (sharedLeftOut: number) => figures({ finance: finance({ sharedLeftOut }) });
+  setup({ shops: [row('a'), row('c')], totals, compare: { platforms: [], shops: [{ shopId: 'a', ...left(9_000_000) }, { shopId: 'c', ...left(7_000_000) }] } }, shops);
+  expect((await screen.findByTestId('compare')).textContent).toMatch(/Lãi từng shop chưa trừ chi phí dùng chung với shop khác\.$/);
 });
 
 test('one row to compare would only repeat the page; shops of one platform are compared by shop', async () => {

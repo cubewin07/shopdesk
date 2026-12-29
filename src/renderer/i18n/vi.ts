@@ -194,7 +194,7 @@ export const vi = {
       withoutFees: (n: string, sales: string) => `Chưa tính ${n} đơn chưa rõ phí sàn (${sales}).`,
       noCosts: { ads: 'Chưa trừ chi phí quảng cáo, vì chưa nhập.', operating: 'Chưa trừ chi phí vận hành, vì chưa nhập.', both: 'Chưa trừ quảng cáo và chi phí vận hành, vì chưa nhập.' },
       estimated: (n: string) => `Phí của ${n} đơn sàn chưa trả tiền là ước tính theo tỷ lệ 90 ngày qua.`,
-      sharedLeftOut: (amount: string) => `Chưa trừ ${amount} chi phí chung, vì không thuộc riêng sàn hay shop nào.`,
+      sharedLeftOut: (amount: string) => `Chưa trừ ${amount} chi phí dùng chung với sàn hoặc shop khác.`,
       fix: { costPrices: 'Điền giá vốn', costs: 'Nhập chi phí', imports: 'Nhập file từ sàn', reconcile: 'Xem đối soát' } satisfies Record<MoneySection, string>,
       unknown: {
         title: 'Bạn giữ lại được bao nhiêu?',
@@ -280,6 +280,8 @@ export const vi = {
       since: (date: string) => `Có đơn từ ${date}`,
       feesOf: (pct: string) => `Tính trên ${pct} doanh thu`,
       shared: { platforms: (amount: string) => `Lãi từng sàn chưa trừ ${amount} chi phí chung, vì không thuộc riêng sàn nào.`, shops: (amount: string) => `Lãi từng shop chưa trừ ${amount} chi phí chung, vì không thuộc riêng shop nào.` },
+      /** The rows leave out different amounts: some platforms have costs of their own for all their shops. */
+      sharedVaries: 'Lãi từng shop chưa trừ chi phí dùng chung với shop khác.',
     },
     service: {
       title: 'Chăm sóc khách',

@@ -52,8 +52,9 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
   const view = views.includes(wanted) ? wanted : views[0]!;
   const rows = rowsOf(view, report, shops);
   const most = Math.max(...rows.map((r) => r.f.totals?.revenue ?? 0));
-  // Shared costs are the same amount in every row: none of them carries it.
-  const shared = Math.max(...rows.map((r) => (r.f.finance?.net == null ? 0 : r.f.finance.sharedLeftOut)));
+  // What no row carries. Usually one amount for all; shops also leave out what their platform spends for all its shops.
+  const leftOut = [...new Set(rows.flatMap((r) => (r.f.finance?.net == null ? [] : r.f.finance.sharedLeftOut)))];
+  const shared = leftOut.length > 1 ? t.sharedVaries : (leftOut[0] ?? 0) > 0 ? t.shared[view](formatVnd(leftOut[0]!)) : null;
   const th = 'pb-2 pl-5 text-right text-[13px] font-semibold whitespace-nowrap text-muted';
   const wide = 'max-xl:hidden';
   return (
@@ -85,7 +86,7 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
           ))}
         </tbody>
       </table>
-      {shared > 0 && <p className="text-[13.5px] text-muted">{t.shared[view](formatVnd(shared))}</p>}
+      {shared && <p className="text-[13.5px] text-muted">{shared}</p>}
     </section>
   );
 }
