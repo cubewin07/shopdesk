@@ -89,13 +89,14 @@ test('with nothing readable the headline is not 0 ₫', async () => {
 });
 
 test('only what is waiting is listed, and each opens the page where it is done', async () => {
-  const s = setup({ todo: { ...emptyReport().todo, needsReply: 5, waitingOwner: 2, toShip: 18, toShipOnPlatform: 3 } });
+  const s = setup({ todo: { ...emptyReport().todo, needsReply: 5, waitingOwner: 2, toConfirm: 4, toShip: 18, toShipOnPlatform: 3 } });
   fireEvent.click(await screen.findByTestId('todo-needsReply'));
   fireEvent.click(screen.getByTestId('todo-waitingOwner'));
+  fireEvent.click(screen.getByTestId('todo-toConfirm'));
   fireEvent.click(screen.getByTestId('todo-toShip'));
   expect(screen.queryByTestId('todo-cancelRequested')).toBeNull();
   expect(s.onOpenTab.mock.calls).toEqual([['inbox'], ['approvals']]);
-  expect(s.onOpenOrders.mock.calls).toEqual([['to_ship']]);
+  expect(s.onOpenOrders.mock.calls).toEqual([['to_confirm'], ['to_ship']]);
   expect(text('todo-toShip')).toContain('3 đơn xem trên trang shop');
 });
 
@@ -327,7 +328,8 @@ test('sales of only part of the period say so', async () => {
 test('warnings are in the to-do list only when there are any', async () => {
   const s = setup({ todo: { ...emptyReport().todo, waitingTooLong: 2, unusualOrders: 3, badlyRatedProducts: 1 } });
   for (const id of ['waitingTooLong', 'unusualOrders', 'badlyRatedProducts']) fireEvent.click(await screen.findByTestId(`todo-${id}`));
-  expect(s.onOpenTab.mock.calls).toEqual([['inbox'], ['orders'], ['reviews']]);
+  expect(s.onOpenTab.mock.calls).toEqual([['inbox'], ['reviews']]);
+  expect(s.onOpenOrders.mock.calls).toEqual([['unusual']]);
   expect(text('todo-unusualOrders')).toBe('3đơn bất thường');
 });
 

@@ -105,6 +105,8 @@ export interface OverviewTodo extends AttentionCounts {
   needsReply: number;
   waitingOwner: number;
   toShip: number;
+  /** Orders the platform waits for the shop to accept. */
+  toConfirm: number;
   /** Of those, orders ShopDesk can only count: they are handled on the shop's own page. */
   toShipOnPlatform: number;
   /** The shop with most of those. */
@@ -173,8 +175,6 @@ const LOW_SHOWN = 6;
 /** Platforms stop changing an order long before this; an older one still "to ship" is stale data. */
 const OPEN_ORDER_DAYS = 60;
 const SOLD_RECENTLY_DAYS = 30;
-/** Paid orders the shop still has to pack and hand over. */
-const TO_SHIP: ReadonlySet<OrderStatus> = new Set(['to_ship']);
 
 /** Below this part of the period, its costs would be set against too few of its orders for profit to mean anything. */
 const PROFIT_NEEDS_PERIOD = 0.8;
@@ -330,9 +330,10 @@ export class Overview {
     return {
       needsReply: this.needsReply(),
       waitingOwner: this.waitingOwner(),
-      toShip: open.filter((o) => TO_SHIP.has(o.status)).length + onPlatform('to_ship'),
+      toShip: inState('to_ship') + onPlatform('to_ship'),
       toShipOnPlatform: onPlatform('to_ship'),
       toShipAt: most?.shop_id ?? null,
+      toConfirm: inState('to_confirm'),
       cancelRequested: inState('cancel_requested'),
       unpaid: inState('unpaid') + onPlatform('unpaid'),
       unpaidOnPlatform: onPlatform('unpaid'),
@@ -420,7 +421,7 @@ export class Overview {
           previousRevenue: from <= iso(x.w.previousFrom) ? totalsOf(x.earlier.filter((o) => o.shopId === shopId)).revenue : null,
           orders: t.orders,
           lost: t.cancelled + t.returned,
-          toShip: open.filter((o) => o.shopId === shopId && TO_SHIP.has(o.status)).length,
+          toShip: open.filter((o) => o.shopId === shopId && o.status === 'to_ship').length,
           visitors,
           needsReply,
           completeFrom: from > iso(x.w.from) ? from : null,

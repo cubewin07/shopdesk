@@ -23,6 +23,7 @@ import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { Finance } from '../core/finance/finance';
 import { Overview } from '../core/stats/overview';
+import { UNKNOWN_SOURCES } from '../core/stats/sources';
 import { BankStore } from '../core/finance/bank-store';
 import { SettlementsStore } from '../core/finance/settlements-store';
 import { Reconcile } from '../core/reconcile/reconcile';
@@ -283,16 +284,17 @@ app.whenReady().then(async () => {
     onShopReady: (shop) => connectors.attach(shop),
     onShopRemoved: (shopId) => connectors.detach(shopId),
   });
+  const finance = new Finance(db);
+  const unusual = new UnusualOrders({ db, settings, bus, audit });
   registerIpc(ipcMain, manager, bus, {
     send: (channel, payload) => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db), sync, reviews });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db, undefined, { ...UNKNOWN_SOURCES, finance, unusualOrders: () => unusual.unusualCount() }), sync, reviews });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
-  registerFinanceIpc(ipcMain, { db, finance: new Finance(db), audit });
-  const unusual = new UnusualOrders({ db, settings, bus, audit });
+  registerFinanceIpc(ipcMain, { db, finance, audit });
   registerOrdersIpc(ipcMain, { orders, unusual });
   watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });

@@ -83,7 +83,7 @@ test('where the data cannot decide it never reads as a match, and says what is m
   show();
   expect((await screen.findByTestId('reconcile-headline')).textContent).toContain('2 đơn chưa đủ dữ liệu');
   fireEvent.click(screen.getByRole('radio', { name: /Chưa đủ dữ liệu 2/ }));
-  expect(screen.getByTestId('reconcile-order-U1').textContent).toContain('File không ghi: thuế, hoa hồng tiếp thị liên kết');
+  expect(screen.getByTestId('reconcile-order-U1').textContent).toContain('File không ghi: thuế sàn giữ lại, hoa hồng tiếp thị liên kết');
   expect(screen.getByTestId('reconcile-order-U2').textContent).toContain('ShopDesk chưa có đơn này');
 });
 

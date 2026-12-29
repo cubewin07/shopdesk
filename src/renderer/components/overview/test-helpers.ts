@@ -23,6 +23,7 @@ export function emptyReport(query: OverviewQuery = { period: { kind: 'today' } }
       needsReply: 0,
       waitingOwner: 0,
       toShip: 0,
+      toConfirm: 0,
       toShipOnPlatform: 0,
       toShipAt: null,
       cancelRequested: 0,

@@ -1,6 +1,6 @@
-import type { OrderStatus } from '../../../connectors/types';
 import type { OverviewTodo } from '../../../core/stats/overview';
 import { vi } from '../../i18n/vi';
+import type { OrdersStart } from '../orders/OrdersView';
 import type { TabId } from '../PageNav';
 import { formatCount } from './format';
 
@@ -9,7 +9,7 @@ const t = vi.overview.todo;
 interface TodoProps {
   todo: OverviewTodo;
   onOpenTab: (tab: TabId) => void;
-  onOpenOrders: (status: OrderStatus) => void;
+  onOpenOrders: (filter: OrdersStart) => void;
   onOpenShop: (shopId: string) => void;
 }
 
@@ -64,9 +64,10 @@ function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip }: { todo: Overvi
     { id: 'waitingOwner', n: todo.waitingOwner, urgent: true, open: () => onOpenTab('approvals') },
     { id: 'waitingTooLong', n: todo.waitingTooLong, urgent: true, open: () => onOpenTab('inbox') },
     { id: 'cancelRequested', n: todo.cancelRequested, urgent: true, open: () => onOpenOrders('cancel_requested') },
-    { id: 'unusualOrders', n: todo.unusualOrders, urgent: true, open: () => onOpenTab('orders') },
+    { id: 'unusualOrders', n: todo.unusualOrders, urgent: true, open: () => onOpenOrders('unusual') },
     { id: 'badlyRatedProducts', n: todo.badlyRatedProducts, urgent: true, open: () => onOpenTab('reviews') },
     { id: 'needsReply', n: todo.needsReply, urgent: false, open: () => onOpenTab('inbox') },
+    { id: 'toConfirm', n: todo.toConfirm, urgent: false, open: () => onOpenOrders('to_confirm') },
     { id: 'toShip', n: todo.toShip, urgent: false, open: onOpenToShip },
   ] as const;
   const waiting = items.filter((it) => it.n > 0);

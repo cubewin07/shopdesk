@@ -30,7 +30,7 @@ export function whyOf(o: ReconciledOrder): string {
   const due = o.dueAt === null ? null : dayOf(o.dueAt);
   switch (o.result) {
     case 'unknown':
-      return o.missing === 'fees' ? t.missingFees(o.unstated.map((p) => t.feeParts[p].toLowerCase()).join(', ')) : t.missing[o.missing!];
+      return o.missing === 'fees' ? t.missingFees(o.unstated.map((p) => vi.money.feeParts[p].toLowerCase()).join(', ')) : t.missing[o.missing!];
     case 'overdue':
       return t.why.overdue(due ?? '');
     case 'waiting':

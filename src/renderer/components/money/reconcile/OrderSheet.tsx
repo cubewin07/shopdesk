@@ -35,7 +35,7 @@ export function OrderSheet({ order }: { order: ReconciledOrder }) {
           {order.refund !== null && order.refund !== 0 && <SumLine label={s.refund} value={formatVnd(-order.refund)} />}
           {settled &&
             FEE_PARTS.filter((p) => order.unstated.includes(p) || fee(p) !== 0).map((p) =>
-              order.unstated.includes(p) ? <SumLine key={p} label={t.feeParts[p]} value={s.notStated} tone="muted" /> : <SumLine key={p} label={t.feeParts[p]} value={formatVnd(-fee(p))} />,
+              order.unstated.includes(p) ? <SumLine key={p} label={vi.money.feeParts[p]} value={s.notStated} tone="muted" /> : <SumLine key={p} label={vi.money.feeParts[p]} value={formatVnd(-fee(p))} />,
             )}
           {settled && <SumLine strong label={s.expected} value={order.expected === null ? s.unknown : formatVnd(order.expected)} />}
           <SumLine label={s.paid} value={order.paid === null ? s.notPaid : formatVnd(order.paid)} />
@@ -56,7 +56,7 @@ export function OrderSheet({ order }: { order: ReconciledOrder }) {
                   {l.gross !== null && <SumLine label={s.sales} value={formatVnd(l.gross)} />}
                   {l.refund !== null && l.refund !== 0 && <SumLine label={s.refund} value={formatVnd(-l.refund)} />}
                   {FEE_PARTS.filter((p) => l.fees[p]).map((p) => (
-                    <SumLine key={p} label={t.feeParts[p]} value={formatVnd(-l.fees[p]!)} />
+                    <SumLine key={p} label={vi.money.feeParts[p]} value={formatVnd(-l.fees[p]!)} />
                   ))}
                   <SumLine strong label={s.linePaid} value={formatVnd(l.net)} />
                 </dl>

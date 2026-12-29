@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { OrderStatus } from '../../../connectors/types';
 import type { Shop } from '../../../core/domain';
 import type { OverviewReport } from '../../../core/stats/overview';
 import type { Bucket, PeriodSpec } from '../../../core/stats/period';
 import { vi } from '../../i18n/vi';
 import { useOverview } from '../../state/useOverview';
 import type { MoneySection } from '../money/MoneyView';
+import type { OrdersStart } from '../orders/OrdersView';
 import type { TabId } from '../PageNav';
 import type { ShopScope } from '../shop-scope';
 import { Compare } from './Compare';
@@ -26,7 +26,7 @@ const t = vi.overview;
 interface Props {
   shops: Shop[];
   onOpenTab: (tab: TabId) => void;
-  onOpenOrders: (status: OrderStatus) => void;
+  onOpenOrders: (filter: OrdersStart) => void;
   onOpenShop: (shopId: string) => void;
   onOpenMoney: (section: MoneySection) => void;
 }

@@ -242,12 +242,13 @@ describe('to do', () => {
   test('counts open work now, whatever the period', () => {
     put(a, { createdAt: ago(5 * DAY) });
     put(a, { createdAt: ago(5 * DAY), status: 'cancel_requested' });
+    put(a, { createdAt: ago(5 * DAY), status: 'to_confirm' });
     put(a, { createdAt: ago(90 * DAY) }); // too old to still be tracked
     const inbox = new InboxStore(db);
     inbox.ingestConversation(b, { platformConversationId: 'c1', buyerId: 'x', buyerName: 'Khách', lastMessageAt: ago(0), lastMessageFrom: 'buyer', unreadCount: 1 });
     inbox.ingestMessage(b, { platformMessageId: 'm1', platformConversationId: 'c1', sender: 'buyer', kind: 'text', text: 'alo', sentAt: ago(0) });
     const r = report('today');
-    expect(r.todo).toMatchObject({ needsReply: 1, toShip: 1, toShipOnPlatform: 0, cancelRequested: 1 });
+    expect(r.todo).toMatchObject({ needsReply: 1, toShip: 1, toShipOnPlatform: 0, toConfirm: 1, cancelRequested: 1 });
     expect(r.shops.find((s) => s.shopId === b)).toMatchObject({ needsReply: 1 });
   });
 });

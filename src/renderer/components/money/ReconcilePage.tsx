@@ -205,7 +205,7 @@ function Orders({ report, shops, toImports, onReload, onEarlier }: PartProps & {
                 beside={whenOf(f.order)}
                 says={f.kind === 'cancelled' ? t.fees.cancelled : f.kind === 'new' ? t.fees.new(formatCount(f.carrying), formatCount(f.orders)) : t.fees.high(formatVnd(f.usual))}
                 amount={formatVnd(f.charged)}
-                under={t.feeParts[f.part]}
+                under={vi.money.feeParts[f.part]}
                 onOpen={() => openOrder(f.order)}
               />
             )}
