@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Shop } from '../../core/domain';
 import { ShopList } from './ShopList';
@@ -74,10 +74,43 @@ describe('ShopList', () => {
     expect(degradedDot.className).toContain('bg-lacquer');
   });
 
-  test('the subtitle is the stage alone, so it never gets cut; the platform stays readable by screen readers', () => {
+  test('groups shops by platform, in a fixed order, and keeps the shops in theirs', () => {
+    render(
+      <ShopList
+        shops={[
+          { ...base, id: 't1', platform: 'tiktok', displayName: 'Tik 1' },
+          { ...base, id: 's1', platform: 'shopee', displayName: 'Sho 1' },
+          { ...base, id: 't2', platform: 'tiktok', displayName: 'Tik 2' },
+        ]}
+        activeShopId={null}
+        onSelect={() => {}}
+      />,
+    );
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Shopee', 'TikTok Shop']);
+    const names = (platform: string) => within(screen.getByRole('list', { name: platform })).getAllByRole('button').map((b) => b.querySelector('.truncate')!.textContent);
+    expect(names('Shopee')).toEqual(['Sho 1']);
+    expect(names('TikTok Shop')).toEqual(['Tik 1', 'Tik 2']);
+  });
+
+  test('a platform says once how many of its shops need something', () => {
+    const shop = (id: string, status: Shop['status']): Shop => ({ ...base, id, displayName: id, platform: 'shopee', status });
+    const problem = () => screen.queryByTestId('platform-problem-shopee')?.textContent;
+    const list = (shops: Shop[]) => <ShopList shops={shops} activeShopId={null} onSelect={() => {}} />;
+    const { rerender } = render(list([shop('a', 'needs_login'), shop('b', 'needs_login'), shop('c', 'active')]));
+    expect(problem()).toBe('2 cần đăng nhập');
+    rerender(list([shop('a', 'degraded')]));
+    expect(problem()).toBe('1 có lỗi');
+    rerender(list([shop('a', 'degraded'), shop('b', 'needs_login')]));
+    expect(problem()).toBe('2 cần xem');
+    rerender(list([shop('a', 'active'), shop('b', 'paused')]));
+    expect(problem()).toBeUndefined();
+  });
+
+  test('a shop is one line: its stage and platform are only read by screen readers', () => {
     render(<ShopList shops={[base]} activeShopId={null} onSelect={() => {}} />);
-    expect(screen.getByTestId('shop-sub-Áo Len Mộc').textContent).toBe('Tự động');
-    expect(screen.getByTestId('shop-item-Áo Len Mộc').textContent).toContain('Thử nghiệm');
+    const sub = screen.getByTestId('shop-sub-Áo Len Mộc');
+    expect(sub.textContent).toBe('Thử nghiệm, Tự động');
+    expect(sub.className).toContain('sr-only');
   });
 
   test('shows hover tooltip with platform, mode and status', () => {

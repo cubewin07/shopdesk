@@ -42,10 +42,10 @@
 ## Tasks
 
 ### Task 1: Shops by platform, one line each
-- [ ] Tests, then `ShopList.tsx`.
+- [x] Tests, then `ShopList.tsx`.
 
 ### Task 2: One row size, lower pages in two groups
-- [ ] Tests, then `PageNav.tsx` and `Rail.tsx`.
+- [x] Tests, then `PageNav.tsx` and `Rail.tsx`.
 
 ### Task 3: Verify
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, all e2e, and the tour at 1440×900 and 1040×640.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test`, all e2e, and the tour at 1440×900 and 1040×640.

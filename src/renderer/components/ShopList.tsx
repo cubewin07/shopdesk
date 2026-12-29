@@ -1,6 +1,7 @@
-import { shopStage, type Shop } from '../../core/domain';
+import { PLATFORMS, shopStage, type Platform, type Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
+import { RAIL_ROW, railRowTone } from './rail-row';
 import { displayStatus, type DisplayStatus } from './shop-display';
 import { Tooltip } from './ui/Tooltip';
 
@@ -14,7 +15,7 @@ interface Props {
 
 function WarnIcon() {
   return (
-    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
       <path d="M12 3 2 21h20L12 3z" />
       <path d="M12 10v5" />
       <path d="M12 18h.01" />
@@ -29,55 +30,73 @@ function statusDotClass(status: DisplayStatus): string {
   return 'bg-control';
 }
 
+/** What a platform's shops need, said once: "3 cần đăng nhập", or null when all is well. */
+function platformProblem(shops: Shop[]): string | null {
+  const shown = shops.map(displayStatus);
+  const login = shown.filter((s) => s === 'needs_login').length;
+  const broken = shown.filter((s) => s === 'degraded').length;
+  if (login && broken) return vi.rail.needCheck(login + broken);
+  if (login) return vi.rail.needLogin(login);
+  return broken ? vi.rail.broken(broken) : null;
+}
+
 /** Rail is 232px with 12px inset: tooltips stay inside it, since a shop's native view covers the rest. */
 const RAIL_TOOLTIP_MAX = 200;
 
-/** The shops, each with its dish. The open one gets the tray's own rim, like an open page. */
+/** The shops by platform, one line each with its dish. The open one gets the tray's own rim, like an open page. */
 export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) {
+  const groups = PLATFORMS.map((platform) => ({ platform, shops: shops.filter((s) => s.platform === platform) })).filter((g) => g.shops.length > 0);
   return (
-    <ul aria-label={vi.rail.label} className="flex flex-col gap-1">
+    <div role="group" aria-label={vi.rail.label} className="flex flex-col gap-1.5">
+      {groups.map((g) => (
+        <PlatformGroup key={g.platform} platform={g.platform} shops={g.shops} activeShopId={activeShopId} onSelect={onSelect} unread={unread} />
+      ))}
+    </div>
+  );
+}
+
+function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Required<Props> & { platform: Platform }) {
+  const problem = platformProblem(shops);
+  return (
+    <div>
+      {/* The problem goes to a line of its own when it does not fit, so it is never cut. */}
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-1.5 pr-2.5 pl-3 text-[12.5px]">
+        <h3 className="shrink-0 font-semibold text-quiet">{vi.platform[platform]}</h3>
+        {problem && (
+          <span className="flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap text-turmeric">
+            <WarnIcon />
+            <span data-testid={`platform-problem-${platform}`}>{problem}</span>
+          </span>
+        )}
+      </div>
+      <ul aria-label={vi.platform[platform]} className="flex flex-col gap-0.5">
         {shops.map((s) => {
           const on = activeShopId === s.id;
           const shown = displayStatus(s);
-          const warn = shown === 'needs_login' || shown === 'degraded';
           const count = unread[s.id] ?? 0;
           const stage = vi.stage[shopStage(s)];
-          const sub = warn || shown === 'web_only' ? vi.status[shown] : stage;
-          const subColor = warn ? 'font-semibold text-turmeric' : 'text-muted';
-          const tooltipText = `${vi.platform[s.platform]} · ${stage} · ${vi.status[shown]}`;
+          const sub = shown === 'active' ? stage : vi.status[shown];
           return (
             <li key={s.id}>
-              <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={tooltipText}>
+              <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={`${vi.platform[platform]} · ${stage} · ${vi.status[shown]}`}>
                 <button
                   type="button"
                   data-testid={`shop-item-${s.displayName}`}
                   onClick={() => onSelect(s.id)}
                   aria-current={on ? 'page' : undefined}
-                  className={`relative flex min-h-11 w-full items-center gap-2.5 rounded-[24px] border-2 py-1.5 pr-2.5 pl-2 text-left transition-colors duration-[var(--dur-fast)] ${
-                    on ? 'border-cobalt bg-sheet' : 'border-transparent hover:bg-table-deep'
-                  }`}
+                  className={`${RAIL_ROW} ${railRowTone(on)}`}
                 >
-                  <span className="relative shrink-0">
-                    <PlatformBadge platform={s.platform} />
+                  <span className="relative -ml-0.5 shrink-0">
+                    <PlatformBadge platform={platform} size="sm" />
                     <span
                       data-testid={`shop-status-dot-${s.displayName}`}
                       data-status={shown}
                       aria-hidden="true"
-                      className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ${
-                        on ? 'ring-sheet' : 'ring-table'
-                      } ${statusDotClass(shown)}`}
+                      className={`absolute -right-1 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ${on ? 'ring-sheet' : 'ring-table'} ${statusDotClass(shown)}`}
                     />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={`truncate text-[14.5px] font-semibold ${on ? 'text-cobalt' : 'text-ink'}`}>{s.displayName}</span>
-                    <span className={`flex min-w-0 items-center gap-1 text-[12.5px] ${subColor}`}>
-                      {warn && <WarnIcon />}
-                      <span className="sr-only">{vi.platform[s.platform]},</span>
-                      <span data-testid={`shop-sub-${s.displayName}`} className="min-w-0 truncate">
-                        {sub}
-                      </span>
-                    </span>
-                  </span>
+                  <span className="min-w-0 flex-1 truncate">{s.displayName}</span>
+                  <span data-testid={`shop-sub-${s.displayName}`} className="sr-only">{`${vi.platform[platform]}, ${sub}`}</span>
                   {count > 0 && (
                     <span
                       data-testid={`shop-unread-${s.displayName}`}
@@ -92,6 +111,7 @@ export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) 
             </li>
           );
         })}
-    </ul>
+      </ul>
+    </div>
   );
 }
