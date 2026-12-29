@@ -48,15 +48,22 @@ export class EventFeed {
       skipBuyerMessage?: (conversationId: string) => boolean;
       /** Replies to the conversation still being sent, and whether the buyer wrote again after what they answer. */
       outbox?: { pendingCount(conversationId: string): number; pendingOutdated(conversationId: string): boolean };
+      /** Chats a person is typing in: announced when they stop, if still unanswered. */
+      holds?: { active(conversationId: string): boolean };
     },
     private readonly capacity = 500,
   ) {
     this.off = bus.onAny((e) => {
       const fe = this.translate(e);
       if (fe) this.push(fe);
-      if ((e.type === 'outbox.sent' || e.type === 'outbox.failed') && !this.deps.outbox?.pendingCount(e.conversationId) && this.held.delete(e.conversationId))
+      if ((e.type === 'outbox.sent' || e.type === 'outbox.failed') && this.free(e.conversationId) && this.held.delete(e.conversationId))
         this.push({ kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId });
     });
+  }
+
+  /** No reply is on its way there, and nobody is typing. */
+  private free(conversationId: string): boolean {
+    return !this.deps.outbox?.pendingCount(conversationId) && !this.deps.holds?.active(conversationId);
   }
 
   cursor(): string {
@@ -148,7 +155,13 @@ export class EventFeed {
           if (this.deps.outbox.pendingOutdated(e.conversationId)) this.held.add(e.conversationId);
           return null;
         }
+        if (this.deps.holds?.active(e.conversationId)) return null;
         return { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId };
+      }
+      case 'chat.hold_ended': {
+        if (!this.free(e.conversationId)) return null;
+        const crossed = this.held.delete(e.conversationId);
+        return crossed || this.deps.inbox.get(e.conversationId)?.needsReply ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId } : null;
       }
       case 'escalation.changed': {
         if (e.status === 'pending') return null;

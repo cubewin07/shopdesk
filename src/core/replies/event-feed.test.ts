@@ -66,6 +66,64 @@ describe('EventFeed', () => {
     holding.dispose();
   });
 
+  describe('a chat a person is typing in', () => {
+    const watch = () => {
+      const holding = new EventFeed(f.bus, { inbox: f.inbox, escalations: f.escalations, outbox: f.outbox, holds: f.holds, skipBuyerMessage: () => skip });
+      const got: unknown[] = [];
+      holding.subscribe((e) => got.push(e));
+      return got;
+    };
+    let skip = false;
+    beforeEach(() => void (skip = false));
+    const news = (conversationId: string) => ({ kind: 'buyer_message', shopId: f.shop.id, conversationId });
+
+    test('is announced once, when the hold ends', () => {
+      const got = watch();
+      const b = f.buyer('alo');
+      f.holds.hold(b.conversationId);
+      buyerLive('còn màu đen không');
+      buyerLive('shop ơi');
+      expect(got).toEqual([]);
+      f.holds.release(b.conversationId);
+      expect(got).toEqual([news(b.conversationId)]);
+    });
+
+    test('is not announced when the person answered', () => {
+      const got = watch();
+      const b = buyerLive('alo');
+      got.length = 0;
+      f.holds.hold(b.conversationId);
+      f.replies.answer({ conversationId: b.conversationId, text: 'BO', basedOnMessageId: b.messageId });
+      f.deliverAll();
+      expect(got).toEqual([]);
+    });
+
+    test("is announced even if a quick reply had taken it: typing dropped that reply", () => {
+      const got = watch();
+      const b = f.buyer('alo');
+      skip = true;
+      f.holds.hold(b.conversationId);
+      f.holds.release(b.conversationId);
+      expect(got).toEqual([news(b.conversationId)]);
+    });
+
+    test("a question that crossed Claude's reply waits for the hold too", () => {
+      const got = watch();
+      const a = f.buyer('size M còn không');
+      const res = f.outbox.enqueue({ conversationId: a.conversationId, text: 'Dạ còn ạ', origin: 'ai_auto', basedOnMessageId: a.messageId });
+      if (res.status !== 'queued') throw new Error(res.status);
+      f.outbox.markSending(res.outboxId);
+      buyerLive('còn màu đen không');
+      f.holds.hold(a.conversationId);
+      const echo = f.message({ sender: 'seller_human', text: 'Dạ còn ạ' });
+      f.inbox.ingestMessage(f.shop.id, echo);
+      f.outbox.markSent(res.outboxId, echo.platformMessageId);
+      expect(got).toEqual([]);
+      f.holds.release(a.conversationId);
+      expect(got).toEqual([news(a.conversationId)]);
+    });
+  });
+
   test('a push subscriber gets each event and counts as on duty while connected', () => {
     const got: unknown[] = [];
     expect(feed.onDuty()).toBe(false);

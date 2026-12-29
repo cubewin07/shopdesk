@@ -21,6 +21,8 @@ export interface ConnectorHostDeps {
   /** What each shop's figures in Tổng quan are based on. */
   sync: ShopSyncStore;
   bus: EventBus;
+  /** Chats a person is typing in. */
+  holds?: { active(conversationId: string): boolean };
   views: Pick<ViewHost, 'workerPage' | 'senderPage'>;
   /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
   connectorFor?: (shop: Shop) => PlatformConnector;
@@ -77,6 +79,7 @@ export class ConnectorHost {
       },
       typingMsPerChar: deps.fastPacing ? 0 : undefined,
       dryRun: (shopId) => deps.repo.get(shopId)?.dryRun ?? false,
+      chatHeld: (conversationId) => deps.holds?.active(conversationId) ?? false,
       sleep: deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
       random: deps.random ?? Math.random,
     });

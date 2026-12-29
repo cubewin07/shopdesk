@@ -16,6 +16,8 @@ export interface OutboxProcessorDeps {
   maxAttempts?: number;
   /** The shop is in Chạy thử (phase 7): its replies are recorded as `dry_run`, never handed to a connector. */
   dryRun?: (shopId: string) => boolean;
+  /** A person is typing in this chat: Claude's reply isn't tried again. */
+  chatHeld?: (conversationId: string) => boolean;
   /** Simulated typing time per character (default 40 ms); 0 disables it. */
   typingMsPerChar?: number;
 }
@@ -118,6 +120,7 @@ export class OutboxProcessor {
         await sleep(BACKOFF_MS * (attempt - 1));
         if (outbox.get(item.id)?.status !== 'sending') return; // dropped during backoff
         if (this.beaten(item)) return outbox.supersede(item.id, 'person_replied');
+        if (isAi(item.origin) && this.deps.chatHeld?.(item.conversationId)) return outbox.supersede(item.id, 'typing');
       }
       // Chạy thử is enforced here, before any connector, so no connector can forget it. Checked on every
       // try: the owner may have moved the shop to Chạy thử during the backoff.

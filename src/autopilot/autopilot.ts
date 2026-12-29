@@ -24,6 +24,8 @@ export interface AutopilotDeps {
   replies: ReplyService;
   /** A reply still waiting to be sent means the conversation is answered: running again would only come back stale. */
   outbox: { pendingCount(conversationId: string): number };
+  /** Chats a person is typing in: a run there would be paid for nothing. */
+  holds: { active(conversationId: string): boolean };
   inbox: InboxStore;
   orders: OrdersStore;
   products: ProductsStore;
@@ -93,6 +95,10 @@ export class Autopilot {
       }),
       this.d.bus.on('escalation.changed', (e) => {
         if (e.status === 'instructed') this.enqueue({ conversationId: e.conversationId, trigger: 'instruction' });
+      }),
+      this.d.bus.on('chat.hold_ended', (e) => {
+        const shop = this.d.shops.get(e.shopId);
+        if (shop && !this.answeredInDryRun(e.conversationId, shop)) this.enqueue({ conversationId: e.conversationId, trigger: 'buyer' });
       }),
       this.d.bus.on('outbox.failed', (e) => {
         if (e.reason === 'dry_run') this.dryRunAnswered.set(e.conversationId, { messageId: this.latestBuyerMessage(e.conversationId), shopDryRun: this.d.shops.get(e.shopId)?.dryRun ?? false });
@@ -211,7 +217,7 @@ export class Autopilot {
     const shop = item ? this.d.shops.get(item.shopId) : null;
     if (!item || !shop || shop.mode === 'off' || this.d.roster.holder(shop.id) !== 'autopilot') return false;
     if ((this.cooling.get(conversationId) ?? 0) > this.now()) return false;
-    if (this.d.outbox.pendingCount(conversationId) > 0) return false;
+    if (this.d.outbox.pendingCount(conversationId) > 0 || this.d.holds.active(conversationId)) return false;
     if (this.d.escalations.unusedInstruction(conversationId)) return true;
     return item.needsReply && !this.d.escalations.pendingFor(conversationId);
   }

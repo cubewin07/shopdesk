@@ -83,6 +83,37 @@ describe('Autopilot', () => {
     expect(f.escalations.pendingFor(conversationId)).toBeNull();
   });
 
+  test('no paid run while a person is typing; the chat is taken up when they stop', async () => {
+    f = autopilotFixture();
+    f.model.push(decided(REPLY));
+    f.ap.start();
+    const { conversationId } = f.incoming('còn hàng không');
+    f.holds.hold(conversationId);
+    await settle();
+    f.ap.tick();
+    await settle(0);
+    expect(f.model.requests).toHaveLength(0);
+    f.holds.release(conversationId);
+    await settle(0);
+    expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['sent']);
+  });
+
+  test('a person starts typing while Claude thinks: held, then asked again', async () => {
+    f = autopilotFixture();
+    f.ap.start();
+    const { conversationId } = f.incoming('còn hàng không');
+    f.model.push(() => {
+      f.holds.hold(conversationId);
+      return decided(REPLY);
+    }, decided(REPLY));
+    await settle();
+    expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['held']);
+    expect(f.outbox.pendingCount(conversationId)).toBe(0);
+    f.holds.release(conversationId);
+    await settle(0);
+    expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['sent', 'held']);
+  });
+
   test('escalate decision opens an escalation with draft', async () => {
     f = autopilotFixture();
     f.model.push(decided({ action: 'escalate', text: 'Dạ shop giảm 5% ạ', category: 'discounts', reason: 'haggling', confidence: 'high' }));

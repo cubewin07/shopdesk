@@ -175,6 +175,7 @@ app.whenReady().then(async () => {
   const inbox = new InboxStore(db);
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   outbox.failInterrupted();
+  const holds = new ChatHolds({ bus, inbox, outbox });
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
   const secrets = new SafeStorageSecretStore(db, safeStorage);
@@ -214,6 +215,7 @@ app.whenReady().then(async () => {
     products,
     sync: new ShopSyncStore(db),
     bus,
+    holds,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
     fastPacing: process.env.SHOPDESK_FAST_PACING === '1',
@@ -222,11 +224,10 @@ app.whenReady().then(async () => {
   const handbooks = new HandbookStore(db);
   handbooks.ensureDefaults(globalHandbook, { shopee: shopeeHandbook, tiktok: tiktokHandbook, lazada: lazadaHandbook });
   const answers = new AnswersStore(db);
-  const holds = new ChatHolds({ bus, inbox, outbox });
   const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), outbox, holds });
   // Quick replies run first (they listen by event type); the feed then skips what they answered.
   const templates = new TemplateResponder(bus, { inbox, escalations, orders, replies, audit, shopOf: (id) => repo.get(id), pendingCount: (id) => outbox.pendingCount(id) });
-  const feed = new EventFeed(bus, { inbox, escalations, skipBuyerMessage: (id) => templates.handled(id), outbox });
+  const feed = new EventFeed(bus, { inbox, escalations, skipBuyerMessage: (id) => templates.handled(id), outbox, holds });
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,
@@ -269,7 +270,7 @@ app.whenReady().then(async () => {
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
   alertOwner = (text) => void tg.notifier.alert(text);
-  autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
+  autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, holds, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
   const pilot = autopilot;
   const work = workHold({
     claude: { stop: () => pilot.stop(), idle: () => pilot.autopilot.idle(), start: () => pilot.start() },

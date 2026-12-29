@@ -4,7 +4,7 @@ import { loadPolicy } from '../policy/config';
 import { OutboxProcessor } from './processor';
 import { outboxFixture } from './test-helpers';
 
-function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number, dryRun: boolean | (() => boolean) = false) {
+function setup(send: (shopId: string, convId: string, text: string) => Promise<SendResult>, typingMsPerChar?: number, dryRun: boolean | (() => boolean) = false, chatHeld?: () => boolean) {
   const f = outboxFixture();
   const sleeps: number[] = [];
   let onSleep: () => void = () => {};
@@ -19,6 +19,7 @@ function setup(send: (shopId: string, convId: string, text: string) => Promise<S
     },
     random: () => 0.5,
     typingMsPerChar,
+    chatHeld,
     dryRun: () => (typeof dryRun === 'function' ? dryRun() : dryRun),
   });
   const enqueue = (text: string) => f.outbox.enqueue({ conversationId: f.conversationId, text, origin: 'human_app', basedOnMessageId: f.inbox.stats(f.conversationId).latestMessageId });
@@ -277,6 +278,15 @@ describe('OutboxProcessor', () => {
       claude(s, 'Dạ còn ạ\nMình lấy màu nào ạ\nShop gửi liền ạ');
       await s.processor.kick(s.shop.id);
       expect(sent).toEqual(['Dạ còn ạ', 'Mình lấy màu nào ạ', 'Shop gửi liền ạ']);
+    });
+
+    test('a person starts typing between two tries: no second try', async () => {
+      const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, error: 'down' }));
+      const s = setup(send, undefined, false, () => true);
+      claude(s, 'Dạ còn ạ');
+      await s.processor.kick(s.shop.id);
+      expect(send).toHaveBeenCalledOnce();
+      expect(statuses(s)).toEqual(['superseded']);
     });
 
     test("a person's own messages are never dropped this way", async () => {
