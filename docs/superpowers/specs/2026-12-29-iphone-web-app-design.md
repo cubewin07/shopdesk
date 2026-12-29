@@ -55,25 +55,24 @@ Causes: the owner's send doesn't look at Claude's queued replies, delivery re-ch
 
 ### Rules
 
-**What counts as an answer.** A reply from anyone at the shop, on ShopDesk or on the platform, after the buyer's last message. Two things look like one and are not:
-- **The holding message.** After it goes out, `buyerMessagesSinceShopReply` is empty although the question is still open (checked 2026-12-29). Counting it would throw away Claude's draft, or its reply after "Bảo Claude".
-- **The platform's copy of our own message.** Shopee pushes it labelled as a human's, before the send is marked done. So it is recognised by the outbox's platform message ID, never by the sender label, and R2 and R5 wait while one of our replies to that chat is still `sending`.
+**What counts as an answer: a reply from a person at the shop**, sent from ShopDesk or on the platform. Claude's own messages never count here, the holding message included; the existing freshness check covers those. Shopee pushes a copy of every message, ours too, labelled as a human's and before the send is marked done. So a message is Claude's when its platform ID belongs to one of Claude's outbox rows, or when it has exactly the text of one that is `sending` or `unconfirmed`. The sender label alone is never trusted.
 
 **R1. The owner's reply wins.** When a reply from the owner or operator passes the guard and freshness checks, Claude's replies still `queued` for that chat become `superseded`, in the same transaction that queues the owner's. They don't count towards the consecutive-message limit. If the owner's reply is refused, Claude's stay as they were.
 
-**R2. Checked again at the last moment.** Just before delivery, a reply from Claude is `superseded` if anyone else from the shop has replied since the message it answers. Claude's own earlier lines of the same reply don't count.
+**R2. Checked again at the last moment.** Just before delivery, and before each retry, a reply from Claude is `superseded` if a person has replied since the message it answers.
 
-**R3. Already leaving.** A reply in `sending` can't be recalled. The owner's send then returns `claude_sending` with Claude's text and queues nothing. He sees how it went, then chooses **Vẫn gửi** or **Thôi**.
+**R3. Already leaving.** A reply in `sending` can't be recalled. The owner's send then returns `claude_sending` with Claude's text and queues nothing. His text stays in the box, he sees Claude's message arrive, and he presses Gửi again if he still wants to. Approving a draft skips this rule, because there only the holding message can be on its way.
 
-**R4. A late Claude does nothing.** `sendReply` and `escalate` first check whether the shop has already answered, or the owner's reply is on its way. If so they return `stale`: no draft, no holding message. This can only drop a message, never send one. Claude's reply to an unused "Bảo Claude" instruction is not affected.
+**R4. A late Claude does nothing.** `sendReply` and `escalate` first check whether a person has already replied, or a person's reply is on its way. If so they return `stale`: no draft, no holding message. This can only drop a message, never send one. Claude's reply to an unused "Bảo Claude" instruction is not affected.
 
-**R5. Answering closes the draft.** When the owner answers a chat directly, in ShopDesk or on the platform, its pending draft is resolved as `answered`. A later Gửi is refused with "Đã trả lời rồi".
+**R5. Answering closes the draft.** When a person answers a chat directly, in ShopDesk or on the platform, its pending draft is resolved as `answered`. A later Gửi on it is refused like any settled draft.
 
-**R6. Typing holds the chat.** While the owner has text in the reply box, the phone or the Mac app renews a hold on that chat every 30 seconds.
+**R6. Typing holds the chat.** Typing in the reply box, on the phone or in the Mac app, holds that chat for **2 minutes** *(pick)*, renewed as he types.
 - During a hold Claude can't send or open a draft there (`held`), and no holding message goes out.
 - Starting a hold supersedes Claude's queued replies, so a held chat never blocks the shop's queue.
-- The hold ends when the owner sends or clears the text, or **2 minutes** after the last renewal *(pick)*. If the buyer still has no answer, the chat is announced to Claude again.
-- Holds live in memory. A restart drops them, and the next renewal restores them.
+- The hold ends when the owner sends or clears the text, or 2 minutes after his last keystroke. If the buyer still has no answer, the chat is announced to Claude again.
+- Only typing renews it. Text left in the box doesn't, or a half-written reply on a Mac that never sleeps would silence Claude for that buyer for good.
+- Holds live in memory. A restart drops them, and the next keystroke restores them.
 
 **R7. One tap, one message.** Every send from the phone carries a `requestId`. The Mac stores it with the reply, and the same ID again returns the first result. The phone never queues replies while offline, because the chat may have moved on: it keeps the text and says it wasn't sent.
 
@@ -82,7 +81,7 @@ Causes: the owner's send doesn't look at Claude's queued replies, delivery re-ch
 **Remaining gap.** When the owner answers on Shopee itself, ShopDesk learns of it only when Shopee pushes the copy. A reply from Claude leaving in those seconds can't be stopped. Whether replies from the *Seller phone app* are pushed at all is still open (`docs/platforms/shopee.md`, Q6) and must be tested with our own buyer account.
 
 ### Data
-- `outbox`: new status `superseded`, new origin `owner_phone`, new unique column `client_request_id`. `escalations`: new status `answered`. Both tables have `CHECK` lists, so the migration rebuilds them.
+- `outbox`: new status `superseded` and new origin `owner_phone`. `escalations`: new status `answered`. Both tables have `CHECK` lists, so one migration in step A rebuilds them. R7's unique `client_request_id` column comes with step D.
 - `superseded` is not a failure: no "Chưa gửi được" in the thread, no Telegram alert, no `delivery_failed` for Claude, and not "failed" in Lịch sử trả lời.
 - The audit log records what was superseded and by whom.
 
@@ -125,7 +124,7 @@ Causes: the owner's send doesn't look at Claude's queued replies, delivery re-ch
 | `GET /api/home` | Cần bố list, open problems, counts, shop health, whether Claude is on duty or paused |
 | `GET /api/overview?period=` | The Mac's overview report |
 | `GET /api/conversations`, `GET /api/conversations/:id` | List; thread with orders, draft, unsent replies and the shop's stage |
-| `POST /api/conversations/:id/replies` | `requestId`, `text`, `basedOnMessageId`, `sendAnyway?` |
+| `POST /api/conversations/:id/replies` | `requestId`, `text`, `basedOnMessageId` |
 | `PUT` / `DELETE /api/conversations/:id/hold` | Renew or end a hold |
 | `POST /api/escalations/:id` | `requestId`; send, edit, instruct or ignore |
 | `POST /api/escalations/:id/remember` | "Ghi nhớ", as on Telegram: a handbook proposal, never applied by itself |
@@ -238,7 +237,7 @@ A is worth shipping alone. Each step gets its own plan before any code.
 
 ## 9. Testing
 
-- **Core:** §3 as `vitest` cases with the real stores: a holding message already sent, the platform's copy arriving mid-send, replies of several lines, a hold that expires, the same `requestId` twice, the owner's reply refused by the guard.
+- **Core:** §3 as `vitest` cases with the real stores: a holding message already sent, the platform's copy arriving mid-send or after `unconfirmed`, replies of several lines, a hold that expires, the same `requestId` twice, the owner's reply refused by the guard.
 - **Phone server:** no token, a removed phone, a wrong `Host` or `Origin`, and that it listens on `127.0.0.1` only.
 - **Phone UI:** Playwright with WebKit at iPhone size, against fake shops.
 - **Owner alerts:** the existing notifier tests move with the code, so Telegram behaves the same until step E.
@@ -251,7 +250,7 @@ A is worth shipping alone. Each step gets its own plan before any code.
 
 - **Main spec §3:** "a mobile app" leaves the non-goals. G9 becomes the phone app. In the anti-goal "buyer data leaves the machine", the owner's own paired phone over an encrypted private link takes Telegram's place.
 - **Main spec §6.7 (Telegram):** replaced by this design at step E. **§6.3 and §6.4:** the new statuses and R1–R7. **§6.10:** the phone server's rules. **§8:** the decisions in §1.
-- **AGENTS.md:** the architecture map, and the hard rule that phone actions come only from paired phones. The Telegram rule goes at step E.
+- **AGENTS.md:** the one-answer rule now. The architecture map and the rule that phone actions come only from paired phones come with the code in step B. The Telegram rule goes at step E.
 - **Roadmap:** steps A to F as new phases.
 
 ## 11. Still open
