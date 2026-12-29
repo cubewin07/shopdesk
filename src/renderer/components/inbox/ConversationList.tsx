@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { messageBody } from './message-body';
-import { PLATFORMS, type Shop } from '../../../core/domain';
+import type { Shop } from '../../../core/domain';
 import type { InboxItem, InboxView } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { normalizeVi } from '../../text/normalize';
+import { ScopeSelect } from '../ScopeSelect';
 import { displayStatus } from '../shop-display';
-import { Select } from '../ui/Select';
+import { inScope, type ShopScope } from '../shop-scope';
 import { ConversationRow } from './ConversationRow';
-import { groupByShop, inScope, listLayout, sumCounts, type CountsByShop, type InboxScope } from './shop-groups';
+import { groupByShop, listLayout, sumCounts, type CountsByShop } from './shop-groups';
 import { ShopSection } from './ShopSection';
 
 interface Props {
@@ -17,8 +18,8 @@ interface Props {
   /** Exact counts; without them, those of the loaded chats. */
   counts?: CountsByShop;
   onFilter: (v: InboxView) => void;
-  scope?: InboxScope;
-  onScope?: (scope: InboxScope) => void;
+  scope?: ShopScope;
+  onScope?: (scope: ShopScope) => void;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onOpenShop?: (shopId: string) => void;
@@ -120,31 +121,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, scope =
     <div className="flex w-[336px] shrink-0 flex-col border-r border-line pt-2">
       <div className="flex flex-col gap-2 px-4 pt-3 pb-3">
         {onScope && shops.length > 1 && (
-          <Select
-            data-testid="inbox-scope"
-            aria-label={vi.inbox.shops.pick}
-            value={scope}
-            onChange={(e) => onScope(e.target.value as InboxScope)}
-            wrapperClassName="w-full"
-            className="min-h-9 text-sm font-semibold"
-          >
-            <option value="all">{vi.inbox.shops.all}</option>
-            {PLATFORMS.map((p) => {
-              const mine = shops.filter((s) => s.platform === p);
-              return (
-                mine.length > 0 && (
-                  <optgroup key={p} label={vi.platform[p]}>
-                    {mine.length > 1 && <option value={`platform:${p}`}>{vi.inbox.shops.wholePlatform(vi.platform[p], mine.length)}</option>}
-                    {mine.map((s) => (
-                      <option key={s.id} value={`shop:${s.id}`}>
-                        {s.displayName}
-                      </option>
-                    ))}
-                  </optgroup>
-                )
-              );
-            })}
-          </Select>
+          <ScopeSelect testId="inbox-scope" shops={shops} scope={scope} onScope={onScope} wrapperClassName="w-full" className="min-h-9 text-sm font-semibold" />
         )}
         <div className="relative flex items-center">
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-3 h-4 w-4 text-muted">

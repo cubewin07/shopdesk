@@ -8,6 +8,7 @@ import { PlatformBadge } from '../PlatformBadge';
 import { Kbd } from '../ui/Kbd';
 import { useOverlayStore } from '../ui/overlay';
 import { inShadowWeek } from '../shop-display';
+import { inScope, type ShopScope } from '../shop-scope';
 import { useHotkeys } from '../../state/useHotkeys';
 import { useEscalations } from '../../state/useEscalations';
 import { useConversation, useInbox, useInboxCountsByShop, useUnsent } from '../../state/useInbox';
@@ -17,7 +18,7 @@ import { ConversationList } from './ConversationList';
 import { InlineDraft } from './InlineDraft';
 import { nextAfter, nextUp } from './next-up';
 import { NextUp } from './NextUp';
-import { inScope, listLayout, sumCounts, type InboxScope } from './shop-groups';
+import { listLayout, sumCounts } from './shop-groups';
 import { refusalLines } from './send-result';
 import { Thread } from './Thread';
 import { keepTypedReply, typedReply } from './typed-replies';
@@ -47,7 +48,7 @@ export function InboxView({
   const [panelOpen, setPanelOpen] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
   // Opened from elsewhere, the chat may be of any shop.
-  const [scope, setScope] = useState<InboxScope>(openConversationId ? 'all' : listLayout.scope);
+  const [scope, setScope] = useState<ShopScope>(openConversationId ? 'all' : listLayout.scope);
   useEffect(() => void (listLayout.scope = scope), [scope]);
   const shown = shops.filter((s) => inScope(s, scope));
   const { items, loaded } = useInbox(view, LIST_LIMIT);

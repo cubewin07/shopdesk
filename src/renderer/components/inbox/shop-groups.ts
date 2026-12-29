@@ -1,11 +1,6 @@
 import { PLATFORMS, type Platform, type Shop } from '../../../core/domain';
 import type { InboxItem, InboxView } from '../../../core/inbox/inbox-store';
-
-/** Which shops the inbox shows: all of them, one platform's, or one. */
-export type InboxScope = 'all' | `platform:${Platform}` | `shop:${string}`;
-
-export const inScope = (shop: Pick<Shop, 'id' | 'platform'>, scope: InboxScope): boolean =>
-  scope === 'all' || scope === `platform:${shop.platform}` || scope === `shop:${shop.id}`;
+import type { ShopScope } from '../shop-scope';
 
 /** Conversation counts per shop id. A shop without conversations is missing. */
 export type CountsByShop = Record<string, Record<InboxView, number>>;
@@ -34,4 +29,4 @@ export function groupByShop(items: readonly InboxItem[], shops: readonly Shop[])
 }
 
 /** How the owner left the list: kept while ShopDesk runs, so going to another page and back changes nothing. */
-export const listLayout: { scope: InboxScope; folded: ReadonlySet<string> } = { scope: 'all', folded: new Set() };
+export const listLayout: { scope: ShopScope; folded: ReadonlySet<string> } = { scope: 'all', folded: new Set() };

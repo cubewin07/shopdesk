@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
-import { groupByShop, inScope, sumCounts } from './shop-groups';
+import { inScope } from '../shop-scope';
+import { groupByShop, sumCounts } from './shop-groups';
 
 const shop = (id: string, platform: Shop['platform']) => ({ id, platform, displayName: id }) as Shop;
 const shops = [shop('t1', 'tiktok'), shop('s1', 'shopee'), shop('s2', 'shopee'), shop('l1', 'lazada')];

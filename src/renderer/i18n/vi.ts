@@ -167,6 +167,12 @@ export const vi = {
       outTotal: (n: string) => `Cả kho có ${n} phân loại hết hàng.`,
     },
   },
+  /** Picks all shops, one platform or one shop. */
+  shopScope: {
+    pick: 'Chọn sàn hoặc shop',
+    all: 'Tất cả sàn và shop',
+    wholePlatform: (platform: string, n: number) => `Cả ${n} shop ${platform}`,
+  },
   inbox: {
     filters: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa trả lời', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
@@ -175,9 +181,6 @@ export const vi = {
     empty: 'Chưa có tin nhắn nào',
     /** The list by platform and shop. */
     shops: {
-      pick: 'Chọn sàn hoặc shop',
-      all: 'Tất cả sàn và shop',
-      wholePlatform: (platform: string, n: number) => `Cả ${n} shop ${platform}`,
       waiting: (n: number) => `${n} chờ`,
       total: (n: number) => `${n} cuộc trò chuyện`,
       more: (n: number) => `Xem thêm ${n} khách`,

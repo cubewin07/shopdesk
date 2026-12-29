@@ -5,7 +5,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import { ConversationList } from './ConversationList';
-import { listLayout, type InboxScope } from './shop-groups';
+import type { ShopScope } from '../shop-scope';
+import { listLayout } from './shop-groups';
 
 afterEach(() => {
   cleanup();
@@ -260,7 +261,7 @@ describe('by platform and shop', () => {
   const chat = (id: string, shopId: string, over: Partial<InboxItem> = {}): InboxItem => ({ ...item, id, shopId, buyerName: `Khách ${id}`, unreadCount: 0, needsReply: false, lastMessageFrom: 'seller_human', ...over });
 
   function Harness({ items, shops = all, ...rest }: { items: InboxItem[]; shops?: Shop[] } & Partial<ComponentProps<typeof ConversationList>>) {
-    const [scope, setScope] = useState<InboxScope>('all');
+    const [scope, setScope] = useState<ShopScope>('all');
     const [selectedId, setSelectedId] = useState<string | null>(null);
     return <ConversationList items={items} shops={shops} view="all" onFilter={() => {}} scope={scope} onScope={setScope} selectedId={selectedId} onSelect={setSelectedId} now={NOW} {...rest} />;
   }
