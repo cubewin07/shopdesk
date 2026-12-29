@@ -36,6 +36,7 @@ export interface ExportIpcDeps {
   reconcile: Reconcile;
   sync: ShopSyncStore;
   audit: AuditLog;
+  /** `ShopManager.list`, as the pages have it: `ShopsRepo.list` leaves out the counter store. */
   shops: () => Shop[];
   /** Asks the owner where to save, with the system's own dialog. Null: they closed it. */
   choosePath: (suggested: string, format: Format) => Promise<string | null>;
