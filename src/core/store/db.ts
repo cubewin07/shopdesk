@@ -23,6 +23,8 @@ const REBUILDS = '-- foreign_keys: off';
 export function openDb(file: string): Database {
   const db = connect(file);
   migrate(db);
+  // Not in a migration: one that rebuilds this table (PR #46) would drop it on a database that already had it.
+  db.exec('CREATE INDEX IF NOT EXISTS escalations_by_conversation ON escalations (conversation_id)');
   return db;
 }
 

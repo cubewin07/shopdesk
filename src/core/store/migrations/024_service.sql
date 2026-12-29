@@ -18,5 +18,4 @@ CREATE TABLE product_warnings (
 );
 -- When a chat was marked "no reply needed": the reply figures leave that wait out.
 CREATE INDEX audit_handled ON audit_log (conversation_id, ts) WHERE action IN ('conversation.handled', 'escalation.ignored');
-CREATE INDEX escalations_by_conversation ON escalations (conversation_id);
 CREATE INDEX answers_by_conversation ON answers (conversation_id);
