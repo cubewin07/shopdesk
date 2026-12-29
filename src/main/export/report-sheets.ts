@@ -62,7 +62,7 @@ export function reportSheets(r: OverviewReport, shops: Shop[], scope: ReportScop
       ],
       [...reportNotes(r, shops, scope), ...(readsOrders(r) ? [t.cover.moreInPart] : []), ...(more > 0 ? [o.stock.more(more)] : [])],
     ),
-    figures(r, scope),
+    figures(r, shops, scope),
     series(r),
     ...COMPARE_VIEWS.filter((v) => r.compare[v].length > 0).map((v) => compare(v, r, shops)),
     products(r),
@@ -71,7 +71,10 @@ export function reportSheets(r: OverviewReport, shops: Shop[], scope: ReportScop
   ];
 }
 
-function figures(r: OverviewReport, scope: ReportScope): OutSheet {
+/** Refunds and the fees of orders that came back. Only the platforms' payouts say them, so before the first one 0 would be a guess. */
+const returnsOf = (f: FinanceFigures, storeOnly: boolean): number | null => f.refunds + f.returnedFees || (f.received === null && !storeOnly ? null : 0);
+
+function figures(r: OverviewReport, shops: Shop[], scope: ReportScope): OutSheet {
   const c = t.figures.columns;
   // Without orders there are no sales, which is not the same as sales of 0.
   const known = readsOrders(r);
@@ -81,6 +84,8 @@ function figures(r: OverviewReport, scope: ReportScope): OutSheet {
   const path = moneyPath(r, scope.everything);
   const why = path.kind === 'unknown' ? path.text : null;
   const money = (label: string, of: (x: FinanceFigures) => number | null, note: string | null): OutCell[] => [label, f && of(f), before && of(before), note];
+  const storeOnly = known && r.shops.every((s) => s.source !== 'orders' || shops.find((x) => x.id === s.shopId)?.platform === 'store');
+  const returns = (f: FinanceFigures) => returnsOf(f, storeOnly);
   const cost = (label: string, key: 'ads' | 'operating') => money(label, (x) => x[key], !f ? t.figures.unknown : f[key] === null ? o.money.notEntered : null);
   return {
     name: t.figures.sheet,
@@ -95,7 +100,7 @@ function figures(r: OverviewReport, scope: ReportScope): OutSheet {
       money(t.figures.covered, (x) => x.coveredSales, null),
       money(o.money.parts.goods, (x) => x.goods, f && f.goods !== null ? null : (why ?? t.figures.unknown)),
       money(o.money.parts.fees, (x) => x.fees, !f || f.fees === null ? (why ?? t.figures.unknown) : f.ordersEstimated > 0 ? t.figures.estimated(formatCount(f.ordersEstimated)) : null),
-      money(o.money.parts.returns, (x) => x.refunds + x.returnedFees, null),
+      money(o.money.parts.returns, returns, f && returns(f) !== null ? null : t.figures.unknown),
       cost(o.money.parts.ads, 'ads'),
       cost(o.money.parts.operating, 'operating'),
       money(o.money.parts.net, (x) => x.net, why),
@@ -119,12 +124,12 @@ function compare(view: CompareView, r: OverviewReport, shops: Shop[]): OutSheet 
   const c = t.compare.columns;
   const money = (header: string): OutColumn => ({ header, format: 'money' });
   const count = (header: string): OutColumn => ({ header, format: 'number' });
-  const cells = ({ f, note }: CompareRow): OutCell[] => {
+  const cells = ({ f, note, platform }: CompareRow): OutCell[] => {
     const { totals, finance, replies, ratings }: OverviewFigures = f;
     const says = [note, !totals && o.compare.unread, finance && finance.ads === null && `${c.ads}: ${o.compare.notEntered.toLowerCase()}`, finance && finance.net === null && `${c.net}: ${o.compare.unknown.toLowerCase()}`];
     return [
       totals?.revenue ?? null, f.previous?.revenue ?? null, totals?.orders ?? null, totals?.units ?? null, totals?.cancelled ?? null, totals?.returned ?? null,
-      finance?.coveredSales ?? null, finance?.goods ?? null, finance?.fees ?? null, finance?.ordersEstimated ?? null, finance ? finance.refunds + finance.returnedFees : null, finance?.ads ?? null, finance?.operating ?? null, finance?.net ?? null,
+      finance?.coveredSales ?? null, finance?.goods ?? null, finance?.fees ?? null, finance?.ordersEstimated ?? null, finance && returnsOf(finance, platform === 'store'), finance?.ads ?? null, finance?.operating ?? null, finance?.net ?? null,
       replies?.asked ?? null, replies?.answered ?? null, minutes(replies?.medianMs), ratings?.count ?? null, score(ratings?.average),
       says.filter(Boolean).join('. ') || null,
     ];
