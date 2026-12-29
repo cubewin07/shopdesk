@@ -85,3 +85,11 @@ The user found Hộp thư "too messy and dense, hard to navigate and tell". Meas
 - [x] No tabs: the headings already sort the list. Search and shop picker always in view; the badge of Hộp thư counts what the heading counts
 - [x] Messages and reply box share one column; the draft is a plain box with one heading line
 - [x] Tour checks that the list never scrolls sideways
+
+### Task 7: Typography and air
+
+"Very dense and messy, enhance typography": ten sizes from 11 to 15 px and bold everywhere left nothing to read first.
+
+- [x] Four sizes and two weights in the list, the thread, the draft and the reply box
+- [x] Taller rows with the message on a line of its own; soft fills in place of outlines
+- [x] The menu's counts are plain numbers
