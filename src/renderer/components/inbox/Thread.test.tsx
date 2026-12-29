@@ -191,3 +191,29 @@ test('an opened line of notices stays open when another one arrives', () => {
   rerender(<Thread messages={[bot(1), bot(2), bot(3)]} buyerName="Khách Hà" now={NOW} />);
   expect(screen.getByTestId('notices').textContent).toContain('báo 1');
 });
+
+test('a line marks where the unread messages start, and stays there while the chat is open', () => {
+  const all = [msg(1), msg(2), msg(3, { sender: 'buyer' }), msg(4, { sender: 'buyer' })];
+  const { rerender } = render(<Thread messages={[]} buyerName="Khách Hà" unread={2} />);
+  rerender(<Thread messages={all} buyerName="Khách Hà" unread={2} />);
+  const line = screen.getByTestId('unread-line');
+  expect(line.textContent).toBe('Tin chưa đọc');
+  expect(line.nextElementSibling!.textContent).toContain(all[2]!.text);
+  rerender(<Thread messages={[...all, msg(5, { sender: 'buyer' })]} buyerName="Khách Hà" unread={0} />);
+  expect(screen.getByTestId('unread-line').nextElementSibling!.textContent).toContain(all[2]!.text);
+});
+
+test('no line in a chat that is all new, or all read', () => {
+  const { unmount } = render(<Thread messages={[msg(1), msg(3)]} buyerName="Khách Hà" unread={2} />);
+  expect(screen.queryByTestId('unread-line')).toBeNull();
+  unmount();
+  render(<Thread messages={[msg(1), msg(3)]} buyerName="Khách Hà" unread={0} />);
+  expect(screen.queryByTestId('unread-line')).toBeNull();
+});
+
+test('a short chat stands just above the reply box, not at the top', () => {
+  render(<Thread messages={[msg(1)]} buyerName="Khách Hà" />);
+  const top = screen.getByTestId('thread').firstElementChild!;
+  expect(top.className).toBe('mt-auto');
+  expect(top.nextElementSibling!.textContent).toContain('tin 1');
+});

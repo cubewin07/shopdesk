@@ -88,13 +88,24 @@ function Notices({ run }: { run: StoredMessage[] }) {
   );
 }
 
-export function Thread({ messages, buyerName, now, footer }: { messages: StoredMessage[]; buyerName: string; now?: number; footer?: ReactNode }) {
+/** The first of the last `unread` buyer messages; none when there is nothing read above it to part it from. */
+function firstUnread(messages: StoredMessage[], unread: number): string | null {
+  const first = unread > 0 ? messages.filter((m) => m.sender === 'buyer').at(-unread) : undefined;
+  return first && first !== messages[0] ? first.id : null;
+}
+
+/** `unread`: how many messages were unread when the chat was opened. */
+export function Thread({ messages, buyerName, now, footer, unread = 0 }: { messages: StoredMessage[]; buyerName: string; now?: number; footer?: ReactNode; unread?: number }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
   const prevCountRef = useRef(0);
   const prevLastIdRef = useRef<string | null>(null);
   const [hasNewMessages, setHasNewMessages] = useState(false);
+  // Set once, when the messages are in: reading them clears the count, not the place where the owner started.
+  const [unreadFrom, setUnreadFrom] = useState<string | null | undefined>(undefined);
+  if (unreadFrom === undefined && messages.length > 0) setUnreadFrom(firstUnread(messages, unread));
+  const unreadLine = useRef<HTMLDivElement>(null);
 
   const effectiveNow = now ?? Date.now();
 
@@ -117,6 +128,13 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
       nearBottomRef.current = true;
       setHasNewMessages(false);
       end.current?.scrollIntoView?.({ block: 'end' });
+      // More unread than fits: start at the first of them, not at the last.
+      const el = scrollRef.current;
+      const line = unreadLine.current;
+      if (el && line && line.offsetTop < el.scrollTop) {
+        nearBottomRef.current = false;
+        el.scrollTop = line.offsetTop - 16;
+      }
     } else if (hasAppended) {
       if (nearBottomRef.current) {
         setHasNewMessages(false);
@@ -150,6 +168,8 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-sheet">
       <div ref={scrollRef} data-testid="thread" onScroll={handleScroll} className="relative flex flex-1 flex-col overflow-y-auto chat-column py-6">
+        {/* A short chat stands on the reply box, where the owner's eyes are. */}
+        <div data-testid="thread-top" className="mt-auto" />
         {messages.map((m, i) => {
           const prev = i > 0 ? messages[i - 1]! : null;
           const showDay = !prev || dayKey(prev.sentAt) !== dayKey(m.sentAt);
@@ -157,8 +177,9 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           // Part of the line above it.
           if (notice && prev && !showDay && prev.sender === m.sender) return null;
           const deltaMs = prev ? new Date(m.sentAt).getTime() - new Date(prev.sentAt).getTime() : Number.POSITIVE_INFINITY;
-          const grouped = Boolean(prev && !showDay && !notice && prev.sender === m.sender && deltaMs >= 0 && deltaMs <= GROUP_WINDOW_MS);
-          const topMargin = showDay ? 'mt-0' : grouped ? 'mt-1.5' : prev ? 'mt-6' : 'mt-0';
+          const startsUnread = m.id === unreadFrom;
+          const grouped = Boolean(prev && !showDay && !startsUnread && !notice && prev.sender === m.sender && deltaMs >= 0 && deltaMs <= GROUP_WINDOW_MS);
+          const topMargin = showDay || startsUnread ? 'mt-0' : grouped ? 'mt-1.5' : prev ? 'mt-6' : 'mt-0';
           const body = messageBody(m.kind, m.text);
 
           const mine = m.sender !== 'buyer';
@@ -175,6 +196,11 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
               {showDay && (
                 <div data-testid="day-separator" className={`self-center text-note text-muted ${prev ? 'mt-8 mb-5' : 'mb-5'}`}>
                   {dayLabel(m.sentAt, effectiveNow)}
+                </div>
+              )}
+              {startsUnread && (
+                <div ref={unreadLine} data-testid="unread-line" className={`flex items-center gap-3 text-note text-cobalt before:h-px before:flex-1 before:bg-cobalt/25 after:h-px after:flex-1 after:bg-cobalt/25 ${showDay ? 'mb-4' : 'mt-6 mb-4'}`}>
+                  {vi.inbox.unread.line}
                 </div>
               )}
               {notice ? (
