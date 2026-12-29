@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import type { EnqueueResult } from '../../../core/outbox/outbox';
+import type { AnswerResult } from '../../../core/replies/reply-service';
 import { vi } from '../../i18n/vi';
 import { refusalLines } from './send-result';
 
@@ -14,7 +14,7 @@ export interface ComposerHandle {
 interface Props {
   /** Newest message the user can see; the reply is checked against it (freshness). */
   latestMessageId: string | null;
-  send: (text: string, basedOnMessageId: string | null) => Promise<EnqueueResult>;
+  send: (text: string, basedOnMessageId: string | null) => Promise<AnswerResult>;
   maxLength?: number | null;
   pendingDraftNote?: string | null;
   /** What was typed here before the owner left this chat. */

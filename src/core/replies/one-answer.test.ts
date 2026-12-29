@@ -71,3 +71,78 @@ describe('a late Claude does nothing (R4)', () => {
     expect(f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ shop hoàn tiền ạ', basedOnMessageId: f.inbox.stats(b.conversationId).latestMessageId })).toMatchObject({ status: 'sent' });
   });
 });
+
+describe('answering closes the draft (R3, R5)', () => {
+  const answer = (f: Fixture, conversationId: string, text = 'BO') => f.replies.answer({ conversationId, text, basedOnMessageId: f.inbox.stats(conversationId).latestMessageId });
+
+  test('from ShopDesk: the draft is answered, and Gửi on it is refused', () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const id = open(f, b.conversationId);
+    expect(answer(f, b.conversationId)).toMatchObject({ status: 'queued' });
+    expect(f.escalations.get(id)?.status).toBe('answered');
+    expect(f.events).toContainEqual(expect.objectContaining({ type: 'escalation.changed', status: 'answered' }));
+    expect(f.audit.recent(5)).toContainEqual(expect.objectContaining({ actor: 'operator', action: 'escalation.answered' }));
+    f.deliverAll();
+    expect(f.replies.act(id, 'send')).toEqual({ status: 'invalid', error: 'not_pending' });
+    expect(f.inbox.messages(b.conversationId).filter((m) => m.sender !== 'buyer').map((m) => m.text)).toEqual(['BO']);
+  });
+
+  test('a refused reply leaves the draft open', () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const id = open(f, b.conversationId);
+    expect(answer(f, b.conversationId, 'gọi 0901234567')).toMatchObject({ status: 'blocked' });
+    expect(f.escalations.get(id)?.status).toBe('pending');
+  });
+
+  test('typed on the platform, live or found when ShopDesk opens again', () => {
+    for (const live of [true, false]) {
+      const f = replyFixture();
+      const b = f.buyer('em muốn hoàn tiền');
+      const id = open(f, b.conversationId);
+      f.inbox.ingestMessage(f.shop.id, f.message({ sender: 'seller_human', text: 'chị hoàn cho em nhé' }));
+      f.bus.emit({ type: 'inbox.updated', shopId: f.shop.id, conversationId: b.conversationId, live });
+      expect(f.escalations.get(id)?.status).toBe('answered');
+    }
+  });
+
+  test("the platform's copy of our holding message doesn't close it, even before the send is confirmed", () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const id = open(f, b.conversationId);
+    f.outbox.enqueue({ conversationId: b.conversationId, text: 'chờ shop chút ạ', origin: 'ai_auto', basedOnMessageId: b.messageId });
+    f.outbox.markSending(f.outbox.next(f.shop.id)!.id);
+    personOnPlatform(f, b.conversationId, 'chờ shop chút ạ');
+    expect(f.escalations.get(id)?.status).toBe('pending');
+  });
+
+  test('an unused instruction is over once a person answers', () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    f.replies.act(open(f, b.conversationId), 'instruct', 'hoàn tiền đi');
+    answer(f, b.conversationId);
+    expect(f.escalations.unusedInstruction(b.conversationId)).toBeNull();
+  });
+
+  test("while Claude's reply is leaving, nothing is queued and its text is shown", () => {
+    const f = replyFixture();
+    const b = f.buyer('còn hàng không');
+    f.replies.sendReply({ conversationId: b.conversationId, text: 'CLAUDE', basedOnMessageId: b.messageId });
+    const item = f.outbox.next(f.shop.id)!;
+    f.outbox.markSending(item.id);
+    expect(answer(f, b.conversationId)).toEqual({ status: 'claude_sending', text: 'CLAUDE' });
+    expect(f.outbox.pendingCount(b.conversationId)).toBe(1);
+    f.outbox.markSent(item.id, 'p');
+    expect(answer(f, b.conversationId)).toMatchObject({ status: 'queued' });
+  });
+
+  test('a draft can be approved while the holding message is leaving', () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const id = open(f, b.conversationId);
+    f.outbox.enqueue({ conversationId: b.conversationId, text: 'chờ shop chút ạ', origin: 'ai_auto', basedOnMessageId: b.messageId });
+    f.outbox.markSending(f.outbox.next(f.shop.id)!.id);
+    expect(f.replies.act(id, 'send')).toEqual({ status: 'done' });
+  });
+});

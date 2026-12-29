@@ -28,7 +28,7 @@ export interface ReplyServiceDeps {
   /** Steps 2–5 of the pipeline: ConnectorHost.send (guard → freshness → queue). */
   send: (req: EnqueueInput) => EnqueueResult;
   /** What is on its way to a buyer, and whether a person has answered. Sending goes through `send` only. */
-  outbox: Pick<Outbox, 'pendingCount' | 'personPending' | 'personAnswered'>;
+  outbox: Pick<Outbox, 'pendingCount' | 'personPending' | 'personAnswered' | 'claudeSending'>;
   now?: () => Date;
 }
 
@@ -65,6 +65,16 @@ export type EscalateResult =
   | { status: 'paused' }
   | { status: 'invalid'; error: string };
 
+/** A person's own reply to a buyer, typed in the chat. */
+export interface AnswerRequest {
+  conversationId: string;
+  text: string;
+  basedOnMessageId: string | null;
+}
+
+/** `claude_sending`: Claude's reply is leaving right now. Nothing was queued; the person reads it and decides. */
+export type AnswerResult = EnqueueResult | { status: 'claude_sending'; text: string };
+
 export type OperatorAction = 'send' | 'edit' | 'instruct' | 'ignore';
 export type ActResult = { status: 'done' } | { status: 'blocked'; reasons: GuardReason[] } | { status: 'stale' } | { status: 'invalid'; error: string };
 
@@ -74,7 +84,10 @@ export type ActResult = { status: 'done' } | { status: 'blocked'; reasons: Guard
  * still goes through `send` (the outbox).
  */
 export class ReplyService {
-  constructor(private readonly deps: ReplyServiceDeps) {}
+  constructor(private readonly deps: ReplyServiceDeps) {
+    // Also while ShopDesk was closed: the backfill announces what a person typed on the platform.
+    deps.bus.on('inbox.updated', (e) => this.closeIfAnswered(e.conversationId));
+  }
 
   sendReply(req: SendReplyRequest): SendReplyResult {
     const { inbox, escalations, orders } = this.deps;
@@ -134,6 +147,21 @@ export class ReplyService {
     this.deps.inbox.setState(conversationId, 'handled', note);
     this.deps.audit.record({ actor: 'claude', action: 'conversation.handled', shopId: owner.shopId, conversationId, details: { note: note ?? null } });
     return { status: 'handled' };
+  }
+
+  /** A person answers the buyer directly. It beats Claude's queued replies and closes its draft (R1, R3, R5). */
+  answer(req: AnswerRequest): AnswerResult {
+    const leaving = this.deps.outbox.claudeSending(req.conversationId);
+    if (leaving !== null) return { status: 'claude_sending', text: leaving };
+    const res = this.deps.send({ ...req, origin: 'human_app' });
+    if (res.status === 'queued') {
+      const { escalations } = this.deps;
+      const draft = escalations.pendingFor(req.conversationId);
+      if (draft) this.resolve(draft.id, 'answered', 'operator');
+      const instruction = escalations.unusedInstruction(req.conversationId);
+      if (instruction) escalations.markInstructionUsed(instruction.id);
+    }
+    return res;
   }
 
   /** The operator's answer to an escalation (Gửi / Sửa / Bảo Claude / Bỏ qua). */
@@ -214,6 +242,15 @@ export class ReplyService {
     return outbox.personPending(conversationId) || outbox.personAnswered(conversationId, escalations.unusedInstruction(conversationId)?.basedOnMessageId);
   }
 
+  /** A person answered on the platform itself: the draft, or an instruction Claude hasn't used, is settled. */
+  private closeIfAnswered(conversationId: string): void {
+    const { escalations, outbox } = this.deps;
+    const draft = escalations.pendingFor(conversationId);
+    if (draft && outbox.personAnswered(conversationId, draft.basedOnMessageId)) this.resolve(draft.id, 'answered', 'system');
+    const instruction = escalations.unusedInstruction(conversationId);
+    if (instruction && outbox.personAnswered(conversationId, instruction.basedOnMessageId)) escalations.markInstructionUsed(instruction.id);
+  }
+
   private context(conversationId: string): { shop: Shop } | { status: 'paused' } | { status: 'invalid'; error: string } {
     const owner = this.deps.inbox.shopOf(conversationId);
     const shop = owner ? this.deps.shopOf(owner.shopId) : null;
@@ -253,7 +290,7 @@ export class ReplyService {
     return { escalationId: escalation.id, holding };
   }
 
-  private resolve(id: string, status: 'sent_draft' | 'sent_edited' | 'instructed' | 'ignored', by: 'operator' | 'owner', ownerText?: string): void {
+  private resolve(id: string, status: 'sent_draft' | 'sent_edited' | 'instructed' | 'ignored' | 'answered', by: 'operator' | 'owner' | 'system', ownerText?: string): void {
     const esc = this.deps.escalations.resolve(id, status, ownerText);
     this.deps.audit.record({ actor: by, action: `escalation.${status}`, shopId: esc.shopId, conversationId: esc.conversationId, details: { escalationId: id } });
     this.deps.bus.emit({ type: 'escalation.changed', escalationId: id, conversationId: esc.conversationId, status });

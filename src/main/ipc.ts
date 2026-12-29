@@ -9,7 +9,7 @@ import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
 import { OVERVIEW_PERIODS, type Overview } from '../core/stats/overview';
 import type { ProductsStore } from '../core/orders/products-store';
-import type { EnqueueResult } from '../core/outbox/outbox';
+import type { AnswerResult, ReplyService } from '../core/replies/reply-service';
 import { FakeConnector } from '../connectors/fake/fake-connector';
 import type { ConnectorHost } from './connectors/connector-host';
 import { DuplicateShopNameError } from '../core/store/shops-repo';
@@ -66,6 +66,7 @@ const ProductQuery = z.object({ shopId: Id.optional(), query: z.string().max(100
 export interface InboxIpcDeps {
   inbox: InboxStore;
   host: ConnectorHost;
+  replies: Pick<ReplyService, 'answer'>;
   downloads: DownloadRegistry;
   showItemInFolder: (filePath: string) => void;
   orders: OrdersStore;
@@ -73,7 +74,7 @@ export interface InboxIpcDeps {
   overview: Overview;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, orders, products, overview }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, replies, downloads, showItemInFolder, orders, products, overview }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -96,10 +97,10 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.inboxCounts, (_e, shopId) => inbox.counts(Id.optional().parse(shopId)));
   ipc.handle(CHANNELS.inboxMessages, (_e, id) => inbox.messages(Id.parse(id)));
   ipc.handle(CHANNELS.inboxMarkRead, (_e, id) => inbox.markRead(Id.parse(id)));
-  ipc.handle(CHANNELS.inboxSend, (_e, raw): EnqueueResult => {
+  ipc.handle(CHANNELS.inboxSend, (_e, raw): AnswerResult => {
     const req = SendReq.safeParse(raw);
     if (!req.success) return { status: 'invalid', error: 'bad_request' };
-    return host.send({ ...req.data, origin: 'human_app' });
+    return replies.answer(req.data);
   });
   ipc.handle(CHANNELS.inboxUnsent, (_e, id) => host.unsent(Id.parse(id)));
   ipc.handle(CHANNELS.inboxDismiss, (_e, id) => host.dismiss(Id.parse(id)));

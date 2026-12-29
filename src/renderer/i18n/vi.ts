@@ -187,6 +187,8 @@ export const vi = {
     sending: 'Đang gửi…',
     stale: 'Khách vừa nhắn thêm, vui lòng đọc lại trước khi gửi',
     invalid: 'Không gửi được tin này',
+    /** Followed by Claude's text. */
+    claudeSending: 'Claude đang gửi câu này cho khách. Xem lại rồi bấm Gửi nếu vẫn cần:',
     failed: 'Gửi thất bại, vui lòng thử lại',
     blockedTitle: 'Không thể gửi vì:',
     reasons: {

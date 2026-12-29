@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { AnswersStore } from '../core/answers/answers-store';
 import { AuditLog } from '../core/audit';
+import { EscalationsStore } from '../core/escalations/escalations-store';
 import { EventBus } from '../core/events';
+import { HandbookStore } from '../core/handbooks/handbook-store';
 import { InboxStore, type InboxItem } from '../core/inbox/inbox-store';
 import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
+import { ReplyService } from '../core/replies/reply-service';
+import { Settings } from '../core/settings';
 import { MemorySecretStore } from '../core/secrets';
 import { Overview, type OverviewReport } from '../core/stats/overview';
 import { ShopSyncStore } from '../core/stats/shop-sync-store';
@@ -62,6 +67,20 @@ beforeEach(() => {
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
   const host = new ConnectorHost({ repo, inbox, outbox, orders, products, sync: new ShopSyncStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
+  const settings = new Settings(db, bus);
+  const replies = new ReplyService({
+    inbox,
+    escalations: new EscalationsStore(db, inbox),
+    handbooks: new HandbookStore(db),
+    settings,
+    orders,
+    answers: new AnswersStore(db),
+    audit,
+    bus,
+    shopOf: (id) => repo.get(id),
+    send: (req) => host.send(req),
+    outbox,
+  });
   const manager = new ShopManager({
     repo,
     bus,
@@ -78,7 +97,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db) });
+  }, { inbox, host, replies, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db) });
 });
 
 describe('registerIpc', () => {
