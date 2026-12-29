@@ -25,12 +25,16 @@ export function importProducts({ db, table, options, shop, fileAt, now }: Import
     `SELECT cost, applies_from AS appliesFrom, source, created_at AS createdAt FROM cost_prices
      WHERE COALESCE(shop_id, '') = ? AND COALESCE(sku, '') = ? AND name_norm = ? AND variant_norm = ? AND applies_from <= ? ORDER BY applies_from DESC LIMIT 1`,
   );
-  const rows = costs.map((c): CostPriceInput => ({ ...c, appliesFrom: c.appliesFrom ?? options.appliesFrom ?? vnDate(now) }));
+  // Without a day from the file or the owner it is today, which says nothing about which price is newer.
+  const rows = costs.map((c): CostPriceInput & { dayGiven: boolean } => {
+    const day = c.appliesFrom ?? options.appliesFrom;
+    return { ...c, appliesFrom: day ?? vnDate(now), dayGiven: day !== undefined };
+  });
   const c = { added: 0, known: 0, updated: 0 };
   const write = rows.filter((r) => {
     const there = held.get(r.shopId ?? '', r.sku ?? '', normalizeVi(r.name), normalizeVi(r.variant ?? ''), r.appliesFrom) as { cost: number; appliesFrom: string; source: string; createdAt: string } | undefined;
     const same = there?.cost === r.cost;
-    const typedLater = there?.source === 'manual' && there.appliesFrom === r.appliesFrom && there.createdAt > fileAt;
+    const typedLater = there?.source === 'manual' && there.createdAt > fileAt && (there.appliesFrom === r.appliesFrom || !r.dayGiven);
     if (!there) c.added += 1;
     else c.known += 1;
     if (same || typedLater) return false;

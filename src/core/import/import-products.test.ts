@@ -52,3 +52,17 @@ test('a new cost price starts a new row and leaves older orders alone', () => {
   expect(f.run(csv('99.000'), { ...P, appliesFrom: '2026-12-15' }).counts).toEqual({ added: 0, known: 1, updated: 1, skipped: 0 });
   expect(costs().map((c) => (c as unknown[]).slice(4, 6))).toEqual([[95000, '2026-12-01'], [99000, '2026-12-15']]);
 });
+
+test('an older file never takes over a cost price typed in later, whichever day that one is from', () => {
+  const csv = 'Mã SKU;Tên hàng;Giá vốn\nCVD-24;Chảo;100.000\n';
+  f.run(csv, { ...P, appliesFrom: '2026-12-01' }, '2026-12-01T00:00:00Z');
+  new CostPricesStore(f.db, () => new Date('2026-12-20T00:00:00Z')).add([{ sku: 'CVD-24', name: 'Chảo', cost: 120000, appliesFrom: '2026-12-20' }], 'manual');
+  const prices = () => costs().map((c) => (c as unknown[]).slice(4, 6));
+  expect(f.run(csv, P, '2026-12-01T00:00:00Z').counts).toEqual({ added: 0, known: 1, updated: 0, skipped: 0 });
+  expect(prices()).toEqual([[100000, '2026-12-01'], [120000, '2026-12-20']]);
+  // A newer file does, and so does a day the owner chose.
+  f.run(csv, { ...P, appliesFrom: '2026-12-25' }, '2026-12-01T00:00:00Z');
+  expect(prices().at(-1)).toEqual([100000, '2026-12-25']);
+  f.run(csv.replace('100.000', '130.000'), P, '2026-12-28T00:00:00Z');
+  expect(prices().at(-1)).toEqual([130000, '2026-12-29']);
+});
