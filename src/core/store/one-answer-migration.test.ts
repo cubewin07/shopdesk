@@ -33,6 +33,26 @@ test('020 keeps every row, its order, the indexes and the cascade, and allows th
   expect(dump()).toEqual([[], []]);
 });
 
+test('020 also runs on a database that already has the later ones', () => {
+  const db = new BetterSqlite3(':memory:');
+  db.pragma('foreign_keys = ON');
+  db.function('normalize_vi', (v) => v);
+  db.function('order_search_text', { varargs: true }, () => '');
+  for (const n of names.filter((x) => version(x) !== 20)) {
+    // As `run` in db.ts does for the ones that rebuild a table others point at.
+    db.pragma(`foreign_keys = ${files[n]!.startsWith('-- foreign_keys: off') ? 'OFF' : 'ON'}`);
+    db.exec(files[n]!);
+  }
+  db.pragma('foreign_keys = ON');
+  db.exec(`INSERT INTO shops (id,platform,display_name,partition,color,created_at) VALUES ('s','fake','S','p','#000','t');
+    INSERT INTO conversations (id,shop_id,platform_conversation_id) VALUES ('c','s','pc');
+    INSERT INTO outbox (id,conversation_id,text,origin,status,created_at) VALUES ('o','c','mot','ai_auto','sent','t');`);
+  db.transaction(() => db.exec(files[names.find((n) => version(n) === 20)!]!))();
+  db.exec("UPDATE outbox SET status = 'superseded'");
+  expect(db.prepare('SELECT id, status FROM outbox').all()).toEqual([{ id: 'o', status: 'superseded' }]);
+  expect(db.pragma('foreign_key_check')).toEqual([]);
+});
+
 test('every migration has its own number: a repeated one would be skipped on a Mac that has run the other', () => {
   expect(new Set(names.map(version)).size).toBe(names.length);
 });
