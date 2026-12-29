@@ -459,8 +459,8 @@ describe('ShopeeConnector', () => {
           loadURL: async (u) => void st.loads.push((url = u)),
           onDomReady: () => () => {},
           executeJavaScript: async <T,>() => {
-            const first = url.endsWith('/order');
-            return { cards: first ? 1 : 0, ids: first ? ['200000000000001'] : [], unreadable: 0, empty: !first, verification: false, ...over } as T;
+            const first = !url.includes('type=');
+            return { cards: first ? 1 : 0, ids: first ? ['200000000000001'] : [], unreadable: 0, empty: !first, failed: false, verification: false, ...over } as T;
           },
           close: () => void ((st.closed += 1), (st.open -= 1)),
         };
