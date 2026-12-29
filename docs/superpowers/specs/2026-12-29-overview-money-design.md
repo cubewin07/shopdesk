@@ -47,19 +47,19 @@ Days are Vietnam time. A week starts on Monday.
 | Tháng trước | the whole month | the whole month before it |
 | Chọn ngày | both days included | as many days just before |
 
-A comparison is shown only when ShopDesk holds every order of the earlier stretch. The board draws hours up to 1 day, days up to 62 days, weeks up to 26 weeks, months above that; the owner can switch between those that make 2 to 62 columns.
+A comparison is shown only when ShopDesk holds every order of the earlier stretch and is still reading every shop it counts: a shop whose orders stopped coming in before the period's end would always look like a fall. The page then says until when its orders were read. Earlier days and weeks stand beside the ones that are as far into their own period; months of a quarter or a year are calendar months in both. The board draws hours up to 1 day, days up to 62 days, weeks up to 26 weeks, months above that; the owner can switch between those that make 2 to 62 columns.
 
 ## 4. What each figure means
 
 Amounts are whole đồng.
 
 - **Doanh thu** (sales before fees): the total of orders placed in the period, except unpaid, cancelled and returned. Unchanged.
-- **Giá vốn** (cost of goods): for each sold line, quantity × the cost price valid **on the day the order was placed**. Changing a cost price later never changes older orders. Returned goods that go back to stock are not charged.
+- **Giá vốn** (cost of goods): for each sold line, quantity × the cost price valid **on the day the order was placed**. Changing a cost price later never changes older orders. A price typed for a product also takes over from the prices a file gave for one shop or one code of it. Returned goods that go back to stock are not charged.
 - **Phí sàn** (platform fees): what the platform deducted from those orders, from its payout files: commission (with service fees), payment fee, shipping fee, affiliate commission, return cost, tax withheld and other. In-store sales have none.
-- **Phí ước tính**: an order the platform hasn't settled yet has no known fees. If the same shop has at least 20 settled orders in the last 90 days, ShopDesk uses their share of sales, marks the figure **≈** and says for how many orders. Otherwise the fees are unknown. *(open to change)*
+- **Phí ước tính**: an order the platform hasn't settled yet has no known fees. If the same shop has at least 20 settled orders in the last 90 days, ShopDesk uses their share of sales, marks the figure **≈** and says for how many orders. Otherwise the fees are unknown. An order of which the files hold only a later refund or charge, and not the payment itself, isn't settled yet. *(open to change)*
 - **Quảng cáo, vận hành, khác**: from Chi phí. A monthly cost is spread evenly over its days, so a week carries its share of the rent. An amount of 0 may be entered to say "none".
 - **Chi phí chung**: costs that belong to no shop or platform. They count for all shops together only. Under a filter, and in So các sàn, they are left out and the page says how much.
-- **Hoàn, trả hàng**: money given back on orders that still count as sold, and what the platforms kept for orders that were cancelled or returned. Both are real money lost, so they come off profit. Shown only when there are any. Not in the profit of single products.
+- **Hoàn, trả hàng**: money given back on orders that still count as sold, and what the platforms kept for orders that were cancelled or returned. Both are real money lost, so they come off profit. Shown only when there are any. Not in the profit of single products. A source whose order total already leaves out the piece that came back (Lazada, one row per piece) doesn't lose it twice.
 - **Lãi gộp** = sales − cost of goods. **Lãi ròng** = Lãi gộp − platform fees − Hoàn, trả hàng − ads − operating − other.
 - **Tiền sàn đã trả** (money received): the net payouts of the orders of this period, so far.
 
@@ -69,7 +69,9 @@ A figure ShopDesk doesn't have says so. It is never 0 and never a partial sum pa
 
 - An order with a line of unknown cost is left out of profit with its sales, and counted: *Chưa tính 14 đơn chưa có giá vốn (3,2 tr)*. It is never 100% profit.
 - An order with unknown fees that can't be estimated is left out the same way.
-- Profit is shown when the orders it covers make up at least 80% of sales. Below that the money path says what is missing and links to where to add it. *(open to change)*
+- Profit is shown when the orders it covers make up at least 80% of sales. Below that the money path says what is missing and links to where to add it. The same goes for days: at least 80% of the period must have its orders read. *(open to change)*
+- Costs of a shop whose orders aren't read are left out with its sales, and the page says how much.
+- A discount on an order comes off its products in proportion, so that they add up to what was sold.
 - No ad or operating cost entered for the period: profit is still shown, with *chưa nhập chi phí quảng cáo* beside it.
 
 ## 5. Where the money data comes from
