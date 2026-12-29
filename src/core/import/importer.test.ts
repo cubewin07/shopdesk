@@ -56,3 +56,14 @@ test('a file dated in the future is as new as now', () => {
   f.importer.run(f.open(PLAIN, '2030-01-01T00:00:00Z'), { ...O, shopId: f.shop.id, columns: { 2: 'status' } });
   expect(f.db.prepare('SELECT file_at FROM imports').pluck().get()).toBe('2026-12-29T03:00:00.000Z');
 });
+
+test('what a file is, is guessed from its headers, and only when one kind fits best', () => {
+  const f = importFixture();
+  const guess = (header: string) => (f.importer.open(new TextEncoder().encode(`${header}\n1;2;3;4;5;6\n`), 'a.csv', 0) as { guess: unknown }).guess;
+  expect(guess('Mã đơn hàng;Ngày đặt hàng;Tình trạng;Tên sản phẩm;Số lượng;Tổng tiền')).toBe('orders');
+  expect(guess('Mã đơn hàng;Ngày thanh toán;Phí cố định;Thực nhận')).toBe('payouts');
+  expect(guess('Ngày giao dịch;Ghi nợ;Ghi có;Nội dung')).toBe('bank');
+  expect(guess('Mã SKU;Tên hàng;Giá vốn')).toBe('products');
+  expect(guess('Ngày;Số tiền')).toBeNull();
+  expect(guess('Một;Hai;Ba')).toBeNull();
+});

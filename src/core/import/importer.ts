@@ -199,11 +199,13 @@ const best = (kind: ImportKind, sheets: readonly Sheet[], platform: Platform | n
 
 const likeliest = (kind: ImportKind, sheets: readonly Sheet[], platform: Platform | null): number => best(kind, sheets, platform)[0]!.sheet;
 
+/** So many of its headers known, a file is of that kind even if a needed column goes by a new name. */
+const CLEARLY = 4;
+
 /** What the file seems to be: the kind its headers fit best. Null when none fits, or two fit as well. */
 function guessKind(sheets: readonly Sheet[]): ImportKind | null {
-  const fits = IMPORT_KINDS.map((kind) => ({ kind, header: best(kind, sheets, null)[0]!.header }))
-    .filter((f) => f.header.complete)
+  const [first, second] = IMPORT_KINDS.map((kind) => ({ kind, header: best(kind, sheets, null)[0]!.header }))
+    .filter((f) => f.header.complete || f.header.score >= CLEARLY)
     .toSorted((a, b) => b.header.score - a.header.score);
-  const [first, second] = fits;
   return first && first.header.score > (second?.header.score ?? 0) ? first.kind : null;
 }

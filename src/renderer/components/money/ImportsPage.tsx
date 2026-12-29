@@ -3,14 +3,13 @@ import type { Shop } from '../../../core/domain';
 import type { ImportRecord, OpenedFile } from '../../../core/import/types';
 import { vi } from '../../i18n/vi';
 import { useImportHistory } from '../../state/useImport';
-import { formatDateTime } from '../orders/format';
 import { formatCount } from '../overview/format';
 import { List } from '../overview/List';
 import { PlatformBadge } from '../PlatformBadge';
 import { shopLabel } from '../shop-display';
 import { DropZone } from './imports/DropZone';
 import { ImportFile } from './imports/ImportFile';
-import { spanText } from './imports/text';
+import { spanText, timeText } from './imports/text';
 import type { MoneyPageProps } from './MoneyView';
 
 const t = vi.money.imports;
@@ -78,7 +77,7 @@ function PastImport({ record: r, shops }: { record: ImportRecord; shops: Shop[] 
       </span>
       <span className="flex shrink-0 flex-col items-end text-right tabular-nums">
         <span>{t.history.row(formatCount(r.added), formatCount(r.known), formatCount(r.skipped))}</span>
-        <span className="text-[13.5px] text-muted">{formatDateTime(r.createdAt)}</span>
+        <span className="text-[13.5px] text-muted">{timeText(r.createdAt)}</span>
       </span>
     </li>
   );

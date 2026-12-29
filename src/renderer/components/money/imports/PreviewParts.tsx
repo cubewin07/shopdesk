@@ -1,10 +1,10 @@
 import type { ImportKind, ImportOptions, ImportPreview } from '../../../../core/import/types';
 import { vi } from '../../../i18n/vi';
 import { formatCount, formatVnd } from '../../overview/format';
-import { formatDateTime, statusClass } from '../../orders/format';
+import { statusClass } from '../../orders/format';
 import { List } from '../../overview/List';
 import { Switch } from '../../ui/Switch';
-import { fieldName, headline, noteText, rest, spanText } from './text';
+import { dayText, fieldName, headline, noteText, rest, spanText, timeText } from './text';
 
 const t = vi.money.imports;
 
@@ -84,7 +84,7 @@ export function Samples({ preview }: { preview: ImportPreview }) {
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-semibold break-words">{[s.cost && t.costKinds[s.cost], s.title].filter(Boolean).join(': ')}</span>
             <span className="truncate text-[13.5px] text-muted" title={s.detail || undefined}>
-              {[s.at && (s.at.length === 10 ? s.at.split('-').toReversed().join('/') : formatDateTime(s.at)), s.detail].filter(Boolean).join(' · ')}
+              {[s.at && (s.at.length === 10 ? dayText(s.at) : timeText(s.at)), s.detail].filter(Boolean).join(' · ')}
             </span>
           </span>
           {s.status && <span className={`pill ${statusClass(s.status)}`}>{vi.orderStatus[s.status]}</span>}
@@ -99,7 +99,7 @@ export function SkippedLines({ preview: p }: { preview: ImportPreview }) {
   if (p.skipped.length === 0) return null;
   const more = p.counts.skipped - p.skipped.length;
   return (
-    <List title={t.skippedTitle} aside={<span className="text-[13.5px] text-muted">{t.skipped(formatCount(p.counts.skipped))}</span>} empty={null}>
+    <List title={t.skippedTitle} empty={null}>
       {p.skipped.map((s) => (
         <li key={s.line} data-testid="import-skipped" className="flex items-baseline gap-4 border-b border-line py-2">
           <span className="w-[92px] shrink-0 font-semibold tabular-nums">{t.line(formatCount(s.line))}</span>

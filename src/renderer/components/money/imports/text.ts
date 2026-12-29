@@ -9,11 +9,15 @@ const t = vi.money.imports;
 
 /** "2026-12-05" as 05/12/2026. */
 export const dayText = (day: string): string => day.split('-').toReversed().join('/');
+/** "09:30 05/12/2026" in Vietnam, as the file says it, whatever this computer's clock. */
+export const timeText = (iso: string): string =>
+  new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 /** Days are kept as a day or as a moment; the end of a stretch is the moment after its last day. */
 const dayOf = (at: string, back = 0): string => dayText(at.length === 10 ? at : vnDate(Date.parse(at) - back));
 export const spanText = (s: Span): { from: string; to: string } => ({ from: dayOf(s.from), to: dayOf(s.to, 1) });
 
 export const fieldName = (field: string): string => t.fields[field] ?? field;
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const fieldsOf = (kind: ImportKind): string[] => FIELDS[kind].map((f) => f.id);
 /** Several columns can be the same kind of fee; every other field is one column. */
 export const isShared = (kind: ImportKind, field: string): boolean => FIELDS[kind].find((f) => f.id === field)?.many === true;

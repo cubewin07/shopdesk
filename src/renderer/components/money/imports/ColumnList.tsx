@@ -4,7 +4,7 @@ import { vi } from '../../../i18n/vi';
 import { formatCount } from '../../overview/format';
 import { List } from '../../overview/List';
 import { Select } from '../../ui/Select';
-import { fieldName, fieldsOf, isShared } from './text';
+import { capital, fieldName, fieldsOf, isShared } from './text';
 
 const t = vi.money.imports;
 
@@ -51,7 +51,7 @@ export function ColumnList({ kind, preview, onChange }: { kind: ImportKind; prev
               <option value="">{t.unused}</option>
               {fieldsOf(kind).map((f) => (
                 <option key={f} value={f}>
-                  {fieldName(f)}
+                  {capital(fieldName(f))}
                 </option>
               ))}
             </Select>
