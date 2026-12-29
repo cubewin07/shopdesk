@@ -90,7 +90,7 @@ export class FakeConnector implements PlatformConnector {
     ]);
     this.seedConversation('buyer_6', 'nguyenvan_k92', [
       { kind: 'order_card', text: 'Đơn #2790', payload: { orderId: '2790' } },
-      { kind: 'image', text: null, payload: { url: 'fake-seller://images/noi-mop.jpg' } },
+      { kind: 'image', text: null, payload: { url: 'fake-seller://images/noi-mop.png', width: 600, height: 450 } },
       { kind: 'text', text: 'Nồi bị móp shop ơi' },
       { kind: 'sticker', text: null, payload: { id: 'sad' } },
     ]);

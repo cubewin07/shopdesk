@@ -8,7 +8,7 @@ import { BuyerOrders } from './BuyerOrders';
 import { ProductLookup } from './ProductLookup';
 
 const devButton =
-  'min-h-10 w-full rounded-[10px] border border-dashed border-test px-3 text-[13px] font-semibold text-test hover:bg-white';
+  'min-h-10 w-full rounded-[16px] border border-dashed border-test px-3 text-note font-semibold text-test hover:bg-white';
 
 export function BuyerPanel({
   item,
@@ -16,6 +16,7 @@ export function BuyerPanel({
   onSimulate,
   onInsertProduct,
   onOpenShop,
+  onOrders,
   open = false,
 }: {
   item: InboxItem;
@@ -23,7 +24,9 @@ export function BuyerPanel({
   onSimulate: () => void;
   onInsertProduct?: (line: string) => void;
   onOpenShop?: (shopId: string) => void;
-  /** Narrow windows only: slid over the chat. On wide windows the panel is always there. */
+  /** How many orders the buyer has, whether or not the panel is open. */
+  onOrders?: (conversationId: string, count: number) => void;
+  /** Beside the chat; over it in narrow windows. */
   open?: boolean;
 }) {
   const [newestOrder, setNewestOrder] = useState<StoredOrder | null>(null);
@@ -32,20 +35,25 @@ export function BuyerPanel({
     <aside
       id="buyer-panel"
       aria-label={vi.inbox.buyerPanel.label}
-      className={`w-[290px] shrink-0 flex-col gap-[22px] overflow-y-auto border-l border-line bg-paper px-[18px] py-[18px] max-xl:absolute max-xl:top-[66px] max-xl:right-0 max-xl:bottom-0 max-xl:z-20 max-xl:shadow-pop xl:flex ${open ? 'flex' : 'hidden'}`}
+      className={`w-[296px] shrink-0 flex-col gap-6 overflow-y-auto border-l border-line-soft bg-sheet p-6 max-xl:absolute max-xl:top-0 max-xl:right-0 max-xl:bottom-0 max-xl:z-20 max-xl:shadow-pop ${open ? 'flex' : 'hidden'}`}
     >
       <BuyerOrders
+        // A new buyer starts empty: the last one's orders must not show while theirs load.
+        key={item.id}
         conversationId={item.id}
         shopId={item.shopId}
         platform={shop?.platform}
-        onLoaded={(list) => setNewestOrder(list[0] ?? null)}
+        onLoaded={(list) => {
+          setNewestOrder(list[0] ?? null);
+          onOrders?.(item.id, list.length);
+        }}
         onOpen={setOpenOrder}
       />
       <ProductLookup shopId={item.shopId} onInsert={onInsertProduct} />
       {shop?.platform === 'fake' && (
         <details
           data-testid="dev-tools"
-          className="group rounded-[10px] text-[13px]"
+          className="group text-note"
         >
           <summary className="cursor-pointer list-none py-1 font-semibold text-test select-none marker:hidden">
             <span className="inline-block transition-transform duration-[var(--dur-fast)] group-open:rotate-90">

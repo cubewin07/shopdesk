@@ -27,7 +27,7 @@ const ICONS: Record<TabId, string> = {
 /** Drafts to approve and unanswered 1–3★ ratings wait for the owner, so their count is lacquer; other counts are quiet. */
 const URGENT: ReadonlySet<TabId> = new Set(['approvals', 'reviews']);
 
-/** A group of pages in the rail. The open one gets the tray's own rim. */
+/** A group of pages in the rail. The open one is a piece of the tray itself. */
 export function PageNav({ label, tabs, active, onSelect, badges = {} }: { label: string; tabs: readonly TabId[]; active: TabId | null; onSelect: (t: TabId) => void; badges?: Partial<Record<TabId, number>> }) {
   const approvals = badges.approvals ?? 0;
   const before = useRef(approvals);
@@ -67,9 +67,7 @@ export function PageNav({ label, tabs, active, onSelect, badges = {} }: { label:
                     key={id === 'approvals' ? pulse.seq : undefined}
                     data-testid={`${id}-badge`}
                     data-pulsing={pulsing ? 'true' : undefined}
-                    className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-[7px] text-xs font-bold ${
-                      URGENT.has(id) ? 'bg-lacquer text-white' : on ? 'bg-cobalt text-white' : 'bg-sheet text-cobalt'
-                    } ${pulsing ? 'animate-[badge-pulse_420ms_var(--ease-out)_1]' : ''}`}
+                    className={`min-w-[22px] text-right tabular-nums ${URGENT.has(id) ? 'text-lacquer-deep' : on ? 'text-cobalt' : 'text-muted'} ${pulsing ? 'animate-[badge-pulse_420ms_var(--ease-out)_1]' : ''}`}
                   >
                     {count}
                   </span>

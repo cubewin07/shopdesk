@@ -39,19 +39,19 @@ export function ProductLookup({ shopId, onInsert }: { shopId: string; onInsert?:
   const t = vi.inbox.buyerPanel;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="label-sm">{t.products}</h3>
+      <h3 className="text-sm font-semibold">{t.products}</h3>
       <input
         data-testid="product-search"
         value={query}
         maxLength={100}
         placeholder={t.searchPlaceholder}
         onChange={(e) => setQuery(e.target.value)}
-        className="field w-full text-sm"
+        className="field-soft w-full text-sm"
       />
-      {results?.length === 0 && <p className="text-[13.5px] text-muted">{t.noProducts}</p>}
-      <ul className="flex flex-col gap-2">
+      {results?.length === 0 && <p className="text-sm text-muted">{t.noProducts}</p>}
+      <ul className="flex flex-col">
         {results?.map((p) => (
-          <li key={p.platformProductId} className="rounded-[18px] border-2 border-line bg-white p-2.5 text-[13px]">
+          <li key={p.platformProductId} className="border-t border-line-soft py-3 text-sm first:border-t-0">
             <div className="min-w-0 font-semibold break-words">{p.name}</div>
             <div className="mt-1 flex flex-col gap-1.5">
               {p.variants.map((v) => (
@@ -64,7 +64,7 @@ export function ProductLookup({ shopId, onInsert }: { shopId: string; onInsert?:
                       type="button"
                       data-testid={`insert-${p.platformProductId}-${v.name}`}
                       onClick={() => onInsert(formatProductLine(p, v))}
-                      className="shrink-0 rounded-md border border-control bg-sheet px-2 py-0.5 text-[11.5px] font-semibold text-ink transition-colors duration-[var(--dur-fast)] hover:border-jade hover:bg-jade-tint hover:text-jade-deep active:scale-[0.98]"
+                      className="shrink-0 rounded-full bg-paper px-3 py-1 text-note font-semibold text-cobalt transition-colors duration-[var(--dur-fast)] hover:bg-cobalt-tint active:scale-[0.98]"
                     >
                       {t.insertIntoReply}
                     </button>

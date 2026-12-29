@@ -6,7 +6,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-iphone-web-app-design.md` §3 (rules R1–R7). R7 comes with step D.
 
-**Branch:** `feat/one-answer-per-question`, built on `a3ff807` and brought up to date with `main` at `ceb498d` (2026-12-29).
+**Branch:** `feat/one-answer-per-question`, built on `a3ff807` and brought up to date with `main` at `ceb498d`, then at `cc53e33` (both 2026-12-29).
 
 ## What changed when `main` was merged in
 
@@ -17,6 +17,7 @@
 | Shopee's own Chat AI assistant can be serving a buyer when ShopDesk answers | A new check below: its messages must not count as a person's |
 | ShopDesk waits up to 8 s for Shopee's message box | Claude's reply stays in `sending` longer, so R3 is seen more often. See **Accepted limits** |
 | TikTok chats can be read through ShopManager, which never sends there | The TikTok greeting check no longer blocks the merge. It is due before ShopDesk sends on TikTok |
+| The new Hộp thư shows one reply box: Claude's draft, or the owner's own (**Tự viết**) | Sending their own closes the draft, so its "bản nháp chờ duyệt" line goes too. **Chèn vào tin** over a draft starts their reply, so it holds the chat like a keystroke |
 | `main` takes only changes that pass CI | The pull request needs **CI passed**, and the owner's checks below, before it is merged |
 
 ## What is wrong today

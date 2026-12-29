@@ -30,14 +30,14 @@ const base: EscalationView = {
 function mount(item: EscalationView = base, result: ActResult = { status: 'done' }) {
   const actFn = vi.fn(async () => result);
   const onActed = vi.fn();
-  const onOpenApprovals = vi.fn();
+  const onWriteOwn = vi.fn();
   window.shopdesk = { escalations: { list: vi.fn(), act: actFn } } as unknown as ShopDeskApi;
   const view = render(
     <ToastProvider>
-      <InlineDraft item={item} onActed={onActed} onOpenApprovals={onOpenApprovals} />
+      <InlineDraft item={item} onActed={onActed} onWriteOwn={onWriteOwn} />
     </ToastProvider>,
   );
-  return { actFn, onActed, onOpenApprovals, ...view };
+  return { actFn, onActed, onWriteOwn, ...view };
 }
 
 test('renders plain headline, reason, holding countdown, editable draft, and buttons', () => {
@@ -45,11 +45,14 @@ test('renders plain headline, reason, holding countdown, editable draft, and but
   const card = screen.getByTestId('inline-draft');
   expect(card.textContent).toContain('Khách muốn đổi trả / hoàn tiền');
   expect(card.textContent).toContain('Khách nhắc chủ đề nhạy cảm');
+  // Said once, in the box's own heading, with Claude's reason one hover away; the countdown is plain words, without a bar.
+  expect(card.textContent).toMatch(/^Claude soạn sẵn/);
+  expect(screen.queryByTestId('holding-progress')).toBeNull();
   expect(screen.getByTestId('holding-chip').textContent).toMatch(/Gửi tin giữ khách sau \d+ phút/);
   expect((screen.getByTestId('escalation-text') as HTMLTextAreaElement).value).toBe('Dạ shop kiểm tra giúp mình ngay ạ');
   expect(screen.getByTestId('esc-send').textContent).toContain('Gửi');
   expect(screen.getByTestId('esc-instruct').textContent).toBe('Bảo Claude…');
-  expect(screen.getByTestId('inline-draft-open-approvals').textContent).toBe('Mở trong Cần duyệt');
+  expect(screen.getByTestId('inline-draft-write-own').textContent).toBe('Tự viết');
 });
 
 test('Gửi unchanged calls act(send), calls onActed, and shows success toast', async () => {
@@ -87,7 +90,7 @@ test('double-clicking primary button while pending acts only once', async () => 
   window.shopdesk = { escalations: { list: vi.fn(), act: actFn } } as unknown as ShopDeskApi;
   render(
     <ToastProvider>
-      <InlineDraft item={base} onActed={onActed} />
+      <InlineDraft item={base} onActed={onActed} onWriteOwn={() => {}} />
     </ToastProvider>,
   );
 
@@ -113,8 +116,9 @@ test('Bảo Claude… submits an instruction and shows success toast', async () 
   expect(screen.getByRole('status').textContent).toContain('Đã chuyển lời dặn cho Claude');
 });
 
-test('Mở trong Cần duyệt calls onOpenApprovals', () => {
-  const { onOpenApprovals } = mount();
-  fireEvent.click(screen.getByTestId('inline-draft-open-approvals'));
-  expect(onOpenApprovals).toHaveBeenCalledTimes(1);
+test('Tự viết hands the box to the owner, and answers nothing', () => {
+  const { actFn, onWriteOwn } = mount();
+  fireEvent.click(screen.getByTestId('inline-draft-write-own'));
+  expect(onWriteOwn).toHaveBeenCalledTimes(1);
+  expect(actFn).not.toHaveBeenCalled();
 });

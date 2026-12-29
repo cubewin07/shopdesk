@@ -9,15 +9,16 @@ import {
 } from '../approvals/EscalationDraftControls';
 import { useToast } from '../ui/Toast';
 
-/** Pending Claude escalation draft pinned above the inbox composer. */
+/** Claude's draft waiting for the owner, in the place of their own reply box and shaped like it. */
 export function InlineDraft({
   item,
   onActed,
-  onOpenApprovals,
+  onWriteOwn,
 }: {
   item: EscalationView;
   onActed: () => void;
-  onOpenApprovals?: () => void;
+  /** The owner would rather answer in their own words; the draft waits until they send, which closes it. */
+  onWriteOwn: () => void;
 }) {
   const toast = useToast();
   const headline = escalationHeadline(item);
@@ -29,41 +30,33 @@ export function InlineDraft({
   };
 
   return (
-    <section
-      data-testid="inline-draft"
-      aria-label={vi.inbox.inlineDraft.title}
-      className="mx-6 mb-2 overflow-hidden rounded-[20px] border-2 border-lacquer-line bg-sheet shadow-[var(--shadow-raise)]"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lacquer-line/60 bg-lacquer-tint px-4 py-2.5">
-        <div className="min-w-0 flex-1">
-          <div className="font-display text-[15px] leading-snug font-bold text-ink [overflow-wrap:anywhere]">{headline}</div>
-          {secondaryReason && (
-            <div className="mt-0.5 text-[12.5px] text-lacquer-deep [overflow-wrap:anywhere]">{secondaryReason}</div>
-          )}
+    <div className="chat-column bg-sheet pt-3 pb-6">
+      <section data-testid="inline-draft" aria-label={vi.inbox.inlineDraft.title} className="relative rounded-[24px] border-2 border-line bg-white p-1.5 transition-colors duration-[var(--dur-fast)] focus-within:border-jade">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-2 pt-1.5" title={secondaryReason}>
+          <p className="text-sm font-semibold text-jade-deep">{vi.inbox.inlineDraft.by}</p>
+          <p className="flex-1 text-sm whitespace-nowrap text-muted max-xl:order-last max-xl:basis-full">{headline}</p>
+          <HoldingCountdown item={item} compact />
+          {/* Why Claude asked, in full on Cần duyệt; here it is one hover away. */}
+          <span className="sr-only">{secondaryReason}</span>
         </div>
-        <HoldingCountdown item={item} compact />
-      </div>
-      <div className="px-4 py-3">
         <EscalationDraftControls
           item={item}
           compact
           instructLabel={vi.inbox.inlineDraft.instruct}
           onActed={handleActed}
-          extraActions={({ disabled }) =>
-            onOpenApprovals ? (
-              <button
-                type="button"
-                data-testid="inline-draft-open-approvals"
-                disabled={disabled}
-                onClick={onOpenApprovals}
-                className={`btn-secondary ml-auto min-h-9 px-3 text-[13.5px] ${PRESS_TRANSITION}`}
-              >
-                {vi.inbox.inlineDraft.openInApprovals}
-              </button>
-            ) : null
-          }
+          extraActions={({ disabled }) => (
+            <button
+              type="button"
+              data-testid="inline-draft-write-own"
+              disabled={disabled}
+              onClick={onWriteOwn}
+              className={`btn px-4 text-sm text-cobalt hover:bg-paper ${PRESS_TRANSITION}`}
+            >
+              {vi.inbox.inlineDraft.writeOwn}
+            </button>
+          )}
         />
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

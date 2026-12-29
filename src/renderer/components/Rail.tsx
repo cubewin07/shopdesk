@@ -42,7 +42,7 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
 
   return (
     <div data-testid="shop-rail" className="flex w-[232px] shrink-0 flex-col overflow-hidden px-3 pt-4 pb-3 [@media(max-height:760px)]:pt-2">
-      <div className="flex shrink-0 items-center justify-between pl-3">
+      <div className="flex shrink-0 items-center justify-between pr-1 pl-3">
         <span className="font-display text-[27px] leading-none font-bold tracking-tight text-cobalt">{vi.appName}</span>
         <button
           type="button"
@@ -63,14 +63,14 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
         <PageNav label={vi.tabsLabel} tabs={MAIN_TABS} active={activeTab} onSelect={onSelectTab} badges={badges} />
       </div>
 
-      <div className="mt-5 flex shrink-0 items-center justify-between pr-1 pl-3 [@media(max-height:760px)]:mt-2">
-        <h2 className="text-[12.5px] font-semibold text-muted">{vi.rail.shops(shops.length)}</h2>
+      <div className="mt-5 flex shrink-0 items-center justify-between pr-0.5 pl-3 [@media(max-height:760px)]:mt-2">
+        <h2 className="text-note font-semibold text-muted">{vi.rail.shops}</h2>
         <button
           type="button"
           data-testid="add-shop"
           onClick={onAddShop}
           aria-label={vi.addShop.open}
-          className="min-h-8 rounded-full px-2.5 text-[13.5px] font-semibold text-cobalt transition-colors duration-[var(--dur-fast)] hover:bg-table-deep"
+          className="min-h-8 rounded-full px-2.5 text-note font-semibold text-cobalt transition-colors duration-[var(--dur-fast)] hover:bg-table-deep"
         >
           {vi.addShop.openShort}
         </button>
@@ -93,7 +93,7 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
         >
           <RailIcon path={MORE_ICON} />
           <span className="min-w-0 flex-1 truncate">{vi.rail.more}</span>
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`mr-1 shrink-0 text-muted ${moreOpen ? 'rotate-180' : ''}`}>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-muted ${moreOpen ? 'rotate-180' : ''}`}>
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
@@ -108,14 +108,12 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
         )}
         <PageNav label={vi.tabs.settings} tabs={SETTINGS_TABS} active={activeTab} onSelect={onSelectTab} />
         {updateReady && (
-          <button type="button" data-testid="rail-update" onClick={onOpenUpdate} className={`${RAIL_ROW} border-transparent font-semibold text-cobalt hover:bg-table-deep`}>
+          <button type="button" data-testid="rail-update" onClick={onOpenUpdate} className={`${RAIL_ROW} font-semibold text-cobalt hover:bg-table-deep`}>
             <RailIcon path={UPDATE_ICON} />
             {vi.update.railLink}
           </button>
         )}
-        <div className="mt-2 [@media(max-height:760px)]:mt-1">
-          <PauseToggle />
-        </div>
+        <PauseToggle />
       </div>
     </div>
   );

@@ -55,10 +55,12 @@ test('one answer per question: Claude waits while a person types, and an answere
   await expect(thread.getByText('em muốn hoàn tiền')).toBeVisible();
   expect(await reply('NHÁP CỦA CLAUDE')).toMatchObject({ status: 'escalated' });
   await expect(page.getByTestId('inline-draft')).toBeVisible();
+  await page.getByTestId('inline-draft-write-own').click();
   await box.fill('Dạ shop hoàn cho mình ạ');
   await page.getByTestId('composer-send').click();
   await expect(thread.getByText('Dạ shop hoàn cho mình ạ')).toBeVisible();
   await expect(page.getByTestId('inline-draft')).toHaveCount(0);
+  await expect(page.getByTestId('composer-show-draft')).toHaveCount(0);
   await expect(page.getByTestId('approvals-badge')).toHaveCount(0);
 
   // 3. a late Claude finds nothing to do

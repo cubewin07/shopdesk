@@ -1,6 +1,7 @@
 import { vi } from '../../i18n/vi';
 
-export const WAITING_URGENT_MINUTES = 15;
+/** Minutes stay quiet and hours turn red: with most of the list in red, none of it said anything. */
+export const WAITING_URGENT_MINUTES = 60;
 
 export function relativeTime(iso: string | null, now = Date.now()): string {
   if (!iso) return '';
@@ -11,7 +12,7 @@ export function relativeTime(iso: string | null, now = Date.now()): string {
   return vi.inbox.daysAgo(Math.floor(min / (24 * 60)));
 }
 
-/** Waiting timer label for unanswered buyer conversations; escalates to urgent (lacquer) at 15+ min. */
+/** Waiting timer label for unanswered buyer conversations; escalates to urgent (lacquer) at an hour. */
 export function waitingStatus(iso: string | null, now = Date.now()): { text: string; urgent: boolean } {
   if (!iso) return { text: vi.inbox.rowStatus.needsReply, urgent: false };
   const elapsed = now - new Date(iso).getTime();

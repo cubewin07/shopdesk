@@ -159,11 +159,32 @@ describe('inbox and outbox ipc', () => {
     expect(await ipc.invoke(CHANNELS.inboxMessages, item.id)).toMatchObject([{ sender: 'buyer', text: 'Chảo vân đá 28cm dùng được bếp từ không shop?' }]);
   });
 
+  test('a photo tells the screen its size, never its link', async () => {
+    const { shopId, item } = await fakeShopConversation();
+    new InboxStore(db).ingestMessage(shopId, { platformMessageId: 'photo1', platformConversationId: item.platformConversationId, sender: 'buyer', kind: 'image', text: null, payload: { url: 'fake-seller://images/noi-mop.png', width: 600, height: 450 }, sentAt: '2030-01-01T00:00:00.000Z' });
+    const last = ((await ipc.invoke(CHANNELS.inboxMessages, item.id)) as object[]).at(-1)!;
+    expect(last).toMatchObject({ kind: 'image', photo: { width: 600, height: 450 } });
+    expect(JSON.stringify(last)).not.toContain('fake-seller');
+  });
+
   test('markRead clears the unread count', async () => {
     const { item } = await fakeShopConversation();
     await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
     const after = (await ipc.invoke(CHANNELS.inboxList, { view: 'unread' })) as InboxItem[];
     expect(after.find((i) => i.id === item.id)).toBeUndefined();
+  });
+
+  test('reading a chat, or marking it unread, tells the screens once; reading it again says nothing', async () => {
+    const { shopId, item } = await fakeShopConversation();
+    const told = () => sent.filter((s) => (s.payload as { type?: string }).type === 'inbox.read').map((s) => s.payload);
+    await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
+    await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
+    expect(told()).toEqual([{ type: 'inbox.read', shopId, conversationId: item.id }]);
+    await ipc.invoke(CHANNELS.inboxMarkUnread, item.id);
+    expect(told()).toHaveLength(2);
+    const unread = (await ipc.invoke(CHANNELS.inboxList, { view: 'unread' })) as InboxItem[];
+    expect(unread.some((i) => i.id === item.id)).toBe(true);
+    await expect(ipc.invoke(CHANNELS.inboxMarkUnread, '')).rejects.toThrow();
   });
 
   test('inbox:counts returns SQL counts and validates optional shopId', async () => {

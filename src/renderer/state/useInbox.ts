@@ -2,7 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InboxItem, InboxView, StoredMessage } from '../../core/inbox/inbox-store';
 import type { UnsentMessage } from '../../core/outbox/outbox';
 
-const REFRESH_ON = new Set(['inbox.updated', 'outbox.sent', 'outbox.failed', 'outbox.superseded', 'outbox.dismissed', 'escalation.changed', 'shop.removed', 'shop.updated']);
+const REFRESH_ON = new Set(['inbox.updated', 'inbox.read', 'outbox.sent', 'outbox.failed', 'outbox.superseded', 'outbox.dismissed', 'escalation.changed', 'shop.removed', 'shop.updated']);
+
+/** What was loaded for one chat, and nothing until it is: another buyer's messages must never stand under this one's name. */
+function useOfConversation<T>(conversationId: string | null, load: (id: string) => Promise<T>, nothing: T) {
+  const { value, refresh } = useLatest(
+    async () => ({ of: conversationId, data: conversationId ? await load(conversationId) : nothing }),
+    { of: null as string | null, data: nothing },
+    [conversationId],
+  );
+  return { data: value.of === conversationId ? value.data : nothing, refresh };
+}
+
+const NO_MESSAGES: StoredMessage[] = [];
+const NO_UNSENT: UnsentMessage[] = [];
 
 /** Latest-wins loader: a slow older response never overwrites a newer one. */
 function useLatest<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {
@@ -59,34 +72,33 @@ export function useInboxCountsByShop(): Record<string, Record<InboxView, number>
   return counts;
 }
 
-/** Messages of one conversation; marks it read when opened and when new messages arrive. */
+/** Messages of one conversation; marks it read when opened, and when new messages arrive while the owner is looking. */
 export function useConversation(conversationId: string | null) {
-  const { value: messages, refresh } = useLatest(
-    () => (conversationId ? window.shopdesk.inbox.messages(conversationId) : Promise.resolve([])),
-    [] as StoredMessage[],
-    [conversationId],
-  );
+  const { data: messages, refresh } = useOfConversation(conversationId, (id) => window.shopdesk.inbox.messages(id), NO_MESSAGES);
   useEffect(() => {
     void refresh();
     if (!conversationId) return;
-    void window.shopdesk.inbox.markRead(conversationId);
-    return window.shopdesk.onEvent((e) => {
+    const markRead = () => void window.shopdesk.inbox.markRead(conversationId);
+    markRead();
+    // What comes while the owner is in another app is unread until they are back.
+    window.addEventListener('focus', markRead);
+    const off = window.shopdesk.onEvent((e) => {
       if ((e.type === 'inbox.updated' || e.type === 'outbox.sent' || e.type === 'outbox.failed') && e.conversationId === conversationId) {
         void refresh();
-        if (e.type === 'inbox.updated') void window.shopdesk.inbox.markRead(conversationId);
+        if (e.type === 'inbox.updated' && document.hasFocus()) markRead();
       }
     });
+    return () => {
+      off();
+      window.removeEventListener('focus', markRead);
+    };
   }, [conversationId, refresh]);
   return { messages, refresh };
 }
 
 /** Replies of one conversation not delivered yet; refreshed whenever the outbox or the chat changes. */
 export function useUnsent(conversationId: string | null) {
-  const { value: unsent, refresh } = useLatest(
-    () => (conversationId ? window.shopdesk.inbox.unsent(conversationId) : Promise.resolve([])),
-    [] as UnsentMessage[],
-    [conversationId],
-  );
+  const { data: unsent, refresh } = useOfConversation(conversationId, (id) => window.shopdesk.inbox.unsent(id), NO_UNSENT);
   useEffect(() => {
     void refresh();
     if (!conversationId) return;

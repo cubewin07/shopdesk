@@ -15,6 +15,8 @@ export type AppEvent =
   | { type: 'session.changed'; shopId: string; state: SessionState }
   | { type: 'connector.error'; shopId: string; error: string }
   | { type: 'inbox.updated'; shopId: string; conversationId: string; live: boolean }
+  /** The owner read a chat, or marked it unread. No message came: only the screens care. */
+  | { type: 'inbox.read'; shopId: string; conversationId: string }
   | { type: 'outbox.sent'; shopId: string; conversationId: string; outboxId: string }
   | { type: 'browser.state'; state: NavState }
   | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }

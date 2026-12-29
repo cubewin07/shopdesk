@@ -30,6 +30,7 @@ interface ShopViews {
 }
 
 const SAFE_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
+const PHOTO_TIMEOUT_MS = 20_000;
 const HIDDEN_SIZE = { width: 1280, height: 800 };
 
 /**
@@ -65,6 +66,12 @@ export class ElectronViewHost implements ViewHost {
   /** Partition owning a WebContents, used to answer proxy auth for the right shop only. */
   partitionOf(wc: WebContents): string | null {
     return this.partitionByWebContents.get(wc.id) ?? null;
+  }
+
+  /** Reads a public file over the shop's own connection (its proxy), without its cookies. Null when the shop is not loaded. */
+  async fetchAs(shopId: string, url: string): Promise<Response | null> {
+    const ses = this.views.get(shopId)?.session;
+    return ses ? ses.fetch(url, { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS) }) : null;
   }
 
   async createShopViews(shop: Shop, opts: { userAgent: string; proxyRules: string | null }): Promise<void> {
