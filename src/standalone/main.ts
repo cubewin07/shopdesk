@@ -329,12 +329,17 @@ async function queueBacklog(): Promise<void> {
   const found: { at: number; job: ChatJob; connector: ShopManagerConnector }[] = [];
   for (const [i, s] of sellers.entries()) {
     const connector = connectors[i]!;
-    for (const c of await connector.listConversations({ limit: 50 })) {
-      const at = Date.parse(c.lastMessageAt);
-      if (!(at >= since)) continue;
-      const human = (await connector.getMessages(c.platformConversationId)).filter((m) => m.sender === 'buyer' || m.sender === 'seller_human' || m.sender === 'seller_ai');
-      if (human.at(-1)?.sender !== 'buyer') continue;
-      found.push({ at, connector, job: { platform: s.platform, shopName: s.name, smShopId: s.id, localId: c.platformConversationId, buyerName: c.buyerName } });
+    try {
+      for (const c of await connector.listConversations({ limit: 50 })) {
+        const at = Date.parse(c.lastMessageAt);
+        if (!(at >= since)) continue;
+        const human = (await connector.getMessages(c.platformConversationId)).filter((m) => m.sender === 'buyer' || m.sender === 'seller_human' || m.sender === 'seller_ai');
+        if (human.at(-1)?.sender !== 'buyer') continue;
+        found.push({ at, connector, job: { platform: s.platform, shopName: s.name, smShopId: s.id, localId: c.platformConversationId, buyerName: c.buyerName } });
+      }
+    } catch (e) {
+      // One shop's error must not stop the runner: its service would restart it forever.
+      log(`${s.name}: không đọc được khách tồn đọng (${e instanceof Error ? e.message : String(e)})`);
     }
   }
   found.sort((a, b) => b.at - a.at);
