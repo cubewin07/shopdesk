@@ -73,6 +73,10 @@ export interface ReplyFigures {
   /** The same for answers by Claude and by people. */
   claude: { answered: number; medianMs: number | null };
   people: { answered: number; medianMs: number | null };
+  /** Set when chats before this moment may be missing from the period. */
+  completeFrom?: string | null;
+  /** Shops in scope whose chats ShopDesk doesn't read: they are not in these figures. */
+  unread?: string[];
 }
 
 export interface RatingFigures {
@@ -82,6 +86,8 @@ export interface RatingFigures {
   stars: [number, number, number, number, number];
   /** Set when ratings before this moment are missing from the period. */
   completeFrom: string | null;
+  /** Shops in scope whose ratings were never read: they are not in these figures. */
+  unread?: string[];
 }
 
 export interface ServiceSource {
