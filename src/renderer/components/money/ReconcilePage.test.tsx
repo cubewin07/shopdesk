@@ -32,7 +32,7 @@ const api = {
   bankChoices: vi.fn(async () => [{ id: 'b1', bookedAt: '2026-12-13T03:00:00.000Z', amount: 440_000, description: 'SHOPEE CK', fits: true }]),
   match: vi.fn(async (): Promise<{ ok: true } | { ok: false; error: 'entry_taken' }> => ({ ok: true })),
   undo: vi.fn(async () => {}),
-  setRules: vi.fn(async () => {}),
+  setRules: vi.fn(async (_rules: unknown) => {}),
 };
 const onOpenSection = vi.fn();
 const show = () =>
@@ -45,6 +45,8 @@ const show = () =>
 
 beforeEach(() => {
   report = none;
+  api.get.mockImplementation(async () => report);
+  api.setRules.mockImplementation(async () => {});
   window.shopdesk = { reconcile: api, onEvent: () => () => {} } as unknown as ShopDeskApi;
 });
 afterEach(() => {
@@ -149,4 +151,15 @@ test('problems from before the period are not hidden', async () => {
   expect(await screen.findByText(/còn 3 đơn lệch hoặc quá hạn/)).toBeTruthy();
   fireEvent.click(screen.getByTestId('reconcile-earlier'));
   await waitFor(() => expect(api.get.mock.lastCall![0].period.kind).toBe('custom'));
+});
+
+test('without a bank statement, what reached the bank is not known, and not 0 ₫', async () => {
+  const history = [{ platform: 'shopee' as const, month: '2026-12', settled: 440_000, transferred: 440_000, payouts: 1, arrived: 0 }];
+  report = { ...none, hasStatement: false, history };
+  show();
+  expect((await screen.findByTestId('reconcile-history')).querySelector('tbody td:last-child')!.textContent).toBe('–');
+  cleanup();
+  report = { ...none, history };
+  show();
+  expect((await screen.findByTestId('reconcile-history')).querySelector('tbody td:last-child')!.textContent).toBe('0 ₫');
 });

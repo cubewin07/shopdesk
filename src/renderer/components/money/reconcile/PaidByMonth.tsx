@@ -7,7 +7,7 @@ const t = vi.money.reconcile.history;
 const money = (n: number | null) => (n === null ? '–' : formatVnd(n));
 
 /** What each platform paid, month by month, and how much of it was found in the bank. */
-export function PaidByMonth({ months }: { months: readonly PaidMonth[] }) {
+export function PaidByMonth({ months, hasStatement }: { months: readonly PaidMonth[]; hasStatement: boolean }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="section-title">{t.title}</h2>
@@ -39,7 +39,7 @@ export function PaidByMonth({ months }: { months: readonly PaidMonth[] }) {
                   {money(m.transferred)}
                   {m.payouts > 0 && <span className="ml-2 text-[13.5px] text-muted">{t.times(formatCount(m.payouts))}</span>}
                 </td>
-                <td className="text-right">{m.transferred === null ? '–' : formatVnd(m.arrived)}</td>
+                <td className="text-right">{money(m.transferred === null || !hasStatement ? null : m.arrived)}</td>
               </tr>
             ))}
           </tbody>

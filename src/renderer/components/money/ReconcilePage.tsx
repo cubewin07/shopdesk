@@ -297,7 +297,7 @@ function Money({ report, shops, toImports, onReload }: PartProps) {
         />
       )}
 
-      {!report.noFile && <PaidByMonth months={report.history} />}
+      {!report.noFile && <PaidByMonth months={report.history} hasStatement={report.hasStatement} />}
 
       <Drawer open={openId !== null && shown !== undefined} onClose={() => setOpenId(null)} title={shown ? t.payouts.ref(shown.ref) : ''} description={shown ? [shopById(shops, shown.shopId)?.displayName, shortDate(shown.paidAt)].filter(Boolean).join(', ') : undefined} width={560} testId="payout-sheet">
         {shown && <PayoutSheet key={`${shown.id}|${shown.bank?.id ?? ''}`} payout={shown} onChanged={onReload} />}
