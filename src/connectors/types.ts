@@ -52,6 +52,8 @@ export interface Order {
   trackingNo?: string;
   createdAt: string;
   updatedAt: string;
+  /** When the buyer got it, only where the source says so. */
+  deliveredAt?: string;
   /** The platform's own number for asking about this order again, where that isn't `platformOrderId`. */
   sourceId?: string;
 }
