@@ -19,7 +19,7 @@ const HOURS_TOTAL = HOURS.reduce((s, h) => s + h, 0);
 
 function statusFor(ageDays: number, r: number): OrderStatus {
   if (r < 0.05) return 'cancelled';
-  if (ageDays < 1) return r < 0.12 ? 'unpaid' : r < 0.13 ? 'cancel_requested' : 'to_ship';
+  if (ageDays < 1) return r < 0.12 ? 'unpaid' : r < 0.13 ? 'cancel_requested' : r < 0.2 ? 'to_confirm' : 'to_ship';
   if (ageDays < 4) return 'shipping';
   return r < 0.08 ? 'return_refund' : 'completed';
 }
