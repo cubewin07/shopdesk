@@ -17,6 +17,20 @@ test('one click updates and restarts; a reply still waiting is sent once afterwa
   await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
   await expect(page.getByLabel('Tên shop')).toHaveCount(0);
 
+  // The fullest rail in the smallest window (640 px with its title bar): the pause switch keeps its 12 px margin.
+  await page.setViewportSize({ width: 1040, height: 612 });
+  await page.evaluate(() => window.shopdesk.claude.setPaused(true));
+  await page.getByTestId('rail-more').click();
+  await expect(page.getByTestId('pause-toggle')).toContainText('Tiếp tục');
+  await expect(page.getByTestId('open-feedback')).toBeAttached();
+  await expect(page.getByTestId('rail-update')).toBeAttached();
+  const pause = (await page.getByTestId('pause-toggle').boundingBox())!;
+  expect(pause.y + pause.height).toBeLessThanOrEqual(600);
+  await page.screenshot({ path: path.join(shotsDir, 'rail-fullest.png') });
+  await page.getByTestId('rail-more').click();
+  await page.evaluate(() => window.shopdesk.claude.setPaused(false));
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await page.getByTestId('rail-update').click();
   await expect(page.getByTestId('update-start')).toBeInViewport();
   await page.screenshot({ path: path.join(shotsDir, 'update-available.png') });

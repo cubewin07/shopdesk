@@ -41,7 +41,7 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
   useEffect(() => setMoreOpen(onMorePage), [onMorePage]);
 
   return (
-    <div data-testid="shop-rail" className="flex w-[232px] shrink-0 flex-col overflow-hidden px-3 pt-4 pb-3">
+    <div data-testid="shop-rail" className="flex w-[232px] shrink-0 flex-col overflow-hidden px-3 pt-4 pb-3 [@media(max-height:760px)]:pt-2">
       <div className="flex shrink-0 items-center justify-between pl-3">
         <span className="font-display text-[27px] leading-none font-bold tracking-tight text-cobalt">{vi.appName}</span>
         <button
@@ -59,7 +59,7 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
         </button>
       </div>
 
-      <div className="mt-5 shrink-0 [@media(max-height:760px)]:mt-3">
+      <div className="mt-5 shrink-0 [@media(max-height:760px)]:mt-2">
         <PageNav label={vi.tabsLabel} tabs={MAIN_TABS} active={activeTab} onSelect={onSelectTab} badges={badges} />
       </div>
 
@@ -86,9 +86,10 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
           type="button"
           data-testid="rail-more"
           aria-expanded={moreOpen}
-          aria-controls="rail-more-items"
+          aria-controls={moreOpen ? 'rail-more-items' : undefined}
           onClick={() => setMoreOpen((v) => !v)}
-          className={`${RAIL_ROW} ${railRowTone(false)}`}
+          /* Closed on one of its own pages, it takes that page's mark. */
+          className={`${RAIL_ROW} ${railRowTone(onMorePage && !moreOpen)}`}
         >
           <RailIcon path={MORE_ICON} />
           <span className="min-w-0 flex-1 truncate">{vi.rail.more}</span>
