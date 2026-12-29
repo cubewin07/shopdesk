@@ -23,7 +23,7 @@ export interface ConnectorHostDeps {
   /** What each shop's figures in Tổng quan are based on. */
   sync: ShopSyncStore;
   bus: EventBus;
-  views: Pick<ViewHost, 'workerPage' | 'senderPage'>;
+  views: Pick<ViewHost, 'workerPage' | 'senderPage' | 'ordersPage'>;
   /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
   connectorFor?: (shop: Shop) => PlatformConnector;
   sleep?: (ms: number) => Promise<void>;
@@ -106,6 +106,7 @@ export class ConnectorHost {
       shopId: shop.id,
       worker: views.workerPage(shop.id),
       ...(views.senderPage ? { openSender: () => views.senderPage!(shop.id) } : {}),
+      ...(views.ordersPage ? { openOrders: () => views.ordersPage!(shop.id) } : {}),
       syncFailed: () => this.syncFailed.has(shop.id),
       emit: (e) => this.onEvent(shop.id, e),
     });
@@ -280,12 +281,20 @@ export class ConnectorHost {
     const startedAt = new Date();
     const since = new Date(startedAt.getTime() - days * 86_400_000);
     let truncated = false;
-    const list = await connector.listOrders({ since, limit: ORDER_BACKFILL_LIMIT, onTruncated: () => (truncated = true) });
+    let completeFrom: string | undefined;
+    const list = await connector.listOrders({
+      since,
+      limit: ORDER_BACKFILL_LIMIT,
+      onTruncated: (from) => {
+        truncated = true;
+        completeFrom = from;
+      },
+    });
     if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
     for (const o of list) this.deps.orders.upsert(shopId, o);
     if (connector.ordersUnreadable) return;
-    // Lists are newest first, so one cut short is complete back to its oldest order.
-    const from = truncated ? list.reduce((min, o) => (o.createdAt < min ? o.createdAt : min), startedAt.toISOString()) : since.toISOString();
+    // Lists are newest first, so one cut short is complete back to its oldest order, unless the source knows better.
+    const from = truncated ? completeFrom ?? list.reduce((min, o) => (o.createdAt < min ? o.createdAt : min), startedAt.toISOString()) : since.toISOString();
     this.deps.sync.recordOrders(shopId, from, startedAt.toISOString());
   }
 

@@ -365,6 +365,15 @@ describe('ConnectorHost', () => {
       expect(completeFrom(s)).toBe(got[1]!.createdAt);
     });
 
+    test('a source that knows how far back it is complete says so, whatever older orders it also has', async () => {
+      const s = setup();
+      const got = [order('1', 1), order('2', 4), order('old', 30)];
+      vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => (o.onTruncated?.(got[1]!.createdAt), got));
+      await s.host.attach(s.shop);
+      expect(completeFrom(s)).toBe(got[1]!.createdAt);
+      expect(s.orders.get(s.shop.id, 'old')).not.toBeNull();
+    });
+
     test('recent orders are read again every 10 minutes, and announced', async () => {
       const s = withTimers();
       await s.host.attach(s.shop);

@@ -122,11 +122,18 @@ export interface InputPage extends PageHandle {
   insertText(text: string): Promise<void>;
 }
 
+/** A hidden page that only gets read, and is closed after each use. */
+export interface ClosablePage extends PageHandle {
+  close(): void;
+}
+
 export interface ShopContext {
   shopId: string;
   worker: PageHandle;
   /** Opens (once) the shop's hidden sender page. Absent where the host has none (tests, standalone). */
   openSender?: () => InputPage;
+  /** Opens a hidden page of its own for reading orders. Absent where the host has none. */
+  openOrders?: () => ClosablePage;
   /** The shop is marked degraded only because a sync failed: a session that is still ok may announce itself again. */
   syncFailed?: () => boolean;
   emit: (e: ConnectorEvent) => void;
@@ -154,8 +161,11 @@ export interface PlatformConnector {
   ownsConversation?(platformConversationId: string): boolean;
   sendText(conversationId: string, text: string): Promise<SendResult>;
 
-  /** Newest first. Calls `onTruncated` when it knows that more orders match than it returns. */
-  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: () => void }): Promise<Order[]>;
+  /**
+   * Newest first. Calls `onTruncated` when it knows that more orders match than it returns, with the time
+   * from which the list is complete if that isn't its oldest order.
+   */
+  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: (completeFrom?: string) => void }): Promise<Order[]>;
   getOrder(platformOrderId: string): Promise<Order>;
   listProducts(opts: { query?: string; limit?: number }): Promise<Product[]>;
   /** Newest first, back to `since`. Calls `onTruncated` when older ones in that time are left out. Absent where ShopDesk can't read them. */
