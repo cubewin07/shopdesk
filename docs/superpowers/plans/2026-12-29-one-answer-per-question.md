@@ -35,14 +35,14 @@ In a throwaway clone:
 
 ## Task 1: new statuses
 
-- [ ] `017_one_answer.sql` rebuilds `outbox` and `escalations`, because SQLite can't change a `CHECK`. Copy `rowid` too: queue order depends on it.
+- [x] `017_one_answer.sql` rebuilds `outbox` and `escalations`, because SQLite can't change a `CHECK`. Copy `rowid` too: queue order depends on it.
   - `outbox.status` gains `superseded`; `outbox.origin` gains `owner_phone` (used from step D).
   - `escalations.status` gains `answered`.
   - Recreate `outbox_status_created` and `escalations_by_status`; add `outbox_by_conversation (conversation_id, created_at)`.
-- [ ] Test: fill both tables on the schema up to 016, run 017, compare every column and `rowid`. Then check the indexes, the new statuses, and that deleting a shop still deletes its rows.
-- [ ] Types: `OutboxItem['status']`, `EscalationStatus`, and `STATE_AFTER.answered = 'open'`.
-- [ ] Labels: `tg.outcome.answered` = "✅ Đã trả lời trực tiếp"; `vi.activity.actions['escalation.answered']` = "Đã trả lời khách trực tiếp", in the `ESCALATED` group of `activity-kind.ts`.
-- [ ] Commit `feat(store): superseded replies and answered drafts`.
+- [x] Test: fill both tables on the schema up to 016, run 017, compare every column and `rowid`. Then check the indexes, the new statuses, and that deleting a shop still deletes its rows.
+- [x] Types: `OutboxItem['status']`, `EscalationStatus`, and `STATE_AFTER.answered = 'open'`.
+- [x] Labels: `tg.outcome.answered` = "✅ Đã trả lời trực tiếp"; `vi.activity.actions['escalation.answered']` = "Đã trả lời khách trực tiếp", in the `ESCALATED` group of `activity-kind.ts`.
+- [x] Commit `feat(store): superseded replies and answered drafts`.
 
 ## Task 2: who answered
 
@@ -60,89 +60,89 @@ For each shop message in order:
 
 True when a reply after `sinceMessageId` covers the buyer's last message.
 
-- [ ] Tests: typed on the platform; the buyer asks again; Shopee's copy of Claude's reply while it is `sending`; ShopManager's made-up ID on line 1 of 2; Claude said it yesterday and a person says it today; the holding message; a person's reply that crosses a new question; a person's reply before and after an instruction; a `platform_bot` message.
-- [ ] `Outbox` methods, tested on the real tables:
+- [x] Tests: typed on the platform; the buyer asks again; Shopee's copy of Claude's reply while it is `sending`; ShopManager's made-up ID on line 1 of 2; Claude said it yesterday and a person says it today; the holding message; a person's reply that crosses a new question; a person's reply before and after an instruction; a `platform_bot` message.
+- [x] `Outbox` methods, tested on the real tables:
   - `personAnswered(conversationId, sinceMessageId?)`, using rows that are `sending`, `sent`, or `failed` with `unconfirmed` or `interrupted`
   - `personPending(conversationId)`: a person's reply is `queued` or `sending`
   - `claudeSending(conversationId)`: the text of Claude's reply in `sending`, or null
-- [ ] Commit `feat(outbox): tell a person's reply from Claude's`.
+- [x] Commit `feat(outbox): tell a person's reply from Claude's`.
 
 ## Task 3: a person's reply cancels Claude's queued ones (R1)
 
-- [ ] In `Outbox.enqueue`, a person's reply ignores Claude's `queued` rows in the consecutive limit and the glued-text check. Rows in `sending` still count.
-- [ ] When it is accepted, those rows become `superseded` in the same transaction. When it is blocked or stale, they stay queued.
-- [ ] `Outbox.supersedeQueued(conversationId, cause)` and `supersede(id, cause)`. Audit `outbox.superseded` with the cause: `person_sent`, `person_replied` or `typing`. Then a new `outbox.superseded` event on the bus, after the transaction.
-- [ ] `AnswersStore` status `superseded` when any part was, shown in Lịch sử trả lời as "Đã dừng để bạn trả lời". `HistoryView` and `useInbox` refresh on the event.
-- [ ] Nhật ký label: "Dừng tin của Claude vì có người trả lời".
-- [ ] Tests: the queued case from the table; a three-line reply with one line sent; a refused reply leaves Claude's queued; approving a draft cancels a queued holding message; no `outbox.failed` is emitted.
-- [ ] Commit `feat(outbox): a person's reply cancels Claude's queued replies`.
+- [x] In `Outbox.enqueue`, a person's reply ignores Claude's `queued` rows in the consecutive limit and the glued-text check. Rows in `sending` still count.
+- [x] When it is accepted, those rows become `superseded` in the same transaction. When it is blocked or stale, they stay queued.
+- [x] `Outbox.supersedeQueued(conversationId, cause)` and `supersede(id, cause)`. Audit `outbox.superseded` with the cause: `person_sent`, `person_replied` or `typing`. Then a new `outbox.superseded` event on the bus, after the transaction.
+- [x] `AnswersStore` status `superseded` when any part was, shown in Lịch sử trả lời as "Đã dừng để bạn trả lời". `HistoryView` and `useInbox` refresh on the event.
+- [x] Nhật ký label: "Dừng tin của Claude vì có người trả lời".
+- [x] Tests: the queued case from the table; a three-line reply with one line sent; a refused reply leaves Claude's queued; approving a draft cancels a queued holding message; no `outbox.failed` is emitted.
+- [x] Commit `feat(outbox): a person's reply cancels Claude's queued replies`.
 
 ## Task 4: check again before sending (R2)
 
-- [ ] `OutboxProcessor.deliver`: before the `isFresh` check, a reply from Claude is superseded if `personAnswered(conversationId, item.basedOnMessageId)`. The same check runs before each retry.
-- [ ] Tests: a person answers on the platform during the typing delay, and during a retry's backoff; the remaining lines of Claude's own reply still go out, with a real ID and with ShopManager's; a reply left queued by a restart is dropped if a person answered meanwhile.
-- [ ] Commit `feat(outbox): drop Claude's reply if a person got there first`.
+- [x] `OutboxProcessor.deliver`: before the `isFresh` check, a reply from Claude is superseded if `personAnswered(conversationId, item.basedOnMessageId)`. The same check runs before each retry.
+- [x] Tests: a person answers on the platform during the typing delay, and during a retry's backoff; the remaining lines of Claude's own reply still go out, with a real ID and with ShopManager's; a reply left queued by a restart is dropped if a person answered meanwhile.
+- [x] Commit `feat(outbox): drop Claude's reply if a person got there first`.
 
 ## Task 5: a late Claude does nothing (R4)
 
-- [ ] `ReplyServiceDeps.pendingCount` becomes `outbox`, with the methods from task 2.
-- [ ] `sendReply` and `escalate` return `stale` when `personPending`, or `personAnswered(conversationId, instruction?.basedOnMessageId)`. This comes before the pending-draft check and the gate. `EscalateResult` gains `stale`.
-- [ ] `act('instruct')` calls `markSeen` with the newest message, so only later replies cancel the instruction.
-- [ ] Autopilot: a `stale` escalation is recorded as `stale`. Its one retry stops by itself, because the chat no longer needs a reply.
-- [ ] `TemplateResponder` doesn't log "Soạn từ mẫu" when the result is `stale`.
-- [ ] Say it in the `escalate` tool description, `on-duty.md` and `on-duty-channel.md`.
-- [ ] Tests: the late reply from the table; a late `escalate`; a holding message doesn't block Claude; "Bảo Claude" after a person's "chờ chị xíu" still works.
-- [ ] Commit `feat(replies): a late Claude opens no draft`.
+- [x] `ReplyServiceDeps.pendingCount` becomes `outbox`, with the methods from task 2.
+- [x] `sendReply` and `escalate` return `stale` when `personPending`, or `personAnswered(conversationId, instruction?.basedOnMessageId)`. This comes before the pending-draft check and the gate. `EscalateResult` gains `stale`.
+- [x] `act('instruct')` calls `markSeen` with the newest message, so only later replies cancel the instruction.
+- [x] Autopilot: a `stale` escalation is recorded as `stale`. Its one retry stops by itself, because the chat no longer needs a reply.
+- [x] `TemplateResponder` doesn't log "Soạn từ mẫu" when the result is `stale`.
+- [x] Say it in the `escalate` tool description, `on-duty.md` and `on-duty-channel.md`.
+- [x] Tests: the late reply from the table; a late `escalate`; a holding message doesn't block Claude; "Bảo Claude" after a person's "chờ chị xíu" still works.
+- [x] Commit `feat(replies): a late Claude opens no draft`.
 
 ## Task 6: answering closes the draft (R3, R5)
 
-- [ ] `ReplyService.answer({ conversationId, text, basedOnMessageId })`:
+- [x] `ReplyService.answer({ conversationId, text, basedOnMessageId })`:
   1. If `claudeSending` returns a text, answer `{ status: 'claude_sending', text }` and queue nothing.
   2. Otherwise send as `human_app`.
   3. Once queued, resolve the pending draft as `answered` and mark an unused instruction as used.
-- [ ] `inbox:send` in `src/main/ipc.ts` calls `answer`. The result type becomes `AnswerResult` in `shared/ipc.ts`.
-- [ ] On `inbox.updated`, live or not, do step 3 if `personAnswered` since the draft or the instruction. This covers replies typed on the platform, also while ShopDesk was closed.
-- [ ] `refusalLines`: "Claude đang gửi câu này cho khách. Xem lại rồi bấm Gửi nếu vẫn cần:" and Claude's text. The composer already keeps the typed text and clears the notice when the message arrives.
-- [ ] Tests: the draft case from the table; a platform reply closes the draft; the copy of our holding message doesn't; a refused reply leaves the draft open; approving a draft while the holding message is `sending` still works.
-- [ ] Commits `feat(replies): answering a chat closes its draft`, then `feat(inbox): say when Claude is already sending`.
+- [x] `inbox:send` in `src/main/ipc.ts` calls `answer`. The result type becomes `AnswerResult` in `shared/ipc.ts`.
+- [x] On `inbox.updated`, live or not, do step 3 if `personAnswered` since the draft or the instruction. This covers replies typed on the platform, also while ShopDesk was closed.
+- [x] `refusalLines`: "Claude đang gửi câu này cho khách. Xem lại rồi bấm Gửi nếu vẫn cần:" and Claude's text. The composer already keeps the typed text and clears the notice when the message arrives.
+- [x] Tests: the draft case from the table; a platform reply closes the draft; the copy of our holding message doesn't; a refused reply leaves the draft open; approving a draft while the holding message is `sending` still works.
+- [x] Commits `feat(replies): answering a chat closes its draft`, then `feat(inbox): say when Claude is already sending`.
 
 ## Task 7: typing holds the chat (R6), core
 
-- [ ] `src/core/replies/chat-holds.ts`: `hold(id)`, `release(id)`, `active(id)`. In memory, 2 minutes, with an injectable timer. A new hold calls `supersedeQueued(id, 'typing')`. Ending one emits `chat.hold_ended`.
-- [ ] `sendReply` and `escalate` return `held` first of all. `sendDueHolding` skips a held chat and leaves its due time, so the message goes out later if still needed.
-- [ ] `answer` releases the hold once the reply is queued, and starts one on `claude_sending`. `act` releases it when a draft is settled.
-- [ ] The processor doesn't retry Claude's reply in a held chat.
-- [ ] `EventFeed` stays quiet about a held chat. On `chat.hold_ended` it announces the chat if it still needs a reply, or if a buyer message had been waiting for our send to finish, and nothing is pending.
-- [ ] Autopilot: a held chat isn't eligible, so no paid run is wasted. `chat.hold_ended` queues it. `RunOutcome` gains `held`.
-- [ ] `TemplateResponder` doesn't log a draft when the result is `held`.
-- [ ] Describe `held` in both tool descriptions and both duty prompts: the owner is typing there; skip it, a `buyer_message` follows if it still needs a reply.
-- [ ] Tests with fake timers: renewal, expiry, release, a hold during a run, a hold during a retry, a second buyer message during a hold, one announcement at the end.
-- [ ] Commits: the class; replies and holding message; feed and autopilot.
+- [x] `src/core/replies/chat-holds.ts`: `hold(id)`, `release(id)`, `active(id)`. In memory, 2 minutes, with an injectable timer. A new hold calls `supersedeQueued(id, 'typing')`. Ending one emits `chat.hold_ended`.
+- [x] `sendReply` and `escalate` return `held` first of all. `sendDueHolding` skips a held chat and leaves its due time, so the message goes out later if still needed.
+- [x] `answer` releases the hold once the reply is queued, and starts one on `claude_sending`. `act` releases it when a draft is settled.
+- [x] The processor doesn't retry Claude's reply in a held chat.
+- [x] `EventFeed` stays quiet about a held chat. On `chat.hold_ended` it announces the chat if it still needs a reply, or if a buyer message had been waiting for our send to finish, and nothing is pending.
+- [x] Autopilot: a held chat isn't eligible, so no paid run is wasted. `chat.hold_ended` queues it. `RunOutcome` gains `held`.
+- [x] `TemplateResponder` doesn't log a draft when the result is `held`.
+- [x] Describe `held` in both tool descriptions and both duty prompts: the owner is typing there; skip it, a `buyer_message` follows if it still needs a reply.
+- [x] Tests with fake timers: renewal, expiry, release, a hold during a run, a hold during a retry, a second buyer message during a hold, one announcement at the end.
+- [x] Commits: the class; replies and holding message; feed and autopilot.
 
 ## Task 8: typing holds the chat, Hộp thư
 
-- [ ] `inbox:typing` (conversation ID, true or false) in `shared/ipc.ts`, `preload.ts` and `ipc.ts`, validated with zod.
-- [ ] `Composer` gets `onTyping`, called from the text box's `onChange` and from `insert`: true with text, false when cleared. **Not** from `onTextChange`: that one also fires when a saved text is restored, and just before a send.
-- [ ] `InboxView` passes it on. Add it to the API stubs in `App.test.tsx` and `InboxView.test.tsx`.
-- [ ] Tests: opening a chat with saved text sends nothing; typing sends true; clearing sends false; sending sends nothing.
-- [ ] Commit `feat(inbox): Claude waits while you type`.
+- [x] `inbox:typing` (conversation ID, true or false) in `shared/ipc.ts`, `preload.ts` and `ipc.ts`, validated with zod.
+- [x] `Composer` gets `onTyping`, called from the text box's `onChange` and from `insert`: true with text, false when cleared. **Not** from `onTextChange`: that one also fires when a saved text is restored, and just before a send.
+- [x] `InboxView` passes it on. Add it to the API stubs in `App.test.tsx` and `InboxView.test.tsx`.
+- [x] Tests: opening a chat with saved text sends nothing; typing sends true; clearing sends false; sending sends nothing.
+- [x] Commit `feat(inbox): Claude waits while you type`.
 
 ## Task 9: the gate sees a question that crossed our reply
 
 Separate from the rules above, found while testing them. It can only turn a send into a draft.
 
-- [ ] Failing test first: the buyer asks, then writes "em muốn hoàn tiền" just before our reply to the first question lands. Claude's next reply must be `escalated`.
-- [ ] The gate also reads buyer messages newer than what our last reply was based on, using the row matching from task 2.
-- [ ] Commit `fix(policy): the gate sees questions that crossed our last reply`.
+- [x] Failing test first: the buyer asks, then writes "em muốn hoàn tiền" just before our reply to the first question lands. Claude's next reply must be `escalated`.
+- [x] The gate also reads buyer messages newer than what our last reply was based on, using the row matching from task 2.
+- [x] Commit `fix(policy): the gate sees questions that crossed our last reply`.
 
 ## Task 10: finish
 
-- [ ] `test/e2e/one-answer.e2e.ts`, on a fake shop with Claude over MCP:
+- [x] `test/e2e/one-answer.e2e.ts`, on a fake shop with Claude over MCP:
   - type in the chat, Claude's `send_reply` returns `held`; clear it, and Claude can reply
   - Claude escalates, a person answers in Hộp thư, and the draft leaves Cần duyệt
-- [ ] Run e2e in a scratch clone, never in this folder while the app runs.
-- [ ] Main spec §6.4: `held`, and what `stale` now covers.
-- [ ] Tick this plan and the roadmap row.
+- [x] Run e2e in a scratch clone, never in this folder while the app runs.
+- [x] Main spec §6.4: `held`, and what `stale` now covers.
+- [x] Tick this plan and the roadmap row.
 
 ## Before real shops
 

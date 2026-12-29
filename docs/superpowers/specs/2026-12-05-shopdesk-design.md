@@ -304,7 +304,7 @@ The guard runs on the owner's Telegram text too. If it blocks the owner's text, 
 
 **3. Freshness check.** Claude passes `based_on_message_id`, the newest buyer message it has read. The send is rejected as `stale` if newer buyer messages arrived since, or if any human or AI reply was sent since. This prevents double replies and replies to outdated questions.
 
-**One answer per question** (2026-12-29). A person's reply always beats Claude's: it cancels Claude's queued replies, closes the pending draft, and makes a late reply from Claude `stale`. While the owner types, Claude holds off on that chat. Rules R1–R7: `2026-12-29-iphone-web-app-design.md` §3.
+**One answer per question** (2026-12-29). A person's reply always beats Claude's: it cancels Claude's queued replies, closes the pending draft, and makes a late reply or escalation from Claude `stale`. While the owner types, and for 2 minutes after, both return `held`; the chat is announced to Claude again if it still needs a reply. The sensitivity gate also reads buyer messages that arrived just before our last reply landed. Rules R1–R7: `2026-12-29-iphone-web-app-design.md` §3.
 
 **4. Pacing.** Keep a minimum gap between sends per shop (a configurable range with random jitter), plus a "typing" delay that grows with text length. If `split_lines` is true (the default), a multi-line reply is sent as several short messages, one per line, within the consecutive-message limit.
 
@@ -359,7 +359,7 @@ Handbooks are Markdown documents, editable in the app's **Sổ tay** tab and ver
 | `list_orders(shop_id?, buyer_id?, status?, limit)` / `get_order(order_id)` | Read-only orders. |
 | `search_products(shop_id, query)` / `get_product(product_id)` | Read-only products with variants, price and stock. |
 | `get_handbook(shop_id)` | The merged global, platform and shop handbooks, with version. |
-| `send_reply(conversation_id, text, based_on_message_id, split_lines?, confidence?)` | Goes through the §6.4 pipeline. Returns `sent` \| `escalated` (with reason) \| `stale` \| `blocked` \| `paused`. |
+| `send_reply(conversation_id, text, based_on_message_id, split_lines?, confidence?)` | Goes through the §6.4 pipeline. Returns `sent` \| `escalated` (with reason) \| `stale` \| `held` \| `blocked` \| `paused`. |
 | `escalate(conversation_id, category, reason, draft_reply, send_holding_message?)` | Hands the conversation to the owner. |
 | `mark_handled(conversation_id, note?)` | No reply needed (for example, the buyer just said "ok cảm ơn"). |
 | `propose_handbook_update(scope, text, reason)` | Suggestion that goes to the operator for approval. |
