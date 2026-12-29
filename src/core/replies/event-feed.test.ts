@@ -98,6 +98,21 @@ describe('EventFeed', () => {
       expect(got).toEqual([]);
     });
 
+    test("an instruction Claude hadn't carried out is announced again, though our holding message came last", () => {
+      const got = watch();
+      const b = f.buyer('em muốn hoàn tiền');
+      const r = f.replies.escalate({ conversationId: b.conversationId, category: 'x', reason: 'y', draftReply: null });
+      if (r.status !== 'escalated') throw new Error(r.status);
+      f.outbox.enqueue({ conversationId: b.conversationId, text: 'chờ shop chút ạ', origin: 'ai_auto', basedOnMessageId: b.messageId });
+      f.deliverAll();
+      f.replies.act(r.escalationId, 'instruct', 'hoàn tiền đi');
+      const instruction = { kind: 'owner_instruction', escalationId: r.escalationId, conversationId: b.conversationId, text: 'hoàn tiền đi' };
+      expect(got).toEqual([instruction]);
+      f.holds.hold(b.conversationId);
+      f.holds.release(b.conversationId);
+      expect(got).toEqual([instruction, instruction]);
+    });
+
     test("is announced even if a quick reply had taken it: typing dropped that reply", () => {
       const got = watch();
       const b = f.buyer('alo');

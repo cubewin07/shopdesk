@@ -20,7 +20,7 @@ export function registerWriteTools(server: McpServer, d: McpDeps): void {
         'Reply to a buyer. Goes through the safety pipeline: sensitive topics, risky orders, draft-only shops and low confidence are escalated to the owner instead of sent; phone numbers, links and banned words are blocked. ' +
         'State prices, stock, promotions or policies only from search_products or get_handbook; if they are missing, call escalate. ' +
         'based_on_message_id = latestMessageId you read. split_lines (default true) sends one message per line. ' +
-        'Returns sent | escalated | blocked | stale (re-read the conversation, then retry) | held (the owner is typing there: skip it, a buyer_message event follows if it still needs a reply) | paused (stop) | invalid.',
+        'Returns sent | escalated | blocked | stale (re-read the conversation, then retry) | held (the owner is typing there: skip it, a buyer_message or owner_instruction event follows if it still needs a reply) | paused (stop) | invalid.',
       inputSchema: {
         conversation_id: Id,
         text: z.string().min(1).max(5000),

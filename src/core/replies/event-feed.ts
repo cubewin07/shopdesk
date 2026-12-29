@@ -160,6 +160,9 @@ export class EventFeed {
       }
       case 'chat.hold_ended': {
         if (!this.free(e.conversationId)) return null;
+        // Refused as `held` during the hold, and no buyer message may follow: our holding message can be the last one.
+        const instruction = this.deps.escalations.unusedInstruction(e.conversationId);
+        if (instruction) return { kind: 'owner_instruction', escalationId: instruction.id, conversationId: e.conversationId, text: instruction.ownerText ?? '' };
         const crossed = this.held.delete(e.conversationId);
         return crossed || this.deps.inbox.get(e.conversationId)?.needsReply ? { kind: 'buyer_message', shopId: e.shopId, conversationId: e.conversationId } : null;
       }
