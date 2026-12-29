@@ -105,6 +105,10 @@ const api: ShopDeskApi = {
     close: (id) => ipcRenderer.invoke(CHANNELS.importsClose, id),
     history: () => ipcRenderer.invoke(CHANNELS.importsHistory),
   },
+  exports: {
+    save: (request) => ipcRenderer.invoke(CHANNELS.exportsSave, request),
+    reveal: () => ipcRenderer.invoke(CHANNELS.exportsReveal),
+  },
   audit: {
     recent: (limit) => ipcRenderer.invoke(CHANNELS.auditRecent, limit),
   },

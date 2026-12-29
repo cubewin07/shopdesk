@@ -44,6 +44,8 @@ import { registerOrdersIpc, watchUnusualOrders } from './orders-ipc';
 import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
 import { registerImportIpc } from './import-ipc';
+import { registerExportIpc } from './export-ipc';
+import { printPdf } from './export/print-pdf';
 import { registerIpc } from './ipc';
 import { openKeychain } from './keychain';
 import { DownloadRegistry } from './browser/downloads';
@@ -303,12 +305,13 @@ app.whenReady().then(async () => {
     waitingTooLong: () => service!.waitingTooLong(),
     badlyRatedProducts: () => service!.badlyRatedProducts(),
   };
+  const overview = new Overview(db, undefined, overviewSources);
   registerIpc(ipcMain, manager, bus, {
     send: (channel, payload) => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db, undefined, overviewSources), sync, reviews });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview, sync, reviews });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerFinanceIpc(ipcMain, { db, finance, audit });
@@ -325,7 +328,25 @@ app.whenReady().then(async () => {
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
   const settlements = new SettlementsStore(db);
   const bank = new BankStore(db);
-  registerReconcileIpc(ipcMain, { reconcile: new Reconcile({ db, settlements, bank, rules: () => reconcileRules(settings) }), settlements, bank, settings, audit });
+  const reconcile = new Reconcile({ db, settlements, bank, rules: () => reconcileRules(settings) });
+  registerReconcileIpc(ipcMain, { reconcile, settlements, bank, settings, audit });
+  registerExportIpc(ipcMain, {
+    db,
+    finance,
+    overview,
+    orders,
+    reviews,
+    reconcile,
+    sync,
+    audit,
+    shops: () => repo.list(),
+    choosePath: async (suggested, format) => {
+      const r = await dialog.showSaveDialog(window, { defaultPath: path.join(app.getPath('documents'), suggested), filters: [{ name: format === 'pdf' ? 'PDF' : 'Excel', extensions: [format] }] });
+      return r.canceled || !r.filePath ? null : r.filePath;
+    },
+    printPdf,
+    showItemInFolder: (p) => shell.showItemInFolder(p),
+  });
   service = wireService({
     db,
     ipc: ipcMain,

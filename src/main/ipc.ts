@@ -65,7 +65,7 @@ const OrderFilterSchema = z.object({
   to: DateBound.optional(),
   limit: z.number().int().min(1).max(500).optional(),
 });
-const ReviewFilterSchema = z.object({
+export const ReviewFilterSchema = z.object({
   shopIds: z.array(Id).max(200).optional(),
   ratings: z.array(z.number().int().min(1).max(5)).max(5).optional(),
   replied: z.boolean().optional(),

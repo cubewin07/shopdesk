@@ -19,7 +19,7 @@ export interface ReconcileIpcDeps {
 }
 
 const Id = z.string().min(1).max(200);
-const Query = z.object({ period: PeriodSpecSchema, platform: z.enum(PLATFORMS).optional(), shopId: Id.optional() });
+export const ReconcileQuerySchema = z.object({ period: PeriodSpecSchema, platform: z.enum(PLATFORMS).optional(), shopId: Id.optional() });
 
 /** Đối soát for the app's renderer. It compares and remembers matches; it never moves money. */
 export function registerReconcileIpc(ipc: IpcMainLike, d: ReconcileIpcDeps): void {
@@ -30,7 +30,7 @@ export function registerReconcileIpc(ipc: IpcMainLike, d: ReconcileIpcDeps): voi
   };
 
   ipc.handle(CHANNELS.reconcileGet, (_e, query) => {
-    const q = Query.parse(query);
+    const q = ReconcileQuerySchema.parse(query);
     // Files may have come in since the last look.
     d.reconcile.matchCertain();
     return d.reconcile.report(q);

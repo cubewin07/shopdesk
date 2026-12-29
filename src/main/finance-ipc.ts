@@ -22,7 +22,7 @@ export interface FinanceIpcDeps {
 
 const Id = z.string().min(1).max(200);
 const Amount = z.number().int().min(0).max(100_000_000_000);
-const Query = z.object({ period: PeriodSpecSchema, platform: z.enum(PLATFORMS).optional() });
+export const CostsQuerySchema = z.object({ period: PeriodSpecSchema, platform: z.enum(PLATFORMS).optional() });
 const Cost = z
   .object({
     kind: z.enum(COST_KINDS),
@@ -66,7 +66,7 @@ export function registerFinanceIpc(ipc: IpcMainLike, { db, finance, audit, now =
     return p;
   };
 
-  ipc.handle(CHANNELS.financeCosts, (_e, query) => costsReport(db, finance, Query.parse(query), now().getTime()));
+  ipc.handle(CHANNELS.financeCosts, (_e, query) => costsReport(db, finance, CostsQuerySchema.parse(query), now().getTime()));
   ipc.handle(CHANNELS.financeAddCost, (_e, raw) => {
     const is = Cost.parse(raw);
     together(() => {

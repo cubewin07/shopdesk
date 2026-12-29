@@ -1,4 +1,5 @@
 import { escalationCategories, escalationReasons } from '../../../shared/labels.vi';
+import type { ExportNote } from '../../../shared/exports';
 import type { ImportKind } from '../../../core/import/types';
 import { vi } from '../../i18n/vi';
 import { moneyDetails } from './money-details';
@@ -64,6 +65,10 @@ function detailPart(key: string, value: unknown): string {
     const d = value as { kind: ImportKind; file: string; added: number; known: number; skipped: number };
     return vi.money.imports.log(vi.money.imports.kinds[d.kind], d.file, formatCount(d.added), formatCount(d.known), formatCount(d.skipped));
   }
+  if (key === 'export' && typeof value === 'object') {
+    const d = value as ExportNote;
+    return vi.exports.log(vi.exports.kinds[d.what], d.covers, d.file, d.rows === null ? null : formatCount(d.rows));
+  }
   if (key === 'cause' && typeof value === 'string') return vi.inbox.unsent.causes[value] ?? vi.inbox.unsent.unknownCause;
   const money = vi.activity.reconcile[key];
   if (money) return money(String(value));
@@ -79,6 +84,7 @@ export function shortDetails(details: unknown, shopName = ''): string {
   if (details === null || details === undefined) return '';
   const money = moneyDetails(details);
   if (money !== null) return cut(money, MAX_MONEY_DETAIL);
+  const long = typeof details === 'object' && 'export' in details;
   const text =
     typeof details === 'object'
       ? Object.entries(details as Record<string, unknown>)
@@ -87,5 +93,5 @@ export function shortDetails(details: unknown, shopName = ''): string {
           .filter((part) => part && part !== shopName)
           .join(' · ')
       : String(details);
-  return cut(text, MAX_DETAIL);
+  return cut(text, long ? MAX_MONEY_DETAIL : MAX_DETAIL);
 }

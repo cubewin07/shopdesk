@@ -1,3 +1,4 @@
+import type { ExportRequest, ExportResult } from './exports';
 import type { NavCommand, NavState } from '../core/browser';
 import type { NewShopInput, Platform, Shop, ShopMode, ShopStage } from '../core/domain';
 import type { AppEvent } from '../core/events';
@@ -114,6 +115,8 @@ export const CHANNELS = {
   importsRun: 'imports:run',
   importsClose: 'imports:close',
   importsHistory: 'imports:history',
+  exportsSave: 'exports:save',
+  exportsReveal: 'exports:reveal',
   claudePaused: 'claude:paused',
   answersList: 'answers:list',
   answersCorrect: 'answers:correct',
@@ -382,6 +385,13 @@ export interface ShopDeskApi {
     run(id: string, options: ImportOptions): Promise<ImportPreview>;
     close(id: string): Promise<void>;
     history(): Promise<ImportRecord[]>;
+  };
+  /** Files taken out of ShopDesk (#30). The page says what it shows; the main process reads it again and writes it where the owner says. */
+  exports: {
+    /** Null: the owner closed the system's dialog. */
+    save(request: ExportRequest): Promise<ExportResult | null>;
+    /** Shows the last saved file in its folder. */
+    reveal(): Promise<void>;
   };
   policy: { limits(platform: Platform): Promise<{ maxLength: number }> };
   /** Escalations waiting for the operator (Cần duyệt). */

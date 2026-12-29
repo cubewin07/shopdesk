@@ -8,7 +8,7 @@ import { CHANNELS } from '../shared/ipc';
 import { DateBound, OrderStatusSchema, type IpcMainLike } from './ipc';
 
 const Id = z.string().min(1).max(200);
-const PageFilter = z.object({
+export const OrderFilterSchema = z.object({
   shopId: Id.optional(),
   platform: z.enum(PLATFORMS).optional(),
   statuses: z.array(OrderStatusSchema).min(1).max(OrderStatusSchema.options.length).optional(),
@@ -22,7 +22,7 @@ const PageFilter = z.object({
 
 /** Đơn hàng: its pages, buyers and unusual orders. */
 export function registerOrdersIpc(ipc: IpcMainLike, { orders, unusual }: { orders: OrdersStore; unusual: UnusualOrders }): void {
-  ipc.handle(CHANNELS.ordersPage, (_e, raw) => orders.page(PageFilter.parse(raw)));
+  ipc.handle(CHANNELS.ordersPage, (_e, raw) => orders.page(OrderFilterSchema.parse(raw)));
   ipc.handle(CHANNELS.ordersBuyerGap, (_e, id) => orders.buyerGap(Id.parse(id)));
   ipc.handle(CHANNELS.ordersDismissUnusual, (_e, shopId, orderId, reason, dismissed) =>
     unusual.dismiss(Id.parse(shopId), Id.parse(orderId), z.enum(UNUSUAL_REASONS).parse(reason), z.boolean().parse(dismissed)),

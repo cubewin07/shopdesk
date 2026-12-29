@@ -62,3 +62,8 @@ test('an import says what came in from which file', () => {
   expect(activityKind('import.done')).toBe('money');
   expect(shortDetails({ import: { kind: 'orders', file: 'don-12.xlsx', added: 1200, known: 30, skipped: 2 }, platform: 'shopee' })).toBe('Đơn hàng: 1.200 mới, 30 đã có, 2 bỏ qua · don-12.xlsx');
 });
+
+test('an exported file says what it holds, how many rows and what it is called', () => {
+  expect(shortDetails({ export: { what: 'orders', format: 'xlsx', covers: 'Mọi ngày, Shopee', file: 'don-hang-2026-12-29.xlsx', rows: 1250 } })).toBe('Đơn hàng · Mọi ngày, Shopee · 1.250 dòng · don-hang-2026-12-29.xlsx');
+  expect(shortDetails({ export: { what: 'report', format: 'pdf', covers: 'Tháng này, 01/12/2026 đến 29/12/2026, Tất cả sàn và shop', file: 'bao-cao.pdf', rows: null } })).toBe('Báo cáo bán hàng · Tháng này, 01/12/2026 đến 29/12/2026, Tất cả sàn và shop · bao-cao.pdf');
+});
