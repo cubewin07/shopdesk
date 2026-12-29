@@ -329,7 +329,7 @@ app.whenReady().then(async () => {
   const settlements = new SettlementsStore(db);
   const bank = new BankStore(db);
   const reconcile = new Reconcile({ db, settlements, bank, rules: () => reconcileRules(settings) });
-  registerReconcileIpc(ipcMain, { reconcile, settlements, bank, settings, audit });
+  registerReconcileIpc(ipcMain, { db, reconcile, settlements, bank, settings, audit });
   registerExportIpc(ipcMain, {
     db,
     finance,

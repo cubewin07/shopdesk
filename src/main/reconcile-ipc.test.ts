@@ -30,7 +30,7 @@ beforeEach(() => {
   const reconcile = new Reconcile({ db, settlements, bank, rules: () => reconcileRules(settings) });
   settlements.addPayouts(shop, [{ ref: 'P1', paidAt: '2026-12-10T03:00:00.000Z', amount: 440_000 }]);
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
-  registerReconcileIpc({ handle: (channel, fn) => void handlers.set(channel, fn), on: () => {} } satisfies IpcMainLike, { reconcile, settlements, bank, settings, audit });
+  registerReconcileIpc({ handle: (channel, fn) => void handlers.set(channel, fn), on: () => {} } satisfies IpcMainLike, { db, reconcile, settlements, bank, settings, audit });
   invoke = async (channel, ...args) => handlers.get(channel)!({}, ...args);
 });
 
@@ -55,6 +55,18 @@ test('the owner changes the rules, once in Nhật ký per change', async () => {
   await invoke(CHANNELS.reconcileSetRules, rules);
   expect((await report()).rules).toEqual(rules);
   expect(audit.recent(10)).toMatchObject([{ action: 'settings.reconcile', details: rules }]);
+});
+
+test('what Nhật ký can’t write down does not happen', async () => {
+  bank.add([{ bookedAt: '2026-12-11T03:00:00.000Z', amount: 440_000, description: 'SHOPEE CK', naturalKey: 'b1' }]);
+  const [p] = (await report()).payouts;
+  audit.record = () => {
+    throw new Error('disk full');
+  };
+  await expect(invoke(CHANNELS.reconcileUndo, p!.id)).rejects.toThrow('disk full');
+  expect((await report()).payouts[0]).toMatchObject({ state: 'matched', matchedBy: 'auto' });
+  await expect(invoke(CHANNELS.reconcileSetRules, { tolerance: 5_000, overdueDays: 21 })).rejects.toThrow('disk full');
+  expect((await report()).rules.tolerance).toBe(1_000);
 });
 
 test('refuses what the renderer should never send', async () => {
