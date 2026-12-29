@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { ShopScope } from '../shop-scope';
-import { ConversationList, type ListTab } from './ConversationList';
+import { ConversationList } from './ConversationList';
 
 afterEach(cleanup);
 
@@ -36,10 +36,9 @@ const answered = (id: string, over: Partial<InboxItem> = {}): InboxItem => ({ ..
 const waiting = (id: string, minutes: number, over: Partial<InboxItem> = {}): InboxItem => ({ ...item, id, buyerName: `Khách ${id}`, lastMessageAt: ago(minutes), ...over });
 
 function List({ items, shops = [shop], ...rest }: { items: InboxItem[] } & Partial<ComponentProps<typeof ConversationList>>) {
-  const [tab, setTab] = useState<ListTab>('all');
   const [scope, setScope] = useState<ShopScope>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  return <ConversationList items={items} shops={shops} tab={tab} onTab={setTab} scope={scope} onScope={setScope} selectedId={selectedId} onSelect={setSelectedId} now={NOW} {...rest} />;
+  return <ConversationList items={items} shops={shops} scope={scope} onScope={setScope} selectedId={selectedId} onSelect={setSelectedId} now={NOW} {...rest} />;
 }
 const names = () => screen.queryAllByTestId(/^conversation-/).map((el) => el.getAttribute('data-testid')!.replace('conversation-Khách ', ''));
 const row = (name = 'Khách Hà') => screen.getByTestId(`conversation-${name}`);
@@ -48,30 +47,22 @@ test('waiting buyers are on top: drafts, then the longest wait; answered ones fo
   render(<List items={[answered('mới', { lastMessageAt: ago(1) }), waiting('5p', 5), answered('cũ', { lastMessageAt: ago(90) }), waiting('40p', 40), waiting('nháp', 3, { state: 'waiting_owner', needsReply: false })]} />);
   expect(names()).toEqual(['nháp', '40p', '5p', 'mới', 'cũ']);
   const text = screen.getByTestId('inbox-list').textContent!;
-  expect(text.indexOf('Đang chờ')).toBeLessThan(text.indexOf('Khách nháp'));
+  expect(text.indexOf('Cần trả lời')).toBeLessThan(text.indexOf('Khách nháp'));
   expect(text.indexOf('Đã trả lời')).toBeGreaterThan(text.indexOf('Khách 5p'));
 });
 
-test('Cần trả lời leaves only who waits, and counts drafts and unanswered buyers', () => {
-  render(<List items={[waiting('a', 5), answered('b'), waiting('c', 3, { state: 'waiting_owner', needsReply: false })]} />);
-  expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toBe('Cần trả lời2');
-  expect(screen.getByTestId('inbox-filter-all').getAttribute('aria-pressed')).toBe('true');
-  fireEvent.click(screen.getByTestId('inbox-filter-needs_reply'));
-  expect(names()).toEqual(['c', 'a']);
-  expect(screen.getByTestId('inbox-filter-needs_reply').getAttribute('aria-pressed')).toBe('true');
-});
-
-test('when nobody waits, Cần trả lời says so', () => {
-  render(<List items={[answered('b')]} />);
-  expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toBe('Cần trả lời');
-  fireEvent.click(screen.getByTestId('inbox-filter-needs_reply'));
-  expect(screen.getByText('Không còn khách nào chờ trả lời')).toBeTruthy();
+test('the heading counts drafts and unanswered buyers; when nobody waits there is none', () => {
+  const { rerender } = render(<List items={[waiting('a', 5), answered('b'), waiting('c', 3, { state: 'waiting_owner', needsReply: false })]} />);
+  expect(screen.getByTestId('inbox-waiting-count').textContent).toBe('2');
+  rerender(<List items={[answered('b')]} />);
+  expect(screen.queryByTestId('inbox-waiting-count')).toBeNull();
+  expect(screen.getByTestId('inbox-list').textContent).not.toContain('Cần trả lời');
 });
 
 test('every row says its platform and shop, so two shops of one name are told apart', () => {
   render(<List shops={[shopee, tiktok]} items={[waiting('1', 5, { shopId: 'a' }), waiting('2', 4, { shopId: 't' })]} />);
-  expect(row('Khách 1').textContent).toContain('Shopee · Bếp Xinh');
-  expect(row('Khách 2').textContent).toContain('TikTok Shop · Bếp Xinh');
+  expect(row('Khách 1').textContent).toContain('Bếp Xinh, Shopee');
+  expect(row('Khách 2').textContent).toContain('Bếp Xinh, TikTok Shop');
 });
 
 test('a row opens on click', () => {
@@ -81,19 +72,27 @@ test('a row opens on click', () => {
   expect(onSelect).toHaveBeenCalledWith('c1');
 });
 
-test('one status a row: a draft before the wait, red from 15 minutes; an answered row shows only the time', () => {
-  const status = (over: Partial<InboxItem>) => {
+test('a row is two lines: who, which shop and how long ago; then the message', () => {
+  render(<List items={[item]} />);
+  expect([...row().querySelectorAll('[data-line]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^Khách Hà.*Shop thử.*2 phút$/), item.lastText]);
+});
+
+test('the time turns red when a buyer has waited 15 minutes, and only then; a draft is said before the message', () => {
+  const time = (over: Partial<InboxItem>) => {
     cleanup();
     render(<List items={[{ ...item, ...over }]} />);
-    const el = screen.queryByTestId('status-pill-c1');
-    return el && [el.textContent, el.className.includes('text-lacquer') ? 'red' : 'yellow'];
+    if (over.counterpart === 'non_buyer') fireEvent.click(screen.getByTestId('inbox-others'));
+    const el = screen.getByTestId('time-c1');
+    return [el.textContent, el.className.includes('text-lacquer')];
   };
-  expect(status({ state: 'waiting_owner' })).toEqual(['Cần duyệt', 'red']);
-  expect(status({ lastMessageAt: ago(0) })).toEqual(['Vừa nhắn', 'yellow']);
-  expect(status({ lastMessageAt: ago(14) })).toEqual(['Chờ 14 phút', 'yellow']);
-  expect(status({ lastMessageAt: ago(15) })).toEqual(['Chờ 15 phút', 'red']);
-  expect(status({ needsReply: false, lastMessageFrom: 'seller_ai', lastMessageAt: ago(5) })).toBeNull();
-  expect(row().textContent).toContain('5 phút');
+  expect(time({ lastMessageAt: ago(0) })).toEqual(['vừa xong', false]);
+  expect(time({ lastMessageAt: ago(14) })).toEqual(['14 phút', false]);
+  expect(time({ lastMessageAt: ago(15) })).toEqual(['15 phút', true]);
+  expect(time({ needsReply: false, lastMessageFrom: 'seller_ai', lastMessageAt: ago(90) })).toEqual(['1 giờ', false]);
+  expect(time({ counterpart: 'non_buyer', lastMessageAt: ago(90) })).toEqual(['1 giờ', false]);
+  expect(row().textContent).not.toContain('Cần duyệt');
+  time({ state: 'waiting_owner', needsReply: false });
+  expect(row().textContent).toContain(`Cần duyệt: ${item.lastText}`);
 });
 
 test("the last message says who wrote it when it wasn't the buyer; a photo reads as one", () => {
@@ -116,7 +115,6 @@ test('chats that are not from buyers are folded at the end, open on request, and
   fireEvent.click(fold);
   expect(names()).toEqual(['b', 'ads']);
   fireEvent.click(fold);
-  fireEvent.click(screen.getByTestId('inbox-search-toggle'));
   fireEvent.change(screen.getByTestId('inbox-search'), { target: { value: 'ads' } });
   expect(names()).toEqual(['ads']);
 });
@@ -137,12 +135,9 @@ test('a chat opened from elsewhere is in view, far down the list or among the fo
   expect(row('Khách ads').getAttribute('aria-current')).toBe('true');
 });
 
-test('search opens from its icon, ignores Vietnamese marks, and Esc clears it, then closes it', () => {
+test('search is always there, ignores Vietnamese marks, and Esc clears it', () => {
   render(<List items={[item, waiting('Minh', 3, { lastText: 'Nồi inox 3 đáy' }), answered('Lan', { lastText: 'Đơn của chị bao giờ giao vậy?' })]} />);
-  expect(screen.queryByTestId('inbox-search')).toBeNull();
-  fireEvent.click(screen.getByTestId('inbox-search-toggle'));
   const input = screen.getByTestId('inbox-search') as HTMLInputElement;
-  expect(document.activeElement).toBe(input);
   fireEvent.change(input, { target: { value: 'bao gio' } });
   expect(names()).toEqual(['Lan']);
   fireEvent.change(input, { target: { value: 'khong ton tai' } });
@@ -154,28 +149,15 @@ test('search opens from its icon, ignores Vietnamese marks, and Esc clears it, t
   fireEvent.keyDown(input, { key: 'Escape' });
   expect(names()).toHaveLength(3);
   expect(input.value).toBe('');
-  fireEvent.keyDown(input, { key: 'Escape' });
-  expect(screen.queryByTestId('inbox-search')).toBeNull();
 });
 
-test('closing the search shows every chat again', () => {
-  render(<List items={[item, answered('b')]} />);
-  fireEvent.click(screen.getByTestId('inbox-search-toggle'));
-  fireEvent.change(screen.getByTestId('inbox-search'), { target: { value: 'khách b' } });
-  fireEvent.click(screen.getByTestId('inbox-search-toggle'));
-  expect(screen.getAllByTestId(/^conversation-/)).toHaveLength(2);
-});
-
-test('the picker narrows the list and the count, and stays in view while the list is narrowed', () => {
-  render(<List shops={[shopee, tiktok]} items={[waiting('1', 5, { shopId: 'a' }), waiting('2', 4, { shopId: 't' }), answered('3', { shopId: 't' })]} />);
-  expect(screen.queryByTestId('inbox-scope')).toBeNull();
-  fireEvent.click(screen.getByTestId('inbox-scope-toggle'));
+test('the shop picker is always there with more than one shop, and narrows the list and the count', () => {
+  const { unmount } = render(<List shops={[shopee, tiktok]} items={[waiting('1', 5, { shopId: 'a' }), waiting('2', 4, { shopId: 't' }), answered('3', { shopId: 't' })]} />);
   fireEvent.change(screen.getByTestId('inbox-scope'), { target: { value: 'shop:t' } });
   expect(names()).toEqual(['2', '3']);
-  expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toBe('Cần trả lời1');
-  // The icon goes back to all shops instead of hiding that the list is narrowed.
-  fireEvent.click(screen.getByTestId('inbox-scope-toggle'));
-  expect(names()).toEqual(['1', '2', '3']);
+  expect(screen.getByTestId('inbox-waiting-count').textContent).toBe('1');
+  unmount();
+  render(<List items={[item]} />);
   expect(screen.queryByTestId('inbox-scope')).toBeNull();
 });
 
@@ -196,7 +178,7 @@ test('with more chats than are loaded, the list says how to reach the older ones
   const counts = { a: { all: 700, unread: 0, needs_reply: 0, waiting_owner: 0 } };
   render(<List shops={[shopee, tiktok]} items={[answered('1', { shopId: 'a' })]} counts={counts} />);
   fireEvent.click(screen.getByTestId('inbox-older'));
-  expect(screen.getByTestId('inbox-scope')).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByTestId('inbox-scope'));
 });
 
 test('keyboard navigation with arrows and j/k moves selection, scrolls into view, and ignores search input or modifiers', () => {
@@ -211,7 +193,7 @@ test('keyboard navigation with arrows and j/k moves selection, scrolls into view
 
   function Harness() {
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    return <ConversationList items={items} shops={[shop]} tab="all" onTab={() => {}} scope="all" onScope={() => {}} selectedId={selectedId} onSelect={setSelectedId} now={NOW} />;
+    return <ConversationList items={items} shops={[shop]} scope="all" onScope={() => {}} selectedId={selectedId} onSelect={setSelectedId} now={NOW} />;
   }
 
   try {
@@ -248,7 +230,6 @@ test('keyboard navigation with arrows and j/k moves selection, scrolls into view
     expect(screen.getByTestId('conversation-Khách Hà').getAttribute('aria-current')).toBe('true');
 
     // typing j/k in search input does not move selection
-    fireEvent.click(screen.getByTestId('inbox-search-toggle'));
     const input = screen.getByTestId('inbox-search');
     fireEvent.keyDown(input, { key: 'j' });
     expect(screen.getByTestId('conversation-Khách Hà').getAttribute('aria-current')).toBe('true');

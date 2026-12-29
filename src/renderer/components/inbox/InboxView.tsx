@@ -13,7 +13,7 @@ import { useEscalations } from '../../state/useEscalations';
 import { useConversation, useInbox, useInboxCountsByShop, useUnsent } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
 import { Composer, type ComposerHandle } from './Composer';
-import { ConversationList, type ListTab } from './ConversationList';
+import { ConversationList } from './ConversationList';
 import { InlineDraft } from './InlineDraft';
 import { nextAfter } from './next-up';
 import { NextUp } from './NextUp';
@@ -40,7 +40,6 @@ export function InboxView({
   onOpenShop?: (shopId: string) => void;
 }) {
   const api = window.shopdesk;
-  const [tab, setTab] = useState<ListTab>('all');
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
   const [panelOpen, setPanelOpen] = useState(false);
@@ -126,8 +125,6 @@ export function InboxView({
       <ConversationList
         items={items}
         shops={shops}
-        tab={tab}
-        onTab={setTab}
         counts={counts}
         scope={scope}
         onScope={setScope}

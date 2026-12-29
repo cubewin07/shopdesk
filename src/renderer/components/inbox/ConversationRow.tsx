@@ -5,13 +5,6 @@ import { PlatformBadge } from '../PlatformBadge';
 import { messageBody } from './message-body';
 import { relativeTime, waitingStatus } from './time';
 
-/** What the owner has to do here, if anything: approve a draft, or answer a buyer who waits. */
-function rowStatus(it: InboxItem, now: number): { text: string; urgent: boolean } | null {
-  if (it.counterpart === 'non_buyer') return null;
-  if (it.state === 'waiting_owner') return { text: vi.inbox.rowStatus.waiting, urgent: true };
-  return it.needsReply ? waitingStatus(it.lastMessageAt, now) : null;
-}
-
 /** The last message, with who wrote it when it was the shop. */
 function preview(it: InboxItem): string {
   const body = messageBody(it.lastKind, it.lastText);
@@ -28,10 +21,11 @@ interface Props {
   buttonRef: (el: HTMLButtonElement | null) => void;
 }
 
-/** One chat: who, what they last said, and which shop they wrote to. */
+/** One chat in two lines: who wrote to which shop and when, then what was last said. */
 export function ConversationRow({ item: it, shop, selected, now, onSelect, buttonRef }: Props) {
-  const status = rowStatus(it, now);
   const unread = it.unreadCount > 0;
+  const draft = it.counterpart !== 'non_buyer' && it.state === 'waiting_owner';
+  const late = it.counterpart !== 'non_buyer' && (it.needsReply || draft) && waitingStatus(it.lastMessageAt, now).urgent;
   return (
     <button
       ref={buttonRef}
@@ -39,30 +33,28 @@ export function ConversationRow({ item: it, shop, selected, now, onSelect, butto
       data-testid={`conversation-${it.buyerName}`}
       onClick={() => onSelect(it.id)}
       aria-current={selected ? 'true' : undefined}
-      className={`flex w-full min-w-0 flex-col gap-1 rounded-[16px] px-3 py-3 text-left transition-colors duration-[var(--dur-fast)] ${selected ? 'bg-cobalt-tint' : 'hover:bg-paper'}`}
+      className={`flex w-full min-w-0 items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left transition-colors duration-[var(--dur-fast)] ${selected ? 'bg-cobalt-tint' : 'hover:bg-paper'}`}
     >
-      <span className="flex min-w-0 items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-[15px] font-semibold">{it.buyerName}</span>
-        {status ? (
-          <span data-testid={`status-pill-${it.id}`} className={`shrink-0 text-[13px] font-semibold ${status.urgent ? 'text-lacquer' : 'text-turmeric'}`}>
-            {status.text}
+      {shop && <PlatformBadge platform={shop.platform} size="md" />}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span data-line className="flex min-w-0 items-baseline gap-2">
+          <span className={`max-w-[62%] shrink-0 truncate text-[14.5px] ${unread ? 'font-bold' : 'font-medium'}`}>{it.buyerName}</span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] text-muted" title={shop && `${shop.displayName}, ${vi.platform[shop.platform]}`}>
+            {shop?.displayName}
+            {shop && <span className="sr-only">, {vi.platform[shop.platform]}</span>}
           </span>
-        ) : (
-          <span className="shrink-0 text-[13px] text-muted tabular-nums">{relativeTime(it.lastMessageAt, now)}</span>
-        )}
+          <span data-testid={`time-${it.id}`} className={`shrink-0 text-[12.5px] tabular-nums ${late ? 'font-semibold text-lacquer' : 'text-muted'}`}>
+            {relativeTime(it.lastMessageAt, now)}
+          </span>
+        </span>
+        <span data-line className={`block truncate text-[13.5px] ${unread ? 'font-semibold text-ink' : 'text-quiet'}`}>
+          {draft && <span className="font-semibold text-lacquer">{vi.inbox.rowStatus.waiting}: </span>}
+          {preview(it)}
+        </span>
       </span>
-      <span className={`block truncate text-sm ${unread ? 'font-semibold text-ink' : 'text-quiet'}`}>{preview(it)}</span>
       {unread && (
         <span data-testid={`unread-${it.id}`} className="sr-only">
           {vi.rail.unread(it.unreadCount)}
-        </span>
-      )}
-      {shop && (
-        <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted">
-          <PlatformBadge platform={shop.platform} size="xs" />
-          <span className="truncate">
-            {vi.platform[shop.platform]} · {shop.displayName}
-          </span>
         </span>
       )}
     </button>

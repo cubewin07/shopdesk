@@ -25,9 +25,7 @@ test('unified inbox: backfill, simulated buyer, reply, guard block', async ({ la
   await page.getByTestId('dev-tools').locator('summary').click();
   await page.getByTestId('simulate-buyer').click();
   await expect(page.getByTestId('thread').getByText('Shop ơi bộ nồi 5 món có tặng kèm gì không ạ?')).toBeVisible();
-  await page.getByTestId('inbox-filter-needs_reply').click();
-  await expect(page.getByTestId('conversation-Khách Minh')).toBeVisible();
-  await page.getByTestId('inbox-filter-all').click();
+  await expect(page.getByTestId('inbox-list').locator('section', { hasText: 'Cần trả lời' }).getByTestId('conversation-Khách Minh')).toBeVisible();
 
   // 3. a normal reply goes out through the outbox and appears as sent by the shop
   await page.getByTestId('composer-input').fill('Dạ còn ạ');

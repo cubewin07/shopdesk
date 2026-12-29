@@ -175,10 +175,9 @@ export const vi = {
     wholePlatform: (platform: string, n: number) => `Cả ${n} shop ${platform}`,
   },
   inbox: {
-    tabs: { needs_reply: 'Cần trả lời', all: 'Tất cả' },
-    sections: { waiting: 'Đang chờ', answered: 'Đã trả lời', others: (n: number) => `Không phải khách (${n})` },
-    noneWaiting: 'Không còn khách nào chờ trả lời',
+    sections: { waiting: 'Cần trả lời', answered: 'Đã trả lời', others: (n: number) => `Không phải khách (${n})` },
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
+    searchShort: 'Tìm khách, tin nhắn',
     clearSearch: 'Xóa tìm kiếm',
     noSearchResults: 'Không tìm thấy cuộc trò chuyện nào',
     empty: 'Chưa có tin nhắn nào',
