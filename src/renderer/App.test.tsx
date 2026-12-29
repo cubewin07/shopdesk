@@ -61,6 +61,7 @@ beforeEach(() => {
       counts: vi.fn(async () => ({ all: 0, unread: 0, needs_reply: 0, waiting_owner: 0 })),
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
+      markUnread: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
       unsent: vi.fn(async () => []),
       dismiss: vi.fn(async () => {}),

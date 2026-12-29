@@ -143,6 +143,19 @@ describe('inbox and outbox ipc', () => {
     expect(after.find((i) => i.id === item.id)).toBeUndefined();
   });
 
+  test('reading a chat, or marking it unread, tells the screens once; reading it again says nothing', async () => {
+    const { shopId, item } = await fakeShopConversation();
+    const told = () => sent.filter((s) => (s.payload as { type?: string }).type === 'inbox.read').map((s) => s.payload);
+    await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
+    await ipc.invoke(CHANNELS.inboxMarkRead, item.id);
+    expect(told()).toEqual([{ type: 'inbox.read', shopId, conversationId: item.id }]);
+    await ipc.invoke(CHANNELS.inboxMarkUnread, item.id);
+    expect(told()).toHaveLength(2);
+    const unread = (await ipc.invoke(CHANNELS.inboxList, { view: 'unread' })) as InboxItem[];
+    expect(unread.some((i) => i.id === item.id)).toBe(true);
+    await expect(ipc.invoke(CHANNELS.inboxMarkUnread, '')).rejects.toThrow();
+  });
+
   test('inbox:counts returns SQL counts and validates optional shopId', async () => {
     const { shopId, item } = await fakeShopConversation();
     // 6 seeded chats; the other shop's ad is neither unread nor waiting for a reply

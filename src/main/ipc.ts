@@ -106,7 +106,18 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.inboxCounts, (_e, shopId) => inbox.counts(Id.optional().parse(shopId)));
   ipc.handle(CHANNELS.inboxCountsByShop, () => inbox.countsByShop());
   ipc.handle(CHANNELS.inboxMessages, (_e, id) => inbox.messages(Id.parse(id)));
-  ipc.handle(CHANNELS.inboxMarkRead, (_e, id) => inbox.markRead(Id.parse(id)));
+  const readChanged = (id: string, changed: boolean) => {
+    const shopId = changed && inbox.shopOf(id)?.shopId;
+    if (shopId) bus.emit({ type: 'inbox.read', shopId, conversationId: id });
+  };
+  ipc.handle(CHANNELS.inboxMarkRead, (_e, raw) => {
+    const id = Id.parse(raw);
+    readChanged(id, inbox.markRead(id));
+  });
+  ipc.handle(CHANNELS.inboxMarkUnread, (_e, raw) => {
+    const id = Id.parse(raw);
+    readChanged(id, inbox.markUnread(id));
+  });
   ipc.handle(CHANNELS.inboxSend, (_e, raw): EnqueueResult => {
     const req = SendReq.safeParse(raw);
     if (!req.success) return { status: 'invalid', error: 'bad_request' };

@@ -164,8 +164,14 @@ export class InboxStore {
     return gone.length;
   }
 
-  markRead(conversationId: string): void {
-    this.db.prepare('UPDATE conversations SET unread_count = 0 WHERE id = ?').run(conversationId);
+  /** True when something in it was unread. */
+  markRead(conversationId: string): boolean {
+    return this.db.prepare('UPDATE conversations SET unread_count = 0 WHERE id = ? AND unread_count > 0').run(conversationId).changes > 0;
+  }
+
+  /** The owner wants to come back to it. True when it was read until now. */
+  markUnread(conversationId: string): boolean {
+    return this.db.prepare('UPDATE conversations SET unread_count = 1 WHERE id = ? AND unread_count = 0').run(conversationId).changes > 0;
   }
 
   get(conversationId: string): InboxItem | null {
