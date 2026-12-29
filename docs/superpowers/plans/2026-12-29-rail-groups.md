@@ -24,9 +24,9 @@
  ─────────────────────────
  5 shop            + Thêm
  Shopee  ⚠ 3 cần đăng nhập
- (S) Shopbepxinh         7
+ (S) Bếp Xinh A          7
  TikTok Shop    ⚠ 2 có lỗi
- (T) Fivestar Tiktok    91
+ (T) Kho nồi chảo      91
  ─────────────────────────
  Claude: Lịch sử trả lời · Sổ tay · [Tạm dừng Claude]
  ─────────────────────────
