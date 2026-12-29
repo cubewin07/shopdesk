@@ -5,7 +5,10 @@ import type { Shop } from '../../../core/domain';
 import type { AuditEntry, ShopDeskApi } from '../../../shared/ipc';
 import { ActivityView } from './ActivityView';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const entries: AuditEntry[] = [
   { id: 3, ts: '2026-12-05T10:02:00Z', actor: 'claude', action: 'escalation.opened', shopId: 's1', conversationId: 'c1', details: { category: 'returns', reason: 'x'.repeat(200) } },
@@ -29,6 +32,8 @@ test('renders actors and known actions in Vietnamese, raw otherwise, with short 
 });
 
 test('groups by day and filters by kind', async () => {
+  // Noon, so that 26 hours ago is yesterday whatever the hour these tests run.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 5, 12) });
   const now = Date.now();
   const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
   const recent = vi.fn(async (): Promise<AuditEntry[]> => [
