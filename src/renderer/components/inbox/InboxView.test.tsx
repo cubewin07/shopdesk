@@ -320,3 +320,33 @@ test('orders and products open from a button that counts the orders, and stay op
   await act(async () => lanOrders([orderOf('9')]));
   expect(screen.getByTestId('toggle-buyer-panel').textContent).toBe('1 đơn');
 });
+
+test("going from a chat to one with a draft leaves nothing of the first buyer's chat behind", async () => {
+  listed = [item, { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan' }];
+  escalationsList = [{ ...draft, conversationId: 'c2', buyerName: 'Chị Lan' }];
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  renderInbox();
+  for (const buyer of ['Khách Hà', 'Chị Lan', 'Khách Hà', 'Chị Lan']) {
+    fireEvent.click(await screen.findByTestId(`conversation-${buyer}`));
+    await screen.findByRole('heading', { level: 1, name: buyer });
+    await screen.findByTestId(buyer === 'Chị Lan' ? 'inline-draft' : 'composer-input');
+    expect(screen.getAllByTestId('thread')).toHaveLength(1);
+  }
+  expect(errors.mock.calls.filter(([m]) => String(m).includes('same key'))).toEqual([]);
+  errors.mockRestore();
+});
+
+test("while a chat loads, it never shows the last buyer's messages or unsent replies", async () => {
+  listed = [item, { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan' }];
+  const message = { id: 'm1', shopId: 's1', conversationId: 'c1', platformMessageId: 'p1', sender: 'buyer', kind: 'text', text: 'Lời của chị Hà', sentAt: new Date().toISOString() };
+  const never = new Promise<never>(() => {});
+  window.shopdesk.inbox.messages = vi.fn((id: string) => (id === 'c1' ? Promise.resolve([message]) : never)) as unknown as typeof window.shopdesk.inbox.messages;
+  window.shopdesk.inbox.unsent = vi.fn((id: string) => (id === 'c1' ? Promise.resolve([{ id: 'o1', text: 'Tin chưa gửi', status: 'failed', error: 'stale', createdAt: message.sentAt }]) : never)) as unknown as typeof window.shopdesk.inbox.unsent;
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  const thread = () => screen.getByTestId('thread').textContent;
+  await waitFor(() => expect(thread()).toMatch(/Lời của chị Hà.*Tin chưa gửi/));
+  fireEvent.click(screen.getByTestId('conversation-Chị Lan'));
+  await screen.findByRole('heading', { level: 1, name: 'Chị Lan' });
+  expect(thread()).not.toMatch(/Lời của chị Hà|Tin chưa gửi/);
+});

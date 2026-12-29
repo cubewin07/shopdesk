@@ -163,8 +163,9 @@ export function InboxView({
                 </button>
               )}
             </div>
+            {/* Siblings need keys of their own: with one key for both, React left the last buyer's messages in the next buyer's chat. */}
             <Thread
-              key={selected.id}
+              key={`thread-${selected.id}`}
               messages={messages}
               buyerName={selected.buyerName}
               footer={
@@ -189,7 +190,7 @@ export function InboxView({
               </p>
             )}
             {!showDraft && <Composer
-              key={selected.id}
+              key={`composer-${selected.id}`}
               ref={composerRef}
               autoFocus={reply.focus}
               latestMessageId={latestMessageId}
