@@ -51,7 +51,10 @@ Every `banhang.shopee.vn/api/…` call carries a `SPC_CDS` query parameter, a pe
 | `text` | `text` | yes |
 | `product` | `shop_id`, `product_id`, `product_name`, `title.text`, `item_card_v2` {`item_id`, `name.text`, `display_price` {`discount_price`, `price_before_discount`, `origin_price`, `currency`}, `stock`, `status`, `thumb_url`, `sold_count`, `has_variations`} | yes (the buyer's product picker) |
 | `sticker` | `sticker_id`, `sticker_package_id`, `sticker_name` | yes |
-| image, video, order card | not recorded yet | needs a file upload / an order |
+| `image` | `url` (whole link), `thumb_url` (a name beside `url`, not a link), `thumb_width`, `thumb_height`, `url_hash`, `file_server_id`, `unknown_qr_code` | yes, 47 stored messages, 2026-12-29 |
+| video, order card | not recorded yet | needs a file upload / an order |
+
+Every photo seen is on `https://img.sp.mms.shopee.sg`. It opens without cookies or a login, nine months later too (checked 2026-12-29).
 
 The Webchat thread header also shows **"Người mua đang trao đổi với bạn về sản phẩm này"**, the product the buyer came from, with a price and a "Mời đặt hàng" button.
 

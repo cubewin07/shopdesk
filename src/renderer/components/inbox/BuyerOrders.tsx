@@ -52,24 +52,24 @@ export function BuyerOrders({
   const t = vi.inbox.buyerPanel;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="label-sm">{t.orders}</h3>
+      <h3 className="text-sm font-semibold">{t.orders}</h3>
       {orders.length === 0 && (
-        <p className="text-[13.5px] text-muted">{t.noOrders}</p>
+        <p className="text-sm text-muted">{t.noOrders}</p>
       )}
-      <ul className="flex flex-col gap-2">
+      <ul className="-mx-3 flex flex-col">
         {orders.map((o) => (
-          <li key={o.platformOrderId}>
+          <li key={o.platformOrderId} className="relative before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-line-soft first:before:hidden">
             <button
               type="button"
               data-testid={`buyer-order-${o.platformOrderId}`}
               onClick={() => onOpen?.(o)}
-              className="flex w-full flex-col gap-1 rounded-[18px] border-2 border-line bg-sheet px-3 py-2.5 text-left text-[13.5px] transition-[border-color,box-shadow] duration-[var(--dur-fast)] hover:border-control hover:shadow-raise active:scale-[0.99] motion-reduce:transition-none"
+              className="flex w-full flex-col gap-1 rounded-[16px] px-3 py-3 text-left text-sm transition-colors duration-[var(--dur-fast)] hover:bg-paper"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="font-mono text-[12.5px]">
+                <span className="font-mono text-note text-muted">
                   #{o.platformOrderId}
                 </span>
-                <span className={`pill ${statusClass(o.status)}`}>
+                <span className={`pill text-note font-normal ${statusClass(o.status)}`}>
                   {platform
                     ? orderStatusLabel(platform, o.status)
                     : vi.orderStatus[o.status]}

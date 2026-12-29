@@ -102,6 +102,17 @@ describe('InboxStore queries', () => {
     expect(inbox.retireUnreachable(shopId, (id) => /^\d+$/.test(id))).toBe(0);
   });
 
+  test('markRead says whether anything was unread; markUnread puts a chat back, keeping a higher count', () => {
+    const { conversationId } = inbox.ingestMessage(shopId, msg());
+    inbox.ingestMessage(shopId, msg());
+    inbox.markUnread(conversationId);
+    expect(inbox.get(conversationId)!.unreadCount).toBe(2);
+    expect(inbox.markRead(conversationId)).toBe(true);
+    expect(inbox.markRead(conversationId)).toBe(false);
+    inbox.markUnread(conversationId);
+    expect(inbox.get(conversationId)!.unreadCount).toBe(1);
+  });
+
   test('markRead zeroes unread', () => {
     const { conversationId } = inbox.ingestMessage(shopId, msg());
     inbox.markRead(conversationId);

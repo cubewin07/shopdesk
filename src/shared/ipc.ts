@@ -34,6 +34,7 @@ export const CHANNELS = {
   inboxCountsByShop: 'inbox:countsByShop',
   inboxMessages: 'inbox:messages',
   inboxMarkRead: 'inbox:markRead',
+  inboxMarkUnread: 'inbox:markUnread',
   inboxSend: 'inbox:send',
   inboxUnsent: 'inbox:unsent',
   inboxDismiss: 'inbox:dismiss',
@@ -203,6 +204,7 @@ export interface ShopDeskApi {
     countsByShop(): Promise<Record<string, Record<InboxView, number>>>;
     messages(conversationId: string): Promise<StoredMessage[]>;
     markRead(conversationId: string): Promise<void>;
+    markUnread(conversationId: string): Promise<void>;
     /** Always sent as a human reply (origin `human_app`), through the outbox. */
     send(req: SendReplyRequest): Promise<EnqueueResult>;
     /** Replies not delivered yet (on their way, or failed and not dismissed). */

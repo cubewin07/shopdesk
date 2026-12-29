@@ -43,6 +43,10 @@ test('visual tour of every page', async ({ launch }) => {
   await shot('05-inbox');
   await page.getByTestId('conversation-Khách Hà').click();
   await shot('06-inbox-thread');
+  await page.getByTestId('toggle-buyer-panel').click();
+  await expect(page.getByTestId('buyer-order-2781')).toBeVisible();
+  await shot('06b-inbox-orders');
+  await page.getByTestId('toggle-buyer-panel').click();
 
   await page.evaluate(async () => {
     const [item] = (await window.shopdesk.inbox.list({ view: 'all' })).filter((c) => c.buyerName === 'Khách Hà');
@@ -59,6 +63,9 @@ test('visual tour of every page', async ({ launch }) => {
   await expect(page.getByTestId('inline-draft').getByTestId('esc-send')).toContainText('Gửi bản đã sửa');
   await shot('07b-inbox-inline-draft-edited');
   await page.getByTestId('inline-draft').getByTestId('esc-revert').click();
+  await page.getByTestId('inline-draft-write-own').click();
+  await shot('07a-inbox-write-own');
+  await page.getByTestId('composer-show-draft').click();
 
   // The smallest window, with Claude paused: the whole rail still fits.
   await page.setViewportSize({ width: 1040, height: 640 });
@@ -142,8 +149,17 @@ test('visual tour of Tổng quan', async ({ launch }) => {
     await expect(page.getByTestId(`shop-item-${name}`)).toBeVisible();
   }
   await page.getByTestId('tab-inbox').click();
-  await expect(page.getByTestId('inbox-shop-Kho nồi chảo')).toBeVisible();
+  await expect(page.getByTestId('inbox-list').getByText('Kho nồi chảo').first()).toBeVisible();
   await shot('19-inbox-three-shops');
+  // Only the list scrolls: hidden labels in its rows must not stretch the page.
+  const page19 = page.getByTestId('inbox').locator('..');
+  expect(await page19.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  expect(await page.getByTestId('inbox-list').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await page.getByTestId('inbox-scope').selectOption({ label: 'Bếp Xinh' });
+  await page.getByTestId('inbox-search').fill('chao');
+  await shot('19a-inbox-one-shop-search');
+  await page.getByTestId('inbox-search-clear').click();
+  await page.getByTestId('inbox-scope').selectOption('all');
   await page.getByTestId('tab-reviews').click();
   await expect(page.getByTestId('reviews-shop-Kho nồi chảo')).toContainText('chưa trả lời');
   await shot('19b-reviews-three-shops');

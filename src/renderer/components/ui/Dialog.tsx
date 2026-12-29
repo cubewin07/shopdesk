@@ -8,7 +8,8 @@ export interface DialogProps {
   onClose: () => void;
   title: string;
   description?: string;
-  size?: 'sm' | 'md' | 'lg';
+  /** `fit`: as wide as what is in it (a photo). */
+  size?: 'sm' | 'md' | 'lg' | 'fit';
   dismissible?: boolean;
   footer?: ReactNode;
   children?: ReactNode;
@@ -21,6 +22,7 @@ const SIZE_CLASSES: Record<NonNullable<DialogProps['size']>, string> = {
   sm: 'w-[420px]',
   md: 'w-[520px]',
   lg: 'w-[640px]',
+  fit: 'w-fit',
 };
 
 /** Accessible modal dialog rendered in a portal with focus trap and open/close transitions. */

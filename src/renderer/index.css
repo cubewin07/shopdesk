@@ -16,16 +16,16 @@
 @import "@fontsource/jetbrains-mono/latin-500.css";
 
 /*
- * ShopDesk design tokens: white enamelware with a cobalt rim (spec 6.8).
+ * ShopDesk design tokens: white enamelware on a light table (spec 6.8).
  * Everything is printed in one cobalt ink on white enamel, so any other colour means something:
  * jade = Claude (and good news), lacquer = needs the owner, turmeric = needs login or unanswered.
- * Platform colours appear only on the shops' dishes.
+ * Platform colours appear only in the platforms' small marks.
  */
 @theme {
   /* The ink: text, and the darkest surfaces (tooltips). */
   --color-ink: #1a2350;
   --color-ink-soft: #33407a;
-  /* The rim: headings, borders of what is chosen, main buttons, chart columns. */
+  /* Headings, what is chosen, main buttons, chart columns. */
   --color-cobalt: #2338a0;
   --color-cobalt-deep: #18297c;
   --color-cobalt-tint: #e8eefa;
@@ -61,6 +61,10 @@
   --color-tiktok: #16181d;
   --color-lazada: #b3197f;
   --color-test: #6b5a86;
+
+  /* Below text-sm (14): times, day marks, small labels. Hộp thư and the rail use only note, sm, base and xl (type-scale.test.ts). */
+  --text-note: 13px;
+  --text-note--line-height: 20px;
 
   --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
   --font-display: "Baloo 2 Variable", "Be Vietnam Pro", system-ui, sans-serif;
@@ -203,8 +207,16 @@
 }
 
 /* Shared control styles, so every view's inputs and buttons look the same. */
+/* A conversation reads as one column, however wide the window: messages and the reply box share its edges. */
+@utility chat-column {
+  padding-inline: max(24px, calc(50% - 380px));
+}
 @utility field {
   @apply min-h-10 rounded-[20px] border-2 border-line bg-white px-4 text-[0.95rem] text-ink transition-colors placeholder:text-muted hover:border-control focus:border-cobalt focus:outline-none disabled:opacity-50;
+}
+/* A field beside many others: a soft fill in place of an outline. */
+@utility field-soft {
+  @apply field border-transparent bg-paper hover:border-line focus:bg-white;
 }
 @utility btn {
   @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-5 text-[0.95rem] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45;
@@ -230,7 +242,7 @@
 }
 /* The one big tray every page is served on. */
 @utility tray {
-  @apply border-[3px] border-cobalt bg-sheet;
+  @apply border border-line bg-sheet;
 }
 @utility page-title {
   @apply font-display text-[34px] leading-tight font-bold tracking-tight text-cobalt;
