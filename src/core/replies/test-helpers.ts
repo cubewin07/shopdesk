@@ -12,6 +12,7 @@ import { Outbox, type EnqueueInput } from '../outbox/outbox';
 import { Settings } from '../settings';
 import { openDb } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
+import { ChatHolds } from './chat-holds';
 import { ReplyService } from './reply-service';
 
 /** Test fixture: one fake shop in `auto` mode with real stores and the real outbox behind ReplyService. */
@@ -33,6 +34,7 @@ export function replyFixture(opts: { now?: () => Date } = {}) {
   const products = new ProductsStore(db);
   const sent: EnqueueInput[] = [];
   const answers = new AnswersStore(db, opts.now);
+  const holds = new ChatHolds({ bus, inbox, outbox });
   const replies = new ReplyService({
     inbox,
     escalations,
@@ -48,6 +50,7 @@ export function replyFixture(opts: { now?: () => Date } = {}) {
       return outbox.enqueue(req);
     },
     outbox,
+    holds,
     now: opts.now,
   });
 
@@ -92,5 +95,5 @@ export function replyFixture(opts: { now?: () => Date } = {}) {
       outbox.markSent(item.id, m.platformMessageId);
     }
   };
-  return { answers, deliverAll, db, repo, shop, bus, events, audit, inbox, outbox, escalations, handbooks, settings, orders, products, replies, sent, message, buyer, order };
+  return { holds, answers, deliverAll, db, repo, shop, bus, events, audit, inbox, outbox, escalations, handbooks, settings, orders, products, replies, sent, message, buyer, order };
 }

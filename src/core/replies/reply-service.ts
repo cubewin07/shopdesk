@@ -10,6 +10,7 @@ import type { EnqueueInput, EnqueueResult, Outbox } from '../outbox/outbox';
 import { checkSensitivity, type GateReason } from '../policy/sensitivity';
 import type { GuardReason } from '../policy/guard';
 import type { Settings } from '../settings';
+import type { ChatHolds } from './chat-holds';
 import { holdingDelayMinutes } from './holding-delay';
 
 export { HOLDING_DELAY_KEY, HOLDING_DELAYS, holdingDelay, type HoldingDelay } from './holding-delay';
@@ -29,6 +30,8 @@ export interface ReplyServiceDeps {
   send: (req: EnqueueInput) => EnqueueResult;
   /** What is on its way to a buyer, and whether a person has answered. Sending goes through `send` only. */
   outbox: Pick<Outbox, 'pendingCount' | 'personPending' | 'personAnswered' | 'claudeSending'>;
+  /** Chats a person is typing in. */
+  holds: ChatHolds;
   now?: () => Date;
 }
 
@@ -47,6 +50,8 @@ export type SendReplyResult =
   | { status: 'escalated'; reasons: string[]; escalationId: string }
   | { status: 'blocked'; reasons: GuardReason[]; escalationId: string }
   | { status: 'stale' }
+  /** A person is typing in this chat. */
+  | { status: 'held' }
   | { status: 'paused' }
   | { status: 'invalid'; error: string };
 
@@ -62,6 +67,8 @@ export interface EscalateRequest {
 export type EscalateResult =
   | { status: 'escalated'; escalationId: string; holding: 'scheduled' | 'skipped' }
   | { status: 'stale' }
+  /** A person is typing in this chat. */
+  | { status: 'held' }
   | { status: 'paused' }
   | { status: 'invalid'; error: string };
 
@@ -93,7 +100,8 @@ export class ReplyService {
     const { inbox, escalations, orders } = this.deps;
     const ctx = this.context(req.conversationId);
     if ('status' in ctx) return ctx;
-    if (this.answeredByPerson(req.conversationId)) return { status: 'stale' };
+    const taken = this.takenByPerson(req.conversationId);
+    if (taken) return { status: taken };
 
     if (escalations.pendingFor(req.conversationId)) {
       return this.escalateFromReply(req, ['already_waiting_owner'], 'already_waiting_owner');
@@ -137,7 +145,8 @@ export class ReplyService {
   escalate(req: EscalateRequest): EscalateResult {
     const ctx = this.context(req.conversationId);
     if ('status' in ctx) return ctx;
-    if (this.answeredByPerson(req.conversationId)) return { status: 'stale' };
+    const taken = this.takenByPerson(req.conversationId);
+    if (taken) return { status: taken };
     return { status: 'escalated', ...this.open(req, req.sendHoldingMessage ?? true) };
   }
 
@@ -152,7 +161,10 @@ export class ReplyService {
   /** A person answers the buyer directly. It beats Claude's queued replies and closes its draft (R1, R3, R5). */
   answer(req: AnswerRequest): AnswerResult {
     const leaving = this.deps.outbox.claudeSending(req.conversationId);
-    if (leaving !== null) return { status: 'claude_sending', text: leaving };
+    if (leaving !== null) {
+      this.deps.holds.hold(req.conversationId); // the rest of Claude's reply stops here
+      return { status: 'claude_sending', text: leaving };
+    }
     const res = this.deps.send({ ...req, origin: 'human_app' });
     if (res.status === 'queued') {
       const { escalations } = this.deps;
@@ -160,6 +172,7 @@ export class ReplyService {
       if (draft) this.resolve(draft.id, 'answered', 'operator');
       const instruction = escalations.unusedInstruction(req.conversationId);
       if (instruction) escalations.markInstructionUsed(instruction.id);
+      this.deps.holds.release(req.conversationId);
     }
     return res;
   }
@@ -185,10 +198,12 @@ export class ReplyService {
         this.deps.bus.emit({ type: 'escalation.changed', escalationId: esc.id, conversationId: esc.conversationId, status: 'pending' });
       }
       if (res.status !== 'queued') return res;
+      this.deps.holds.release(esc.conversationId);
       this.deps.answers.record({ conversationId: esc.conversationId, kind: action === 'send' ? 'approved' : 'edited', question: escalations.buyerTexts(esc.id), text: body, escalationId: esc.id, outboxIds: res.outboxIds });
       this.resolve(esc.id, action === 'send' ? 'sent_draft' : 'sent_edited', by, action === 'edit' ? ownerText : undefined);
       return { status: 'done' };
     }
+    this.deps.holds.release(esc.conversationId);
     // Only what a person sends after this cancels the instruction.
     if (action === 'instruct') escalations.markSeen(esc.id, inbox.stats(esc.conversationId).latestMessageId);
     this.resolve(esc.id, action === 'instruct' ? 'instructed' : 'ignored', by, action === 'instruct' ? ownerText : undefined);
@@ -202,10 +217,11 @@ export class ReplyService {
    * freshness check refuses it. While Claude is paused it waits. Returns how many were queued.
    */
   sendDueHolding(): number {
-    const { escalations, handbooks, inbox, audit, bus, settings } = this.deps;
+    const { escalations, handbooks, inbox, audit, bus, settings, holds } = this.deps;
     if (settings.isPaused()) return 0;
     let queued = 0;
     for (const esc of escalations.holdingDue(this.now())) {
+      if (holds.active(esc.conversationId)) continue; // a person is typing: later, if still needed
       const shop = this.deps.shopOf(esc.shopId);
       const text = shop ? handbooks.holdingMessage(shop.id, shop.platform) : null;
       let result: string;
@@ -234,12 +250,14 @@ export class ReplyService {
   }
 
   /**
-   * A person's reply always beats Claude's (R4): it has reached the buyer, or is on its way. After
-   * "Bảo Claude", only replies sent since the instruction count.
+   * A person always beats Claude: they are typing (R6), or their reply has reached the buyer or is on
+   * its way (R4). After "Bảo Claude", only replies sent since the instruction count.
    */
-  private answeredByPerson(conversationId: string): boolean {
-    const { outbox, escalations } = this.deps;
-    return outbox.personPending(conversationId) || outbox.personAnswered(conversationId, escalations.unusedInstruction(conversationId)?.basedOnMessageId);
+  private takenByPerson(conversationId: string): 'held' | 'stale' | null {
+    const { outbox, escalations, holds } = this.deps;
+    if (holds.active(conversationId)) return 'held';
+    const answered = outbox.personPending(conversationId) || outbox.personAnswered(conversationId, escalations.unusedInstruction(conversationId)?.basedOnMessageId);
+    return answered ? 'stale' : null;
   }
 
   /** A person answered on the platform itself: the draft, or an instruction Claude hasn't used, is settled. */

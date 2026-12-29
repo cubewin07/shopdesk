@@ -31,6 +31,8 @@ export type AppEvent =
     }
   /** A person beat Claude to it: this reply of Claude's is never sent, and nothing failed. */
   | { type: 'outbox.superseded'; shopId: string; conversationId: string; outboxId: string }
+  /** Nobody is typing in this chat any more: Claude may take it if it still needs a reply. */
+  | { type: 'chat.hold_ended'; shopId: string; conversationId: string }
   | { type: 'outbox.dismissed'; shopId: string; conversationId: string; outboxId: string }
   | { type: 'claude.paused'; paused: boolean }
   | { type: 'escalation.changed'; escalationId: string; conversationId: string; status: EscalationStatus }

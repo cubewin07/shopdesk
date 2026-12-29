@@ -8,6 +8,7 @@ import { InboxStore, type InboxItem } from '../core/inbox/inbox-store';
 import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
+import { ChatHolds } from '../core/replies/chat-holds';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
 import { MemorySecretStore } from '../core/secrets';
@@ -80,6 +81,7 @@ beforeEach(() => {
     shopOf: (id) => repo.get(id),
     send: (req) => host.send(req),
     outbox,
+    holds: new ChatHolds({ bus, inbox, outbox }),
   });
   const manager = new ShopManager({
     repo,

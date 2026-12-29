@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../core/store/db';
 
-export type RunOutcome = 'sent' | 'escalated' | 'blocked' | 'stale' | 'handled' | 'refused' | 'invalid' | 'error' | 'paused';
+export type RunOutcome = 'sent' | 'escalated' | 'blocked' | 'stale' | 'held' | 'handled' | 'refused' | 'invalid' | 'error' | 'paused';
 export type RunTrigger = 'buyer' | 'instruction' | 'sweep';
 
 export interface Usage {
