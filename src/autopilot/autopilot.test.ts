@@ -69,6 +69,20 @@ describe('Autopilot', () => {
     expect(f.model.requests).toHaveLength(2);
   });
 
+  test('a person answers while Claude thinks: no draft, and no second paid run', async () => {
+    f = autopilotFixture();
+    f.ap.start();
+    f.model.push(() => {
+      f.inbox.ingestMessage(f.shop.id, f.message({ sender: 'seller_human', text: 'còn em nhé' }));
+      return decided({ action: 'escalate', text: 'nháp', category: 'x', reason: 'y', confidence: 'high' });
+    });
+    const { conversationId } = f.incoming('còn hàng không');
+    await settle();
+    await settle(0);
+    expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['stale']);
+    expect(f.escalations.pendingFor(conversationId)).toBeNull();
+  });
+
   test('escalate decision opens an escalation with draft', async () => {
     f = autopilotFixture();
     f.model.push(decided({ action: 'escalate', text: 'Dạ shop giảm 5% ạ', category: 'discounts', reason: 'haggling', confidence: 'high' }));

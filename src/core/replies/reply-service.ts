@@ -6,7 +6,7 @@ import type { EventBus } from '../events';
 import type { HandbookStore } from '../handbooks/handbook-store';
 import type { InboxStore } from '../inbox/inbox-store';
 import type { OrdersStore } from '../orders/orders-store';
-import type { EnqueueInput, EnqueueResult } from '../outbox/outbox';
+import type { EnqueueInput, EnqueueResult, Outbox } from '../outbox/outbox';
 import { checkSensitivity, type GateReason } from '../policy/sensitivity';
 import type { GuardReason } from '../policy/guard';
 import type { Settings } from '../settings';
@@ -27,8 +27,8 @@ export interface ReplyServiceDeps {
   shopOf: (shopId: string) => Shop | null;
   /** Steps 2–5 of the pipeline: ConnectorHost.send (guard → freshness → queue). */
   send: (req: EnqueueInput) => EnqueueResult;
-  /** Replies to a conversation still waiting in the outbox. */
-  pendingCount: (conversationId: string) => number;
+  /** What is on its way to a buyer, and whether a person has answered. Sending goes through `send` only. */
+  outbox: Pick<Outbox, 'pendingCount' | 'personPending' | 'personAnswered'>;
   now?: () => Date;
 }
 
@@ -61,6 +61,7 @@ export interface EscalateRequest {
 
 export type EscalateResult =
   | { status: 'escalated'; escalationId: string; holding: 'scheduled' | 'skipped' }
+  | { status: 'stale' }
   | { status: 'paused' }
   | { status: 'invalid'; error: string };
 
@@ -79,6 +80,7 @@ export class ReplyService {
     const { inbox, escalations, orders } = this.deps;
     const ctx = this.context(req.conversationId);
     if ('status' in ctx) return ctx;
+    if (this.answeredByPerson(req.conversationId)) return { status: 'stale' };
 
     if (escalations.pendingFor(req.conversationId)) {
       return this.escalateFromReply(req, ['already_waiting_owner'], 'already_waiting_owner');
@@ -122,6 +124,7 @@ export class ReplyService {
   escalate(req: EscalateRequest): EscalateResult {
     const ctx = this.context(req.conversationId);
     if ('status' in ctx) return ctx;
+    if (this.answeredByPerson(req.conversationId)) return { status: 'stale' };
     return { status: 'escalated', ...this.open(req, req.sendHoldingMessage ?? true) };
   }
 
@@ -158,6 +161,8 @@ export class ReplyService {
       this.resolve(esc.id, action === 'send' ? 'sent_draft' : 'sent_edited', by, action === 'edit' ? ownerText : undefined);
       return { status: 'done' };
     }
+    // Only what a person sends after this cancels the instruction.
+    if (action === 'instruct') escalations.markSeen(esc.id, inbox.stats(esc.conversationId).latestMessageId);
     this.resolve(esc.id, action === 'instruct' ? 'instructed' : 'ignored', by, action === 'instruct' ? ownerText : undefined);
     return { status: 'done' };
   }
@@ -177,7 +182,7 @@ export class ReplyService {
       const text = shop ? handbooks.holdingMessage(shop.id, shop.platform) : null;
       let result: string;
       if (!shop || shop.mode === 'off' || !text) result = 'skipped';
-      else if (inbox.buyerMessagesSinceShopReply(esc.conversationId).length === 0 || this.deps.pendingCount(esc.conversationId) > 0) result = 'answered';
+      else if (inbox.buyerMessagesSinceShopReply(esc.conversationId).length === 0 || this.deps.outbox.pendingCount(esc.conversationId) > 0) result = 'answered';
       else result = this.deps.send({ conversationId: esc.conversationId, text, origin: 'ai_auto', basedOnMessageId: inbox.stats(esc.conversationId).latestMessageId }).status;
       if (result === 'queued') {
         escalations.markHoldingSent(esc.id);
@@ -198,6 +203,15 @@ export class ReplyService {
       this.deps.bus.emit({ type: 'escalation.changed', escalationId: e.id, conversationId: e.conversationId, status: 'expired' });
     }
     return expired.length;
+  }
+
+  /**
+   * A person's reply always beats Claude's (R4): it has reached the buyer, or is on its way. After
+   * "Bảo Claude", only replies sent since the instruction count.
+   */
+  private answeredByPerson(conversationId: string): boolean {
+    const { outbox, escalations } = this.deps;
+    return outbox.personPending(conversationId) || outbox.personAnswered(conversationId, escalations.unusedInstruction(conversationId)?.basedOnMessageId);
   }
 
   private context(conversationId: string): { shop: Shop } | { status: 'paused' } | { status: 'invalid'; error: string } {

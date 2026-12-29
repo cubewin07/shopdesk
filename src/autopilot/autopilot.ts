@@ -283,7 +283,7 @@ export class Autopilot {
   private act(ctx: RunContext, outcome: DecideOutcome): { result: RunOutcome; error: string | null } {
     const unsure = (reason: string, result: RunOutcome, draft: string | null = null, category = 'autopilot_unsure') => {
       const r = this.d.replies.escalate({ conversationId: ctx.conversationId, category, reason, draftReply: draft });
-      if (r.status === 'paused') return { result: 'paused' as const, error: null };
+      if (r.status === 'paused' || r.status === 'stale') return { result: r.status, error: null };
       if (r.status === 'invalid') return { result: 'invalid' as const, error: r.error };
       return { result, error: null };
     };
