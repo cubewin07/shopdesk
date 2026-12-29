@@ -101,6 +101,20 @@ describe('the workbook of Tổng quan', () => {
     expect(cell(platforms, 1, 'Ghi chú')).toContain('Chưa đọc được');
   });
 
+  test('profit by product: what is missing, and how many of the pieces sold it counts', () => {
+    const topProducts = { ...report().topProducts, profit: [{ key: 'chao', name: 'CHẢO', units: 60, profit: 1_200_000, unitsLeftOut: 40 }], profitUnknown: 2 };
+    const r = report({ topProducts, finance: finance({ gaps: ['fees'] }) });
+    const list = reportSheets(r, SHOPS, ALL);
+    const products = sheet(list, 'Sản phẩm');
+    const at = products.rows.findIndex((x) => x[0] === 'Lãi');
+    expect([cell(products, at, 'Bán ra'), cell(products, at, 'Số cái đã tính lãi'), cell(products, at, 'Lãi')]).toEqual([100, 60, 1_200_000]);
+    const said = 'Chưa tính được lãi của 2 sản phẩm, và có sản phẩm mới tính được lãi trên một phần số đã bán, vì chưa rõ sàn trừ bao nhiêu phí.';
+    expect(list[0]!.rows.map((x) => x[1])).toContain(said);
+    const page = reportHtml(r, SHOPS, ALL);
+    expect(page.includes(said)).toBe(true);
+    expect(page.includes('60 trong 100 cái')).toBe(true);
+  });
+
   test("a product's name stays text in the file", () => {
     const [products] = readSheets(writeXlsx([sheet(reportSheets(report(), SHOPS, ALL), 'Sản phẩm')]));
     expect(products!.rows[1]!.cells.slice(0, 4)).toEqual(['Bán chạy', 1, '=HYPERLINK("http://x")', 9]);

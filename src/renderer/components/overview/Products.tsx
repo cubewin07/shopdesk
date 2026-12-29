@@ -6,7 +6,7 @@ import type { MoneySection } from '../money/MoneyView';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { formatCount } from './format';
 import { List, ShareBar } from './List';
-import { productRows } from './product-rows';
+import { productRows, profitGap } from './product-rows';
 import { readsOrders } from './sales';
 import { TONE } from './tone';
 
@@ -18,12 +18,12 @@ export function Products({ report, onOpenMoney }: { report: OverviewReport; onOp
   const [rank, setRank] = useState<ProductRanking>('units');
   const p = report.topProducts;
   const rows = productRows(rank, p);
-  const nothing = rank === 'falling' && p.falling === null ? t.fallingUnknown : t.empty[rank];
-  const fix = (
-    <button type="button" onClick={() => onOpenMoney('costPrices')} className="rounded font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
-      {vi.overview.money.fix.costPrices}
-    </button>
-  );
+  const gap = profitGap(report);
+  const nothing = rank === 'profit' ? gap.empty : rank === 'falling' && p.falling === null ? t.fallingUnknown : t.empty[rank];
+  // With no list, the sentence in its place already says why.
+  const note = rows.length > 0 ? gap.note : null;
+  // "60 trong 100 cái" needs more room, and the bars stay in line.
+  const beside = rank === 'profit' && p.profit.some((x) => x.unitsLeftOut) ? 'w-[136px]' : 'w-[84px]';
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       <List
@@ -37,15 +37,19 @@ export function Products({ report, onOpenMoney }: { report: OverviewReport; onOp
             {r.share !== null && <ShareBar share={r.share} />}
             {r.share === null && <span className="shrink-0 text-right text-[14px] whitespace-nowrap text-muted tabular-nums">{r.beside}</span>}
             <span className={`w-[84px] shrink-0 text-right font-bold whitespace-nowrap tabular-nums ${r.down ? TONE.down : ''}`}>{r.main}</span>
-            {r.share !== null && <span className="w-[84px] shrink-0 text-right text-[14px] whitespace-nowrap text-muted tabular-nums">{r.beside}</span>}
+            {r.share !== null && <span className={`${beside} shrink-0 text-right text-[14px] whitespace-nowrap text-muted tabular-nums`}>{r.beside}</span>}
           </li>
         ))}
       </List>
       {rank === 'revenue' && p.revenueUnknown > 0 && <p className="text-[13.5px] text-muted">{t.revenueUnknown(formatCount(p.revenueUnknown))}</p>}
-      {rank === 'profit' && readsOrders(report) && (p.profitUnknown > 0 || rows.length === 0) && (
-        <p className="text-[13.5px] text-muted">
-          {p.profitUnknown > 0 && `${t.profitUnknown(formatCount(p.profitUnknown))} `}
-          {fix}
+      {rank === 'profit' && readsOrders(report) && (note || gap.fixes.length > 0) && (
+        <p data-testid="profit-note" className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-muted">
+          {note}
+          {gap.fixes.map((section) => (
+            <button key={section} type="button" onClick={() => onOpenMoney(section)} className="rounded font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
+              {vi.overview.money.fix[section]}
+            </button>
+          ))}
         </p>
       )}
     </div>

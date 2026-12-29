@@ -6,6 +6,7 @@ import type { FinanceFigures } from '../../core/stats/sources';
 import { compareRows, COMPARE_VIEWS, compareViews, sharedLeftOut, type CompareRow, type CompareView } from '../../renderer/components/overview/compare-rows';
 import { formatCount, vnDate } from '../../renderer/components/overview/format';
 import { moneyPath } from '../../renderer/components/overview/money';
+import { profitGap } from '../../renderer/components/overview/product-rows';
 import { readsOrders, salesOf } from '../../renderer/components/overview/sales';
 import { vi } from '../../renderer/i18n/vi';
 import { platformName } from '../../shared/labels.vi';
@@ -38,7 +39,7 @@ export function reportNotes(r: OverviewReport, shops: Shop[], { everything }: Re
     ...(money.kind === 'known' ? money.notes.map((n) => n.text) : [money.text]),
     ...views.map((v) => sharedLeftOut(v, compareRows(v, r, shops))),
     readsOrders(r) && p.revenueUnknown > 0 && o.products.revenueUnknown(formatCount(p.revenueUnknown)),
-    readsOrders(r) && p.profitUnknown > 0 && o.products.profitUnknown(formatCount(p.profitUnknown)),
+    readsOrders(r) && profitGap(r).note,
     replies ? replies.completeFrom && vi.care.since(vnDate(replies.completeFrom)) : o.service.noReplies,
     without(replies?.unread, (names) => vi.care.unreadShops(names)),
     ratings ? ratings.completeFrom && t.cover.ratingsFrom(vnDate(ratings.completeFrom)) : o.service.noRatings,
@@ -145,19 +146,19 @@ function compare(view: CompareView, r: OverviewReport, shops: Shop[]): OutSheet 
 function products(r: OverviewReport): OutSheet {
   const p = r.topProducts;
   const c = t.products.columns;
-  const sold = (x: OverviewReport['topProducts']['units'][number]): OutCell[] => [x.name, x.units, null, x.revenue, null, x.returned];
+  const sold = (x: OverviewReport['topProducts']['units'][number]): OutCell[] => [x.name, x.units, null, x.revenue, null, null, x.returned];
   const rows: Record<(typeof PRODUCT_RANKINGS)[number], OutCell[][]> = {
     units: p.units.map(sold),
     revenue: p.revenue.map(sold),
-    profit: p.profit.map((x) => [x.name, x.units, null, null, x.profit, null]),
+    profit: p.profit.map((x) => [x.name, x.units + (x.unitsLeftOut ?? 0), null, null, x.profit, x.units, null]),
     returned: p.returned.map(sold),
-    falling: (p.falling ?? []).map((x) => [x.name, x.units, x.before, null, null, null]),
+    falling: (p.falling ?? []).map((x) => [x.name, x.units, x.before, null, null, null, null]),
   };
   return {
     name: t.products.sheet,
     columns: [
       { header: c.rank, width: 14 }, { header: c.place, format: 'number', width: 8 }, { header: c.name, width: 60 }, { header: c.units, format: 'number' },
-      { header: c.before, format: 'number' }, { header: c.revenue, format: 'money' }, { header: c.profit, format: 'money' }, { header: c.returned, format: 'number' },
+      { header: c.before, format: 'number' }, { header: c.revenue, format: 'money' }, { header: c.profit, format: 'money' }, { header: c.profitUnits, format: 'number' }, { header: c.returned, format: 'number' },
     ],
     rows: PRODUCT_RANKINGS.flatMap((rank) => rows[rank].map((cells, i) => [o.products.ranks[rank], i + 1, ...cells])),
   };
