@@ -119,6 +119,23 @@ describe('telling', () => {
     expect(told).toEqual([]);
   });
 
+  test('a shop only files are read for is looked at however old its file is, the first time quietly', () => {
+    const b = repo.create({ platform: 'lazada', displayName: 'Laz' }).id;
+    const file = (from: number, to: number) => new ShopSyncStore(db).recordFile(b, iso(now - from * DAY), iso(now - to * DAY));
+    put(b, 'old', 9);
+    file(30, 1);
+    unusual.scan();
+    expect(listed()).toEqual([['old', 'late_to_ship']]);
+    expect(told).toEqual([]);
+    // Waiting is measured until the file was made: 2.5 days there, though 3.5 have passed.
+    put(b, 'next', 3.5);
+    unusual.scan();
+    expect(unusual.unusualCount()).toBe(1);
+    file(1, 0);
+    unusual.scan();
+    expect(told).toEqual(['next late_to_ship']);
+  });
+
   test('a change to what is shown is announced, and nothing when nothing changed', () => {
     put(a, 'x', 5);
     read(a);

@@ -88,16 +88,17 @@ export class UnusualOrders {
     const limits = this.limits();
     const shops = this.d.db
       .prepare(
-        `SELECT s.id, r.synced_at, r.complete_from, f.shop_id IS NOT NULL AS known FROM shops s JOIN order_sync r ON r.shop_id = s.id
+        `SELECT s.id, r.synced_at, r.complete_from, r.via, f.shop_id IS NOT NULL AS known FROM shops s JOIN order_sync r ON r.shop_id = s.id
          LEFT JOIN order_flag_shops f ON f.shop_id = s.id WHERE s.deleted_at IS NULL AND s.platform <> 'store'`,
       )
-      .all() as { id: string; synced_at: string; complete_from: string; known: number }[];
+      .all() as { id: string; synced_at: string; complete_from: string; via: 'sync' | 'file'; known: number }[];
     const fresh: { shopId: string; unusual: Unusual }[] = [];
     let changed = false;
     for (const shop of shops) {
       const readAt = Date.parse(shop.synced_at);
       // A first look at orders from last week would find this week's as news a moment later: wait until they are read.
-      if (!shop.known && this.now() - readAt > ORDERS_STALE_MS) continue;
+      // Nobody reads a shop that only has files: what its file says is all there will be.
+      if (!shop.known && shop.via === 'sync' && this.now() - readAt > ORDERS_STALE_MS) continue;
       const r = this.look(shop.id, Math.min(this.now(), readAt), Date.parse(shop.complete_from), limits);
       changed ||= r.changed;
       if (shop.known && !quiet) fresh.push(...r.fresh.map((unusual) => ({ shopId: shop.id, unusual })));
