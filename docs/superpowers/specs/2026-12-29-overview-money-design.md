@@ -100,7 +100,7 @@ An order settled twice (payment, then a refund) has two rows in `settlements`; i
 
 - **Six statuses** the owner works with, each with its count: chờ xác nhận, chờ lấy hàng, đang giao, giao thành công, đã hủy, trả hàng/hoàn tiền. `to_confirm` is a status of its own; delivered and completed share one.
 - **Unusual orders** (#23): each names its reason and the figures behind it. Thresholds in Cài đặt; a warning can be dismissed.
-- **Waiting too long** (#34): from the buyer's first unanswered message, 30 minutes to start with, with quiet hours. Platform bots and the "please wait" message are not replies. Non-buyer chats and chats marked handled are left out.
+- **Waiting too long** (#34): from the buyer's first unanswered message, 30 minutes to start with, with quiet hours. Platform bots and the "please wait" message are not replies. A sticker, or a message that is nothing but a closing word or thanks ("ok", "cảm ơn shop": `config/topics/closings.vi.yaml`), starts no wait when the shop spoke last, here and in the reply figures; the inbox still shows it. Non-buyer chats and chats marked handled are left out.
 - **Badly rated products** (#28): enough low ratings, in number and in share, so a single bad review never warns.
 - **Where warnings go:** the page they belong to, Tổng quan, and a Mac notification, once per occurrence. **Not Telegram**, although the issues ask for it: nothing new is built there since the phone app was decided (2026-12-29). Phase 14c carries them to the iPhone, so each is an `AppEvent`.
 

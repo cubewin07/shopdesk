@@ -1,8 +1,9 @@
-import type { Sender } from '../../connectors/types';
+import type { MessageKind, Sender } from '../../connectors/types';
 import type { Database } from '../store/db';
 import type { ChatSyncStore } from './chat-sync-store';
 import { authorsOf, type ReplyAuthor, type SentRow, type ShopMessage } from './reply-authors';
 import type { FigureScope, ReplyFigures } from './sources';
+import { isClosing } from './topics';
 import { HOUR_MS, vnDayStart } from './vn-time';
 
 /** From a buyer's first unanswered message to the first real reply (overview-money design §6). */
@@ -49,6 +50,8 @@ interface MessageRow {
   state: string;
   platform_message_id: string;
   sender: Sender;
+  kind: MessageKind;
+  /** Of a buyer's message only when it is short enough to be a closing word. */
   text: string | null;
   sent_at: string;
 }
@@ -58,6 +61,9 @@ const BUYER_CHATS = "SELECT c.id FROM conversations c JOIN shops s ON s.id = c.s
 const MAY_WAIT = `${BUYER_CHATS} AND c.state <> 'handled' AND c.last_message_at >= ?
   AND (c.needs_reply = 1 OR c.state = 'waiting_owner' OR EXISTS (SELECT 1 FROM escalations e WHERE e.conversation_id = c.id AND e.holding_sent = 1))`;
 
+/** Longer than any closing word, emoji included. */
+const MAX_CLOSING = 60;
+const asksNothing = (r: MessageRow) => r.kind === 'sticker' || (r.kind === 'text' && r.text !== null && isClosing(r.text));
 const isShop = (s: Sender) => s === 'seller_human' || s === 'seller_ai';
 
 function median(sorted: readonly number[]): number | null {
@@ -88,14 +94,19 @@ function waitsOf(rows: readonly MessageRow[], sent: readonly SentRow[], handled:
   const { shop_id: shopId, conversation_id: conversationId, state } = rows[0]!;
   const out: Wait[] = [];
   let open: Wait | null = null;
-  for (const m of messages) {
+  /** Nobody waits, and the last to say something that counts was the shop. */
+  let shopSpoke = false;
+  for (const [i, m] of messages.entries()) {
     // Someone decided that what the buyer had said so far needs no reply.
     if (open && handled.some((h) => h >= open!.lastAsked && h < m.at)) open = null;
     if (m.sender === 'buyer') {
       if (open) open.lastAsked = m.at;
+      else if (shopSpoke && asksNothing(rows[i]!)) continue;
       else open = { shopId, conversationId, from: m.at, lastAsked: m.at, until: null, by: null };
+      shopSpoke = false;
       continue;
     }
+    shopSpoke = true;
     const author = authors.get(m);
     if (!open || !author || author === 'holding') continue;
     out.push({ ...open, until: m.at, by: author });
@@ -183,7 +194,7 @@ export class ReplyStats {
     };
     const messages = this.db
       .prepare(
-        `SELECT m.shop_id, m.conversation_id, k.state, m.platform_message_id, m.sender, CASE WHEN m.sender IN ('seller_human', 'seller_ai') THEN m.text END AS text, m.sent_at
+        `SELECT m.shop_id, m.conversation_id, k.state, m.platform_message_id, m.sender, m.kind, CASE WHEN m.sender <> 'buyer' OR length(m.text) <= ${MAX_CLOSING} THEN m.text END AS text, m.sent_at
          FROM messages m JOIN conversations k ON k.id = m.conversation_id
          WHERE m.conversation_id IN (${chats}) AND m.sender IN ('buyer', 'seller_human', 'seller_ai')
          ORDER BY m.conversation_id, m.sent_at, m.rowid`,

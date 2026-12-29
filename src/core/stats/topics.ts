@@ -1,5 +1,6 @@
 import { parse } from 'yaml';
 import { z } from 'zod';
+import closingsRaw from '../../../config/topics/closings.vi.yaml?raw';
 import complaintsRaw from '../../../config/topics/complaints.vi.yaml?raw';
 import questionsRaw from '../../../config/topics/questions.vi.yaml?raw';
 import { normalizeVi } from '../policy/normalize';
@@ -27,3 +28,14 @@ function finder<T extends string>(raw: string, topics: readonly T[], unless?: st
 
 export const complaintsIn: (text: string) => ComplaintTopic[] = finder(complaintsRaw, COMPLAINT_TOPICS, NOT);
 export const questionsIn: (text: string) => QuestionTopic[] = finder(questionsRaw, QUESTION_TOPICS);
+
+const words = (text: string): string => normalizeVi(text).replace(/[^a-z0-9]+/g, ' ').trim();
+let closings: Set<string> | null = null;
+
+/** The whole message is a closing word or thanks, or nothing but emoji. With a question mark it never is. */
+export function isClosing(text: string): boolean {
+  if (text.includes('?')) return false;
+  closings ??= new Set(z.array(z.string().trim().min(2)).min(1).parse(parse(closingsRaw)).map(words));
+  const said = words(text);
+  return said === '' ? /\p{Extended_Pictographic}/u.test(text) : closings.has(said);
+}

@@ -1,0 +1,51 @@
+# What a buyer writes when a chat is over: after the shop's answer, such a message asks for nothing, so the reply
+# figures and "chờ quá lâu" don't count it as a wait (Tổng quan design §6). The inbox still shows it as unanswered.
+# The WHOLE message has to be one of these, without accents, capitals, punctuation and emoji.
+# Keep it short, and leave out anything that could also be a question or a request.
+- ok
+- oke
+- okay
+- okie
+- ok ạ
+- ok shop
+- oke shop
+- ok em
+- ok bạn
+- dạ
+- vâng
+- vâng ạ
+- dạ vâng
+- dạ vâng ạ
+- dạ ok
+- dạ ok ạ
+- dạ ok shop
+- cảm ơn
+- cám ơn
+- cảm ơn ạ
+- cảm ơn shop
+- cám ơn shop
+- cảm ơn shop ạ
+- cảm ơn shop nhé
+- cảm ơn shop nhiều
+- cảm ơn em
+- cảm ơn bạn
+- dạ cảm ơn
+- dạ cảm ơn shop
+- dạ em cảm ơn
+- em cảm ơn
+- em cảm ơn shop
+- mình cảm ơn
+- mình cảm ơn shop
+- ok cảm ơn
+- ok cảm ơn shop
+- ok cảm ơn em
+- ok cảm ơn bạn
+- ok em cảm ơn
+- vâng cảm ơn shop
+- vâng em cảm ơn
+- thanks
+- thanks shop
+- thank you
+- thank shop
+- tks
+- tks shop
