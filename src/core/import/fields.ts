@@ -1,4 +1,5 @@
 import type { Platform } from '../domain';
+import { FEE_PARTS } from '../finance/types';
 import type { ImportKind, ImportOptions } from './types';
 
 /**
@@ -99,6 +100,9 @@ const BANK: Field[] = [
 ];
 
 export const FIELDS: Record<ImportKind, readonly Field[]> = { orders: ORDERS, products: PRODUCTS, payouts: PAYOUTS, ads: ADS, costs: COSTS, bank: BANK };
+
+/** Fields that hold amounts of money. */
+export const MONEY_FIELDS: ReadonlySet<string> = new Set(['orderTotal', 'lineTotal', 'unitPrice', 'price', 'cost', 'gross', 'refund', ...FEE_PARTS, 'net', 'amount', 'credit', 'debit']);
 
 /** Each entry: at least one of these is needed. What is matched already can ask for more. */
 export function needsOf(kind: ImportKind, has: ReadonlySet<string>, o: Pick<ImportOptions, 'month'> = {}): string[][] {

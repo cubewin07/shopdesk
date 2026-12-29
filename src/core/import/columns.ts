@@ -1,7 +1,7 @@
 import { ONLINE_PLATFORMS, type Platform } from '../domain';
 import { normalizeVi } from '../policy/normalize';
 import type { Sheet, SheetRow } from '../sheet/types';
-import { FIELDS, missingFields, type Field } from './fields';
+import { FIELDS, missingFields, MONEY_FIELDS, type Field } from './fields';
 import type { ColumnMatch, ImportKind } from './types';
 import { textOf, VN_OFFSET_MIN } from './values';
 
@@ -10,7 +10,22 @@ const HEADER_WITHIN = 40;
 
 /** A header as it is compared: "Order/adjustment ID" = "orderAdjustmentId". */
 export const headerKey = (header: string): string => normalizeVi(header).replace(/[^a-z0-9]+/g, '');
-const withoutBrackets = (header: string) => header.replace(/\([^)]*\)/g, ' ');
+const BRACKETS = /\(([^)]*)\)/g;
+const withoutBrackets = (header: string) => header.replace(BRACKETS, ' ');
+/** What brackets behind an amount may say without changing it. Anything else (USD, nghìn đồng) may be a unit, so the name isn't taken as known. */
+const HARMLESS = new Set(['', 'VND', 'đ', 'đồng', 'đơn vị: VND', 'đơn vị: đồng', 'đơn vị: đ', 'ĐVT: VND', 'ĐVT: đồng', 'ĐVT: đ', 'đơn vị tính: VND', 'đơn vị tính: đồng', 'sản phẩm', 'Include Tax', 'Including Tax', 'đã gồm thuế', 'đã bao gồm thuế', 'đã gồm VAT', 'đã bao gồm VAT'].map(headerKey));
+const saysNoUnit = (header: string) => [...header.matchAll(BRACKETS)].every((m) => HARMLESS.has(headerKey(m[1]!)));
+
+/** How each column is remembered: by its name, and by which one it is when several have that name. */
+export function rememberKeys(headers: readonly string[]): string[] {
+  const seen = new Map<string, number>();
+  return headers.map((h) => {
+    const key = headerKey(h);
+    const nth = (seen.get(key) ?? 0) + 1;
+    seen.set(key, nth);
+    return key && nth > 1 ? `${key}#${nth}` : key;
+  });
+}
 
 /** Names by priority: the shop's own platform, then general ones, then the other platforms'. */
 function namesOf(f: Field, platform: Platform | null): string[] {
@@ -18,11 +33,14 @@ function namesOf(f: Field, platform: Platform | null): string[] {
   return [platform, 'any' as const, ...others].flatMap((p) => (p ? (f.names[p] ?? []) : [])).map(headerKey);
 }
 
-/** Matches columns to fields by name: the whole name first, then without what is in brackets. */
+/** Matches columns to fields by name: the whole name first, then without what is in brackets, which for money must not be a unit. */
 export function matchByName(kind: ImportKind, headers: readonly string[], platform: Platform | null): (string | null)[] {
   const out: (string | null)[] = headers.map(() => null);
-  const keys = [headers.map(headerKey), headers.map((h) => headerKey(withoutBrackets(h)))];
+  const whole = headers.map(headerKey);
+  const short = headers.map((h) => headerKey(withoutBrackets(h)));
+  const shortMoney = short.map((key, i) => (saysNoUnit(headers[i]!) ? key : ''));
   for (const f of FIELDS[kind]) {
+    const keys = [whole, MONEY_FIELDS.has(f.id) ? shortMoney : short];
     const names = namesOf(f, platform);
     const free = (i: number) => out[i] === null;
     if (f.many) {
@@ -79,10 +97,11 @@ export function matchColumns(kind: ImportKind, headers: readonly string[], platf
   const byName = matchByName(kind, headers, platform);
   const single = new Set(FIELDS[kind].filter((f) => !f.many).map((f) => f.id));
   const known = new Set(FIELDS[kind].map((f) => f.id));
+  const keys = rememberKeys(headers);
   const out = headers.map((header, index): Omit<ColumnMatch, 'sample'> => {
     const chosen = owner[index];
     if (chosen !== undefined && (chosen === null || known.has(chosen))) return { index, header, field: chosen, by: 'owner' };
-    const kept = remembered.get(headerKey(header));
+    const kept = remembered.get(keys[index]!);
     if (kept !== undefined && (kept === null || known.has(kept))) return { index, header, field: kept, by: 'remembered' };
     return { index, header, field: byName[index] ?? null, by: byName[index] ? 'name' : null };
   });

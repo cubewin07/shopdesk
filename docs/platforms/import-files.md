@@ -2,7 +2,7 @@
 
 How `src/core/import/` recognises a file, and how sure we are of each name. No real export has been seen yet: **the first real file of each kind should be checked against this list**, and only its header row (never its rows) copied here.
 
-A column is matched only by its whole name (capitals, accents and punctuation don't matter; text in brackets is ignored if needed). A name that is wrong here therefore matches nothing, and the page asks the owner, whose choice is remembered per kind and platform.
+A column is matched only by its whole name (capitals, accents and punctuation don't matter; text in brackets is ignored if needed, but behind an amount only when it is on a short list that can't change it, such as VND or "đã gồm VAT": `Cost (USD)` and `Số tiền (nghìn đồng)` match nothing). A name that is wrong here therefore matches nothing, and the page asks the owner, whose choice is remembered per kind and platform; of several columns with one name, for the one that was chosen.
 
 ## Names from a public source
 

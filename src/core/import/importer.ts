@@ -6,7 +6,7 @@ import { readSheets } from '../sheet/read';
 import { SheetError, type Sheet } from '../sheet/types';
 import type { Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
-import { findHeader, headerKey, matchColumns, otherPlatform, type Header } from './columns';
+import { findHeader, matchColumns, otherPlatform, rememberKeys, type Header } from './columns';
 import { missingFields } from './fields';
 import { importBank } from './import-bank';
 import { importCosts } from './import-costs';
@@ -87,9 +87,9 @@ export class Importer {
     const file = this.file(id);
     const importId = randomUUID();
     const done = this.d.db.transaction(() => {
-      const { preview, columns, platform } = this.work(file, o, importId);
+      const { preview, columns, platform, headers } = this.work(file, o, importId);
       if (preview.missing.length > 0 || preview.directionUnknown) throw new Error('import_not_ready');
-      this.remember(o.kind, platform, columns);
+      this.remember(o.kind, platform, columns, headers);
       const { added, known, skipped } = preview.counts;
       this.d.audit.record({ actor: 'operator', action: 'import.done', shopId: o.shopId, details: { import: { kind: o.kind, file: file.name, added, known, skipped } } });
       return preview;
@@ -114,7 +114,7 @@ export class Importer {
     return f;
   }
 
-  private work(file: Open, o: ImportOptions, importId: string): { preview: ImportPreview; columns: ColumnMatch[]; platform: Platform | null } {
+  private work(file: Open, o: ImportOptions, importId: string): { preview: ImportPreview; columns: ColumnMatch[]; platform: Platform | null; headers: string[] } {
     const shop = o.shopId ? this.shops.get(o.shopId) : null;
     if (o.shopId ? !shop : needsShop(o.kind)) throw new Error('import_needs_shop');
     const platform = shop?.platform ?? null;
@@ -146,7 +146,7 @@ export class Importer {
     };
     const other = otherPlatform(o.kind, header.headers, platform);
     if (other) base.notes.push({ code: 'other_platform', platform: other });
-    if (base.missing.length > 0) return { preview: base, columns, platform };
+    if (base.missing.length > 0) return { preview: base, columns, platform, headers: header.headers };
 
     const at = new Date(this.now()).toISOString();
     this.d.db
@@ -172,7 +172,7 @@ export class Importer {
       costPrices: r.costPrices ?? 0,
       payouts: r.payouts ?? 0,
     };
-    return { preview, columns, platform };
+    return { preview, columns, platform, headers: header.headers };
   }
 
   private remembered(kind: ImportKind, platform: Platform | null): Map<string, string | null> {
@@ -181,9 +181,10 @@ export class Importer {
   }
 
   /** Only what the owner decided: a name ShopDesk knows by itself may get better in a later version. */
-  private remember(kind: ImportKind, platform: Platform | null, columns: readonly ColumnMatch[]): void {
+  private remember(kind: ImportKind, platform: Platform | null, columns: readonly ColumnMatch[], headers: readonly string[]): void {
+    const keys = rememberKeys(headers);
     const save = this.d.db.prepare('INSERT INTO import_columns (kind, platform, header, field) VALUES (?, ?, ?, ?) ON CONFLICT (kind, platform, header) DO UPDATE SET field = excluded.field');
-    for (const c of columns) if (c.by === 'owner' && headerKey(c.header)) save.run(kind, platform ?? '', headerKey(c.header), c.field);
+    for (const c of columns) if (c.by === 'owner' && keys[c.index]) save.run(kind, platform ?? '', keys[c.index], c.field);
   }
 }
 
