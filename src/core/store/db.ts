@@ -1,4 +1,6 @@
 import BetterSqlite3 from 'better-sqlite3';
+import { storedOrderSearchText } from '../orders/search-text';
+import { normalizeVi } from '../policy/normalize';
 
 export type Database = BetterSqlite3.Database;
 
@@ -15,6 +17,9 @@ export function openDb(file: string): Database {
   const db = new BetterSqlite3(file);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  // Used by migrations and queries. Never by an index or trigger: other programs couldn't open the file then.
+  db.function('normalize_vi', { deterministic: true }, (v: unknown) => (typeof v === 'string' ? normalizeVi(v) : null));
+  db.function('order_search_text', { deterministic: true }, storedOrderSearchText);
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)');
   const applied = new Set((db.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]).map((r) => r.version));
   for (const m of MIGRATIONS) {
