@@ -1,17 +1,7 @@
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { expect, root, test, type ElectronApplication, type Page } from './launch';
 
-const root = path.resolve(__dirname, '../..');
 const shotsDir = path.join(root, 'test-results', 'screens');
-
-async function launch(userData: string): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData } });
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
-  return { app, page };
-}
 
 async function findPage(app: ElectronApplication, testId: string): Promise<Page> {
   for (const p of app.context().pages()) {
@@ -20,11 +10,10 @@ async function findPage(app: ElectronApplication, testId: string): Promise<Page>
   throw new Error(`no page with ${testId}`);
 }
 
-test('add a fake shop, survive a restart, then remove it', async () => {
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
-
+test('add a fake shop, survive a restart, then remove it', async ({ launch }) => {
   // 1. add
-  let { app, page } = await launch(userData);
+  const first = await launch();
+  let { app, page } = first;
   await page.getByTestId('add-shop').click();
   await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
@@ -63,7 +52,7 @@ test('add a fake shop, survive a restart, then remove it', async () => {
   await app.close();
 
   // 2. restart with the same userData: the shop is still there (Review Focus 4)
-  ({ app, page } = await launch(userData));
+  ({ app, page } = await launch({}, first.userData));
   await expect(page.getByTestId('shop-item-Shop thử')).toBeVisible();
 
   // 3. remove it from Settings
