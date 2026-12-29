@@ -27,7 +27,7 @@ import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
 import { useHotkeys } from './state/useHotkeys';
 import { ratingFigures } from './components/reviews/figures';
-import { ReviewsView } from './components/reviews/ReviewsView';
+import { ReviewsView, type CareSection } from './components/reviews/ReviewsView';
 import { useReviewSummary } from './state/useReviews';
 import { useInbox, useInboxCounts } from './state/useInbox';
 import { useNavState } from './state/useNavState';
@@ -65,6 +65,8 @@ function AppShell() {
   const [ordersStart, setOrdersStart] = useState<{ filter: OrdersStart; seq: number }>({ filter: '', seq: 0 });
   /** The part Thu chi opens at, when a link asked for one. */
   const [moneyStart, setMoneyStart] = useState<{ section: MoneySection; seq: number }>({ section: 'costs', seq: 0 });
+  /** The part of Đánh giá a link asked for. */
+  const [careStart, setCareStart] = useState<{ section: CareSection; seq: number }>({ section: 'ratings', seq: 0 });
   /** The section Cài đặt opens at, when a link asked for one. */
   const [settingsStart, setSettingsStart] = useState<{ section: string; seq: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -116,6 +118,7 @@ function AppShell() {
     setActiveShopId(null);
     setSettingsStart(null);
     if (t === 'orders') setOrdersStart((cur) => (cur.filter === '' ? cur : { filter: '', seq: cur.seq + 1 }));
+    if (t === 'reviews') setCareStart((cur) => (cur.section === 'ratings' ? cur : { section: 'ratings', seq: cur.seq + 1 }));
   };
   const openUpdate = () => {
     openTab('settings');
@@ -128,6 +131,10 @@ function AppShell() {
   const openMoney = (section: MoneySection) => {
     openTab('money');
     setMoneyStart((cur) => ({ section, seq: cur.seq + 1 }));
+  };
+  const openCare = (section: CareSection) => {
+    openTab('reviews');
+    setCareStart((cur) => ({ section, seq: cur.seq + 1 }));
   };
   const openConversationInInbox = (id: string) => {
     setOpenConversation((cur) => ({ id, seq: (cur?.seq ?? 0) + 1 }));
@@ -181,7 +188,7 @@ function AppShell() {
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} startAt={settingsStart} />}
           {firstRun && (tab === 'overview' || tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
-          {tab === 'overview' && loaded && !firstRun && <OverviewView shops={shops} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} onOpenMoney={openMoney} />}
+          {tab === 'overview' && loaded && !firstRun && <OverviewView shops={shops} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} onOpenMoney={openMoney} onOpenCare={openCare} />}
           {tab === 'inbox' && loaded && !firstRun && (
             <InboxView
               shopManagerDryRun={shopManagerDryRun}
@@ -192,7 +199,7 @@ function AppShell() {
             />
           )}
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialFilter={ordersStart.filter} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
-          {tab === 'reviews' && loaded && <ReviewsView shops={shops} onOpenShop={openShop} onOpenConversation={openConversationInInbox} />}
+          {tab === 'reviews' && loaded && <ReviewsView key={`care-${careStart.seq}`} startAt={careStart.section} shops={shops} onOpenShop={openShop} onOpenConversation={openConversationInInbox} />}
           {tab === 'money' && loaded && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={shops} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}

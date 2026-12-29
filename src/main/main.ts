@@ -23,7 +23,7 @@ import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
 import { Finance } from '../core/finance/finance';
 import { Overview } from '../core/stats/overview';
-import { UNKNOWN_SOURCES } from '../core/stats/sources';
+import type { OverviewSources } from '../core/stats/sources';
 import { BankStore } from '../core/finance/bank-store';
 import { SettlementsStore } from '../core/finance/settlements-store';
 import { Reconcile } from '../core/reconcile/reconcile';
@@ -291,12 +291,20 @@ app.whenReady().then(async () => {
   });
   const finance = new Finance(db);
   const unusual = new UnusualOrders({ db, settings, bus, audit });
+  // `service` is wired further down, before the window can ask for anything.
+  const overviewSources: OverviewSources = {
+    finance,
+    service: { replies: (scope) => service!.source.replies(scope), ratings: (scope) => service!.source.ratings(scope) },
+    unusualOrders: () => unusual.unusualCount(),
+    waitingTooLong: () => service!.waitingTooLong(),
+    badlyRatedProducts: () => service!.badlyRatedProducts(),
+  };
   registerIpc(ipcMain, manager, bus, {
     send: (channel, payload) => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db, undefined, { ...UNKNOWN_SOURCES, finance, unusualOrders: () => unusual.unusualCount() }), sync, reviews });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db, undefined, overviewSources), sync, reviews });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerFinanceIpc(ipcMain, { db, finance, audit });

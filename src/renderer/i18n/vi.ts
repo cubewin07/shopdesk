@@ -590,6 +590,10 @@ export const vi = {
       noRatings: 'Chưa đọc được đánh giá.',
       noneRated: 'Chưa có đánh giá nào trong khoảng này.',
       since: (date: string) => `Có đánh giá từ ${date}.`,
+      repliesSince: (date: string) => `Có tin nhắn từ ${date}.`,
+      without: (shops: string) => `Chưa gồm ${shops}.`,
+      details: 'Xem chi tiết',
+      detailsLabel: 'Xem chi tiết chăm sóc khách',
       unread: 'Chưa đọc được tin nhắn và đánh giá của shop nào.',
     },
     stock: {

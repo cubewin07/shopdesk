@@ -20,7 +20,7 @@ function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bế
   let emit: (e: AppEvent) => void = () => {};
   const get = vi.fn(async (q: OverviewQuery) => emptyReport(q, report));
   window.shopdesk = { overview: { get }, onEvent: (fn: typeof emit) => ((emit = fn), () => {}) } as unknown as ShopDeskApi;
-  const on = { onOpenTab: vi.fn(), onOpenOrders: vi.fn(), onOpenShop: vi.fn(), onOpenMoney: vi.fn() };
+  const on = { onOpenTab: vi.fn(), onOpenOrders: vi.fn(), onOpenShop: vi.fn(), onOpenMoney: vi.fn(), onOpenCare: vi.fn() };
   const { rerender } = render(<OverviewView shops={shops} {...on} />);
   return { ...on, get, rerender: (now: Shop[]) => rerender(<OverviewView shops={now} {...on} />), emit: (e: AppEvent) => act(() => emit(e)) };
 }
@@ -328,7 +328,7 @@ test('sales of only part of the period say so', async () => {
 test('warnings are in the to-do list only when there are any', async () => {
   const s = setup({ todo: { ...emptyReport().todo, waitingTooLong: 2, unusualOrders: 3, badlyRatedProducts: 1 } });
   for (const id of ['waitingTooLong', 'unusualOrders', 'badlyRatedProducts']) fireEvent.click(await screen.findByTestId(`todo-${id}`));
-  expect(s.onOpenTab.mock.calls).toEqual([['inbox'], ['reviews']]);
+  expect(s.onOpenCare.mock.calls).toEqual([['replies'], ['ratings']]);
   expect(s.onOpenOrders.mock.calls).toEqual([['unusual']]);
   expect(text('todo-unusualOrders')).toBe('3đơn bất thường');
 });
@@ -354,6 +354,15 @@ test('products by profit, and what is left out for want of a cost price', async 
   expect(s.onOpenMoney).toHaveBeenLastCalledWith('costPrices');
 });
 
+test('service: shops and days that are not in the figures are named, and the details are one click away', async () => {
+  const replies = { asked: 10, answered: 9, medianMs: 60_000, averageMs: 60_000, claude: { answered: 0, medianMs: null }, people: { answered: 9, medianMs: null }, completeFrom: '2026-12-10T00:00:00.000Z', unread: ['b'] };
+  const s = setup({ service: { replies, ratings: { count: 2, average: 5, stars: [0, 0, 0, 0, 2], completeFrom: null, unread: ['a', 'b'] } } }, [shop('a', 'Kimcook'), shop('b', 'Kho Nồi')]);
+  expect((await screen.findByTestId('service-replied')).textContent).toBe('Trả lời khách90%của 10 lượt hỏiCó tin nhắn từ 10/12. Chưa gồm Kho Nồi.');
+  expect(text('service-rating')).toContain('từ 2 đánh giá. Chưa gồm Kimcook, Kho Nồi.');
+  fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết chăm sóc khách' }));
+  expect(s.onOpenCare.mock.calls).toEqual([['replies']]);
+});
+
 test('service: who answered, how long buyers waited, and the stars', async () => {
   setup({
     service: {
@@ -368,7 +377,7 @@ test('service: who answered, how long buyers waited, and the stars', async () =>
   expect(screen.getByRole('listitem', { name: '5 sao: 73 đánh giá' })).toBeTruthy();
   cleanup();
   setup({});
-  expect((await screen.findByTestId('service')).textContent).toBe('Chăm sóc kháchChưa đọc được tin nhắn và đánh giá của shop nào.');
+  expect((await screen.findByTestId('service')).textContent).toBe('Chăm sóc kháchXem chi tiếtChưa đọc được tin nhắn và đánh giá của shop nào.');
 });
 
 test('low stock names the product, the variant and what is left', async () => {
@@ -380,7 +389,7 @@ test('low stock names the product, the variant and what is left', async () => {
 
 test('when the figures cannot be read it says so, instead of an empty page', async () => {
   window.shopdesk = { overview: { get: vi.fn(async () => Promise.reject(new Error('no handler'))) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
-  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} onOpenMoney={vi.fn()} />);
+  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} onOpenMoney={vi.fn()} onOpenCare={vi.fn()} />);
   expect((await screen.findByRole('alert')).textContent).toContain('Không đọc được số liệu mới');
 });
 

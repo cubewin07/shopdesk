@@ -13,7 +13,7 @@ import { PlatformBadge } from '../PlatformBadge';
 import { shopLabel } from '../shop-display';
 import { Drawer } from '../ui/Drawer';
 import { AskedChart } from './AskedChart';
-import { formatWait } from './format';
+import { formatWait } from '../overview/format';
 import { specOf } from './period';
 import type { CarePartProps } from './part';
 

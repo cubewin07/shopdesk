@@ -4,7 +4,7 @@ import type { RepliesView } from '../../../shared/ipc';
 import { vi } from '../../i18n/vi';
 import { axisTop, formatCount, vnDate } from '../overview/format';
 import { SegmentedControl } from '../ui/SegmentedControl';
-import { formatWait } from './format';
+import { formatWait } from '../overview/format';
 
 const t = vi.care.time;
 type By = 'hour' | 'columns';

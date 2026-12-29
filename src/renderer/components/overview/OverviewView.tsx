@@ -7,6 +7,7 @@ import { useOverview } from '../../state/useOverview';
 import type { MoneySection } from '../money/MoneyView';
 import type { OrdersStart } from '../orders/OrdersView';
 import type { TabId } from '../PageNav';
+import type { CareSection } from '../reviews/ReviewsView';
 import type { ShopScope } from '../shop-scope';
 import { Compare } from './Compare';
 import { DayBoard } from './DayBoard';
@@ -29,10 +30,11 @@ interface Props {
   onOpenOrders: (filter: OrdersStart) => void;
   onOpenShop: (shopId: string) => void;
   onOpenMoney: (section: MoneySection) => void;
+  onOpenCare: (section: CareSection) => void;
 }
 
 /** The whole business, one platform or one shop, over any period: what was sold, what is waiting, what is kept (overview-money design §2). */
-export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpenMoney }: Props) {
+export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpenMoney, onOpenCare }: Props) {
   const [period, setPeriod] = useState<PeriodSpec>({ kind: 'today' });
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [picked, setScope] = useState<ShopScope>('all');
@@ -73,7 +75,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
         <div aria-busy={loading} className={`transition-opacity duration-[var(--dur-med)] ${loading ? 'opacity-60' : ''}`}>
           <div className="mt-5 grid grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)] items-start gap-x-14 gap-y-6 max-xl:gap-x-8">
             <SalesWords report={report} shops={shops} />
-            <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} />
+            <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} />
           </div>
           <div className="mt-9">
             <MoneyPath report={report} everything={scope === 'all'} onOpenMoney={onOpenMoney} />
@@ -88,7 +90,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
             <Products report={report} onOpenMoney={onOpenMoney} />
             <div className="flex min-w-0 flex-col gap-8">
               <Stock report={report} shops={shops} />
-              <Service report={report} />
+              <Service report={report} shops={shops} onOpenCare={onOpenCare} />
             </div>
           </div>
           {readsOrders(report) && <p className="mt-9 text-[13.5px] text-muted">{t.sales.rule}</p>}
