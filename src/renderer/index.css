@@ -30,11 +30,8 @@
   --color-cobalt-deep: #18297c;
   --color-cobalt-tint: #e8eefa;
   --color-sky: #6f8fd6;
-  /* Costs after the first one in the money bar: the same ink, thinner at every step. */
-  --color-cost-2: #4159b5;
-  --color-cost-3: #6079c9;
-  --color-cost-4: #8098da;
-  --color-cost-5: #a0b4e6;
+  /* The period before, behind this one's columns. */
+  --color-before: #cbd7ec;
   /* The table the tray stands on. */
   --color-table: #e3eaf4;
   --color-table-deep: #d5dfee;

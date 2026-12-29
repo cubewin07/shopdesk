@@ -24,15 +24,17 @@ From top to bottom:
 |---|---|
 | **Period** | Hôm nay, Hôm qua, 7 ngày, 30 ngày, Tháng này, then **Khác**: Tuần này, Tháng trước, Quý này, Năm nay, Chọn ngày. The chosen one of Khác takes its place as the label |
 | **Scope** | One chip per platform that has a shop, with its dish, and a shop picker. Hidden while there is one shop. Every figure below follows it, except the to-do list, which is always everything |
-| **Sales** | As before: the headline, its change, one line of figures |
+| **Sales** | The headline, its change, one line of figures, then the **sales chart**: revenue per hour, day, week or month in cobalt, the period before as a pale skyline behind it on the same scale. The best column carries its figure; pointing at a column says the rest |
 | **To do** | As before, plus buyers waiting too long, unusual orders and badly rated products. Only what is above zero |
-| **Money path** ("Đường tiền") | A sentence, *Cứ 100.000 ₫ bán ra, bạn giữ lại 25.100 ₫*, one bar from cost of goods to profit, and under it one evenly spaced line of figures with swatches: Giá vốn, Phí sàn, Quảng cáo, Vận hành và khác, Lãi ròng. On the right: what the platforms have paid out. Below: what is missing or estimated, each with the way to fix it. A loss: *bạn lỗ …*, in lacquer, and the bar shows costs only |
-| **Board** | As before, one line per shop. New: days, weeks or months for long periods |
+| **Money path** ("Đường tiền") | A sentence, *Cứ 100.000 ₫ bán ra, bạn giữ lại 25.100 ₫*, and under it one line per step, like a bill: Giá vốn, Phí sàn, Quảng cáo, Vận hành và khác, then Lãi ròng under a rule. Each has its name, a bar that starts where the one before it ends, its amount and its share. Costs are cobalt, profit jade, so no colour needs a legend. On the right of the sentence: what the platforms have paid out. Below: what is missing or estimated, each with the way to fix it. A loss: *bạn lỗ …*, in lacquer, and the bars show costs only |
+| **Board** | One line per shop: its orders over the period as small columns on one scale for all shops, then its figures. Buyers' messages are said when a column is pointed at. Days, weeks or months are chosen at the sales chart |
 | **So các sàn** | One row per platform (or per shop): sales with change and bar, orders, cancelled and returned %, platform fees %, ads % and sales per 1 ₫ of ads, profit and margin, usual time to reply, rating. This replaces "Doanh thu theo sàn" |
 | **Sản phẩm** | Top 10 by units, sales, profit or returns, and **Đang giảm**: both periods and the change |
 | **Sắp hết hàng** | As before |
 | **Chăm sóc khách** | Reply rate, usual (median) and average time to first reply, Claude and people apart; rating with the 5★ to 1★ split |
 | **Xuất báo cáo** | The page as PDF or Excel (§7) |
+
+**Charts and type.** Amounts are horizontal bars, time is one kind of column chart, and both start at a plain line without a track. Cobalt is sales, sky is orders, the pale skyline is the period before. Text is 13, 14, 15 and 20 px, with 23 for section titles; semibold is for what to read first (`type-scale.test.ts`).
 
 At 1040 × 640 (the smallest window) nothing scrolls sideways; the comparison drops to its most useful columns.
 

@@ -68,7 +68,7 @@ test('says which shops the revenue leaves out, and never shows them as 0', async
   expect(laz.textContent).toContain('Chỉ xem web');
   expect(laz.textContent).not.toMatch(/\d/);
   // best sales first, shops without revenue last
-  expect(within(screen.getByTestId('overview-shops')).getAllByRole('rowheader').map((h) => h.querySelector('.font-semibold')?.textContent ?? 'total')).toEqual(['total', 'Bếp Xinh', 'Kimcook', 'Bếp Laz']);
+  expect(within(screen.getByTestId('overview-shops')).getAllByRole('rowheader').map((h) => h.querySelector('.font-semibold')?.textContent)).toEqual(['Bếp Xinh', 'Kimcook', 'Bếp Laz']);
 });
 
 test("with only one shop's counts the headline names that shop", async () => {
@@ -80,7 +80,7 @@ test("with only one shop's counts the headline names that shop", async () => {
   expect(text('overview-revenue')).toBe('Kimcook chưa có đơn hôm nay');
   expect(screen.getByText(/4 khách ghé hôm nay/)).toBeTruthy();
   expect(text('overview-coverage')).toContain('Chưa đọc được doanh thu của shop nào');
-  expect(screen.queryByTestId('overview-total')).toBeNull();
+  expect(screen.queryByTestId('sales-chart')).toBeNull();
 });
 
 test('with nothing readable the headline is not 0 ₫', async () => {
@@ -134,7 +134,7 @@ test('changing the period loads it; a burst of events refreshes once', async () 
   expect(s.get.mock.calls.length).toBe(before + 1);
 });
 
-test('the board: orders up, messages down on one scale, read with the arrow keys', async () => {
+test('sales over time and orders per shop, each read with the arrow keys', async () => {
   const at = (h: number) => new Date(Date.parse('2026-12-21T17:00:00.000Z') + h * 3_600_000).toISOString();
   const activity = [{ orders: 0, messages: 0 }, { orders: 8, messages: 4 }, { orders: null, messages: null }];
   setup({
@@ -143,15 +143,22 @@ test('the board: orders up, messages down on one scale, read with the arrow keys
     totals: { ...totals, revenue: 250_000 },
     series: { unit: 'hour', buckets: ['hour'], points: [0, 1, 2].map((h) => ({ at: at(h), until: at(h + 1), revenue: h === 2 ? null : h * 250_000, orders: h === 2 ? null : h * 8, previousRevenue: 100_000 })) },
   });
-  const board = await screen.findByTestId('day-board');
-  expect(text('board-readout')).toBe('Bán tốt nhất từ 1h đến 2h: 250.000 ₫');
-  const px = (id: string) => parseFloat(screen.getByTestId(id).style.height);
-  expect(px('bar-orders')).toBe(2 * px('bar-messages'));
+  const chart = await screen.findByTestId('sales-chart');
+  expect(text('sales-readout')).toBe('Bán tốt nhất từ 1h đến 2h: 250.000 ₫');
+  // Only the best column carries its figure, and the hour before is drawn on the same scale.
+  expect(screen.getAllByTestId('column-peak').map((p) => p.textContent)).toEqual(['250k']);
+  const px = (el: HTMLElement) => parseFloat(el.style.height);
+  expect(px(screen.getByTestId('column')) / px(screen.getAllByTestId('column-before')[1]!)).toBeCloseTo(2.5);
+  fireEvent.keyDown(chart, { key: 'ArrowRight' });
+  fireEvent.keyDown(chart, { key: 'ArrowRight' });
+  expect(text('sales-readout')).toBe('1h đến 2h: 250.000 ₫, 8 đơn. Hôm qua: 100.000 ₫');
+
+  // Messages have no columns of their own: they are said with the orders.
+  const board = screen.getByTestId('day-board');
+  expect(screen.getAllByTestId('bar-orders')).toHaveLength(1);
   expect(screen.getByRole('img', { name: 'Bếp Xinh: 8 đơn, 4 tin khách nhắn' })).toBeTruthy();
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   fireEvent.keyDown(board, { key: 'ArrowRight' });
-  expect(text('board-readout')).toBe('1h đến 2h: 250.000 ₫, 8 đơn. Hôm qua: 100.000 ₫');
-  fireEvent.keyDown(board, { key: 'ArrowDown' });
   expect(text('board-readout')).toBe('Bếp Xinh, 1h đến 2h: 8 đơn, 4 tin khách nhắn');
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   expect(text('board-readout')).toBe('Bếp Xinh, 2h đến 3h: chưa tới');
@@ -238,7 +245,6 @@ test('one platform or one shop: the page asks for it, and a removed shop falls b
   fireEvent.click(screen.getByTestId('scope-shopee'));
   await waitFor(() => expect(s.get).toHaveBeenLastCalledWith({ period: { kind: 'today' }, platform: 'shopee' }));
   expect(screen.getByTestId('scope-shopee').getAttribute('aria-pressed')).toBe('true');
-  await waitFor(() => expect(text('overview-total')).toContain('Shopee'));
   fireEvent.change(screen.getByTestId('scope-shop'), { target: { value: 'shop:c' } });
   await waitFor(() => expect(s.get).toHaveBeenLastCalledWith({ period: { kind: 'today' }, shopId: 'c' }));
   expect(screen.getByTestId('scope-tiktok').getAttribute('aria-pressed')).toBe('true');
@@ -293,7 +299,7 @@ test('a longer period is compared by its days, and drawn by week or month', asyn
   });
   fireEvent.click(await screen.findByRole('radio', { name: 'Tháng này' }));
   await waitFor(() => expect(text('overview-change')).toBe('Giảm 8% so với 1 đến 29/11 (20.000.000 ₫).'));
-  expect(text('board-readout')).toBe('Bán tốt nhất tuần 1 đến 6/12: 18.420.000 ₫');
+  expect(text('sales-readout')).toBe('Bán tốt nhất tuần 1 đến 6/12: 18.420.000 ₫');
   fireEvent.click(within(screen.getByTestId('board-bucket')).getByRole('radio', { name: 'Ngày' }));
   await waitFor(() => expect(s.get).toHaveBeenLastCalledWith({ period: { kind: 'month' }, bucket: 'day' }));
   // another period starts with its usual columns
@@ -310,14 +316,14 @@ test('columns before the orders are known say so, instead of looking like a time
     totals,
     series: { unit: 'day', buckets: ['day'], points: sold.map((revenue, d) => ({ at: day(d), until: day(d + 1), revenue, orders: revenue && 1, previousRevenue: null })) },
   });
-  const board = await screen.findByTestId('day-board');
+  const board = await screen.findByTestId('sales-chart');
   expect(screen.getAllByTestId('lane-unknown').map((l) => l.style.width)).toEqual(['25%', '25%']);
   fireEvent.keyDown(board, { key: 'ArrowRight' });
-  expect(text('board-readout')).toBe('18/12: chưa đọc được đơn');
+  expect(text('sales-readout')).toBe('18/12: chưa đọc được đơn');
   fireEvent.keyDown(board, { key: 'ArrowRight' });
-  expect(text('board-readout')).toBe('19/12: 0 ₫, 0 đơn');
+  expect(text('sales-readout')).toBe('19/12: 0 ₫, 0 đơn');
   for (let i = 0; i < 2; i++) fireEvent.keyDown(board, { key: 'ArrowRight' });
-  expect(text('board-readout')).toBe('21/12: chưa tới');
+  expect(text('sales-readout')).toBe('21/12: chưa tới');
 });
 
 test('sales of only part of the period say so', async () => {

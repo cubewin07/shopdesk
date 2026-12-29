@@ -254,6 +254,10 @@ test('visual tour of Tổng quan with everything known', async ({ launch }) => {
     await page.getByRole('radio', { name: 'Tháng này' }).click();
     await expect(page.getByTestId('money-title')).toHaveText('Cứ 100.000 ₫ bán ra, bạn giữ lại 25.100 ₫');
     await shot(`27-overview-full${size}`);
+    await page.getByTestId('sales-chart').focus();
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('sales-readout')).toContainText('Tháng trước');
+    await shot(`27a-overview-sales-chart${size}`, 'sales-chart');
     await page.getByTestId('money-path').focus();
     for (const key of ['ArrowRight', 'ArrowRight']) await page.keyboard.press(key);
     await expect(page.getByTestId('money-readout')).toContainText('hoa hồng');

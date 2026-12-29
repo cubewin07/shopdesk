@@ -31,12 +31,6 @@ export function scopeQuery(scope: ShopScope): Pick<OverviewQuery, 'platform' | '
   return scope.startsWith('shop:') ? { shopId: scope.slice('shop:'.length) } : {};
 }
 
-/** Whose figures these are. Null when everything is shown. */
-export const scopeName = (scope: ShopScope, shops: Shop[]): string | null => {
-  const platform = platformOf(scope, shops);
-  return shopOf(scope, shops)?.displayName ?? (platform ? platformName[platform] : null);
-};
-
 /** One chip per platform and a shop picker; `actions` stand at the right. With one shop there is nothing to choose. */
 export function ScopeBar({ shops, scope, onScope, actions }: { shops: Shop[]; scope: ShopScope; onScope: (s: ShopScope) => void; actions?: ReactNode }) {
   const platforms = PLATFORMS.filter((p) => shops.some((s) => s.platform === p));
@@ -50,7 +44,7 @@ export function ScopeBar({ shops, scope, onScope, actions }: { shops: Shop[]; sc
       aria-pressed={on}
       data-testid={`scope-${platform ?? 'all'}`}
       onClick={() => onScope(value)}
-      className={`inline-flex min-h-9 items-center gap-2 rounded-full pr-4 text-[13.5px] font-semibold whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${platform ? 'pl-1.5' : 'pl-4'} ${on ? 'text-cobalt ring-2 ring-cobalt ring-inset' : 'ring-1 ring-line ring-inset hover:text-cobalt hover:ring-control'}`}
+      className={`inline-flex min-h-9 items-center gap-2 rounded-full pr-4 text-note font-semibold whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${platform ? 'pl-1.5' : 'pl-4'} ${on ? 'text-cobalt ring-2 ring-cobalt ring-inset' : 'ring-1 ring-line ring-inset hover:text-cobalt hover:ring-control'}`}
     >
       {platform && <PlatformBadge platform={platform} size="sm" />}
       {label}
@@ -68,7 +62,7 @@ export function ScopeBar({ shops, scope, onScope, actions }: { shops: Shop[]; sc
             aria-label={t.shop}
             value={scope.startsWith('shop:') ? scope : 'any'}
             onChange={(e) => onScope(e.target.value === 'any' ? (chosen && platforms.length > 1 ? `platform:${chosen}` : 'all') : (e.target.value as ShopScope))}
-            className="min-h-9 max-w-[240px] cursor-pointer truncate border py-0 text-[13.5px] font-semibold [field-sizing:content]"
+            className="min-h-9 max-w-[240px] cursor-pointer truncate border py-0 text-note font-semibold [field-sizing:content]"
           >
             <option value="any">{chosen && platforms.length > 1 ? t.anyShopOf(platformName[chosen]) : t.anyShop}</option>
             {platforms.map((p) => (

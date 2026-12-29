@@ -10,13 +10,15 @@ import type { TabId } from '../PageNav';
 import type { CareSection } from '../reviews/ReviewsView';
 import type { ShopScope } from '../shop-scope';
 import { Compare } from './Compare';
-import { DayBoard } from './DayBoard';
 import { ExportReport } from '../ui/ExportButtons';
 import { MoneyPath } from './MoneyPath';
 import { PeriodPicker } from './PeriodPicker';
 import { Products } from './Products';
-import { countedShops, ScopeBar, scopeName, scopeQuery, validScope } from './ScopeBar';
+import { hasSalesChart, SalesChart } from './SalesChart';
+import { countedShops, ScopeBar, scopeQuery, validScope } from './ScopeBar';
 import { Service } from './Service';
+import { ShopBoard } from './ShopBoard';
+import { SegmentedControl } from '../ui/SegmentedControl';
 import { Stock } from './Stock';
 import { Todo } from './Todo';
 import { TONE } from './tone';
@@ -43,6 +45,10 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
   const scope = validScope(picked, counted);
   const query = { period, ...(bucket && { bucket }), ...scopeQuery(scope) };
   const { report, loading, failed } = useOverview(query);
+  const charted = report !== null && hasSalesChart(report);
+  const buckets = report && report.series.buckets.length > 1 && (
+    <SegmentedControl testId="board-bucket" ariaLabel={t.board.bucketLabel} value={report.series.unit} options={report.series.buckets.map((value) => ({ value, label: t.board.buckets[value] }))} onChange={setBucket} />
+  );
   return (
     <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col px-10 pt-7 pb-12 max-xl:px-7">
       <header>
@@ -75,26 +81,29 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
       {report && (
         <div aria-busy={loading} className={`transition-opacity duration-[var(--dur-med)] ${loading ? 'opacity-60' : ''}`}>
           <div className="mt-5 grid grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)] items-start gap-x-14 gap-y-6 max-xl:gap-x-8">
-            <SalesWords report={report} shops={shops} />
+            <div className="flex min-w-0 flex-col gap-7">
+              <SalesWords report={report} shops={shops} />
+              {charted && <SalesChart report={report} bucket={buckets} />}
+            </div>
             <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} />
           </div>
-          <div className="mt-9">
+          <div className="mt-11">
             <MoneyPath report={report} everything={scope === 'all'} onOpenMoney={onOpenMoney} />
           </div>
-          <div className="mt-9">
-            <DayBoard report={report} shops={shops} total={scopeName(scope, counted) ?? t.board.total} onOpenShop={onOpenShop} onBucket={setBucket} />
+          <div className="mt-11">
+            <ShopBoard report={report} shops={shops} bucket={charted ? null : buckets} onOpenShop={onOpenShop} />
           </div>
-          <div className="mt-9 empty:hidden">
+          <div className="mt-11 empty:hidden">
             <Compare report={report} shops={shops} />
           </div>
-          <div className="mt-9 grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-x-14 gap-y-8 max-xl:grid-cols-1">
+          <div className="mt-11 grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-x-14 gap-y-8 max-xl:grid-cols-1">
             <Products report={report} onOpenMoney={onOpenMoney} />
             <div className="flex min-w-0 flex-col gap-8">
               <Stock report={report} shops={shops} />
               <Service report={report} shops={shops} onOpenCare={onOpenCare} />
             </div>
           </div>
-          {readsOrders(report) && <p className="mt-9 text-[13.5px] text-muted">{t.sales.rule}</p>}
+          {readsOrders(report) && <p className="mt-11 text-note text-muted">{t.sales.rule}</p>}
         </div>
       )}
     </div>
@@ -109,7 +118,7 @@ function SalesWords({ report, shops }: { report: OverviewReport; shops: Shop[] }
         {s.headline}
       </p>
       {(s.detail || s.change) && (
-        <p className="mt-2 text-[16.5px] leading-relaxed text-quiet">
+        <p className="mt-2 text-base leading-relaxed text-quiet">
           {s.detail}
           {s.change && (
             <span data-testid="overview-change">
@@ -120,7 +129,7 @@ function SalesWords({ report, shops }: { report: OverviewReport; shops: Shop[] }
         </p>
       )}
       {s.missing && (
-        <p data-testid="overview-coverage" className="mt-2 max-w-[70ch] text-[13.5px] leading-relaxed font-semibold text-turmeric">
+        <p data-testid="overview-coverage" className="mt-2 max-w-[70ch] text-note leading-relaxed font-semibold text-turmeric">
           {s.missing}
         </p>
       )}
@@ -128,9 +137,9 @@ function SalesWords({ report, shops }: { report: OverviewReport; shops: Shop[] }
         <dl className="mt-5 grid grid-cols-[repeat(5,auto)] justify-between gap-x-6 gap-y-4 max-xl:grid-cols-3">
           {s.figures.map((f) => (
             <div key={f.id} data-testid={`figure-${f.id}`} className="flex flex-col">
-              <dt className="text-[13.5px] whitespace-nowrap text-muted">{t.sales.figures[f.id]}</dt>
-              <dd className="font-display text-[25px] leading-tight font-bold whitespace-nowrap">{f.value}</dd>
-              {f.note && <dd className={`text-[13px] whitespace-nowrap ${TONE[f.note.tone]}`}>{f.note.text}</dd>}
+              <dt className="text-note whitespace-nowrap text-muted">{t.sales.figures[f.id]}</dt>
+              <dd className="text-xl font-semibold whitespace-nowrap">{f.value}</dd>
+              {f.note && <dd className={`text-note whitespace-nowrap ${TONE[f.note.tone]}`}>{f.note.text}</dd>}
             </div>
           ))}
         </dl>
