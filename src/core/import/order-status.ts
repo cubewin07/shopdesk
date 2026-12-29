@@ -1,16 +1,14 @@
 import type { OrderStatus } from '../../connectors/types';
 import { normalizeVi } from '../policy/normalize';
 
-/** Orders still waiting to be confirmed. `to_confirm` once orders have it as a status of their own (plan, track D). */
-const TO_CONFIRM: OrderStatus = 'to_ship';
-
 /** Whole texts, without accents or capitals. Which are public and which assumed: docs/platforms/import-files.md. */
 const EXACT: Record<string, OrderStatus> = Object.fromEntries(
   (
     [
       ['unpaid', ['chua thanh toan', 'cho thanh toan', 'unpaid', 'awaiting payment']],
-      [TO_CONFIRM, ['cho xac nhan', 'pending', 'on hold', 'tam giu']],
-      ['to_ship', ['cho lay hang', 'cho giao hang', 'can gui', 'can van chuyen', 'cho van chuyen', 'cho gui hang', 'to ship', 'awaiting shipment', 'awaiting collection', 'packed', 'ready to ship', 'ready to ship pending', 'topack', 'toship', 'da dong goi', 'san sang giao']],
+      // Only what the platform itself calls so. "Pending" and "on hold" say no more than that it hasn't left yet.
+      ['to_confirm', ['cho xac nhan']],
+      ['to_ship', ['pending', 'on hold', 'tam giu', 'cho lay hang', 'cho giao hang', 'can gui', 'can van chuyen', 'cho van chuyen', 'cho gui hang', 'to ship', 'awaiting shipment', 'awaiting collection', 'packed', 'ready to ship', 'ready to ship pending', 'topack', 'toship', 'da dong goi', 'san sang giao']],
       ['shipping', ['dang giao', 'dang giao hang', 'dang van chuyen', 'da van chuyen', 'da gui', 'shipping', 'shipped', 'in transit', 'out for delivery']],
       ['delivered', ['da giao', 'da giao hang', 'da nhan duoc hang', 'to receive', 'delivered']],
       ['completed', ['hoan thanh', 'da hoan thanh', 'da hoan tat', 'completed', 'confirmed']],
@@ -46,5 +44,5 @@ export function returnOf(text: string): 'returned' | 'no' | null {
 }
 
 /** How far along an order is, for one whose lines are at different points: it is as far as its slowest line. */
-const PROGRESS: OrderStatus[] = ['unpaid', 'cancel_requested', TO_CONFIRM, 'to_ship', 'other', 'shipping', 'delivered', 'completed'];
+const PROGRESS: OrderStatus[] = ['unpaid', 'cancel_requested', 'to_confirm', 'to_ship', 'other', 'shipping', 'delivered', 'completed'];
 export const slowest = (statuses: readonly OrderStatus[]): OrderStatus => PROGRESS.find((p) => statuses.includes(p)) ?? statuses[0] ?? 'other';

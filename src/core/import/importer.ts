@@ -8,14 +8,17 @@ import type { Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
 import { findHeader, headerKey, matchColumns, otherPlatform, type Header } from './columns';
 import { missingFields } from './fields';
+import { importBank } from './import-bank';
+import { importCosts } from './import-costs';
 import { importOrders } from './import-orders';
 import { importPayouts } from './import-payouts';
+import { importProducts } from './import-products';
 import type { ImportJob, Outcome } from './outcome';
 import { Table } from './table';
 import { IMPORT_KINDS, needsShop, SKIPPED_SHOWN, type ColumnMatch, type ImportKind, type ImportOptions, type ImportPreview, type ImportRecord, type OpenedFile } from './types';
 import { textOf } from './values';
 
-const IMPORTERS: Partial<Record<ImportKind, (job: ImportJob) => Outcome>> = { orders: importOrders, payouts: importPayouts };
+const IMPORTERS: Record<ImportKind, (job: ImportJob) => Outcome> = { orders: importOrders, payouts: importPayouts, products: importProducts, ads: importCosts, costs: importCosts, bank: importBank };
 
 /** Files kept open at once. The page has one; a second one covers a slow click. */
 const MAX_OPEN = 2;
@@ -149,7 +152,7 @@ export class Importer {
     this.d.db
       .prepare('INSERT INTO imports (id, kind, shop_id, file_name, rows_added, rows_known, rows_skipped, created_at, file_at) VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?)')
       .run(importId, o.kind, o.shopId ?? null, file.name, at, file.fileAt);
-    const r = IMPORTERS[o.kind]!({ db: this.d.db, table: new Table(body, columns), options: o, shop, fileAt: file.fileAt, now: this.now(), importId });
+    const r = IMPORTERS[o.kind]({ db: this.d.db, table: new Table(body, columns), options: o, shop, fileAt: file.fileAt, now: this.now(), importId });
     const skipped = r.skips.lines;
     this.d.db
       .prepare('UPDATE imports SET rows_added = ?, rows_known = ?, rows_skipped = ?, covers_from = ?, covers_to = ? WHERE id = ?')
@@ -196,11 +199,13 @@ const best = (kind: ImportKind, sheets: readonly Sheet[], platform: Platform | n
 
 const likeliest = (kind: ImportKind, sheets: readonly Sheet[], platform: Platform | null): number => best(kind, sheets, platform)[0]!.sheet;
 
+/** So many of its headers known, a file is of that kind even if a needed column goes by a new name. */
+const CLEARLY = 4;
+
 /** What the file seems to be: the kind its headers fit best. Null when none fits, or two fit as well. */
 function guessKind(sheets: readonly Sheet[]): ImportKind | null {
-  const fits = IMPORT_KINDS.map((kind) => ({ kind, header: best(kind, sheets, null)[0]!.header }))
-    .filter((f) => f.header.complete)
+  const [first, second] = IMPORT_KINDS.map((kind) => ({ kind, header: best(kind, sheets, null)[0]!.header }))
+    .filter((f) => f.header.complete || f.header.score >= CLEARLY)
     .toSorted((a, b) => b.header.score - a.header.score);
-  const [first, second] = fits;
   return first && first.header.score > (second?.header.score ?? 0) ? first.kind : null;
 }

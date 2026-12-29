@@ -57,3 +57,8 @@ test('a payout matched by hand reads as what was matched to what', () => {
   expect(shortDetails({ tolerance: 5_000, overdueDays: 21 })).toBe('bỏ qua chênh lệch đến 5.000 ₫ · quá hạn sau 21 ngày');
   expect(activityKind('settings.reconcile')).toBe('settings');
 });
+
+test('an import says what came in from which file', () => {
+  expect(activityKind('import.done')).toBe('money');
+  expect(shortDetails({ import: { kind: 'orders', file: 'don-12.xlsx', added: 1200, known: 30, skipped: 2 }, platform: 'shopee' })).toBe('Đơn hàng: 1.200 mới, 30 đã có, 2 bỏ qua · don-12.xlsx');
+});

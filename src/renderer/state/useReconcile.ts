@@ -23,7 +23,7 @@ export function useReconcile(query: ReconcileQuery): { report: ReconcileReport |
   useEffect(() => {
     reload();
     const off = window.shopdesk.onEvent((e) => {
-      if (e.type === 'orders.synced' || e.type === 'shop.removed') reload();
+      if (e.type === 'orders.synced' || e.type === 'import.done' || e.type === 'shop.removed') reload();
     });
     return () => {
       seq.current++;

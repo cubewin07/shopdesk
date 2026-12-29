@@ -5,9 +5,9 @@ import type { ShopDeskApi } from '../../../shared/ipc';
 import { MoneyView } from './MoneyView';
 
 afterEach(cleanup);
-// Đối soát never gets an answer here: only which part shows matters.
+// Đối soát never gets an answer here, and Nhập file asks for the past imports as it opens: only which part shows matters.
 beforeEach(() => {
-  window.shopdesk = { reconcile: { get: () => new Promise(() => {}) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
+  window.shopdesk = { reconcile: { get: () => new Promise(() => {}) }, imports: { history: async () => [] }, onEvent: () => () => {} } as unknown as ShopDeskApi;
 });
 
 test('opens at the part asked for, and switches between the four', () => {
