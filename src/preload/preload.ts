@@ -33,6 +33,10 @@ const api: ShopDeskApi = {
     forConversation: (conversationId) => ipcRenderer.invoke(CHANNELS.ordersForConversation, conversationId),
     reads: () => ipcRenderer.invoke(CHANNELS.ordersReads),
   },
+  reviews: {
+    list: (filter) => ipcRenderer.invoke(CHANNELS.reviewsList, filter),
+    summary: () => ipcRenderer.invoke(CHANNELS.reviewsSummary),
+  },
   products: {
     search: (q) => ipcRenderer.invoke(CHANNELS.productsSearch, q),
   },

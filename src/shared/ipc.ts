@@ -5,6 +5,7 @@ import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/i
 import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
 import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
 import type { OverviewPeriod, OverviewReport } from '../core/stats/overview';
+import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
 import type { OrderRead } from '../core/stats/shop-sync-store';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { OrderStatus } from '../connectors/types';
@@ -44,6 +45,8 @@ export const CHANNELS = {
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
   ordersReads: 'orders:reads',
+  reviewsList: 'reviews:list',
+  reviewsSummary: 'reviews:summary',
   productsSearch: 'products:search',
   policyLimits: 'policy:limits',
   devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
@@ -220,6 +223,11 @@ export interface ShopDeskApi {
     forConversation(conversationId: string): Promise<StoredOrder[]>;
     /** When each shop's orders were last read; a shop that is missing was never read. */
     reads(): Promise<OrderRead[]>;
+  };
+  /** The buyers' ratings, read-only. */
+  reviews: {
+    list(filter: ReviewFilter): Promise<StoredReview[]>;
+    summary(): Promise<ReviewSummary>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
   policy: { limits(platform: Platform): Promise<{ maxLength: number }> };

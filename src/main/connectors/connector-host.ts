@@ -6,6 +6,7 @@ import type { ProductsStore } from '../../core/orders/products-store';
 import type { EnqueueInput, EnqueueResult, Outbox, UnsentMessage } from '../../core/outbox/outbox';
 import { OutboxProcessor } from '../../core/outbox/processor';
 import { loadPolicy } from '../../core/policy/config';
+import { REVIEW_DAYS, type ReviewsStore } from '../../core/reviews/reviews-store';
 import type { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import type { ShopsRepo } from '../../core/store/shops-repo';
 import { connectorFor as defaultConnectorFor, NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
@@ -18,6 +19,7 @@ export interface ConnectorHostDeps {
   outbox: Outbox;
   orders: OrdersStore;
   products: ProductsStore;
+  reviews: ReviewsStore;
   /** What each shop's figures in Tổng quan are based on. */
   sync: ShopSyncStore;
   bus: EventBus;
@@ -46,6 +48,11 @@ const PRODUCT_BACKFILL_LIMIT = 500;
 /** Products have no live events: re-read them so Claude never quotes stock or prices for long. */
 const PRODUCT_RESYNC_MS = 30 * 60_000;
 
+/** Ratings come live from Seller Center, page by page: the recent ones often, all of them once a day (an answer given later shows up then). */
+const REVIEW_RESYNC_DAYS = 7;
+const REVIEW_RESYNC_MS = 45 * 60_000;
+const REVIEW_FULL_EVERY_MS = 24 * 60 * 60_000;
+
 type SyncPart = 'messages' | 'orders' | 'products';
 /** `unsupported`: this platform can't, so don't ask again. `skipped`: not now (logged out, a helper source closed). */
 type PartResult = 'ok' | 'unsupported' | 'skipped' | 'failed';
@@ -61,6 +68,9 @@ export class ConnectorHost {
   private readonly processor: OutboxProcessor;
   private readonly productTimers = new Map<string, () => void>();
   private readonly orderTimers = new Map<string, () => void>();
+  private readonly reviewTimers = new Map<string, () => void>();
+  /** One shop at a time, so several shops never page through Seller Center at once. */
+  private reviewQueue: Promise<void> = Promise.resolve();
   /** Shops degraded by failed syncs, with the parts that failed; not by an error the connector reported. They recover when each part works again, or with the next ok session. */
   private readonly syncFailed = new Map<string, Set<SyncPart>>();
   private readonly log: (msg: string, details?: unknown) => void;
@@ -119,6 +129,7 @@ export class ConnectorHost {
   private async syncCatalog(shop: Shop, connector: PlatformConnector): Promise<void> {
     const orders = await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector, ORDER_BACKFILL_DAYS));
     if (orders !== 'unsupported') this.keepOrdersFresh(shop, connector, orders === 'ok');
+    this.keepReviewsFresh(shop.id, connector);
     await this.syncToday(shop.id, connector);
     if ((await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) === 'ok' && !this.productTimers.has(shop.id)) {
       const every = this.deps.every ?? defaultEvery;
@@ -156,6 +167,33 @@ export class ConnectorHost {
     );
   }
 
+  private keepReviewsFresh(shopId: string, connector: PlatformConnector): void {
+    if (!connector.listReviews || this.reviewTimers.has(shopId)) return;
+    const every = this.deps.every ?? defaultEvery;
+    const run = () => void (this.reviewQueue = this.reviewQueue.then(() => this.syncReviews(shopId, connector)));
+    this.reviewTimers.set(shopId, every(run, REVIEW_RESYNC_MS));
+    run();
+  }
+
+  /** Ratings are extra: a failure is logged, the page says how old they are, and the shop stays as it is. */
+  private async syncReviews(shopId: string, connector: PlatformConnector): Promise<void> {
+    if (!connector.listReviews || this.connectors.get(shopId) !== connector) return;
+    const at = new Date();
+    const lastFull = this.deps.reviews.fullReadAt(shopId);
+    const full = !lastFull || at.getTime() - Date.parse(lastFull) >= REVIEW_FULL_EVERY_MS;
+    const since = new Date(at.getTime() - (full ? REVIEW_DAYS : REVIEW_RESYNC_DAYS) * 86_400_000);
+    let truncated = false;
+    try {
+      const list = await connector.listReviews({ since, onTruncated: () => (truncated = true) });
+      if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
+      const from = truncated ? list.reduce((min, r) => (r.createdAt < min ? r.createdAt : min), at.toISOString()) : since.toISOString();
+      this.deps.reviews.record(shopId, list, { from, at: at.toISOString(), full });
+      this.deps.bus.emit({ type: 'reviews.synced', shopId });
+    } catch (e) {
+      this.log('ratings not read', { shopId, error: String(e) });
+    }
+  }
+
   async detach(shopId: string): Promise<void> {
     // Synchronously first: nothing queued for this shop may reach the platform any more.
     this.deps.outbox.dropShop(shopId, 'shop_removed');
@@ -163,6 +201,8 @@ export class ConnectorHost {
     this.productTimers.delete(shopId);
     this.orderTimers.get(shopId)?.();
     this.orderTimers.delete(shopId);
+    this.reviewTimers.get(shopId)?.();
+    this.reviewTimers.delete(shopId);
     const connector = this.connectors.get(shopId);
     this.connectors.delete(shopId);
     this.syncFailed.delete(shopId);

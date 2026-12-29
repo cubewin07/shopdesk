@@ -6,6 +6,7 @@ import { InboxStore } from '../../core/inbox/inbox-store';
 import { OrdersStore } from '../../core/orders/orders-store';
 import { ProductsStore } from '../../core/orders/products-store';
 import { Outbox } from '../../core/outbox/outbox';
+import { ReviewsStore } from '../../core/reviews/reviews-store';
 import { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
@@ -30,12 +31,14 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
   const attachSpy = vi.spyOn(fake, 'attach');
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
+  const reviews = new ReviewsStore(db);
   const host = new ConnectorHost({
     repo,
     inbox,
     outbox,
     orders,
     products,
+    reviews,
     sync: new ShopSyncStore(db),
     bus,
     views: { workerPage: () => page },
@@ -44,7 +47,7 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
     random: () => 0,
     ...extra,
   });
-  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, host };
+  return { db, repo, shop, inbox, outbox, bus, events, fake, sendSpy, attachSpy, orders, products, reviews, host };
 }
 
 const PRODUCT_RESYNC = 30 * 60_000;
@@ -285,6 +288,52 @@ describe('ConnectorHost', () => {
     await flush();
     expect(s.products.search({ query: '' }).map((p) => p.platformProductId)).toEqual(['p9']);
     expect(timers.filter((t) => t.ms === PRODUCT_RESYNC)).toHaveLength(1);
+  });
+
+  describe('ratings', () => {
+    const REVIEW_RESYNC = 45 * 60_000;
+    const DAY = 86_400_000;
+    const daysBack = (call: [{ since: Date }]) => Math.round((Date.now() - call[0].since.getTime()) / DAY);
+
+    test('the last 90 days are read once, then the last week every 45 minutes, and announced', async () => {
+      const timers: { fn: () => void; ms: number }[] = [];
+      const s = setup('fake', { every: (fn, ms) => (timers.push({ fn, ms }), () => {}) });
+      const list = vi.spyOn(s.fake, 'listReviews');
+      await s.host.attach(s.shop);
+      await flush();
+      expect(s.reviews.list({})).toHaveLength(12);
+      timers.find((t) => t.ms === REVIEW_RESYNC)!.fn();
+      await flush();
+      expect(list.mock.calls.map(daysBack)).toEqual([90, 7]);
+      expect(s.events.filter((e) => e.type === 'reviews.synced')).toHaveLength(2);
+      // Restarted the same day: no need to page through everything again.
+      expect(s.reviews.fullReadAt(s.shop.id)).not.toBeNull();
+    });
+
+    test('a failure leaves the shop as it is, and a platform without ratings is never asked', async () => {
+      const s = setup();
+      vi.spyOn(s.fake, 'listReviews').mockRejectedValue(new Error('Seller Center busy'));
+      await s.host.attach(s.shop);
+      await flush();
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      expect(s.reviews.summary().reads).toEqual([]);
+      const timers: number[] = [];
+      const stub = setup('lazada', { every: (_fn, ms) => (timers.push(ms), () => {}) });
+      await stub.host.attach(stub.shop);
+      expect(timers).not.toContain(REVIEW_RESYNC);
+    });
+
+    test('a shop removed while its ratings load gets none', async () => {
+      const s = setup();
+      let done!: (r: []) => void;
+      vi.spyOn(s.fake, 'listReviews').mockReturnValue(new Promise((r) => (done = r)));
+      await s.host.attach(s.shop);
+      await flush();
+      await s.host.detach(s.shop.id);
+      done([]);
+      await flush();
+      expect(s.reviews.summary().reads).toEqual([]);
+    });
   });
 
   describe('orders for Tổng quan', () => {
