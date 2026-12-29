@@ -1,6 +1,7 @@
 import type { OrderItem, OrderStatus, ProductVariant } from '../../connectors/types';
 import { ORDERS_STALE_MS } from './shop-sync-store';
 import { hasDataConnector, type Platform, type ShopSource } from '../domain';
+import { isSold, lineSales, productKey } from '../orders/sold';
 import { normalizeVi } from '../policy/normalize';
 import type { Database } from '../store/db';
 import { DAY_MS, HOUR_MS, vnDayStart } from './vn-time';
@@ -141,8 +142,6 @@ const LOW_SHOWN = 6;
 const OPEN_ORDER_DAYS = 60;
 const SOLD_RECENTLY_DAYS = 30;
 
-const NOT_SOLD: ReadonlySet<OrderStatus> = new Set(['unpaid', 'cancelled', 'return_refund']);
-const isSale = (o: OrderRow) => !NOT_SOLD.has(o.status);
 const iso = (t: number) => new Date(t).toISOString();
 
 interface Window {
@@ -172,7 +171,7 @@ function windowOf(period: OverviewPeriod, now: number): Window {
 }
 
 function totalsOf(rows: OrderRow[]): OverviewTotals {
-  const sales = rows.filter(isSale);
+  const sales = rows.filter(isSold);
   const revenue = sales.reduce((s, o) => s + o.total, 0);
   return {
     revenue,
@@ -184,20 +183,14 @@ function totalsOf(rows: OrderRow[]): OverviewTotals {
   };
 }
 
-/** A line's revenue. Some sources give no line prices; with a single line the order total is that line. */
-function lineRevenue(o: OrderRow, i: OrderItem): number | null {
-  if (i.price > 0) return i.price * i.quantity;
-  return o.items.length === 1 ? o.total : null;
-}
-
 function topProducts(rows: OrderRow[]): OverviewReport['topProducts'] {
   const by = new Map<string, Omit<ProductSales, 'shopIds'> & { shopIds: Set<string> }>();
   for (const o of rows) {
     const returned = o.status === 'return_refund';
-    if (!returned && !isSale(o)) continue;
+    if (!returned && !isSold(o)) continue;
     for (const i of o.items) {
       if (i.unnamed) continue;
-      const key = normalizeVi(i.name);
+      const key = productKey(i.name);
       const cur = by.get(key) ?? { name: i.name, units: 0, revenue: 0, returned: 0, shopIds: new Set<string>() };
       by.set(key, cur);
       cur.shopIds.add(o.shopId);
@@ -205,7 +198,7 @@ function topProducts(rows: OrderRow[]): OverviewReport['topProducts'] {
         cur.returned += i.quantity;
         continue;
       }
-      const r = lineRevenue(o, i);
+      const r = lineSales(o, i);
       cur.units += i.quantity;
       cur.revenue = cur.revenue === null || r === null ? null : cur.revenue + r;
     }
@@ -300,7 +293,7 @@ export class Overview {
       const out = Array.from({ length: n }, () => ({ revenue: 0, orders: 0 }));
       for (const o of all) {
         const slot = out[Math.floor((o.at - from) / w.step)];
-        if (!slot || !isSale(o)) continue;
+        if (!slot || !isSold(o)) continue;
         slot.revenue += o.total;
         slot.orders += 1;
       }
@@ -327,7 +320,7 @@ export class Overview {
       const p = out[slot(at)];
       if (p && p[key] !== null) p[key] += 1;
     };
-    for (const o of orders ?? []) if (isSale(o)) add(o.at, 'orders');
+    for (const o of orders ?? []) if (isSold(o)) add(o.at, 'orders');
     const sent = this.db.prepare("SELECT sent_at FROM messages WHERE shop_id = ? AND sender = 'buyer' AND sent_at >= ? AND sent_at < ?").all(shop.id, iso(w.from), iso(w.to)) as { sent_at: string }[];
     for (const m of sent) add(Date.parse(m.sent_at), 'messages');
     return out;
@@ -387,7 +380,7 @@ export class Overview {
 
   private stock(sold: OrderRow[], showing: ReadonlySet<string>): OverviewReport['stock'] {
     const names = new Map<string, Set<string>>();
-    for (const o of sold.filter(isSale)) {
+    for (const o of sold.filter(isSold)) {
       const set = names.get(o.shopId) ?? new Set<string>();
       for (const i of o.items) if (!i.unnamed) set.add(normalizeVi(i.name));
       names.set(o.shopId, set);

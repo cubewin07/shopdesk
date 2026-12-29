@@ -33,6 +33,8 @@ export interface Message {
 export interface OrderItem {
   name: string;
   variant?: string;
+  /** The shop's own code for this variant, where the source gives one. */
+  sku?: string;
   quantity: number;
   price: number;
   /** Not a product: "+2 món khác", where the source names only the first product of the order. */
