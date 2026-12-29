@@ -57,6 +57,7 @@ import { buildInfo } from './update/build-info';
 import { wireUpdate } from './update/wiring';
 import { workHold } from './update/work-hold';
 import { chromeUserAgent } from './shops/user-agent';
+import { PHOTO_SCHEME, servePhoto } from './photos/photo-server';
 import { chatProbeHook, combineHooks, reconHook, reconOn } from './recon/wiring';
 import { browserEndpoint, connectCdp, watchShopeeSharedWorkers } from './recon/shared-workers';
 
@@ -66,7 +67,11 @@ if (userData) app.setPath('userData', userData);
 if (reconOn(process.env, app.isPackaged)) app.commandLine.appendSwitch('remote-debugging-port', '0');
 
 // The fake platform's site behaves like a real https origin (links, pop-ups, downloads).
-protocol.registerSchemesAsPrivileged([{ scheme: FAKE_SELLER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([
+  { scheme: FAKE_SELLER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // Chat photos, for the app's own window only: shop pages live in other sessions, where this scheme does nothing.
+  { scheme: PHOTO_SCHEME, privileges: { standard: true, secure: true } },
+]);
 
 // One ShopDesk per data folder: a second launch focuses the first window and does nothing else
 // (it must not open the database or load shop sessions a second time).
@@ -180,6 +185,8 @@ app.whenReady().then(async () => {
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db, (shopId) => repo.get(shopId)?.platform ?? null);
   const inbox = new InboxStore(db);
+  const photoHost = viewHost;
+  protocol.handle(PHOTO_SCHEME, (req) => servePhoto(req.url, { messageMedia: (id) => inbox.messageMedia(id), fetchAs: (shopId, url) => photoHost.fetchAs(shopId, url) }));
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   outbox.failInterrupted();
   const orders = new OrdersStore(db);

@@ -136,6 +136,14 @@ describe('inbox and outbox ipc', () => {
     expect(await ipc.invoke(CHANNELS.inboxMessages, item.id)).toMatchObject([{ sender: 'buyer', text: 'Chảo vân đá 28cm dùng được bếp từ không shop?' }]);
   });
 
+  test('a photo tells the screen its size, never its link', async () => {
+    const { shopId, item } = await fakeShopConversation();
+    new InboxStore(db).ingestMessage(shopId, { platformMessageId: 'photo1', platformConversationId: item.platformConversationId, sender: 'buyer', kind: 'image', text: null, payload: { url: 'fake-seller://images/noi-mop.png', width: 600, height: 450 }, sentAt: '2030-01-01T00:00:00.000Z' });
+    const last = ((await ipc.invoke(CHANNELS.inboxMessages, item.id)) as object[]).at(-1)!;
+    expect(last).toMatchObject({ kind: 'image', photo: { width: 600, height: 450 } });
+    expect(JSON.stringify(last)).not.toContain('fake-seller');
+  });
+
   test('markRead clears the unread count', async () => {
     const { item } = await fakeShopConversation();
     await ipc.invoke(CHANNELS.inboxMarkRead, item.id);

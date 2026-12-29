@@ -16,6 +16,7 @@ import { FakeConnector } from '../connectors/fake/fake-connector';
 import type { ConnectorHost } from './connectors/connector-host';
 import { DuplicateShopNameError } from '../core/store/shops-repo';
 import { CHANNELS, type AddShopResult, type ContentBounds } from '../shared/ipc';
+import { photoSize } from './photos/photo-server';
 import type { ShopManager } from './shops/shop-manager';
 
 export interface IpcMainLike {
@@ -105,7 +106,13 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.inboxList, (_e, raw) => inbox.list(Filter.parse(raw)));
   ipc.handle(CHANNELS.inboxCounts, (_e, shopId) => inbox.counts(Id.optional().parse(shopId)));
   ipc.handle(CHANNELS.inboxCountsByShop, () => inbox.countsByShop());
-  ipc.handle(CHANNELS.inboxMessages, (_e, id) => inbox.messages(Id.parse(id)));
+  ipc.handle(CHANNELS.inboxMessages, (_e, id) =>
+    inbox.messages(Id.parse(id)).map((m) => {
+      const media = m.kind === 'image' ? inbox.messageMedia(m.id) : null;
+      const photo = media && photoSize(media.platform, media.kind, media.payload);
+      return photo ? { ...m, photo } : m;
+    }),
+  );
   const readChanged = (id: string, changed: boolean) => {
     const shopId = changed && inbox.shopOf(id)?.shopId;
     if (shopId) bus.emit({ type: 'inbox.read', shopId, conversationId: id });
