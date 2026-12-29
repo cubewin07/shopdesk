@@ -61,6 +61,7 @@ export function fullReport(): OverviewReport {
     totals: ALL,
     previous: totals(155_700_000, 371, 18, 12),
     completeFrom: null,
+    storeSince: null,
     finance: money(ALL.revenue, 400, 0.251, { operating: 7_000_000, feesEstimated: 4_000_000, ordersEstimated: 96, refunds: 2_100_000, returnedFees: 900_000, ordersWithoutCost: 14, salesWithoutCost: 3_200_000 }),
     previousFinance: money(155_700_000, 371, 0.258, { operating: 7_000_000 }),
     service: { replies: replies(318, 6), ratings: { count: 87, average: 4.7, stars: [2, 3, 1, 8, 73], completeFrom: null } },

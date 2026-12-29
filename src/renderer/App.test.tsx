@@ -70,6 +70,15 @@ beforeEach(() => {
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     overview: { get: vi.fn(async (period) => emptyReport(period)) },
+    store: {
+      record: vi.fn(() => new Promise<never>(() => {})),
+      change: vi.fn(() => new Promise<never>(() => {})),
+      cancel: vi.fn(() => new Promise<never>(() => {})),
+      sale: vi.fn(async () => null),
+      goods: vi.fn(async () => []),
+      stock: vi.fn(async () => []),
+      count: vi.fn(async () => {}),
+    },
     finance: {
       costs: vi.fn(() => new Promise<never>(() => {})),
       addCost: vi.fn(async () => {}),

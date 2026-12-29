@@ -13,6 +13,7 @@ export function emptyReport(query: OverviewQuery = { period: { kind: 'today' } }
     totals: { revenue: 0, orders: 0, averageOrder: null, units: 0, cancelled: 0, returned: 0 },
     previous: null,
     completeFrom: null,
+  storeSince: null,
     finance: null,
     previousFinance: null,
     service: { replies: null, ratings: null },

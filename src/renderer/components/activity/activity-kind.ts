@@ -9,8 +9,8 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = ['sent', 'escalated', 'pr
 const SENT = new Set(['outbox.sent', 'outbox.enqueue', 'escalation.sent_draft', 'escalation.sent_edited', 'reply', 'send_now']);
 const ESCALATED = new Set(['escalate', 'deny', 'escalation.opened', 'escalation.updated', 'escalation.instructed', 'escalation.ignored', 'escalation.holding', 'escalation.expired']);
 const PROBLEM = new Set(['outbox.blocked', 'outbox.stale', 'outbox.failed', 'shop.ready_failed', 'proxy.credentials_unavailable']);
-/** Thu chi: costs and cost prices. */
-const MONEY_PREFIXES = ['cost.', 'cost_price.'];
+/** Thu chi: costs and cost prices; and what is sold over the counter. */
+const MONEY_PREFIXES = ['cost.', 'cost_price.', 'store_'];
 const SETTINGS_PREFIXES = ['shop.', 'claude.', 'mcp.', 'telegram.', 'autopilot.', 'settings.'];
 
 /** Groups audit actions into what the owner scans for: what went out, what needs him, what went wrong. */

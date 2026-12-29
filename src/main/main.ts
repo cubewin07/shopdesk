@@ -34,9 +34,11 @@ import { ChatSyncStore } from '../core/stats/chat-sync-store';
 import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
+import { StoreSales } from '../core/store-sales/store-sales';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerClaudeIpc } from './claude-ipc';
 import { registerFinanceIpc } from './finance-ipc';
+import { registerStoreSalesIpc } from './store-sales-ipc';
 import { registerReconcileIpc } from './reconcile-ipc';
 import { registerOrdersIpc, watchUnusualOrders } from './orders-ipc';
 import { wireService, type ServiceWiring } from './service-ipc';
@@ -310,6 +312,7 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerFinanceIpc(ipcMain, { db, finance, audit });
+  registerStoreSalesIpc(ipcMain, new StoreSales({ db, repo, orders, products, audit, bus }));
   registerOrdersIpc(ipcMain, { orders, unusual });
   watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });
   registerImportIpc(ipcMain, {

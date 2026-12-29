@@ -19,6 +19,7 @@ import type { BankChoice, PayoutLine, ReconcileQuery, ReconcileReport } from '..
 import type { ReconcileRules } from '../core/reconcile/rules';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { CostItems } from '../core/finance/cost-items';
+import type { Sale, SaleInput, StockInput, StoreGoods } from '../core/store-sales/types';
 import type { CostsQuery, CostsReport } from '../core/finance/costs-report';
 import type { CostInput, CostPriceInput } from '../core/finance/types';
 import type { OrderStatus } from '../connectors/types';
@@ -65,6 +66,13 @@ export const CHANNELS = {
   financeSetCostPrice: 'finance:setCostPrice',
   financeCorrectCostPrice: 'finance:correctCostPrice',
   financeRemoveCostPrice: 'finance:removeCostPrice',
+  storeRecord: 'store:record',
+  storeChange: 'store:change',
+  storeCancel: 'store:cancel',
+  storeSale: 'store:sale',
+  storeGoods: 'store:goods',
+  storeStock: 'store:stock',
+  storeCount: 'store:count',
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
   ordersReads: 'orders:reads',
@@ -302,6 +310,17 @@ export interface ShopDeskApi {
     /** Puts a mistake right, for the orders since its first day too. */
     correctCostPrice(id: string, cost: number): Promise<void>;
     removeCostPrice(id: string): Promise<void>;
+  };
+  /** Sales over the counter (#37), kept by hand. Every change is in Nhật ký with the old value. */
+  store: {
+    record(sale: SaleInput): Promise<Sale>;
+    change(id: string, sale: SaleInput): Promise<Sale>;
+    cancel(id: string): Promise<Sale>;
+    sale(id: string): Promise<Sale | null>;
+    /** What fits the words typed so far, or a scanned SKU. */
+    goods(query: string): Promise<StoreGoods[]>;
+    stock(): Promise<StoreGoods[]>;
+    count(goods: StockInput): Promise<void>;
   };
   /** Read-only orders and products (G4, G5). */
   orders: {
