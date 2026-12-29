@@ -177,8 +177,8 @@ test('products can be ranked by units, revenue or returns', async () => {
 test('revenue per platform, once there are two of them', async () => {
   const shops = [shop('a', 'Kimcook', { platform: 'shopee' }), shop('b', 'Bếp Xinh', { platform: 'shopee' }), shop('c', 'Kimcook TikTok', { platform: 'tiktok' })];
   setup({ totals: { ...totals, revenue: 1_000_000 }, shops: [row('a', { revenue: 500_000 }), row('b', { revenue: 200_000 }), row('c', { revenue: 300_000 })] }, shops);
-  expect((await screen.findByTestId('platform-shopee')).textContent).toBe('SShopee70%700.000 ₫');
-  expect(text('platform-tiktok')).toBe('TTikTok Shop30%300.000 ₫');
+  expect((await screen.findByTestId('platform-shopee')).textContent).toBe('Shopee70%700.000 ₫');
+  expect(text('platform-tiktok')).toBe('TikTok Shop30%300.000 ₫');
   cleanup();
   setup({ totals, shops: [row('a', { revenue: 500_000 })] }, shops);
   await screen.findByTestId('overview-revenue');

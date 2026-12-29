@@ -134,7 +134,7 @@ ShopDesk can use AutoShopee **Shop Manager** as its engine for Shopee and TikTok
 
 1. **Keep Shop Manager open and logged in.** Its MCP server listens on `127.0.0.1:23090`.
 2. **The access key.** On first start, ShopDesk copies the ShopManager key from Claude Code's settings (`~/.claude.json`, server `shopmanager`) into its own encrypted store. The key is never shown or logged.
-3. **Shops.** Each connected Shopee and TikTok shop in Shop Manager becomes a ShopDesk shop in **Chỉ soạn nháp** mode. Its workspace stays blank, because the shop is logged in inside Shop Manager.
+3. **Shops.** Each connected Shopee and TikTok shop in Shop Manager becomes a ShopDesk shop in **Chỉ soạn nháp** mode. Its workspace opens the platform's seller page; the login there is ShopDesk's own, separate from Shop Manager's.
 4. **Detection.**
    - With the Sapo extension installed and the Sapo inbox tab open, each new buyer message reaches ShopDesk at once. ShopDesk waits 20 s in case the buyer is still typing, then reads the conversation from Shop Manager.
    - Shop Manager is also polled every 90 s as a backup.

@@ -24,10 +24,9 @@ function WarnIcon() {
 }
 
 function statusDotClass(status: DisplayStatus): string {
-  if (status === 'active') return 'bg-jade';
   if (status === 'needs_login') return 'bg-turmeric-bright';
   if (status === 'degraded') return 'bg-lacquer';
-  return 'bg-control';
+  return 'hidden';
 }
 
 /** What a platform's shops need, said once: "3 cần đăng nhập", or null when all is well. */
@@ -43,11 +42,11 @@ function platformProblem(shops: Shop[]): string | null {
 /** Rail is 232px with 12px inset: tooltips stay inside it, since a shop's native view covers the rest. */
 const RAIL_TOOLTIP_MAX = 200;
 
-/** The shops by platform, one line each with its dish. The open one gets the tray's own rim, like an open page. */
+/** The shops by platform, one line each with its platform's mark. What is fine says nothing: a dot or a heading means something is needed. */
 export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) {
   const groups = PLATFORMS.map((platform) => ({ platform, shops: shops.filter((s) => s.platform === platform) })).filter((g) => g.shops.length > 0);
   return (
-    <div role="group" aria-label={vi.rail.label} className="flex flex-col gap-4 [@media(max-height:760px)]:gap-2">
+    <div role="group" aria-label={vi.rail.label} className="flex flex-col gap-1 [@media(max-height:760px)]:gap-0.5">
       {groups.map((g) => (
         <PlatformGroup key={g.platform} platform={g.platform} shops={g.shops} activeShopId={activeShopId} onSelect={onSelect} unread={unread} />
       ))}
@@ -58,12 +57,12 @@ export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) 
 function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Required<Props> & { platform: Platform }) {
   const problem = platformProblem(shops);
   return (
-    <div>
+    <div className="relative">
       {/* The problem goes to a line of its own when it does not fit, so it is never cut. */}
-      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-1.5 pr-2.5 pl-3 text-[12.5px]">
-        <h3 className="shrink-0 font-semibold text-quiet">{vi.platform[platform]}</h3>
+      <div className={problem ? 'flex min-h-7 flex-wrap items-center justify-between gap-x-1.5 px-3 pt-1 text-note' : 'contents'}>
+        <h3 className={problem ? 'shrink-0 font-semibold text-muted' : 'sr-only'}>{vi.platform[platform]}</h3>
         {problem && (
-          <span className="flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap text-turmeric">
+          <span className="flex items-center gap-1 font-semibold whitespace-nowrap text-turmeric">
             <WarnIcon />
             <span data-testid={`platform-problem-${platform}`}>{problem}</span>
           </span>
@@ -78,7 +77,7 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
           const sub = shown === 'active' ? stage : vi.status[shown];
           return (
             <li key={s.id}>
-              <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={`${vi.platform[platform]} · ${stage} · ${vi.status[shown]}`}>
+              <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={[vi.platform[platform], stage, vi.status[shown], ...(count > 0 ? [vi.rail.unread(count)] : [])].join(' · ')}>
                 <button
                   type="button"
                   data-testid={`shop-item-${s.displayName}`}
@@ -86,24 +85,20 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
                   aria-current={on ? 'page' : undefined}
                   className={`${RAIL_ROW} ${railRowTone(on)}`}
                 >
-                  <span className="relative -ml-0.5 shrink-0">
-                    <PlatformBadge platform={platform} size="sm" />
+                  <span className="relative flex shrink-0">
+                    <PlatformBadge platform={platform} size="xs" />
                     <span
                       data-testid={`shop-status-dot-${s.displayName}`}
                       data-status={shown}
                       aria-hidden="true"
-                      className={`absolute -right-1 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ${on ? 'ring-sheet' : 'ring-table'} ${statusDotClass(shown)}`}
+                      className={`absolute -right-1 -bottom-1 h-2 w-2 rounded-full ring-2 ${on ? 'ring-sheet' : 'ring-table'} ${statusDotClass(shown)}`}
                     />
                   </span>
                   <span className="min-w-0 flex-1 truncate">{s.displayName}</span>
                   <span data-testid={`shop-sub-${s.displayName}`} className="sr-only">{`${vi.platform[platform]}, ${sub}`}</span>
                   {count > 0 && (
-                    <span
-                      data-testid={`shop-unread-${s.displayName}`}
-                      aria-label={vi.rail.unread(count)}
-                      className={`flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold ${on ? 'bg-cobalt text-white' : 'bg-sheet text-cobalt'}`}
-                    >
-                      {count}
+                    <span data-testid={`shop-unread-${s.displayName}`} className="sr-only">
+                      , {vi.rail.unread(count)}
                     </span>
                   )}
                 </button>

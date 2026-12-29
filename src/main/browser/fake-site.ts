@@ -1,4 +1,5 @@
 import ordersHtml from '../../connectors/fake/fake-orders.html?raw';
+import { DENTED_POT_PNG } from '../../connectors/fake/fake-photo-file';
 import centerHtml from '../../connectors/fake/fake-seller-center.html?raw';
 
 export { FAKE_SELLER_ORIGIN, FAKE_SELLER_SCHEME } from '../../connectors/fake/fake-origin';
@@ -6,7 +7,7 @@ export { FAKE_SELLER_ORIGIN, FAKE_SELLER_SCHEME } from '../../connectors/fake/fa
 export interface FakeSiteResponse {
   status: number;
   contentType: string;
-  body: string;
+  body: string | Uint8Array<ArrayBuffer>;
   headers?: Record<string, string>;
 }
 
@@ -24,6 +25,8 @@ export function fakeSiteResponse(url: string): FakeSiteResponse {
       return { status: 200, contentType: HTML, body: ordersHtml };
     case '/export.csv':
       return { status: 200, contentType: 'text/csv; charset=utf-8', body: EXPORT_CSV, headers: { 'Content-Disposition': 'attachment; filename="export.csv"' } };
+    case '/noi-mop.png':
+      return { status: 200, contentType: 'image/png', body: new Uint8Array(Buffer.from(DENTED_POT_PNG, 'base64')) };
     default:
       return { status: 404, contentType: HTML, body: '<!doctype html><title>404</title><p>Không tìm thấy trang</p>' };
   }

@@ -73,7 +73,9 @@ function AppShell() {
   const escalations = useEscalations();
   const updateReady = useUpdate()?.phase.kind === 'available';
   const unreadItems = useInbox('unread').items;
-  const waiting = useInboxCounts().needs_reply;
+  // The same number as the list's own heading: unanswered buyers and drafts to approve.
+  const inboxCounts = useInboxCounts();
+  const waiting = inboxCounts.needs_reply + inboxCounts.waiting_owner;
   const reviewSummary = useReviewSummary();
   const unread: Record<string, number> = {};
   for (const it of unreadItems) unread[it.shopId] = (unread[it.shopId] ?? 0) + it.unreadCount;
@@ -188,7 +190,6 @@ function AppShell() {
               key={openConversation?.seq ?? 0}
               shops={shops}
               openConversationId={openConversation?.id ?? null}
-              onOpenApprovals={() => openTab('approvals')}
             />
           )}
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialStatus={ordersStart.status} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}

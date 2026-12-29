@@ -1,13 +1,13 @@
 /** One size for every page, shop and link in the rail; a little lower in a short window, and lower still in the smallest one, so everything fits. */
 export const RAIL_ROW =
-  'group relative flex min-h-[42px] w-full items-center gap-3 rounded-full border-2 pr-2 pl-2.5 text-left text-[15px] transition-colors duration-[var(--dur-fast)] [@media(min-height:641px)_and_(max-height:760px)]:min-h-9 [@media(max-height:640px)]:min-h-8';
+  'group relative flex min-h-10 w-full items-center gap-3 rounded-full px-3 text-left text-sm transition-colors duration-[var(--dur-fast)] [@media(min-height:641px)_and_(max-height:760px)]:min-h-9 [@media(max-height:640px)]:min-h-8';
 
 /** Air between rows. */
 export const RAIL_LIST = 'flex flex-col gap-1 [@media(max-height:760px)]:gap-0.5';
 
-/** The open page or shop gets the tray's own rim. */
+/** The open page or shop is a piece of the tray itself. */
 export function railRowTone(on: boolean): string {
-  return on ? 'border-cobalt bg-sheet font-bold text-cobalt' : 'border-transparent font-medium text-ink hover:bg-table-deep';
+  return on ? 'bg-sheet font-semibold text-cobalt' : 'text-ink hover:bg-table-deep';
 }
 
 export function RailIcon({ path }: { path: string }) {

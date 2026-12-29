@@ -3,6 +3,7 @@ import { checkContent } from '../core/policy/guard';
 import { checkSensitivity } from '../core/policy/sensitivity';
 import { finalAction, parseDecision, type ClaudeRun } from './decision';
 import type { ChatJob } from './prompt';
+import { explainSendError } from './send-error';
 
 export type Outcome = 'already_answered' | 'draft' | 'sent' | 'escalated' | 'send_failed' | 'skipped';
 
@@ -28,6 +29,7 @@ export interface HandleChatDeps {
 const PLATFORM_NAME = { shopee: 'Shopee', tiktok: 'TikTok' } as const;
 const HUMAN: Message['sender'][] = ['buyer', 'seller_human', 'seller_ai'];
 const MAX_CARDS = 3;
+const STALE = new Set(['stale_shop_replied', 'stale_buyer_wrote']);
 
 /**
  * One waiting buyer: check the thread, let Claude decide, apply ShopDesk's gate and guard (which may
@@ -78,9 +80,17 @@ export async function handleChat(job: ChatJob, d: HandleChatDeps): Promise<{ out
     await d.telegram(`📝 NHÁP (chưa gửi) ${tag}: khách ${job.buyerName} – ${decision.summary || 'hỏi'}.${draft}`);
     return { outcome: 'draft', ...base };
   }
-  const sent = await d.sendText(job.localId, decision.reply.trim());
+  const reply = decision.reply.trim();
+  const sent = await d.sendText(job.localId, reply).catch((e: unknown): SendResult => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
   if (!sent.ok) {
     d.log(`${tag}: không gửi được (${sent.error})`);
+    // Stale: the shop already answered, or the buyer's newer message gets its own run. Anything else
+    // leaves the buyer without an answer, and this message is never run again: the owner must know.
+    if (!STALE.has(sent.error)) {
+      const { maybeSent } = explainSendError(sent.error);
+      // No ✅ button (empty draft) when the reply may be out already: it could reach the buyer twice.
+      await d.telegram(sendFailedText({ tag, buyerName: job.buyerName, buyerTexts, error: sent.error, reply, productIds: cards }), { job, draft: maybeSent ? '' : reply, productIds: cards });
+    }
     return { outcome: 'send_failed', ...base };
   }
   const failed: string[] = [];
@@ -115,10 +125,31 @@ function isRepeatAlreadyAnswered(human: Message[]): boolean {
 
 const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
+const buyerLines = (texts: string[]) => (texts.length ? ['Khách nhắn:', ...texts.slice(-3).map((t) => `• ${clip(t.trim().replace(/\s+/g, ' '), 300)}`), ''] : []);
+
+/** The owner's Telegram card for a reply that was ready but did not go out (or may not have). */
+export function sendFailedText(e: { tag: string; buyerName: string; buyerTexts: string[]; error: string; reply: string; productIds: string[] }): string {
+  const { why, todo, maybeSent } = explainSendError(e.error);
+  return [
+    maybeSent ? '⚠️ CHƯA CHẮC ĐÃ GỬI CHO KHÁCH' : '⚠️ CHƯA GỬI ĐƯỢC CHO KHÁCH',
+    `${e.tag} · khách ${e.buyerName}`,
+    '',
+    ...buyerLines(e.buyerTexts),
+    `Vì sao: ${why}.`,
+    '',
+    'Tin định gửi:',
+    e.reply,
+    ...(e.productIds.length ? [`+ thẻ sản phẩm: ${e.productIds.join(', ')}`] : []),
+    '',
+    `👉 ${todo}`,
+    maybeSent ? 'Nếu khách chưa nhận, trả lời (reply) tin này để gửi lại.' : 'Xong bấm "✅ Gửi gợi ý" để gửi lại, hoặc trả lời (reply) tin này để gửi nội dung khác.',
+  ].join('\n');
+}
+
 /** The owner's Telegram card for a chat Claude may not answer alone. Plain text, one fact per line. */
 export function escalationText(e: { tag: string; buyerName: string; buyerTexts: string[]; summary?: string; why: string; draft?: string; productIds?: string[] }): string {
   const lines = ['🔔 CẦN ANH XỬ LÝ', `${e.tag} · khách ${e.buyerName}`, ''];
-  if (e.buyerTexts.length) lines.push('Khách nhắn:', ...e.buyerTexts.slice(-3).map((t) => `• ${clip(t.trim().replace(/\s+/g, ' '), 300)}`), '');
+  lines.push(...buyerLines(e.buyerTexts));
   if (e.summary?.trim()) lines.push(`Khách muốn: ${e.summary.trim()}`);
   lines.push(`Vì sao chưa tự trả lời: ${e.why || 'cần anh xem'}`);
   if (e.draft?.trim()) lines.push('', 'Gợi ý trả lời (chưa gửi):', e.draft.trim());

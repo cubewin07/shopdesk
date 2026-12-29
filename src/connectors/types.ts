@@ -4,6 +4,14 @@ export type { Platform, SessionState };
 
 export type Sender = 'buyer' | 'seller_human' | 'seller_ai' | 'platform_bot' | 'system';
 export type MessageKind = 'text' | 'image' | 'video' | 'sticker' | 'product_card' | 'order_card' | 'other';
+/** Where a message's photo is, for the main process only, with the size to show it at. */
+export interface PhotoLinks {
+  full: string;
+  thumb: string;
+  width: number;
+  height: number;
+}
+
 export type OrderStatus = 'unpaid' | 'to_ship' | 'shipping' | 'delivered' | 'completed' | 'cancelled' | 'cancel_requested' | 'return_refund' | 'other';
 
 /** Who the shop is talking to. A connector sets `non_buyer` only from platform data (another shop, a platform account), never by guessing from text. */

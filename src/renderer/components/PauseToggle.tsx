@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { vi } from '../i18n/vi';
+import { RAIL_ROW } from './rail-row';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { useToast } from './ui/Toast';
 
@@ -31,7 +32,7 @@ export function PauseToggle() {
   return (
     <div className="flex flex-col gap-1.5">
       {paused && (
-        <span role="status" className="flex items-center gap-2 pl-1.5 text-[13px] font-semibold text-turmeric">
+        <span role="status" className="flex items-center gap-2 pl-3 text-note font-semibold text-turmeric">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-turmeric-bright" />
           {vi.pause.paused}
         </span>
@@ -47,9 +48,9 @@ export function PauseToggle() {
             setConfirming(true);
           }
         }}
-        className={`${paused ? 'btn-claude' : 'btn border-2 border-jade text-jade hover:bg-jade-tint'} w-full text-sm`}
+        className={paused ? 'btn-claude w-full text-sm' : `${RAIL_ROW} text-jade-deep hover:bg-table-deep`}
       >
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill={paused ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill={paused ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           {paused ? <path d="M7 5v14l12-7z" /> : <path d="M8 5v14M16 5v14" />}
         </svg>
         {paused ? vi.pause.resume : vi.pause.pause}

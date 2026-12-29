@@ -65,3 +65,7 @@ describe('ShopManager mapping', () => {
     expect(SmSearchResultSchema.safeParse(bad).success).toBe(false);
   });
 });
+
+test('a TikTok photo (file_image) is a photo, not an unknown message', () => {
+  expect(toMessage('c', { _id: 'm', sendBy: 'customer', type: 'file_image', text: '', timeChat: '2026-12-21T03:24:32.317Z' })).toMatchObject({ kind: 'image', text: null });
+});

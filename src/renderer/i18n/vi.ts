@@ -1,5 +1,4 @@
 import type { Platform } from '../../core/domain';
-import type { InboxView } from '../../core/inbox/inbox-store';
 import type { OverviewPeriod, ProductRanking } from '../../core/stats/overview';
 import type { DisplayStatus } from '../components/shop-display';
 import type { GuardReason } from '../../core/policy/guard';
@@ -49,7 +48,7 @@ export const vi = {
   },
   rail: {
     label: 'Danh sách shop',
-    shops: (n: number) => (n > 0 ? `${n} shop` : 'Shop'),
+    shops: 'Shop',
     unread: (n: number) => `${n} tin chưa đọc`,
     needLogin: (n: number) => `${n} cần đăng nhập`,
     broken: (n: number) => `${n} có lỗi`,
@@ -182,18 +181,32 @@ export const vi = {
     wholePlatform: (platform: string, n: number) => `Cả ${n} shop ${platform}`,
   },
   inbox: {
-    filters: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa trả lời', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,
+    sections: { waiting: 'Cần trả lời', answered: 'Đã trả lời', others: 'Không phải khách' },
+    photo: {
+      title: (from: string) => `Ảnh ${from} gửi`,
+      enlarge: (from: string) => `Xem ảnh lớn, ${from} gửi`,
+      enlargeHint: 'Xem ảnh lớn',
+      failed: 'Không tải được ảnh',
+      retry: 'Thử lại',
+      close: 'Đóng',
+    },
+    unread: {
+      title: 'Chưa đọc',
+      only: (n: number) => `${n} chưa đọc`,
+      showAll: 'Hiện tất cả',
+      none: 'Đã đọc hết tin mới.',
+      line: 'Tin chưa đọc',
+      mark: 'Đánh dấu chưa đọc',
+    },
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
+    searchShort: 'Tìm khách…',
+    allShops: 'Tất cả shop',
     clearSearch: 'Xóa tìm kiếm',
     noSearchResults: 'Không tìm thấy cuộc trò chuyện nào',
     empty: 'Chưa có tin nhắn nào',
-    /** The list by platform and shop. */
     shops: {
-      waiting: (n: number) => `${n} chờ`,
-      total: (n: number) => `${n} cuộc trò chuyện`,
-      more: (n: number) => `Xem thêm ${n} khách`,
-      none: 'Chưa có tin nhắn nào',
-      older: 'Xem tin nhắn cũ hơn của shop này',
+      more: (n: number) => `Xem thêm (còn ${n} khách)`,
+      older: 'Chọn một shop để xem tin nhắn cũ hơn',
       openShop: 'Mở trang shop',
       note: {
         web_only: 'ShopDesk chưa đọc được tin nhắn của shop này.',
@@ -208,14 +221,15 @@ export const vi = {
       order: 'Khách chờ lâu nhất ở trên cùng.',
       withDrafts: (n: number) => `${n} khách đã có bản nháp của Claude, chỉ cần bạn duyệt.`,
       start: 'Trả lời lần lượt',
-      more: (n: number) => `Còn ${n} khách nữa.`,
       next: 'Khách tiếp theo',
       allDone: 'Đã trả lời hết khách',
       allDoneHint: 'Khách nhắn mới sẽ hiện ở đây.',
       noneYet: 'Chưa có tin nhắn nào',
       noneYetHint: 'Khi shop đăng nhập xong, tin nhắn của khách sẽ tự hiện ở đây.',
     },
-    placeholder: 'Nhập tin trả lời…',
+    placeholder: 'Nhập tin trả lời, Enter để gửi',
+    placeholderFrom: (shop: string, platform: string) => `Trả lời từ ${shop} trên ${platform}`,
+    onPlatform: (platform: string) => `trên ${platform}`,
     send: 'Gửi',
     sending: 'Đang gửi…',
     stale: 'Khách vừa nhắn thêm, vui lòng đọc lại trước khi gửi',
@@ -236,6 +250,10 @@ export const vi = {
       today: 'Hôm nay',
       yesterday: 'Hôm qua',
       newMessages: 'Tin mới ↓',
+      notices: {
+        platform_bot: (n: number) => (n === 1 ? 'Thông báo từ sàn' : `${n} thông báo từ sàn`),
+        system: (n: number) => (n === 1 ? 'Thông báo hệ thống' : `${n} thông báo hệ thống`),
+      },
     },
     /** Replies ShopDesk hasn't delivered yet (decision 2026-12-21: they never vanish). */
     unsent: {
@@ -272,27 +290,27 @@ export const vi = {
       other: 'Tin nhắn đặc biệt',
     },
     rowStatus: {
-      nonBuyer: 'Không phải khách',
       waiting: 'Cần duyệt',
       needsReply: 'Chưa trả lời',
       waitingUnderMinute: 'Vừa nhắn',
       waitingMinutes: (n: number) => `Chờ ${n} phút`,
       waitingHours: (n: number) => `Chờ ${n} giờ`,
       waitingDays: (n: number) => `Chờ ${n} ngày`,
-      claude: 'Claude đã trả lời',
     },
-    composerHint: 'Enter để gửi · Shift+Enter để xuống dòng',
+    composerHint: 'Enter để gửi, Shift+Enter để xuống dòng',
     overLimit: (max: number) => `Tin nhắn vượt quá giới hạn ${max} ký tự của sàn`,
     inlineDraft: {
       title: 'Bản nháp Claude chờ duyệt',
+      by: 'Claude soạn sẵn',
       instruct: 'Bảo Claude…',
-      openInApprovals: 'Mở trong Cần duyệt',
-      composerNote: 'Claude đang có bản nháp chờ duyệt ở trên — bạn vẫn có thể tự nhắn trực tiếp bên dưới.',
+      writeOwn: 'Tự viết',
+      waiting: 'Claude có bản nháp chờ duyệt.',
+      show: 'Xem bản nháp',
     },
     buyerPanel: {
       label: 'Đơn hàng và sản phẩm',
       show: 'Đơn & sản phẩm',
-      hide: 'Đóng',
+      count: (n: number) => `${n} đơn`,
       orders: 'Đơn hàng của khách',
       noOrders: 'Khách chưa có đơn hàng',
       tracking: 'Mã vận đơn',

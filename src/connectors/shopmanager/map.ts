@@ -2,7 +2,7 @@ import type { Conversation, Message, MessageKind, Order, OrderItem, OrderStatus,
 import type { SmMessage, SmOrderRow, SmProductRow, SmReviewRow, SmSearchRow } from './schema';
 
 const SENDERS: Record<string, Sender> = { customer: 'buyer', shop: 'seller_human', system: 'platform_bot' };
-const KINDS: Record<string, MessageKind> = { text: 'text', image: 'image', video: 'video', sticker: 'sticker', product: 'product_card', order: 'order_card' };
+const KINDS: Record<string, MessageKind> = { text: 'text', image: 'image', file_image: 'image', video: 'video', sticker: 'sticker', product: 'product_card', order: 'order_card' };
 
 /** ShopManager's local conversation id (`_id`) is ShopDesk's platformConversationId: every read and TikTok send uses it. */
 export function toConversation(r: SmSearchRow): Conversation {

@@ -75,10 +75,10 @@ test('it is open while one of its pages is, however that page was opened, and fo
 test('closed on one of its own pages, Mục khác is marked in its place', () => {
   show('handbooks');
   const more = screen.getByTestId('rail-more');
-  expect(more.className).not.toContain('border-cobalt');
+  expect(more.className).not.toContain('text-cobalt');
   fireEvent.click(more);
   expect(screen.queryByTestId('tab-handbooks')).toBeNull();
-  expect(more.className).toContain('border-cobalt');
+  expect(more.className).toContain('text-cobalt');
 });
 
 test('a new version is never folded away', () => {

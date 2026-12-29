@@ -30,6 +30,7 @@ interface ShopViews {
 }
 
 const SAFE_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
+const PHOTO_TIMEOUT_MS = 20_000;
 const HIDDEN_SIZE = { width: 1280, height: 800 };
 
 /**
@@ -50,6 +51,8 @@ export class ElectronViewHost implements ViewHost {
     private readonly window: BaseWindow,
     private readonly opts: {
       onNavState?: (s: NavState) => void;
+      /** The shop's workspace went to about:blank. */
+      onBlankPage?: (shopId: string) => void;
       downloads?: { dir: string; registry: DownloadRegistry; onDone: (e: Extract<AppEvent, { type: 'download.done' }>) => void };
       /** Every page a shop opens: its workspace, its worker and each pop-up (the dev-only recon recorder). */
       onShopWebContents?: (shop: Shop, wc: WebContents, label: string) => void;
@@ -65,6 +68,12 @@ export class ElectronViewHost implements ViewHost {
   /** Partition owning a WebContents, used to answer proxy auth for the right shop only. */
   partitionOf(wc: WebContents): string | null {
     return this.partitionByWebContents.get(wc.id) ?? null;
+  }
+
+  /** Reads a public file over the shop's own connection (its proxy), without its cookies. Null when the shop is not loaded. */
+  async fetchAs(shopId: string, url: string): Promise<Response | null> {
+    const ses = this.views.get(shopId)?.session;
+    return ses ? ses.fetch(url, { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS) }) : null;
   }
 
   async createShopViews(shop: Shop, opts: { userAgent: string; proxyRules: string | null }): Promise<void> {
@@ -93,6 +102,9 @@ export class ElectronViewHost implements ViewHost {
     this.handlePopups(shop, ses, worker.webContents, 'worker', popups);
     workspace.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
       if (isMainFrame && code !== -3 /* aborted */) void workspace.webContents.loadURL(errorPage(url, desc));
+    });
+    workspace.webContents.on('did-navigate', (_e, url) => {
+      if (url === 'about:blank') this.opts.onBlankPage?.(shop.id);
     });
     const report = () => {
       const state = this.navState(shop.id);

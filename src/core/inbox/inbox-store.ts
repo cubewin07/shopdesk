@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Conversation, Counterpart, Message, MessageKind, Sender } from '../../connectors/types';
+import type { Platform } from '../domain';
 import type { Database } from '../store/db';
 
 export type InboxView = 'all' | 'unread' | 'needs_reply' | 'waiting_owner';
@@ -35,6 +36,16 @@ export interface StoredMessage {
   text: string | null;
   sentAt: string;
   origin: 'observed' | 'sent_by_app';
+  /** Its photo's shape, when ShopDesk can load it; set for the app's own screens only. */
+  photo?: { width: number; height: number };
+}
+
+/** What a platform sent along with a message, as it was received: validate before use. */
+export interface MessageMedia {
+  shopId: string;
+  platform: Platform;
+  kind: MessageKind;
+  payload: unknown;
 }
 
 export interface ConversationStats {
@@ -164,8 +175,14 @@ export class InboxStore {
     return gone.length;
   }
 
-  markRead(conversationId: string): void {
-    this.db.prepare('UPDATE conversations SET unread_count = 0 WHERE id = ?').run(conversationId);
+  /** True when something in it was unread. */
+  markRead(conversationId: string): boolean {
+    return this.db.prepare('UPDATE conversations SET unread_count = 0 WHERE id = ? AND unread_count > 0').run(conversationId).changes > 0;
+  }
+
+  /** The owner wants to come back to it. True when it was read until now. */
+  markUnread(conversationId: string): boolean {
+    return this.db.prepare('UPDATE conversations SET unread_count = 1 WHERE id = ? AND unread_count = 0').run(conversationId).changes > 0;
   }
 
   get(conversationId: string): InboxItem | null {
@@ -232,6 +249,13 @@ export class InboxStore {
       origin: StoredMessage['origin'];
     }[];
     return rows.map((r) => ({ id: r.id, platformMessageId: r.platform_message_id, sender: r.sender, kind: r.kind, text: r.text, sentAt: r.sent_at, origin: r.origin }));
+  }
+
+  messageMedia(messageId: string): MessageMedia | null {
+    const row = this.db
+      .prepare('SELECT m.shop_id, s.platform, m.kind, m.payload_json FROM messages m JOIN shops s ON s.id = m.shop_id AND s.deleted_at IS NULL WHERE m.id = ?')
+      .get(messageId) as { shop_id: string; platform: Platform; kind: MessageKind; payload_json: string | null } | undefined;
+    return row ? { shopId: row.shop_id, platform: row.platform, kind: row.kind, payload: row.payload_json === null ? null : JSON.parse(row.payload_json) } : null;
   }
 
   stats(conversationId: string): ConversationStats {
