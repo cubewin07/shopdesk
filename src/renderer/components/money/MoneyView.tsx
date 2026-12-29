@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Shop } from '../../../core/domain';
+import { isOnline, type Shop } from '../../../core/domain';
 import { vi } from '../../i18n/vi';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { CostPricesPage } from './CostPricesPage';
@@ -18,6 +18,9 @@ export interface MoneyPageProps {
 }
 const PAGES = { costs: CostsPage, costPrices: CostPricesPage, reconcile: ReconcilePage, imports: ImportsPage } satisfies Record<MoneySection, (p: MoneyPageProps) => unknown>;
 
+/** The store has no payouts to check and no files to fetch. */
+const ONLINE_ONLY: ReadonlySet<MoneySection> = new Set(['reconcile', 'imports']);
+
 /** Thu chi: what the shop spends, what its goods cost, what the platforms paid, and the files it comes from. */
 export function MoneyView({ shops, startAt }: { shops: Shop[]; startAt: MoneySection }) {
   const [section, setSection] = useState(startAt);
@@ -28,7 +31,7 @@ export function MoneyView({ shops, startAt }: { shops: Shop[]; startAt: MoneySec
         <h1 className="page-title">{vi.tabs.money}</h1>
         <SegmentedControl testId="money-section" ariaLabel={t.sectionLabel} value={section} options={OPTIONS} onChange={setSection} />
       </header>
-      <Page shops={shops} onOpenSection={setSection} />
+      <Page shops={ONLINE_ONLY.has(section) ? shops.filter(isOnline) : shops} onOpenSection={setSection} />
     </div>
   );
 }

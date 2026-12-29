@@ -34,11 +34,12 @@ const order = (i: number, over: Partial<ListedOrder> = {}): ListedOrder => ({
 let emit: (e: AppEvent) => void;
 
 /** `answer` stands in for the store, whose own tests cover searching, counting and sorting. */
-function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<OrdersPage>), props: { shops?: Shop[]; initialFilter?: OrdersStart; onOpenShop?: (id: string) => void } = {}) {
+function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<OrdersPage>), props: { shops?: Shop[]; initialFilter?: OrdersStart; initialShopId?: string; onOpenShop?: (id: string) => void } = {}) {
   const page = vi.fn(async (f: OrderFilter): Promise<OrdersPage> => ({ orders: [], counts: {}, unusual: 0, ...(typeof answer === 'function' ? answer(f) : answer) }));
   const dismissUnusual = vi.fn(async () => true);
   window.shopdesk = {
     orders: { page, dismissUnusual, reads: vi.fn(async () => []) },
+    store: { goods: vi.fn(async () => []), sale: vi.fn(async () => null) },
     onEvent: (cb: (e: AppEvent) => void) => {
       emit = cb;
       return () => {};
@@ -46,7 +47,7 @@ function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<Orders
   } as unknown as ShopDeskApi;
   render(
     <ToastProvider>
-      <OrdersView shops={props.shops ?? [shopeeShop]} initialFilter={props.initialFilter} onOpenConversation={() => {}} onOpenShop={props.onOpenShop} />
+      <OrdersView shops={props.shops ?? [shopeeShop]} initialFilter={props.initialFilter} initialShopId={props.initialShopId} onOpenConversation={() => {}} onOpenShop={props.onOpenShop} />
     </ToastProvider>,
   );
   return { page, dismissUnusual };
@@ -166,4 +167,26 @@ test('an order opens in the drawer with its warnings; Mở trên sàn opens the 
   expect(within(drawer).getByTestId('order-flags').textContent).toContain('Khách đặt đã 4 ngày');
   fireEvent.click(screen.getByTestId('order-open-shop'));
   expect(onOpenShop).toHaveBeenCalledWith('s1');
+});
+
+const store = { id: 'st', displayName: 'Tại cửa hàng', color: '#0b6a74', platform: 'store' } as Shop;
+
+test('opened from the store it lists the store, whose orders open as sales that can be corrected', async () => {
+  const { page } = mount({ orders: [order(1, { shopId: 'st', platformOrderId: 'CH0001', buyerId: '', status: 'completed' })] }, { shops: [shopeeShop, store], initialShopId: 'st' });
+  const row = await screen.findByTestId('order-CH0001');
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, shopId: 'st' });
+  expect(row.textContent).toContain('Khách lẻ');
+  fireEvent.click(row);
+  expect(await screen.findByTestId('sale-drawer')).toBeTruthy();
+  expect(window.shopdesk.store.sale).toHaveBeenCalledWith('CH0001');
+});
+
+test('a sale over the counter can be written down from here, with ⌘N too', async () => {
+  mount({ orders: [] });
+  fireEvent.click(screen.getByTestId('store-sale-open'));
+  expect(await screen.findByTestId('sale-dialog')).toBeTruthy();
+  fireEvent.click(within(screen.getByTestId('sale-dialog')).getByRole('button', { name: 'Đóng' }));
+  await waitFor(() => expect(screen.queryByTestId('sale-dialog')).toBeNull());
+  fireEvent.keyDown(document.body, { key: 'n', metaKey: true });
+  expect(await screen.findByTestId('sale-dialog')).toBeTruthy();
 });

@@ -9,7 +9,12 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { Select } from '../ui/Select';
 import { useToast } from '../ui/Toast';
 import { formatCount } from '../overview/format';
-import { isAlertStatus, orderStatusLabel } from './format';
+import { formatMoney, isAlertStatus, orderStatusLabel } from './format';
+import { useHotkeys } from '../../state/useHotkeys';
+import { SaleDialog } from '../store/SaleDialog';
+import { SaleDrawer } from '../store/SaleDrawer';
+import { StockDrawer } from '../store/StockDrawer';
+import { useOverlayStore } from '../ui/overlay';
 import { shopLabel } from '../shop-display';
 import { OrdersFreshness } from './OrdersFreshness';
 import { OrderDrawer } from './OrderDrawer';
@@ -74,17 +79,20 @@ function Chip({ id, label, count, active, alert = false, onClick }: { id: string
 export function OrdersView({
   shops,
   initialFilter = '',
+  initialShopId = '',
   onOpenConversation,
   onOpenShop,
 }: {
   shops: Shop[];
   /** Opened from Tổng quan: start with only these orders. */
   initialFilter?: OrdersStart;
+  /** Opened from the store's row there: start with its orders. */
+  initialShopId?: string;
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
 }) {
   const [platform, setPlatform] = useState<Platform | ''>('');
-  const [shopId, setShopId] = useState('');
+  const [shopId, setShopId] = useState(initialShopId);
   const [picked, setPicked] = useState<Picked>(initialFilter === '' || initialFilter === 'unusual' ? initialFilter : groupOf(initialFilter));
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
@@ -93,7 +101,17 @@ export function OrdersView({
   const [to, setTo] = useState('');
   const [sort, setSort] = useState<OrderSort>(NEWEST_FIRST);
   const [selectedOrderKey, setSelectedOrderKey] = useState<string | null>(null);
+  const [selling, setSelling] = useState(false);
+  const [counting, setCounting] = useState(false);
   const toast = useToast();
+  const overlays = useOverlayStore();
+  useHotkeys({
+    'mod+n': (e) => {
+      if (overlays.isOpen()) return;
+      e.preventDefault();
+      setSelling(true);
+    },
+  });
 
   useEffect(() => {
     const id = setTimeout(() => setSearch(typed.trim()), SEARCH_WAIT_MS);
@@ -127,6 +145,8 @@ export function OrdersView({
   const hasFilters = Boolean(platform || shopId || picked || search || period !== 'all');
 
   const selectedOrder = orders.find((o) => `${o.shopId}|${o.platformOrderId}` === selectedOrderKey) ?? null;
+  const selectedShop = shops.find((s) => s.id === selectedOrder?.shopId);
+  const inStore = selectedShop?.platform === 'store';
 
   const dismiss = (o: ListedOrder, f: OrderFlag) => {
     const set = (dismissed: boolean) => window.shopdesk.orders.dismissUnusual(o.shopId, o.platformOrderId, f.reason, dismissed);
@@ -193,6 +213,14 @@ export function OrdersView({
       <OrdersFreshness shops={shops} />
 
       <div className="flex flex-wrap items-center gap-2.5">
+        <div className="order-last ml-auto flex items-center gap-2.5">
+          <button type="button" data-testid="store-stock-open" onClick={() => setCounting(true)} className="btn-quiet">
+            {vi.store.stock}
+          </button>
+          <button type="button" data-testid="store-sale-open" title={vi.store.recordHint} onClick={() => setSelling(true)} className="btn-secondary">
+            {vi.store.record}
+          </button>
+        </div>
         <SegmentedControl testId="orders-period" ariaLabel={vi.orders.filterPeriod} value={period} options={PERIOD_OPTIONS} onChange={setPeriod} />
         {period === 'custom' && (
           <div className="flex flex-wrap items-center gap-3">
@@ -242,9 +270,20 @@ export function OrdersView({
           />
         )}
       </div>
+      {selling && (
+        <SaleDialog
+          onClose={() => setSelling(false)}
+          onSave={async (sale) => {
+            const saved = await window.shopdesk.store.record(sale);
+            toast.show({ tone: 'success', title: vi.store.dialog.saved(saved.id, formatMoney(saved.total, 'VND')) });
+          }}
+        />
+      )}
+      {counting && <StockDrawer onClose={() => setCounting(false)} />}
+      {inStore && selectedOrder && <SaleDrawer key={selectedOrder.platformOrderId} id={selectedOrder.platformOrderId} onClose={() => setSelectedOrderKey(null)} />}
       <OrderDrawer
-        order={selectedOrder}
-        shop={shops.find((s) => s.id === selectedOrder?.shopId)}
+        order={inStore ? null : selectedOrder}
+        shop={selectedShop}
         buyerName={selectedOrder?.buyerName}
         conversationId={selectedOrder?.conversationId ?? undefined}
         onClose={() => setSelectedOrderKey(null)}

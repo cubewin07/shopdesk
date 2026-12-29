@@ -48,9 +48,10 @@ function SortHeader({ by, label, sort, onSort, right = false }: { by: OrderSort[
   );
 }
 
-function Buyer({ order, onOpenConversation }: { order: ListedOrder; onOpenConversation: (id: string) => void }) {
+function Buyer({ order, inStore, onOpenConversation }: { order: ListedOrder; inStore: boolean; onOpenConversation: (id: string) => void }) {
   const { buyerId, conversationId } = order;
   const name = order.buyerName || buyerId;
+  if (!name && inStore) return <span className="text-muted">{vi.store.walkIn}</span>;
   if (!name) return <span title={vi.orders.unknownBuyerWhy} className="text-muted">{vi.orders.unknownBuyer}</span>;
   if (!conversationId) return <span className={order.buyerName ? '' : 'text-muted'}>{name}</span>;
   return (
@@ -119,7 +120,7 @@ export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, 
                 </td>
                 <td className={`${td} min-w-[76px] font-mono text-[13px] [overflow-wrap:anywhere] xl:whitespace-nowrap`}>#{o.platformOrderId}</td>
                 <td className={`${td} min-w-[76px] [overflow-wrap:anywhere]`}>
-                  <Buyer order={o} onOpenConversation={onOpenConversation} />
+                  <Buyer order={o} inStore={shop?.platform === 'store'} onOpenConversation={onOpenConversation} />
                 </td>
                 <td className={`${td} min-w-[130px] [overflow-wrap:anywhere]`}>
                   {first ? itemLabel(first) : ''}
