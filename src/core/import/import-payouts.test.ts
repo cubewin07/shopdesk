@@ -84,6 +84,33 @@ describe('TikTok Shop', () => {
     ]);
   });
 
+  test('two equal adjustments of one order on one day are two, also when the file comes again', () => {
+    const csv = `${HEAD}A1,Order,/,2026/12/10,PAY1,500000,-1,-1,0\nJ1,Logistics reimbursement,A1,2026/12/10,PAY1,-10000,0,0,0\nJ2,Logistics reimbursement,A1,2026/12/10,PAY1,-10000,0,0,0\n`;
+    expect(f.run(csv, P).counts).toEqual({ added: 3, known: 0, updated: 0, skipped: 0 });
+    expect(rows().map((r) => (r as { net: number }).net)).toEqual([500000, -10000, -10000]);
+    expect(f.run(csv, P).counts).toEqual({ added: 0, known: 3, updated: 0, skipped: 0 });
+  });
+
+  test('the same money told by another report stays one row, and keeps the payout only one of them names', () => {
+    const named = 'Order ID,Payout ID,Order settled time,Total settlement amount\nA1,PAY1,2026/12/10,500000\n';
+    const fees = 'Order ID,Order settled time,Total settlement amount,TikTok Shop commission fee\nA1,2026/12/10,500000,-20000\n';
+    f.run(named, P, '2026-12-11T00:00:00Z');
+    expect(f.run(fees, P, '2026-12-12T00:00:00Z').counts).toEqual({ added: 0, known: 1, updated: 1, skipped: 0 });
+    expect(rows()).toMatchObject([{ id: 'A1', ref: 'PAY1', net: 500000, commission: 20000 }]);
+
+    // Two equal amounts in both reports: each is matched once.
+    f = importFixture('tiktok');
+    const twice = (ref: string) => `Order/adjustment ID,Type,Related order ID,${ref && 'Payment ID,'}Order settled time,Total settlement amount\nJ1,Reimbursement,A1,${ref}2026/12/10,-10000\nJ2,Reimbursement,A1,${ref}2026/12/10,-10000\n`;
+    f.run(twice(''), P);
+    expect(f.run(twice('PAY1,'), P).counts).toEqual({ added: 0, known: 2, updated: 2, skipped: 0 });
+    expect(f.run(twice(''), P).counts).toEqual({ added: 0, known: 2, updated: 0, skipped: 0 });
+
+    f = importFixture('tiktok');
+    f.run(fees, P, '2026-12-12T00:00:00Z');
+    expect(f.run(named, P, '2026-12-11T00:00:00Z').counts).toEqual({ added: 0, known: 1, updated: 1, skipped: 0 });
+    expect(rows()).toMatchObject([{ id: 'A1', ref: 'PAY1', net: 500000, commission: 20000 }]);
+  });
+
   test('payouts are added up only when the owner says the file has all of each, and never with a line missing', () => {
     const csv = `${HEAD}A1,Order,/,2026/12/10,PAY1,150000,-1,-1,0\nA2,Order,/,2026/12/11,PAY1,50000,-1,-1,0\nA3,Order,/,2026/12/11,PAY2,50000,-1,-1,0\nA4,Order,/,2026/12/11,PAY2,abc,-1,-1,0\n`;
     f.run(csv, P);
