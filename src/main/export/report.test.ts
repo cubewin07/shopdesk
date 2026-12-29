@@ -150,6 +150,15 @@ describe('the printed page', () => {
     expect(body).not.toMatch(/undefined|null|NaN|\[object/);
   });
 
+  test('the chart names the earlier period only when it draws one', () => {
+    const { series } = report();
+    const alone = { ...series, points: series.points.map((p) => ({ ...p, previousRevenue: null })) };
+    expect(reportHtml(report(), SHOPS, ALL).includes('Kỳ trước: ')).toBe(true);
+    const page = reportHtml(report({ previous: null, series: alone }), SHOPS, ALL);
+    expect(page.includes('<svg')).toBe(true);
+    expect(page.includes('Kỳ trước')).toBe(false);
+  });
+
   test('without any orders it says so instead of drawing zeros', () => {
     const all = reportHtml(report({ shops: [], finance: null, previous: null, compare: { platforms: [], shops: [] } }), SHOPS, ALL);
     const page = all.slice(all.indexOf('<body'));

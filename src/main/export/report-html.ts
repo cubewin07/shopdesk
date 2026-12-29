@@ -104,7 +104,7 @@ ${known && p.revenue! > 0 && html`<rect x="${px(mid - wide / 2)}" y="${px(y(p.re
 ${p.previousRevenue !== null && p.previousRevenue > 0 && html`<rect x="${px(mid - line / 2)}" y="${px(y(p.previousRevenue) - 1.75)}" width="${px(line)}" height="3.5" rx="1.75" fill="#5d668a" stroke="#fff" stroke-width="1.5"/>`}`;
   })}
 ${marks.map((m) => html`<text x="${px(within(m.x))}" y="${HEIGHT + 15}" text-anchor="middle">${m.text}</text>`)}</svg>
-<p class="keys"><span><span class="dot" style="background:#2338a0"></span>${t.now}</span><span><span class="dash"></span>${t.before}: ${earlierName(r)}</span></p></section>`;
+<p class="keys"><span><span class="dot" style="background:#2338a0"></span>${t.now}</span>${points.some((p) => p.previousRevenue !== null) && html`<span><span class="dash"></span>${t.before}: ${earlierName(r)}</span>`}</p></section>`;
 }
 
 function money(r: OverviewReport, everything: boolean): Html {
