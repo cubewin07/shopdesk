@@ -26,6 +26,9 @@ import { ToastProvider, ToastStrip } from './components/ui/Toast';
 import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
 import { useHotkeys } from './state/useHotkeys';
+import { ratingFigures } from './components/reviews/figures';
+import { ReviewsView } from './components/reviews/ReviewsView';
+import { useReviewSummary } from './state/useReviews';
 import { useInbox, useInboxCounts } from './state/useInbox';
 import { useNavState } from './state/useNavState';
 import { useShops } from './state/useShops';
@@ -68,6 +71,7 @@ function AppShell() {
   const updateReady = useUpdate()?.phase.kind === 'available';
   const unreadItems = useInbox('unread').items;
   const waiting = useInboxCounts().needs_reply;
+  const reviewSummary = useReviewSummary();
   const unread: Record<string, number> = {};
   for (const it of unreadItems) unread[it.shopId] = (unread[it.shopId] ?? 0) + it.unreadCount;
 
@@ -152,7 +156,7 @@ function AppShell() {
         shops={shops}
         activeTab={tab}
         activeShopId={activeShopId}
-        badges={{ inbox: waiting, approvals: escalations.items.length }}
+        badges={{ inbox: waiting, approvals: escalations.items.length, reviews: ratingFigures(reviewSummary?.counts ?? []).lowUnanswered }}
         unread={unread}
         onSelectTab={openTab}
         onSelectShop={openShop}
@@ -181,6 +185,7 @@ function AppShell() {
             />
           )}
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialStatus={ordersStart.status} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
+          {tab === 'reviews' && loaded && <ReviewsView shops={shops} onOpenShop={openShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}
