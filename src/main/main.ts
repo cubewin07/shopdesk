@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
@@ -141,7 +141,11 @@ app.whenReady().then(async () => {
   const log = createLogger(app.getPath('userData'));
   log.info({ version: app.getVersion() }, 'ShopDesk starting');
   // Before any window or shop session: see openKeychain.
-  await openKeychain({ ask: () => safeStorage.isEncryptionAvailable(), log: (msg, details) => log.info(details ?? {}, msg) });
+  await openKeychain({
+    ask: () => safeStorage.isEncryptionAvailable(),
+    network: () => session.defaultSession.getCacheSize(),
+    log: (msg, details) => log.info(details ?? {}, msg),
+  });
   // The host must keep receiving messages: never let macOS suspend the app (spec §6.9).
   powerSaveBlocker.start('prevent-app-suspension');
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true });
