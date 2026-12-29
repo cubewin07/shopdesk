@@ -1,6 +1,7 @@
 import type { OrderStatus } from '../connectors/types';
 import type { NavState } from './browser';
 import type { DutyHolder } from './duty';
+import type { UnusualReason } from './orders/unusual';
 import type { SessionState, Shop } from './domain';
 import type { UpdateState } from './update/update-flow';
 import type { EscalationStatus } from './escalations/escalations-store';
@@ -19,6 +20,10 @@ export type AppEvent =
   | { type: 'browser.state'; state: NavState }
   | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }
   | { type: 'orders.synced'; shopId: string }
+  /** An order became unusual (issue #23): once per order and reason, never for what the first look found. */
+  | { type: 'order.unusual'; shopId: string; platformOrderId: string; reason: UnusualReason; detail: string }
+  /** Which orders are unusual changed, or what is said about them. */
+  | { type: 'orders.unusual_changed' }
   | { type: 'reviews.synced'; shopId: string }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | {
