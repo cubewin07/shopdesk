@@ -123,5 +123,5 @@ Files: `src/main/export/`, `src/main/export-ipc.ts`, `src/renderer/components/ui
 
 - [x] Merge A to F, wire the sources in `main.ts`, full checks
 - [x] G and H, merged the same way (H built on this branch)
-- [ ] Demo data that fills every part of the page; every page looked at in 1440 × 900 and 1040 × 640
-- [ ] Review of the whole branch, fixes, pull request
+- [x] Demo data that fills every part of the page; every page looked at in 1440 × 900 and 1040 × 640
+- [x] Review of the whole branch, fixes, pull request
