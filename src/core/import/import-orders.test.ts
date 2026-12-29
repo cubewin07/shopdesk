@@ -82,6 +82,26 @@ describe('an order a connector reads too', () => {
   });
 });
 
+describe('products of an order whose source names only the first, without prices', () => {
+  const poor = fromConnector({ items: [{ name: 'Chảo vân đá', quantity: 1, price: 0 }, { name: '+1 món khác', quantity: 1, price: 0, unnamed: true }], total: 500000, status: 'completed', sourceId: undefined });
+  const ROWS = 'Mã đơn hàng;Ngày đặt hàng;Trạng Thái Đơn Hàng;Tên sản phẩm;SKU phân loại hàng;Số lượng;Tổng giá bán (sản phẩm);Tổng giá trị đơn hàng (VND)\nA1;05/12/2026 09:00;Đang giao;Chảo vân đá;CVD;1;300.000;500.000\nA1;05/12/2026 09:00;Đang giao;Nồi inox;NOI;1;200.000;500.000\n';
+  const full = [{ name: 'Chảo vân đá', sku: 'CVD', quantity: 1, price: 300000 }, { name: 'Nồi inox', sku: 'NOI', quantity: 1, price: 200000 }];
+
+  test('come from the file, also when the order was read after the file was made; its status does not', () => {
+    orders.upsert(f.shop.id, poor);
+    sync.recordOrders(f.shop.id, '2026-12-01T00:00:00.000Z', '2026-12-29T02:50:00.000Z');
+    expect(f.run(ROWS, O, '2026-12-29T02:45:00Z').counts).toMatchObject({ known: 1, updated: 1 });
+    expect(orders.get(f.shop.id, 'A1')).toMatchObject({ status: 'completed', items: full });
+  });
+
+  test('stay after the next read', () => {
+    orders.upsert(f.shop.id, poor);
+    f.run(ROWS, O, '2026-12-29T02:45:00Z');
+    orders.upsert(f.shop.id, poor);
+    expect(orders.get(f.shop.id, 'A1')).toMatchObject({ status: 'completed', items: full });
+  });
+});
+
 describe('the days a file covers', () => {
   test('are complete from its first to its last order', () => {
     const p = f.run(HEAD + row('A1', '05') + row('A2', '07', 'Đã hủy'), O);

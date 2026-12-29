@@ -1,5 +1,6 @@
 import type { Order, OrderStatus } from '../../connectors/types';
 import { OrdersStore } from '../orders/orders-store';
+import { saysLess } from '../orders/richer-items';
 import { ShopSyncStore } from '../stats/shop-sync-store';
 import { vnDate, vnDateStart, type VnDate } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
@@ -63,12 +64,12 @@ function newer(before: Order, o: FileOrder, fileAt: string, sync: string | undef
   const known = [before.readAt ?? sync ?? '', before.updatedAt].toSorted().at(-1)!;
   // What only the file says is worth having whatever its age.
   const extra = { ...pick(o, ['buyerName', 'deliveredAt']), ...pick(before, ['buyerName', 'deliveredAt']) };
-  if (known > fileAt && (ENDED.has(before.status) || !ENDED.has(o.status))) return { ...before, ...extra };
+  if (known > fileAt && (ENDED.has(before.status) || !ENDED.has(o.status))) return { ...before, ...extra, items: saysLess(before, o) ? o.items : before.items };
   return {
     ...before,
     ...pick(o, ['status', 'platformStatus', 'buyerName', 'deliveredAt', 'trackingNo']),
     total: o.total || before.total,
-    items: o.items.length > 0 ? o.items : before.items,
+    items: saysLess(o, before) ? before.items : o.items,
     readAt: fileAt,
   };
 }

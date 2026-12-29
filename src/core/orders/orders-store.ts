@@ -3,6 +3,7 @@ import type { Platform } from '../domain';
 import { normalizeVi } from '../policy/normalize';
 import type { Database } from '../store/db';
 import { STATUS_ORDER } from './groups';
+import { saysLess } from './richer-items';
 import { orderSearchText } from './search-text';
 import type { UnusualReason } from './unusual';
 
@@ -111,11 +112,13 @@ export class OrdersStore {
   constructor(private readonly db: Database) {}
 
   /** Newer data wins; an older update arriving late is ignored. */
-  upsert(shopId: string, o: Order): 'inserted' | 'updated' | 'ignored' {
-    const existing = this.db.prepare('SELECT updated_at, buyer_id, buyer_name FROM orders WHERE shop_id = ? AND platform_order_id = ?').get(shopId, o.platformOrderId) as
-      | Pick<Row, 'updated_at' | 'buyer_id' | 'buyer_name'>
+  upsert(shopId: string, read: Order): 'inserted' | 'updated' | 'ignored' {
+    const existing = this.db.prepare('SELECT updated_at, buyer_id, buyer_name, total, items_json FROM orders WHERE shop_id = ? AND platform_order_id = ?').get(shopId, read.platformOrderId) as
+      | Pick<Row, 'updated_at' | 'buyer_id' | 'buyer_name' | 'total' | 'items_json'>
       | undefined;
-    if (existing?.updated_at && existing.updated_at > o.updatedAt) return 'ignored';
+    if (existing?.updated_at && existing.updated_at > read.updatedAt) return 'ignored';
+    const held = { items: JSON.parse(existing?.items_json ?? '[]') as Order['items'], total: existing?.total ?? 0 };
+    const o = saysLess(read, held) ? { ...read, items: held.items } : read;
     // An order's buyer never changes, so a source that doesn't name them forgets nothing.
     const buyerId = o.buyerId || existing?.buyer_id || null;
     const buyerName = o.buyerName || existing?.buyer_name || null;
