@@ -144,6 +144,7 @@ export const vi = {
       open: (name: string) => `Mở trang bán hàng của ${name}`,
       visitors: (n: string) => `${n} khách ghé`,
       since: (date: string) => `Có đơn từ ${date}`,
+      stale: (when: string) => `Đơn ngừng cập nhật từ ${when}`,
       best: { hour: (when: string, sold: string) => `Bán tốt nhất từ ${when}: ${sold}`, day: (when: string, sold: string) => `Bán tốt nhất ngày ${when}: ${sold}` },
     },
     products: {
@@ -186,6 +187,7 @@ export const vi = {
       total: (n: number) => `${n} cuộc trò chuyện`,
       more: (n: number) => `Xem thêm ${n} khách`,
       none: 'Chưa có tin nhắn nào',
+      older: 'Xem tin nhắn cũ hơn của shop này',
       openShop: 'Mở trang shop',
       note: {
         web_only: 'ShopDesk chưa đọc được tin nhắn của shop này.',

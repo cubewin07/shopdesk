@@ -338,3 +338,13 @@ describe('by platform and shop', () => {
     expect(screen.getByTestId('conversation-Khách 1').getAttribute('aria-current')).toBe('true');
   });
 });
+
+test('a shop whose chats are all older than the loaded ones offers them, and never claims to have none', () => {
+  const quiet = { ...shop, id: 's2', displayName: 'Shop vắng' } as Shop;
+  const onScope = vi.fn();
+  const counts = { s1: { all: 1, unread: 1, needs_reply: 1, waiting_owner: 0 }, s2: { all: 12, unread: 0, needs_reply: 0, waiting_owner: 0 } };
+  render(<ConversationList items={[item]} shops={[shop, quiet]} view="all" counts={counts} onFilter={() => {}} onScope={onScope} selectedId={null} onSelect={() => {}} now={NOW} />);
+  expect(screen.queryByText('Chưa có tin nhắn nào')).toBeNull();
+  fireEvent.click(screen.getByTestId('inbox-older-Shop vắng'));
+  expect(onScope).toHaveBeenCalledWith('shop:s2');
+});

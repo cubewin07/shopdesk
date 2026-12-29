@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { Shop } from '../../../core/domain';
+import { ORDERS_STALE_MS } from '../../../core/stats/shop-sync-store';
 import { vi } from '../../i18n/vi';
 import { useOrderReads } from '../../state/useOrders';
 import { shopLabel } from '../shop-display';
 import { formatWhen } from './format';
-
-/** Orders are read every 10 minutes: older than this, reading has stopped. */
-const STALE_MS = 30 * 60_000;
 
 /** Says how current the orders are, so orders that stopped arriving never look like a quiet day. */
 export function OrdersFreshness({ shops }: { shops: Shop[] }) {
@@ -21,7 +19,7 @@ export function OrdersFreshness({ shops }: { shops: Shop[] }) {
   const t = vi.orders.freshness;
   const names = (list: Shop[]) => list.map((s) => shopLabel(s, shops)).join(', ');
   const never = shops.filter((s) => !reads.has(s.id));
-  const stale = shops.filter((s) => reads.has(s.id) && now - Date.parse(reads.get(s.id)!) > STALE_MS);
+  const stale = shops.filter((s) => reads.has(s.id) && now - Date.parse(reads.get(s.id)!) > ORDERS_STALE_MS);
   const fresh = shops.flatMap((s) => (never.includes(s) || stale.includes(s) ? [] : [reads.get(s.id)!]));
   return (
     <p data-testid="orders-freshness" className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">

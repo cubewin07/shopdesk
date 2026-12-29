@@ -7,6 +7,7 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { EscalationView, ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { InboxView } from './InboxView';
+import { listLayout } from './shop-groups';
 import { keepTypedReply } from './typed-replies';
 
 afterEach(() => {
@@ -240,4 +241,16 @@ test('shadow week: the reply box of a ShopManager conversation says replies are 
     </ToastProvider>,
   );
   expect(screen.queryByTestId('composer-dry-run-note')).toBeNull();
+});
+
+test('narrowed to one shop, that shop is asked for its own chats; once it is removed, all shops are back', async () => {
+  const other = { ...shop, id: 's2', displayName: 'Shop hai' };
+  listLayout.scope = 'shop:s2';
+  const { unmount } = render(<ToastProvider><InboxView shops={[shop, other]} /></ToastProvider>);
+  await waitFor(() => expect(window.shopdesk.inbox.list).toHaveBeenCalledWith({ view: 'all', limit: 500, shopId: 's2' }));
+  unmount();
+  listed = [item];
+  render(<ToastProvider><InboxView shops={[shop]} /></ToastProvider>);
+  expect(await screen.findByTestId('conversation-Khách Hà')).toBeTruthy();
+  listLayout.scope = 'all';
 });

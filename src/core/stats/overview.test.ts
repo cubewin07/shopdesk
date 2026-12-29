@@ -106,6 +106,15 @@ describe('what is known', () => {
     expect(overview.report('today').previous).not.toBeNull();
   });
 
+  test('a shop whose orders stopped being read says since when: no sales is not the same as no news', () => {
+    const row = () => overview.report('today').shops.find((s) => s.shopId === a)!;
+    expect(row().staleSince).toBeNull();
+    db.prepare('UPDATE order_sync SET synced_at = ? WHERE shop_id = ?').run(ago(29 * 60_000), a);
+    expect(row().staleSince).toBeNull();
+    db.prepare('UPDATE order_sync SET synced_at = ? WHERE shop_id = ?').run(ago(31 * 60_000), a);
+    expect(row().staleSince).toBe(ago(31 * 60_000));
+  });
+
   test('a shop whose orders start inside the period says from when', () => {
     db.prepare('UPDATE order_sync SET complete_from = ? WHERE shop_id = ?').run(ago(3 * DAY), a);
     const row = (p: 'today' | '7d') => overview.report(p).shops.find((s) => s.shopId === a)!;

@@ -1,6 +1,9 @@
 import type { ShopToday } from '../../connectors/types';
 import type { Database } from '../store/db';
 
+/** Orders are read every 10 minutes: when the last read is older than this, reading has stopped. */
+export const ORDERS_STALE_MS = 30 * 60_000;
+
 export interface OrderRead {
   shopId: string;
   syncedAt: string;

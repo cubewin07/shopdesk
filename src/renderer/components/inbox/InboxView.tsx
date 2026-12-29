@@ -48,10 +48,13 @@ export function InboxView({
   const [panelOpen, setPanelOpen] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
   // Opened from elsewhere, the chat may be of any shop.
-  const [scope, setScope] = useState<ShopScope>(openConversationId ? 'all' : listLayout.scope);
+  const [chosen, setScope] = useState<ShopScope>(openConversationId ? 'all' : listLayout.scope);
+  // The chosen shop may have been removed meanwhile.
+  const scope = shops.some((s) => inScope(s, chosen)) ? chosen : 'all';
   useEffect(() => void (listLayout.scope = scope), [scope]);
   const shown = shops.filter((s) => inScope(s, scope));
-  const { items, loaded } = useInbox(view, LIST_LIMIT);
+  // One shop's chats are loaded on their own, so busier shops never push its older ones out.
+  const { items, loaded } = useInbox(view, LIST_LIMIT, scope.startsWith('shop:') ? scope.slice('shop:'.length) : undefined);
   const counts = useInboxCountsByShop();
   const escalations = useEscalations();
   const toApprove = useInbox('waiting_owner');

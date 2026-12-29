@@ -78,7 +78,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, scope =
   const everything = view === 'all' && !q;
   const groups = groupByShop(matching, inView)
     // Narrowed down, a shop without a match only takes room. Otherwise every shop is there, so a missing one is never a riddle.
-    .map((g) => ({ ...g, shops: g.shops.filter((s) => s.items.length > 0 || everything) }))
+    .map((g) => ({ ...g, shops: g.shops.filter((s) => s.items.length > 0 || everything || (!q && (byShop[s.shop.id]?.[view] ?? 0) > 0)) }))
     .filter((g) => g.shops.length > 0)
     .map((g) => ({
       ...g,
@@ -90,7 +90,7 @@ export function ConversationList({ items, shops, view, counts, onFilter, scope =
       }),
     }));
   const rows = groups.flatMap((g) => g.shops.flatMap((s) => s.rows));
-  const found = groups.some((g) => g.shops.some((s) => s.items.length > 0));
+  const found = groups.some((g) => g.shops.some((s) => s.items.length > 0 || (!q && (byShop[s.shop.id]?.[view] ?? 0) > 0)));
 
   const toggle = (shopId: string) =>
     setFolded((f) => {
@@ -209,7 +209,13 @@ export function ConversationList({ items, shops, view, counts, onFilter, scope =
                     onToggle={() => toggle(shop.id)}
                     onOpenShop={onOpenShop}
                   >
-                    {chats.length === 0 && displayStatus(shop) === 'active' && <p className="px-3 py-1.5 text-[13px] text-muted">{vi.inbox.shops.none}</p>}
+                    {/* Counted but not loaded: busier shops filled the list. */}
+                    {chats.length === 0 && !q && (c?.[view] ?? 0) > 0 && onScope && (
+                      <button type="button" data-testid={`inbox-older-${shop.displayName}`} onClick={() => onScope(`shop:${shop.id}`)} className="min-h-8 px-3 text-left text-[13px] font-semibold text-cobalt hover:underline">
+                        {vi.inbox.shops.older}
+                      </button>
+                    )}
+                    {chats.length === 0 && (c?.[view] ?? 0) === 0 && displayStatus(shop) === 'active' && <p className="px-3 py-1.5 text-[13px] text-muted">{vi.inbox.shops.none}</p>}
                     <ul className="flex flex-col gap-0.5 pt-0.5">
                       {visible.map((it) => (
                         <li key={it.id}>

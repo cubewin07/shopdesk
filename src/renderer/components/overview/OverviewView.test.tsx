@@ -14,7 +14,7 @@ const shop = (id: string, displayName: string, over: Partial<Shop> = {}): Shop =
   id, displayName, platform: 'fake', partition: `persist:${id}`, proxy: null, mode: 'auto', dryRun: false, status: 'active', platformShopId: null, color: '#000',
   createdAt: '2026-12-05T00:00:00.000Z', source: 'native', sapoPageId: null, shopManagerId: null, ...over,
 });
-const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => ({ shopId, source: 'orders', revenue: 0, previousRevenue: null, orders: 0, lost: 0, toShip: 0, visitors: null, needsReply: 0, completeFrom: null, activity: [], ...over });
+const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => ({ shopId, source: 'orders', revenue: 0, previousRevenue: null, orders: 0, lost: 0, toShip: 0, visitors: null, needsReply: 0, completeFrom: null, staleSince: null, activity: [], ...over });
 
 function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bếp Xinh')]) {
   let emit: (e: AppEvent) => void = () => {};
@@ -196,4 +196,9 @@ test('when the figures cannot be read it says so, instead of an empty page', asy
   window.shopdesk = { overview: { get: vi.fn(async () => Promise.reject(new Error('no handler'))) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
   render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} />);
   expect((await screen.findByRole('alert')).textContent).toContain('Không đọc được số liệu mới');
+});
+
+test('a shop whose orders stopped updating says so under its name', async () => {
+  setup({ shops: [row('a', { staleSince: '2026-12-01T03:00:00.000Z', completeFrom: '2026-11-30T00:00:00.000Z' })] });
+  expect((await screen.findByText(/Đơn ngừng cập nhật từ/)).className).toMatch(/lacquer|turmeric/);
 });

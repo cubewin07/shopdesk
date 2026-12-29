@@ -1,4 +1,5 @@
 import type { OrderItem, OrderStatus, ProductVariant } from '../../connectors/types';
+import { ORDERS_STALE_MS } from './shop-sync-store';
 import { hasDataConnector, type Platform, type ShopSource } from '../domain';
 import { normalizeVi } from '../policy/normalize';
 import type { Database } from '../store/db';
@@ -44,6 +45,8 @@ export interface OverviewShop {
   needsReply: number;
   /** Set when orders before this moment are missing from the period. */
   completeFrom: string | null;
+  /** Set when reading its orders has stopped: the last time it worked. */
+  staleSince: string | null;
   /** The period hour by hour or day by day, in step with `series`. */
   activity: OverviewActivity[];
 }
@@ -239,7 +242,9 @@ export class Overview {
     const shown = real.length > 0 ? real : everyShop;
     const shopIds = shown.map((s) => s.id);
     const showing = new Set(shopIds);
-    const complete = new Map((this.db.prepare('SELECT shop_id, complete_from FROM order_sync').all() as { shop_id: string; complete_from: string }[]).map((r) => [r.shop_id, r.complete_from]));
+    const reads = this.db.prepare('SELECT shop_id, complete_from, synced_at FROM order_sync').all() as { shop_id: string; complete_from: string; synced_at: string }[];
+    const complete = new Map(reads.map((r) => [r.shop_id, r.complete_from]));
+    const syncedAt = new Map(reads.map((r) => [r.shop_id, r.synced_at]));
 
     const earliest = Math.min(w.from - w.shift, now - OPEN_ORDER_DAYS * DAY_MS);
     // A shop is only counted once a sync recorded what its orders cover.
@@ -253,7 +258,7 @@ export class Overview {
 
     const earlier = between(w.from - w.shift, w.to - w.shift);
     const today = this.shopToday();
-    const shops = this.shops(shown, { period, w, now, current, earlier, open, complete, today });
+    const shops = this.shops(shown, { period, w, now, current, earlier, open, complete, syncedAt, today });
     const counted = shops.filter((s) => s.source === 'counts').map((s) => today.get(s.shopId)!);
     const onPlatform = (key: 'to_ship' | 'unpaid' | 'shipping') => counted.reduce((sum, c) => sum + (c[key] ?? 0), 0);
     const inState = (status: OrderStatus) => open.filter((o) => o.status === status).length;
@@ -335,7 +340,7 @@ export class Overview {
 
   private shops(
     shops: ShopRow[],
-    x: { period: OverviewPeriod; w: Window; now: number; current: OrderRow[]; earlier: OrderRow[]; open: OrderRow[]; complete: Map<string, string>; today: Map<string, ShopTodayRow> },
+    x: { period: OverviewPeriod; w: Window; now: number; current: OrderRow[]; earlier: OrderRow[]; open: OrderRow[]; complete: Map<string, string>; syncedAt: Map<string, string>; today: Map<string, ShopTodayRow> },
   ): OverviewShop[] {
     const waiting = new Map(
       (this.db.prepare('SELECT shop_id, COUNT(*) AS n FROM conversations WHERE needs_reply = 1 GROUP BY shop_id').all() as { shop_id: string; n: number }[]).map((r) => [r.shop_id, r.n]),
@@ -361,10 +366,11 @@ export class Overview {
           visitors,
           needsReply,
           completeFrom: from > iso(x.w.from) ? from : null,
+          staleSince: x.now - Date.parse(x.syncedAt.get(shopId)!) > ORDERS_STALE_MS ? x.syncedAt.get(shopId)! : null,
           activity: this.activity(shop, mine, x.w, x.now),
         };
       }
-      return { shopId, source: counts ? 'counts' : 'none', revenue: null, previousRevenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, activity: this.activity(shop, null, x.w, x.now) };
+      return { shopId, source: counts ? 'counts' : 'none', revenue: null, previousRevenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, staleSince: null, activity: this.activity(shop, null, x.w, x.now) };
     });
   }
 

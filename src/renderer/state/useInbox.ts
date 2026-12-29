@@ -23,9 +23,9 @@ function useLatest<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {
 
 const EMPTY_COUNTS: Record<InboxView, number> = { all: 0, unread: 0, needs_reply: 0, waiting_owner: 0 };
 
-/** Unified inbox list, kept in sync with main-process events. `limit`: the newest this many (IPC maximum 500). */
-export function useInbox(view: InboxView, limit?: number) {
-  const { value: items, loaded, refresh } = useLatest(() => window.shopdesk.inbox.list({ view, ...(limit && { limit }) }), [] as InboxItem[], [view, limit]);
+/** Unified inbox list, kept in sync with main-process events. `limit`: the newest this many (IPC maximum 500). `shopId`: of one shop. */
+export function useInbox(view: InboxView, limit?: number, shopId?: string) {
+  const { value: items, loaded, refresh } = useLatest(() => window.shopdesk.inbox.list({ view, ...(limit && { limit }), ...(shopId && { shopId }) }), [] as InboxItem[], [view, limit, shopId]);
   useEffect(() => {
     void refresh();
     return window.shopdesk.onEvent((e) => {
