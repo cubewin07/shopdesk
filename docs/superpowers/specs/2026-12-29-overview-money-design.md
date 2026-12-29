@@ -106,7 +106,7 @@ An order settled twice (payment, then a refund) has two rows in `settlements`; i
 
 ## 7. Files out and in
 
-- **Export** matches the screen, filters included. Amounts and dates are real numbers and dates in Excel. Incomplete figures are marked. Text from buyers can't run as a formula. Each export and import is in Nhật ký. Files go only where the user chooses.
+- **Export** matches the screen, filters included. Amounts and dates are real numbers and dates in Excel. Incomplete figures are marked. Text from buyers can't run as a formula. Each export and import is in Nhật ký. Files go only where the user chooses. The page sends only its question (period, scope, filters, sort); the main process reads the rows again, all of them, and asks for the place in the system's dialog. The PDF is a page ShopDesk writes itself, printed in a hidden window where nothing can run or load.
 - **Import** never trusts a file: size and row limits, no formulas run, no links followed, bad rows listed with their line number while the good ones go in.
 
 ## 8. In-store sales (#37)

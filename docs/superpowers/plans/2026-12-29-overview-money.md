@@ -111,17 +111,17 @@ Files: `src/core/store-sales/`, `src/main/store-sales-ipc.ts`, `src/renderer/com
 
 ### Track H: files out (#30), branch `export-reports`. Migration: none
 
-Files: `src/core/export/`, `src/main/export-ipc.ts`, `src/renderer/components/ui/ExportButton.tsx`.
+Files: `src/main/export/`, `src/main/export-ipc.ts`, `src/renderer/components/ui/ExportButtons.tsx`. The files are made in `src/main`, not `src/core`: they use the page's own words (`sales.ts`, `money.ts`, `compare-rows.ts`, `product-rows.ts`), so a file can't say something else than the screen.
 
-- [ ] The business report of Tổng quan for the chosen period and scope: Excel with one sheet per part, PDF to read or print
-- [ ] The current list of Đơn hàng, Chi phí, Đối soát and Đánh giá as Excel, with the filters and the sort on screen, and every row, not only those shown
-- [ ] Real numbers and dates. Unknown is an empty cell with its reason in words, estimated and incomplete figures are marked, and the first sheet says what the file covers
-- [ ] Text never runs as a formula, also in a file opened by other programs than Excel
-- [ ] Saved only where the owner chooses, and each export in Nhật ký, without buyers' data in the entry
+- [x] The business report of Tổng quan for the chosen period and scope: Excel with one sheet per part, PDF to read or print
+- [x] The current list of Đơn hàng, Chi phí, Đối soát and Đánh giá as Excel, with the filters and the sort on screen, and every row, not only those shown
+- [x] Real numbers and dates. Unknown is an empty cell with its reason in words, estimated and incomplete figures are marked, and the first sheet says what the file covers
+- [x] Text never runs as a formula, also in a file opened by other programs than Excel
+- [x] Saved only where the owner chooses, and each export in Nhật ký, without buyers' data in the entry
 
 ## Bringing it together (orchestrator)
 
 - [x] Merge A to F, wire the sources in `main.ts`, full checks
-- [ ] G and H, merged the same way
+- [x] G and H, merged the same way (H built on this branch)
 - [ ] Demo data that fills every part of the page; every page looked at in 1440 × 900 and 1040 × 640
 - [ ] Review of the whole branch, fixes, pull request
