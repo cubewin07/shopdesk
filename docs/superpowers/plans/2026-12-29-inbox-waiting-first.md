@@ -107,3 +107,10 @@ The user found Hộp thư "too messy and dense, hard to navigate and tell". Meas
 - [x] One reply box with its button inside, no scrollbar while it is empty; no outline anywhere else
 - [x] The rail uses the same sizes and the same small platform marks
 - [x] `type-scale.test.ts` keeps Hộp thư and the rail to the four sizes and one bold weight
+
+### Task 10: Calmer list, chat, rail and frame
+
+- [x] List: buyer and shop on one line, message and time on the next; a hairline between buyers; red from an hour of waiting
+- [x] Chat: paler bubbles for Claude and the owner; the draft in the reply box's own shape, with Gửi in the same place
+- [x] Rail: no counts, headings or dots for shops that are fine
+- [x] Frame: a hairline rim, a white open page, a white orders panel
