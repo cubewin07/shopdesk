@@ -518,13 +518,22 @@ describe('ShopeeConnector', () => {
       expect(await h.connector.listOrders({})).toHaveLength(1);
     });
 
-    test('stored orders are asked for again, and the unfinished ones are named', async () => {
+    test("stored orders are asked for again; the unfinished ones are named only when Shopee's own counts agree", async () => {
       const h = harness();
       h.api[DETAIL] = ok(detail);
+      const counts = (shipping: number) => {
+        const l1 = (n: number) => ({ l1_meta: n });
+        h.api['/api/v3/order/get_order_list_meta_v2'] = ok({ code: 0, data: { OrderListTabMeta: [{ all_tab_meta: l1(9), unpaid_tab_meta: l1(0), to_ship_tab_meta: l1(0), shipping_tab_meta: l1(shipping), completed_tab_meta: l1(9) }] } });
+      };
       await h.connector.attach({ ...h.ctx, openOrders: ordersPage({ cards: 0, ids: [], empty: true }).openOrders });
       const onOpen = vi.fn();
       const stored: Order = { platformOrderId: '261225TEST0001', sourceId: '200000000000001', buyerId: '', status: 'to_ship', platformStatus: '', total: 1, currency: 'VND', items: [], createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' };
+      counts(1); // the tabs looked empty, but Shopee counts one
       expect((await h.connector.listOrders({ stored: [stored], onOpen })).map((o) => o.status)).toEqual(['shipping']);
+      expect(onOpen).not.toHaveBeenCalled();
+      counts(0);
+      h.advance(6 * 60 * 60_000);
+      await h.connector.listOrders({ onOpen });
       expect(onOpen).toHaveBeenCalledWith([]);
     });
 

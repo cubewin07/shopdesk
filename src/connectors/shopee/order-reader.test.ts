@@ -191,6 +191,8 @@ describe('ShopeeOrderReader', () => {
       const h = harness({ 1: { listType: 8, on: '2026-12-28' } }, { all: ['1'], shipping: ['1'] });
       expect((await h.reader.read(SINCE)).open).toEqual(['SN1']);
       expect((await h.reader.read(SINCE)).open).toBeNull();
+      h.advance(6 * 60 * MIN); // a tab that was too long then may fit now
+      expect((await h.reader.read(SINCE)).open).toEqual(['SN1']);
     });
 
     test('those stored before a restart are asked for again, though no tab lists them any more', async () => {

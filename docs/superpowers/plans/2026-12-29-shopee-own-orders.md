@@ -43,8 +43,8 @@
 
 `src/connectors/shopee/order-reader.ts`; `onTruncated(completeFrom?)` in `src/connectors/types.ts`; `connector-host.ts`
 
-- [x] First read: all four tabs. Later reads: the `all` tab, plus every known order that is not finished: unpaid and to-ship each time, the rest hourly
-- [x] Finished orders are never asked for again
+- [x] First read, then every 6 hours: all four tabs, a long one from both ends. In between: the `all` tab, plus every known order that is not finished: unpaid and to-ship each time, the rest hourly
+- [x] Completed orders are asked for again once a day for 30 days (returns); cancelled ones never
 
 ## Task 4: Hidden page and wiring
 
@@ -52,7 +52,16 @@
 
 - [x] `ordersPage(shopId): ClosablePage`: like the sender page, but its own window and closed after each read, so it never disturbs a reply being typed
 - [x] `ShopeeConnector.listOrders` uses it when Shop Manager isn't the source; `ordersUnreadable` only where there is no such page
-- [x] After a captcha: no more reading until ShopDesk restarts
+- [x] After a captcha: no more reading until the next login or restart; Tổng quan and Đơn hàng say since when
+
+## Review before merging (2026-12-29)
+
+- [x] The page is opened by order date; a server error or a hang is never "no orders"
+- [x] One failing order is skipped; three in a row, or a refusal, stop the read and keep what came
+- [x] Shopee's own number is stored with each order, so unfinished ones are asked for again after a restart
+- [x] Orders stored as to-ship or shipping that Shopee no longer lists become `other`, only when every tab was read in full and Shopee's own counts agree
+- [x] Orders and products load in the background; an unknown format marks the shop until it can be read again
+- [x] Tổng quan warns when a shop's orders are more than 30 minutes old
 
 ## Task 5: Live check (needs the owner)
 

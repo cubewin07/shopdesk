@@ -6,7 +6,7 @@ import { mapConversationList, mapHistory } from './history';
 import { decodePush } from './map';
 import { OrderPageError, readOrderIds, within, type OrderSort, type OrderTab } from './order-page';
 import { OrderDetailError, ShopeeOrderReader } from './order-reader';
-import { listShopeeOrders } from './orders';
+import { listShopeeOrders, shopeeOrderCounts } from './orders';
 import { MetricsRefusedError, shopeeKeyMetrics, shopeeOpenOrders } from './today';
 import { pageFetch, type PageRequest, type PageResponse } from './page-api';
 import { listShopeeProducts } from './products';
@@ -289,7 +289,7 @@ export class ShopeeConnector implements PlatformConnector {
     try {
       const { orders, completeFrom, unreadable: fields, open: unfinished } = await this.orderReader.read(opts.since ?? new Date(0), opts.stored);
       unreadable(fields);
-      if (unfinished) opts.onOpen?.(unfinished);
+      if (unfinished && opts.onOpen && (await this.countsAgree(unfinished.length))) opts.onOpen(unfinished);
       const limit = opts.limit ?? orders.length;
       if (completeFrom || orders.length > limit) opts.onTruncated?.(completeFrom ?? undefined);
       return orders.slice(0, limit);
@@ -300,6 +300,17 @@ export class ShopeeConnector implements PlatformConnector {
       if (e.reason === 'signed_out') throw new NotLoggedInError('shopee.listOrders');
       if (e.reason === 'verification') this.ordersRefused = true;
       throw e;
+    }
+  }
+
+  /** Others are closed on the strength of this list, so Shopee's own count must not know of more. */
+  private async countsAgree(unfinished: number): Promise<boolean> {
+    try {
+      const c = await shopeeOrderCounts((req) => this.fetch(req), this.requireLoggedIn('listOrders'));
+      return c.unpaid + c.toShip + c.shipping <= unfinished;
+    } catch (e) {
+      this.log('shopee order counts not read', { error: String(e) });
+      return false;
     }
   }
 

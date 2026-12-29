@@ -10,6 +10,8 @@ const OPEN_TABS: OrderTab[] = ['unpaid', 'toship', 'shipping'];
 const FAST: ReadonlySet<OrderStatus> = new Set(['unpaid', 'to_ship']);
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
+/** New orders come with the first page; the tabs of unfinished ones are only a check for what it missed. */
+const OPEN_TABS_EVERY_MS = 6 * HOUR_MS;
 /** A completed order can still be returned: look once a day while it is this young. */
 const RETURN_DAYS = 30;
 /** No order changes any more after this. */
@@ -48,7 +50,7 @@ export class ShopeeOrderReader {
   private readonly known = new Map<string, { order: Order; readAt: number }>();
   /** When an order last failed. */
   private readonly failed = new Map<string, number>();
-  private openTabsRead = false;
+  private openTabsAt: number | null = null;
 
   constructor(private readonly d: OrderReaderDeps) {}
 
@@ -56,7 +58,7 @@ export class ShopeeOrderReader {
   async read(since: Date, stored: readonly Order[] = []): Promise<OrderRead> {
     for (const o of stored) if (o.sourceId && !this.known.has(o.sourceId)) this.known.set(o.sourceId, { order: o, readAt: Date.parse(o.updatedAt) });
     const all = await this.d.ids('all');
-    const open = this.openTabsRead ? null : await this.openIds();
+    const open = this.openTabsAt !== null && this.d.now() - this.openTabsAt < OPEN_TABS_EVERY_MS ? null : await this.openIds();
 
     const unknown = [...new Set([...all.ids, ...(open?.ids ?? [])])].filter((id) => !this.known.has(id));
     const todo = [...unknown, ...this.again()].toSorted((a, b) => Number(this.failed.has(a)) - Number(this.failed.has(b)));
@@ -64,7 +66,7 @@ export class ShopeeOrderReader {
     if (read === 0 && todo.length > 0 && (stopped || this.known.size === 0)) {
       throw new OrderDetailError(unreadable);
     }
-    if (open && !stopped) this.openTabsRead = true;
+    if (open && !stopped) this.openTabsAt = this.d.now();
 
     const orders = [...this.known.values()].map((k) => k.order).filter((o) => o.createdAt >= since.toISOString());
     orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
