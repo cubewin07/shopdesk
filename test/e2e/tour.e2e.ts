@@ -150,6 +150,12 @@ test('visual tour of Tổng quan', async ({ launch }) => {
     await expect(page.getByTestId(`shop-item-${name}`)).toBeVisible();
   }
   await page.getByTestId('tab-inbox').click();
+  // The toasts of the new shops in the smallest window must not push the pause switch out of it. Checked first: they go after 4 seconds.
+  await page.setViewportSize({ width: 1040, height: 640 });
+  await expect(page.getByTestId('toast-viewport')).toBeVisible();
+  const pause = (await page.getByTestId('pause-toggle').boundingBox())!;
+  expect(pause.y + pause.height).toBeLessThanOrEqual(640);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByTestId('inbox-list').getByText('Kho nồi chảo').first()).toBeVisible();
   await shot('19-inbox-three-shops');
   // Only the list scrolls: hidden labels in its rows must not stretch the page.
@@ -206,10 +212,6 @@ test('visual tour of Tổng quan', async ({ launch }) => {
   await page.setViewportSize({ width: 1040, height: 640 });
   await page.getByRole('radio', { name: 'Hôm qua' }).click();
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 0));
-  // Three toasts in the smallest window must not push the pause switch out of it.
-  await expect(page.getByTestId('toast-viewport')).toBeVisible();
-  const pause = (await page.getByTestId('pause-toggle').boundingBox())!;
-  expect(pause.y + pause.height).toBeLessThanOrEqual(640);
   await shot('25-overview-narrow');
   expect(await page.getByTestId('overview').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
