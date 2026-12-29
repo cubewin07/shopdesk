@@ -112,3 +112,7 @@ An order settled twice (payment, then a refund) has two rows in `settlements`; i
 ## 8. In-store sales (#37)
 
 A shop of platform `store` ("Tại cửa hàng"): no website, no login, no Claude stage, not in the inbox. Its sales are orders like any other, without platform fees, with their own stock count.
+
+- Recorded from Đơn hàng ("Ghi đơn tại cửa hàng", ⌘N): products found by name or scanned SKU, quantity, price, discount, payment; customer, note and time only when wanted. The first sale opens the store. A sale can be corrected or cancelled from its drawer, and a cancelled one stays in the list.
+- The store's stock is counted by hand in Đơn hàng → "Hàng tại cửa hàng". A sale takes from it and a cancelled one gives back. What was never counted stays unknown, and the online shops' stock never changes.
+- **The online shops decide whether the headline has a comparison, a complete period and a profit.** The store's own young age only counts when it is shown alone; otherwise starting it would hide all three for weeks. The page says in words from when the store's sales count (`OverviewReport.storeSince`).

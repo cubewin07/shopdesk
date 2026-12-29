@@ -952,7 +952,7 @@ export const vi = {
       total: 'Tổng',
       save: 'Lưu đơn',
       cancel: 'Đóng',
-      saved: (id: string, total: string) => `Đã lưu đơn ${id}: ${total}`,
+      saved: (id: string, total: string) => `Đã lưu đơn ${id}: ${total.replace(' ', '\u00a0')}`,
     },
     drawer: {
       title: (id: string) => `Đơn ${id}`,

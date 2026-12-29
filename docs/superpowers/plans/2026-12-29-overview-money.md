@@ -103,11 +103,12 @@ Files: `src/core/reconcile/`, `src/core/finance/settlements-store.ts`, `bank-sto
 
 Files: `src/core/store-sales/`, `src/main/store-sales-ipc.ts`, `src/renderer/components/store/`.
 
-- [ ] Platform `store` ("Tại cửa hàng") in `PLATFORMS`, `shops` and every exhaustive list, with a mark of its own. Rebuilding `shops` must not touch a single row of the tables that point at it: tested on a filled database at schema 24
-- [ ] Never in the inbox, Claude stages, duty, connectors, sessions, Seller Center views, reviews or Đối soát
-- [ ] A sale: products with quantity and price, discount, payment method, customer optional. Entered in seconds from the keyboard, corrected and cancelled later, each change in Nhật ký with the old value
-- [ ] A sale is an order (`OrdersStore.upsert`), and the shop's orders are complete from its first day, so Tổng quan, profit, Đơn hàng, products and filters take it like any platform. No platform fees
-- [ ] The store's own stock count, going down with a sale and back up with a cancelled one. Online stock never changes
+- [x] Platform `store` ("Tại cửa hàng") in `PLATFORMS`, `shops` and every exhaustive list, with a mark of its own. Rebuilding `shops` must not touch a single row of the tables that point at it: tested on a filled database at schema 24
+- [x] Never in the inbox, Claude stages, duty, connectors, sessions, Seller Center views, reviews or Đối soát
+- [x] A sale: products with quantity and price, discount, payment method, customer optional. Entered in seconds from the keyboard, corrected and cancelled later, each change in Nhật ký with the old value
+- [x] A sale is an order (`OrdersStore.upsert`), and the shop's orders are complete from its first day, so Tổng quan, profit, Đơn hàng, products and filters take it like any platform. No platform fees
+- [x] The store's own stock count, going down with a sale and back up with a cancelled one. Online stock never changes
+
 ### Track H: files out (#30), branch `export-reports`. Migration: none
 
 Files: `src/core/export/`, `src/main/export-ipc.ts`, `src/renderer/components/ui/ExportButton.tsx`.
@@ -120,7 +121,7 @@ Files: `src/core/export/`, `src/main/export-ipc.ts`, `src/renderer/components/ui
 
 ## Bringing it together (orchestrator)
 
-- [ ] Merge A to F, wire the sources in `main.ts`, full checks (B: its last part is still to come)
+- [x] Merge A to F, wire the sources in `main.ts`, full checks
 - [ ] G and H, merged the same way
 - [ ] Demo data that fills every part of the page; every page looked at in 1440 × 900 and 1040 × 640
 - [ ] Review of the whole branch, fixes, pull request

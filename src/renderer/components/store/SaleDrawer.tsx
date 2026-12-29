@@ -39,7 +39,7 @@ export function SaleDrawer({ id, onClose }: { id: string; onClose: () => void })
         known && !known.cancelled ? (
           <>
             <button type="button" className="btn-primary min-h-11 flex-1" onClick={() => setEditing(true)}>{t.edit}</button>
-            <button type="button" className="btn-danger min-h-11 flex-1" onClick={() => setCancelling(true)}>{t.cancel}</button>
+            <button type="button" className="btn-quiet-danger min-h-11" onClick={() => setCancelling(true)}>{t.cancel}</button>
           </>
         ) : undefined
       }
