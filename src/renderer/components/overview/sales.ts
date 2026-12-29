@@ -48,6 +48,9 @@ function incomplete(counted: OverviewReport['shops'], name: (id: string) => stri
 export function salesOf(r: OverviewReport, shops: Shop[]): Sales {
   const name = (id: string) => shops.find((s) => s.id === id)?.displayName ?? '';
   const counted = r.shops.filter((s) => s.source === 'orders');
+  const stores = new Set(shops.filter((s) => s.platform === 'store').map((s) => s.id));
+  // `storeSince` says it better: next to other shops a young store takes nothing away from the period.
+  const short = r.storeSince ? counted.filter((s) => !stores.has(s.shopId)) : counted;
   const others = r.shops.filter((s) => s.source !== 'orders').map((s) => name(s.shopId)).filter(Boolean);
   const visitors = r.shops.reduce((n, s) => n + (s.visitors ?? 0), 0);
   const seen = visitors > 0 ? t.visitors(formatCount(visitors)) : null;
@@ -61,7 +64,7 @@ export function salesOf(r: OverviewReport, shops: Shop[]): Sales {
       detail: sold ? null : seen,
       change: previous ? comparison(totals.revenue, previous.revenue, earlierName(r)) : null,
       figures: figuresOf(totals, previous),
-      missing: [others.length > 0 && t.missing(names(others)), incomplete(counted, name)].filter(Boolean).join(' ') || null,
+      missing: [others.length > 0 && t.missing(names(others)), incomplete(short, name), r.storeSince && t.storeSince(vnDate(r.storeSince))].filter(Boolean).join(' ') || null,
     };
   }
 

@@ -397,3 +397,29 @@ test('a shop whose orders stopped updating says so under its name', async () => 
   setup({ shops: [row('a', { staleSince: '2026-12-01T03:00:00.000Z', completeFrom: '2026-11-30T00:00:00.000Z' })] });
   expect((await screen.findByText(/Đơn ngừng cập nhật từ/)).className).toMatch(/lacquer|turmeric/);
 });
+
+test('the store: from when its sales count is said once, and what it cannot have is a dash, not "not read"', async () => {
+  const from = '2026-12-19T17:00:00.000Z';
+  const shops = [shop('a', 'Kimcook', { platform: 'shopee' }), shop('st', 'Tại cửa hàng', { platform: 'store' })];
+  setup(
+    {
+      totals,
+      previous: totals,
+      storeSince: from,
+      shops: [row('a', { revenue: 18_000_000 }), row('st', { revenue: 420_000, completeFrom: from })],
+      compare: {
+        platforms: [
+          { platform: 'shopee', shopIds: ['a'], unread: [], ...figures({ totals: sold(18_000_000) }) },
+          { platform: 'store', shopIds: ['st'], unread: [], ...figures({ totals: sold(420_000) }) },
+        ],
+        shops: [{ shopId: 'a', ...figures({ totals: sold(18_000_000) }) }, { shopId: 'st', ...figures({ totals: sold(420_000) }) }],
+      },
+    },
+    shops,
+  );
+  await screen.findByTestId('overview-coverage');
+  expect(text('overview-coverage')).toBe('Bán tại cửa hàng tính từ 20/12, nên kỳ trước chưa có đủ phần này.');
+  expect(text('platform-store')).toMatch(/^Tại cửa hàng/);
+  expect(text('platform-shopee')).toContain('Chưa đọc được');
+  expect(text('platform-store')).not.toContain('Chưa đọc được');
+});

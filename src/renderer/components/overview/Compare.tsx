@@ -119,9 +119,9 @@ function CompareRow({ row, most, wide }: { row: Row; most: number; wide: string 
       <td className={cell}>{finance ? <Ads f={finance} /> : <Unread />}</td>
       <td className={cell}>{finance ? <Profit f={finance} /> : <Unread />}</td>
       <td className={`${cell} ${wide}`}>
-        {!replies ? <Quiet>{t.unread}</Quiet> : replies.medianMs === null ? <Quiet>–</Quiet> : <span className={replies.medianMs > SLOW_REPLY_MS ? 'text-lacquer' : ''}>{formatWait(replies.medianMs)}</span>}
+        {!replies && row.platform !== 'store' ? <Quiet>{t.unread}</Quiet> : !replies || replies.medianMs === null ? <Quiet>–</Quiet> : <span className={replies.medianMs > SLOW_REPLY_MS ? 'text-lacquer' : ''}>{formatWait(replies.medianMs)}</span>}
       </td>
-      <td className={`${cell} ${wide}`}>{!ratings ? <Unread /> : ratings.average === null ? <Quiet>–</Quiet> : `${formatRating(ratings.average)} ★`}</td>
+      <td className={`${cell} ${wide}`}>{!ratings && row.platform !== 'store' ? <Unread /> : !ratings || ratings.average === null ? <Quiet>–</Quiet> : `${formatRating(ratings.average)} ★`}</td>
     </tr>
   );
 }

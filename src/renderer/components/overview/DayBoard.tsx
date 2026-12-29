@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { Shop } from '../../../core/domain';
+import { isOnline, type Shop } from '../../../core/domain';
 import type { Bucket } from '../../../core/stats/period';
 import type { OverviewActivity, OverviewPoint, OverviewReport, OverviewShop } from '../../../core/stats/overview';
 import { vi } from '../../i18n/vi';
@@ -194,7 +194,7 @@ function note(shop: Shop, row: OverviewShop): { text: string; warn: boolean } | 
   if (row.staleSince) return { text: t.stale(formatWhen(row.staleSince)), warn: true };
   if (row.completeFrom) return { text: t.since(vnDate(row.completeFrom)), warn: false };
   if (row.visitors !== null) return { text: t.visitors(formatCount(row.visitors)), warn: false };
-  if (status === 'web_only') return { text: vi.status.web_only, warn: false };
+  if (status === 'web_only' && isOnline(shop)) return { text: vi.status.web_only, warn: false };
   return null;
 }
 

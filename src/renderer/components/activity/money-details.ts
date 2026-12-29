@@ -1,7 +1,8 @@
 import { ALWAYS, type CostChange, type CostInput, type CostPriceChange } from '../../../core/finance/types';
+import { goodsTotal, type SaleChange, type SaleNote, type StockChange } from '../../../core/store-sales/types';
 import { vi } from '../../i18n/vi';
 import { longDay } from '../money/cost-item';
-import { formatVnd } from '../overview/format';
+import { formatCount, formatVnd } from '../overview/format';
 
 const t = vi.money.log;
 const monthOf = (d: string): string => longDay(d.slice(0, 7));
@@ -27,11 +28,22 @@ function priceText({ item, was, is, from }: CostPriceChange): string {
   return [values.join(' → '), from === ALWAYS ? t.always : t.from(longDay(from)), item].join(' · ');
 }
 
-/** A change to a cost or a cost price in plain words, or null when the details are about something else. */
+const s = vi.store.log;
+const NAMED_ITEMS = 2;
+function saleText(n: SaleNote): string {
+  const items = n.items.slice(0, NAMED_ITEMS).map((i) => `${i.name}${i.variant ? ` (${i.variant})` : ''} × ${i.quantity}`);
+  const more = n.items.length - items.length;
+  return [formatVnd(goodsTotal(n.items) - n.discount), items.join(', ') + (more > 0 ? ` ${s.more(more)}` : ''), n.discount > 0 && s.discount(formatVnd(n.discount)), vi.store.payments[n.payment].toLocaleLowerCase('vi')].filter(Boolean).join(' · ');
+}
+const counted = (n: number | null, none: string): string => (n === null ? none : formatCount(n));
+
+/** A change to a cost, a cost price, a sale over the counter or the store's stock in plain words, or null when the details are about something else. */
 export function moneyDetails(details: unknown): string | null {
   if (typeof details !== 'object' || details === null) return null;
-  const d = details as { cost?: CostChange; costPrice?: CostPriceChange };
+  const d = details as { cost?: CostChange; costPrice?: CostPriceChange; sale?: SaleChange; stock?: StockChange };
   if (d.cost && (d.cost.was || d.cost.is)) return costText(d.cost);
   if (d.costPrice && typeof d.costPrice.item === 'string') return priceText(d.costPrice);
+  if (d.sale && typeof d.sale.id === 'string') return `${d.sale.id}: ${[d.sale.was, d.sale.is].filter((n) => n !== undefined).map(saleText).join(' → ')}`;
+  if (d.stock && typeof d.stock.item === 'string') return `${d.stock.item}: ${counted(d.stock.was, s.notCounted)} → ${counted(d.stock.is, s.stopped)}`;
   return null;
 }
