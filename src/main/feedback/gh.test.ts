@@ -37,7 +37,7 @@ test('each failure has its reason', async () => {
   expect(await why('print -u2 "gh: Bad Gateway (HTTP 502)"; exit 1')).toBe('unclear');
   expect(await why('print -u2 "read: connection reset by peer"; exit 1')).toBe('unclear');
   expect(await why('print "not json"')).toBe('unclear');
-});
+}, 30_000); // starts ten shells one after another: over 5 s when the project is on a slow external drive
 
 test('gh is not installed', async () => {
   expect(await postIssue(issue, { gh: 'no-such-gh-command' })).toMatchObject({ ok: false, why: 'missing_gh' });

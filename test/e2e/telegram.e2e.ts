@@ -1,28 +1,18 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startFakeTelegramApi } from '../../src/telegram/fake-telegram-api';
+import { expect, root, test } from './launch';
 
-const root = path.resolve(__dirname, '../..');
 const shotsDir = path.join(root, 'test-results', 'screens');
 const PORT = '47398';
 
 type Json = Record<string, unknown>;
 const data = (res: unknown): Json => JSON.parse((res as { content: { text: string }[] }).content[0]!.text) as Json;
 
-test('the owner pairs a phone, approves an escalation from Telegram and pauses Claude', async () => {
+test('the owner pairs a phone, approves an escalation from Telegram and pauses Claude', async ({ launch }) => {
   const fake = await startFakeTelegramApi();
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
-  const app = await electron.launch({
-    args: [root],
-    cwd: root,
-    env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT, SHOPDESK_TELEGRAM_API_ROOT: fake.apiRoot },
-  });
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
+  const { app, page } = await launch({ SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT, SHOPDESK_TELEGRAM_API_ROOT: fake.apiRoot });
 
   // 1. a fake shop in auto mode
   await page.getByTestId('add-shop').click();

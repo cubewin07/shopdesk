@@ -1,23 +1,16 @@
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdtempSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { expect, root, test } from './launch';
 
-const root = path.resolve(__dirname, '../..');
 const shotsDir = path.join(root, 'test-results', 'screens');
 
 /** The commit ShopDesk pretends to run; the fake update always "builds" bbbb… */
-const launch = async (userData: string, commit: string, extra: Record<string, string> = {}) => {
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_FAKE_UPDATE: commit.repeat(40), ...extra } });
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
-  return { app, page };
-};
+const running = (commit: string) => ({ SHOPDESK_FAKE_UPDATE: commit.repeat(40) });
 
-test('one click updates and restarts; a reply still waiting is sent once afterwards', async () => {
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
+test('one click updates and restarts; a reply still waiting is sent once afterwards', async ({ launch }) => {
   // Normal pacing: the reply is still in its typing delay when ShopDesk closes.
-  let { app, page } = await launch(userData, 'a');
+  const first = await launch(running('a'));
+  let { app, page } = first;
   await page.getByTestId('add-shop').click();
   await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
@@ -39,9 +32,9 @@ test('one click updates and restarts; a reply still waiting is sent once afterwa
   await page.getByTestId('update-start').click();
   await expect(page.getByTestId('update-step')).toBeVisible();
   await closed;
-  expect(readdirSync(path.join(userData, 'backups'))).toHaveLength(1);
+  expect(readdirSync(path.join(first.userData, 'backups'))).toHaveLength(1);
 
-  ({ app, page } = await launch(userData, 'b', { SHOPDESK_FAST_PACING: '1' }));
+  ({ app, page } = await launch({ ...running('b'), SHOPDESK_FAST_PACING: '1' }, first.userData));
   await expect(page.getByTestId('update-toast')).toContainText('Đã cập nhật');
   await expect(page.getByTestId('rail-update')).toHaveCount(0);
   await page.getByTestId('tab-inbox').click();

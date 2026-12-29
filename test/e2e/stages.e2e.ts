@@ -1,15 +1,7 @@
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { expect, test } from './launch';
 
-const root = path.resolve(__dirname, '../..');
-
-test('rollout stages: a shop in Chạy thử records replies and sends the buyer nothing', async () => {
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_FAST_PACING: '1' } });
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
+test('rollout stages: a shop in Chạy thử records replies and sends the buyer nothing', async ({ launch }) => {
+  const { app, page } = await launch({ SHOPDESK_FAST_PACING: '1' });
 
   await page.getByTestId('add-shop').click();
   await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
