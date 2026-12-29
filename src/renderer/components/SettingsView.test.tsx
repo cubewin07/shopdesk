@@ -98,6 +98,7 @@ test('the section menu highlights the section whose heading the owner is reading
   const pending = () => new Promise(() => {});
   window.shopdesk = {
     replies: { holdingDelay: pending },
+    service: { settings: pending },
     autopilot: { status: pending },
     telegram: { status: pending },
     mcp: { info: pending },
