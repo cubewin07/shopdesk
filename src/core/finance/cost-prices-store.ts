@@ -10,7 +10,7 @@ const COLUMNS = 'id, shop_id AS shopId, sku, name, variant, cost, applies_from A
 const SAME = "COALESCE(shop_id, '') = ? AND COALESCE(sku, '') = ? AND name_norm = ? AND variant_norm = ? AND applies_from = ?";
 const keyOf = (r: CostPriceInput) => [r.shopId ?? '', r.sku ?? '', normalizeVi(r.name), normalizeVi(r.variant ?? ''), r.appliesFrom] as const;
 
-/** What each product costs the shop, from a day on. */
+/** What each product costs the shop, from a day on. `created_at` is when a price was last said, so that an older file never undoes it. */
 export class CostPricesStore {
   constructor(
     private readonly db: Database,
@@ -23,7 +23,7 @@ export class CostPricesStore {
     const known = this.db.prepare(`SELECT 1 FROM cost_prices WHERE ${SAME}`);
     const upsert = this.db.prepare(
       `INSERT INTO cost_prices (id, shop_id, sku, name, variant, name_norm, variant_norm, cost, applies_from, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (${KEY}) DO UPDATE SET cost = excluded.cost, source = excluded.source, name = excluded.name, variant = excluded.variant`,
+       ON CONFLICT (${KEY}) DO UPDATE SET cost = excluded.cost, source = excluded.source, name = excluded.name, variant = excluded.variant, created_at = excluded.created_at`,
     );
     let added = 0;
     this.db.transaction(() => {
@@ -52,7 +52,7 @@ export class CostPricesStore {
 
   /** Corrects a mistake: orders since that price's first day are worked out again. */
   correct(id: string, cost: number): void {
-    this.db.prepare("UPDATE cost_prices SET cost = ?, source = 'manual' WHERE id = ?").run(cost, id);
+    this.db.prepare("UPDATE cost_prices SET cost = ?, source = 'manual', created_at = ? WHERE id = ?").run(cost, this.now().toISOString(), id);
   }
 
   remove(id: string): void {

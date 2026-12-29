@@ -67,6 +67,17 @@ test('an older file never takes over a cost price typed in later, whichever day 
   expect(prices().at(-1)).toEqual([130000, '2026-12-29']);
 });
 
+test('a price put right after the file was made is newer than the file, whenever it was first entered', () => {
+  const csv = 'Mã SKU;Tên hàng;Giá vốn;Áp dụng từ\nCVD-24;Chảo;100.000;01/12/2026\nNOI;Nồi;150.000;01/12/2026\n';
+  const at = (when: string) => new CostPricesStore(f.db, () => new Date(when));
+  at('2026-12-05T00:00:00Z').add([{ sku: 'CVD-24', name: 'Chảo', cost: 100000, appliesFrom: '2026-12-01' }, { sku: 'NOI', name: 'Nồi', cost: 150000, appliesFrom: '2026-12-01' }], 'file');
+  const store = at('2026-12-28T00:00:00Z');
+  store.correct(store.all().find((c) => c.sku === 'CVD-24')!.id, 120000);
+  store.add([{ sku: 'NOI', name: 'Nồi', cost: 155000, appliesFrom: '2026-12-01' }], 'manual');
+  expect(f.run(csv, P, '2026-12-20T00:00:00Z').counts).toMatchObject({ added: 0, updated: 0 });
+  expect(store.all().map((c) => c.cost).toSorted()).toEqual([120000, 155000]);
+});
+
 describe('products the shop no longer sells', () => {
   const store = (at: string) => new ProductsStore(f.db, () => new Date(at));
   const OLD = `${HEAD}101;Chảo;24cm;A;199.000;12;\n555;Nồi cũ;Đỏ;B;99.000;3;40.000\n555;Nồi cũ;Xanh;C;99.000;3;\n`;
