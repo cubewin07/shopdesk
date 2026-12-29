@@ -60,10 +60,10 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
   return (
     <div>
       {/* The problem goes to a line of its own when it does not fit, so it is never cut. */}
-      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-1.5 pr-2.5 pl-3 text-[12.5px]">
-        <h3 className="shrink-0 font-semibold text-quiet">{vi.platform[platform]}</h3>
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-1.5 px-3 text-note">
+        <h3 className="shrink-0 font-semibold text-muted">{vi.platform[platform]}</h3>
         {problem && (
-          <span className="flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap text-turmeric">
+          <span className="flex items-center gap-1 font-semibold whitespace-nowrap text-turmeric">
             <WarnIcon />
             <span data-testid={`platform-problem-${platform}`}>{problem}</span>
           </span>
@@ -86,13 +86,13 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
                   aria-current={on ? 'page' : undefined}
                   className={`${RAIL_ROW} ${railRowTone(on)}`}
                 >
-                  <span className="relative -ml-0.5 shrink-0">
-                    <PlatformBadge platform={platform} size="sm" />
+                  <span className="relative flex shrink-0">
+                    <PlatformBadge platform={platform} size="xs" />
                     <span
                       data-testid={`shop-status-dot-${s.displayName}`}
                       data-status={shown}
                       aria-hidden="true"
-                      className={`absolute -right-1 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ${on ? 'ring-sheet' : 'ring-table'} ${statusDotClass(shown)}`}
+                      className={`absolute -right-1 -bottom-1 h-2 w-2 rounded-full ring-2 ${on ? 'ring-sheet' : 'ring-table'} ${statusDotClass(shown)}`}
                     />
                   </span>
                   <span className="min-w-0 flex-1 truncate">{s.displayName}</span>
@@ -101,7 +101,7 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
                     <span
                       data-testid={`shop-unread-${s.displayName}`}
                       aria-label={vi.rail.unread(count)}
-                      className="min-w-[22px] pr-1.5 text-right text-sm text-muted tabular-nums"
+                      className="min-w-[22px] text-right text-muted tabular-nums"
                     >
                       {count}
                     </span>

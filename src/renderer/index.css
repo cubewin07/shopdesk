@@ -62,6 +62,10 @@
   --color-lazada: #b3197f;
   --color-test: #6b5a86;
 
+  /* Below text-sm (14): times, day marks, small labels. Hộp thư and the rail use only note, sm, base and xl (type-scale.test.ts). */
+  --text-note: 13px;
+  --text-note--line-height: 20px;
+
   --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
   --font-display: "Baloo 2 Variable", "Be Vietnam Pro", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
