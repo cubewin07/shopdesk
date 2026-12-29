@@ -51,3 +51,7 @@ test('a shadow-week dry run reads as recorded, not sent', () => {
 test('an unconfirmed send tells the owner to look on the platform before resending', () => {
   expect(shortDetails({ cause: 'unconfirmed' })).toBe('chưa chắc đã gửi — xem trên sàn trước khi gửi lại');
 });
+
+test('an import says what came in from which file', () => {
+  expect(shortDetails({ import: { kind: 'orders', file: 'don-12.xlsx', added: 1200, known: 30, skipped: 2 }, platform: 'shopee' })).toBe('Đơn hàng: 1.200 mới, 30 đã có, 2 bỏ qua · don-12.xlsx');
+});

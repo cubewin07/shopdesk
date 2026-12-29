@@ -71,7 +71,7 @@ export function SegmentedControl<T extends string>({
               type="button"
               role="radio"
               aria-checked={active}
-              tabIndex={active ? 0 : -1}
+              tabIndex={active || (!selected && idx === 0) ? 0 : -1}
               disabled={disabled || opt.disabled}
               onClick={() => !disabled && !opt.disabled && onChange(opt.value)}
               onKeyDown={(e) => handleKeyDown(e, idx)}

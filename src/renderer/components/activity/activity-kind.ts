@@ -1,5 +1,7 @@
 import { escalationCategories, escalationReasons } from '../../../shared/labels.vi';
+import type { ImportKind } from '../../../core/import/types';
 import { vi } from '../../i18n/vi';
+import { formatCount } from '../overview/format';
 
 export type ActivityKind = 'sent' | 'escalated' | 'problem' | 'settings' | 'other';
 
@@ -51,6 +53,10 @@ function detailPart(key: string, value: unknown): string {
       .split(',')
       .map((r) => escalationReasons[r.trim()] ?? r.trim())
       .join(', ');
+  if (key === 'import' && typeof value === 'object') {
+    const d = value as { kind: ImportKind; file: string; added: number; known: number; skipped: number };
+    return vi.money.imports.log(vi.money.imports.kinds[d.kind], d.file, formatCount(d.added), formatCount(d.known), formatCount(d.skipped));
+  }
   if (key === 'cause' && typeof value === 'string') return vi.inbox.unsent.causes[value] ?? vi.inbox.unsent.unknownCause;
   if (key === 'reasons' && Array.isArray(value)) {
     const guard: Record<string, string> = vi.inbox.reasons;
