@@ -35,8 +35,7 @@ describe('ShopManager mapping', () => {
 
   test('order status map covers both platforms and the misspelled WAITING_APRROVAL', () => {
     expect(orderStatusOf('shopee', 'ORDER_STATUS_WAITING_APRROVAL')).toBe('unpaid');
-    expect(orderStatusOf('tiktok', 'ORDER_STATUS_WAITING_APRROVAL')).toBe('to_confirm');
-    expect(orderStatusOf('tiktok', 'ORDER_STATUS_WAITING_APRROVAL', 'Chờ gửi hàng')).toBe('to_ship');
+    expect(orderStatusOf('tiktok', 'ORDER_STATUS_WAITING_APRROVAL')).toBe('to_ship');
     expect(orderStatusOf('shopee', 'ORDER_STATUS_PENDING')).toBe('to_ship');
     expect(orderStatusOf('tiktok', 'ORDER_STATUS_APPROVAL')).toBe('to_ship');
     expect(orderStatusOf('shopee', 'ORDER_STATUS_SHIPPING')).toBe('shipping');
@@ -44,6 +43,23 @@ describe('ShopManager mapping', () => {
     expect(orderStatusOf('shopee', 'ORDER_STATUS_CANCELED_BY_BUYER')).toBe('cancelled');
     expect(orderStatusOf('shopee', 'ORDER_STATUS_RETURN_REFUNDED')).toBe('return_refund');
     expect(orderStatusOf('shopee', 'SOMETHING_NEW')).toBe('other');
+  });
+
+  test.each([
+    ['Chờ xác nhận', 'to_confirm', 'to_confirm'],
+    [' CHO XAC NHAN ', 'to_confirm', 'to_confirm'],
+    ['Chờ gửi hàng', 'to_ship', 'unpaid'],
+    [undefined, 'to_ship', 'unpaid'],
+    [null, 'to_ship', 'unpaid'],
+    ['Đang xử lý riêng', 'to_ship', 'unpaid'],
+  ])('WAITING_APRROVAL labelled %j is Chờ xác nhận only in the platform\'s own words', (statusText, tiktok, shopee) => {
+    const read = (platform: 'tiktok' | 'shopee') => toOrder(platform, SmOrderRowSchema.parse({ ...orders[platform], status: 'ORDER_STATUS_WAITING_APRROVAL', statusText })).status;
+    expect(read('tiktok')).toBe(tiktok);
+    expect(read('shopee')).toBe(shopee);
+  });
+
+  test('the label moves no other status', () => {
+    expect(orderStatusOf('tiktok', 'ORDER_STATUS_SHIPPING', 'Chờ xác nhận')).toBe('shipping');
   });
 
   test('order rows map items from the summary and keep the visible code', () => {

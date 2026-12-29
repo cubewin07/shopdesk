@@ -1,3 +1,4 @@
+import { normalizeVi } from '../../core/policy/normalize';
 import type { Conversation, Message, MessageKind, Order, OrderItem, OrderStatus, Product, Review, Sender } from '../types';
 import type { SmMessage, SmOrderRow, SmProductRow, SmReviewRow, SmSearchRow } from './schema';
 
@@ -21,12 +22,15 @@ export function toMessage(conversationLocalId: string, m: SmMessage): Message {
   };
 }
 
-const TO_SHIP_TEXT = 'Chờ gửi hàng';
+const TO_CONFIRM_TEXT = normalizeVi('Chờ xác nhận');
 
 /** Status values as ShopManager stores them, including its spelling WAITING_APRROVAL. */
 export function orderStatusOf(platform: 'shopee' | 'tiktok', s: string, text?: string | null): OrderStatus {
-  // On TikTok a row with this value was seen labelled "Chờ gửi hàng", with a tracking number: that one is past confirming.
-  if (s === 'ORDER_STATUS_WAITING_APRROVAL') return platform === 'shopee' ? 'unpaid' : text?.trim() === TO_SHIP_TEXT ? 'to_ship' : 'to_confirm';
+  if (s === 'ORDER_STATUS_WAITING_APRROVAL') {
+    // The value alone doesn't say what is waited for: a TikTok row with it was seen labelled "Chờ gửi hàng". Only the label can.
+    if (text && normalizeVi(text) === TO_CONFIRM_TEXT) return 'to_confirm';
+    return platform === 'shopee' ? 'unpaid' : 'to_ship';
+  }
   if (s === 'ORDER_STATUS_PENDING' || s === 'ORDER_STATUS_APPROVAL') return 'to_ship';
   if (s === 'ORDER_STATUS_SHIPPING') return 'shipping';
   if (s === 'ORDER_STATUS_COMPLETED') return 'completed';
