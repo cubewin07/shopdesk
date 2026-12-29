@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { CostsStore } from '../finance/costs-store';
+import { writeXlsx } from '../sheet/write-xlsx';
 import { importFixture } from './test-helpers';
 
 let f: ReturnType<typeof importFixture>;
@@ -52,6 +53,18 @@ Tháng 12/2026;Thuê kho;Gò Vấp;7.000.000;
     ['other', 150000, 'day', '2026-12-06', null, f.shop.id, 'Sửa máy in'],
   ]);
   expect(p.skipped).toEqual([{ line: 6, reason: 'unknown_owner', value: 'Shop lạ' }, { line: 7, reason: 'negative', value: '-5' }, { line: 8, reason: 'no_amount' }]);
+});
+
+test('Excel turns a typed 11/2026 into the first of the month: under "Tháng" that is still the month', () => {
+  const run = (header: string, days: string[]) => {
+    f = importFixture();
+    const bytes = writeXlsx([{ name: 'Chi', columns: [{ header, format: 'date' }, { header: 'Khoản mục' }, { header: 'Số tiền', format: 'money' }], rows: days.map((d) => [d, 'Tiền nhà', 10_000_000]) }]);
+    const file = f.importer.open(bytes, 'chi.xlsx', Date.parse('2026-12-28T00:00:00Z')) as { id: string };
+    f.importer.run(file.id, { kind: 'costs' });
+    return costs().map((c) => (c as unknown[]).slice(2, 4));
+  };
+  expect(run('Tháng', ['2026-11-01', '2026-12-05'])).toEqual([['month', '2026-11-01'], ['day', '2026-12-05']]);
+  expect(run('Ngày', ['2026-11-01'])).toEqual([['day', '2026-11-01']]);
 });
 
 test('a row the owner corrected by hand is never changed back by a file', () => {

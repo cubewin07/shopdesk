@@ -6,6 +6,7 @@ import { BAD, codeOf, dateOrderOf, moneyOf, plainText, textOf, whenOf, type Date
 /** The rows under the header, read by field instead of by column. */
 export class Table {
   private readonly columns = new Map<string, number[]>();
+  private readonly headers = new Map<string, string>();
   private readonly dates = new Map<string, { order: DateOrder; offset: number }>();
 
   constructor(
@@ -15,12 +16,17 @@ export class Table {
     for (const c of match) {
       if (!c.field) continue;
       this.columns.set(c.field, [...(this.columns.get(c.field) ?? []), c.index]);
+      if (!this.headers.has(c.field)) this.headers.set(c.field, c.header);
       if (!this.dates.has(c.field)) this.dates.set(c.field, { order: 'dmy', offset: offsetOf(c.header) });
     }
   }
 
   has(field: string): boolean {
     return this.columns.has(field);
+  }
+  /** What the file calls it. */
+  header(field: string): string {
+    return this.headers.get(field) ?? '';
   }
   cells(r: SheetRow, field: string): Cell[] {
     return (this.columns.get(field) ?? []).map((i) => r.cells[i] ?? null);
