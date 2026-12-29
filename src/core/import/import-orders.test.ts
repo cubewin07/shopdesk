@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Order } from '../../connectors/types';
 import { OrdersStore } from '../orders/orders-store';
+import { Overview } from '../stats/overview';
 import { ShopSyncStore } from '../stats/shop-sync-store';
 import { importFixture } from './test-helpers';
 
@@ -110,4 +111,12 @@ describe('the days a file covers', () => {
     expect(f.preview(csv, O)).toMatchObject({ complete: false, covers: [], notes: [{ code: 'one_status', status: 'completed' }] });
     expect(f.preview(csv, { ...O, complete: true }).covers).toHaveLength(1);
   });
+});
+
+test('a shop only files are read for has figures in Tổng quan, its cancelled orders included', () => {
+  f.run(HEAD + row('A1', '26') + row('A2', '27') + row('A3', '27', 'Đã hủy', ''), { ...O, to: '2026-12-29' });
+  const report = new Overview(f.db, () => new Date('2026-12-29T03:00:00Z')).report('7d');
+  const figures = JSON.stringify(report);
+  expect(figures).toContain('"revenue":398000');
+  expect(figures).toContain('"cancelled":1');
 });
