@@ -76,3 +76,12 @@ The user found Hộp thư "too messy and dense, hard to navigate and tell". Meas
 
 - [x] Spec §6.8 and decision log; e2e and tour follow the new layout
 - [x] Full e2e; look at the tour pictures in a wide and in the smallest window; fix what looks wrong
+
+### Task 6: Simpler, after the owner tried it
+
+"Still very messy, does not feel easy to use": two-line rows, and less of everything.
+
+- [x] Two-line rows (tests: the two lines, red time from 15 minutes, a draft said before the message)
+- [x] No tabs: the headings already sort the list. Search and shop picker always in view; the badge of Hộp thư counts what the heading counts
+- [x] Messages and reply box share one column; the draft is a plain box with one heading line
+- [x] Tour checks that the list never scrolls sideways
