@@ -47,32 +47,32 @@ The user found Hộp thư "too messy and dense, hard to navigate and tell". Meas
 
 **Produces:** `listSections(items: InboxItem[], now?: number): { waiting: InboxItem[]; answered: InboxItem[]; others: InboxItem[] }`; `type ListTab = 'needs_reply' | 'all'`.
 
-- [ ] Failing tests: sections and order; each chat once, the first copy wins; tabs and counts; row says platform and shop; folded non-buyers; 30 answered rows then more; notes; search and picker behind icons
-- [ ] Implement; with no chat open, the middle says how many wait and offers Trả lời lần lượt, without repeating the list
-- [ ] Commit
+- [x] Failing tests: sections and order; each chat once, the first copy wins; tabs and counts; row says platform and shop; folded non-buyers; 30 answered rows then more; notes; search and picker behind icons
+- [x] Implement; with no chat open, the middle says how many wait and offers Trả lời lần lượt, without repeating the list
+- [x] Commit
 
 ### Task 2: A calmer thread
 
 **Files:** `message-body.ts`, `Thread.tsx`, tests, `vi.ts`.
 
-- [ ] Failing tests: `other` with text shows only the text; three notices are one line with the newest text, and open; a buyer's label is just the time
-- [ ] Implement, commit
+- [x] Failing tests: `other` with text shows only the text; three notices are one line with the newest text, and open; a buyer's label is just the time
+- [x] Implement, commit
 
 ### Task 3: One reply box
 
 **Files:** `InlineDraft.tsx`, `Composer.tsx`, `InboxView.tsx`, `App.tsx`, tests, `vi.ts`.
 
-- [ ] Failing tests: a draft replaces the box; Tự viết and Xem bản nháp switch; a half-typed reply, or one being sent, keeps the box; inserting a product switches to the box
-- [ ] Implement, commit
+- [x] Failing tests: a draft replaces the box; Tự viết and Xem bản nháp switch; a half-typed reply, or one being sent, keeps the box; inserting a product switches to the box
+- [x] Implement, commit
 
 ### Task 4: Orders and products behind a button
 
 **Files:** `BuyerPanel.tsx`, `InboxView.tsx`, tests, `vi.ts`.
 
-- [ ] Failing tests: closed at first; the button says `2 đơn`, and stays open for the next buyer; another buyer's count is never shown
-- [ ] Implement, commit
+- [x] Failing tests: closed at first; the button says `2 đơn`, and stays open for the next buyer; another buyer's count is never shown
+- [x] Implement, commit
 
 ### Task 5: Spec, e2e, looking at it
 
-- [ ] Spec §6.8 and decision log; e2e and tour follow the new layout
-- [ ] Full e2e; look at the tour pictures in a wide and in the smallest window; fix what looks wrong
+- [x] Spec §6.8 and decision log; e2e and tour follow the new layout
+- [x] Full e2e; look at the tour pictures in a wide and in the smallest window; fix what looks wrong
