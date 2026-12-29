@@ -52,7 +52,7 @@ export function BuyerOrders({
   const t = vi.inbox.buyerPanel;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="label-sm">{t.orders}</h3>
+      <h3 className="text-sm font-semibold">{t.orders}</h3>
       {orders.length === 0 && (
         <p className="text-sm text-muted">{t.noOrders}</p>
       )}
@@ -63,13 +63,13 @@ export function BuyerOrders({
               type="button"
               data-testid={`buyer-order-${o.platformOrderId}`}
               onClick={() => onOpen?.(o)}
-              className="flex w-full flex-col gap-1 rounded-[18px] border-2 border-transparent bg-white px-4 py-3 text-left text-sm transition-[border-color,box-shadow] duration-[var(--dur-fast)] hover:border-control hover:shadow-raise active:scale-[0.99] motion-reduce:transition-none"
+              className="flex w-full flex-col gap-1 rounded-[16px] bg-white px-4 py-3 text-left text-sm transition-shadow duration-[var(--dur-fast)] hover:shadow-raise active:scale-[0.99] motion-reduce:transition-none"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="font-mono text-[13px]">
+                <span className="font-mono text-note text-muted">
                   #{o.platformOrderId}
                 </span>
-                <span className={`pill ${statusClass(o.status)}`}>
+                <span className={`pill text-note font-normal ${statusClass(o.status)}`}>
                   {platform
                     ? orderStatusLabel(platform, o.status)
                     : vi.orderStatus[o.status]}

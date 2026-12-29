@@ -175,7 +175,7 @@ export const vi = {
     wholePlatform: (platform: string, n: number) => `Cả ${n} shop ${platform}`,
   },
   inbox: {
-    sections: { waiting: 'Cần trả lời', answered: 'Đã trả lời', others: (n: number) => `Không phải khách (${n})` },
+    sections: { waiting: 'Cần trả lời', answered: 'Đã trả lời', others: 'Không phải khách' },
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
     searchShort: 'Tìm khách…',
     allShops: 'Tất cả shop',
@@ -206,7 +206,7 @@ export const vi = {
       noneYetHint: 'Khi shop đăng nhập xong, tin nhắn của khách sẽ tự hiện ở đây.',
     },
     placeholder: 'Nhập tin trả lời, Enter để gửi',
-    placeholderFrom: (shop: string, platform: string) => `Trả lời từ ${shop} trên ${platform}, Enter để gửi`,
+    placeholderFrom: (shop: string, platform: string) => `Trả lời từ ${shop} trên ${platform}`,
     onPlatform: (platform: string) => `trên ${platform}`,
     send: 'Gửi',
     sending: 'Đang gửi…',
@@ -275,7 +275,7 @@ export const vi = {
       waitingHours: (n: number) => `Chờ ${n} giờ`,
       waitingDays: (n: number) => `Chờ ${n} ngày`,
     },
-    composerHint: 'Shift+Enter để xuống dòng',
+    composerHint: 'Enter để gửi, Shift+Enter để xuống dòng',
     overLimit: (max: number) => `Tin nhắn vượt quá giới hạn ${max} ký tự của sàn`,
     inlineDraft: {
       title: 'Bản nháp Claude chờ duyệt',

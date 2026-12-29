@@ -325,7 +325,7 @@ test('an open chat says which shop and platform it is, at the top and in the rep
   renderInbox();
   fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
   expect((await screen.findByTestId('chat-shop')).textContent).toBe('Shop thử trên Thử nghiệm');
-  expect(box()!.placeholder).toBe('Trả lời từ Shop thử trên Thử nghiệm, Enter để gửi');
+  expect(box()!.placeholder).toBe('Trả lời từ Shop thử trên Thử nghiệm');
 });
 
 test("going from a chat to one with a draft leaves nothing of the first buyer's chat behind", async () => {
@@ -356,4 +356,13 @@ test("while a chat loads, it never shows the last buyer's messages or unsent rep
   fireEvent.click(screen.getByTestId('conversation-Chị Lan'));
   await screen.findByRole('heading', { level: 1, name: 'Chị Lan' });
   expect(thread()).not.toMatch(/Lời của chị Hà|Tin chưa gửi/);
+});
+
+test("opening the buyer's orders leaves the bar above the chat as it is: the panel stands under it", async () => {
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  await screen.findByTestId('composer-input');
+  const beside = document.getElementById('buyer-panel')!.parentElement!;
+  expect(beside.contains(screen.getByTestId('thread'))).toBe(true);
+  expect(beside.contains(screen.getByTestId('toggle-buyer-panel'))).toBe(false);
 });

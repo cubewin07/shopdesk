@@ -106,9 +106,10 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
       </section>
     );
 
+  // Everything starts 24px in, like the chat beside it; a row's highlight hangs 12px outside that, and the scrollbar has the last 12.
   return (
-    <div className="flex w-[400px] shrink-0 flex-col max-xl:w-[360px] border-r border-line">
-      <div className="flex h-[76px] shrink-0 items-center gap-2 px-4">
+    <div className="flex w-[400px] shrink-0 flex-col border-r border-line-soft max-xl:w-[364px]">
+      <div className="flex h-[76px] shrink-0 items-center gap-2 px-6">
         <div className="relative flex min-w-0 flex-1 items-center">
           <input
             type="text"
@@ -143,12 +144,12 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
         )}
       </div>
       <ListNotes shops={inView} allShops={shops} statuses={['needs_login', 'degraded']} onOpenShop={onOpenShop} />
-      <div data-testid="inbox-list" role="group" aria-label={vi.tabs.inbox} tabIndex={0} onKeyDown={onListKeyDown} className="relative flex flex-1 flex-col overflow-y-auto px-2 pb-3 focus:outline-none">
+      <div data-testid="inbox-list" role="group" aria-label={vi.tabs.inbox} tabIndex={0} onKeyDown={onListKeyDown} className="relative flex flex-1 flex-col overflow-y-auto pb-3 pl-3 [scrollbar-gutter:stable] focus:outline-none">
         {!found && (
           <div className="flex flex-col items-start gap-2 px-3 pt-4 text-sm text-muted">
             <span>{q ? t.noSearchResults : t.empty}</span>
             {q && (
-              <button type="button" onClick={() => setQuery('')} className="text-[13px] font-semibold text-cobalt hover:underline">
+              <button type="button" onClick={() => setQuery('')} className="font-semibold text-cobalt hover:underline">
                 {t.clearSearch}
               </button>
             )}
@@ -179,9 +180,10 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
         )}
         {others.length > 0 && (
           <section className="mt-4">
-            <button type="button" data-testid="inbox-others" aria-expanded={showOthers} onClick={() => setOthersOpen((v) => !v)} className="flex min-h-9 w-full items-center gap-2 rounded-full px-3 text-left text-sm text-muted hover:bg-paper">
-              <span className="flex-1">{t.sections.others(others.length)}</span>
-              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={showOthers ? '' : '-rotate-90'}>
+            <button type="button" data-testid="inbox-others" aria-expanded={showOthers} onClick={() => setOthersOpen((v) => !v)} className="flex min-h-10 w-full items-center gap-2 rounded-[16px] px-3 text-left text-sm font-semibold hover:bg-paper">
+              <span>{t.sections.others}</span>
+              <span className="flex-1 font-normal text-muted tabular-nums">{others.length}</span>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={`text-muted ${showOthers ? '' : '-rotate-90'}`}>
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </button>

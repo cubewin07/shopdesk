@@ -132,98 +132,103 @@ export function InboxView({
         onSelect={(id) => setPicked(items.find((i) => i.id === id) ?? null)}
       />
       {selected ? (
-        <div className="relative flex min-w-0 flex-1">
-          <div className="flex min-w-0 flex-1 flex-col bg-sheet">
-            <div className="flex h-[76px] shrink-0 items-center gap-2 border-b border-line-soft px-6">
-              {shop && <PlatformBadge platform={shop.platform} size="md" />}
-              <div className="ml-1 flex min-w-0 flex-1 flex-col">
-                <h1 className="truncate text-xl leading-7 font-semibold tracking-[-0.01em]">{selected.buyerName}</h1>
-                {shop && (
-                  <p data-testid="chat-shop" className="relative truncate text-sm text-muted">
+        <div className="flex min-w-0 flex-1 flex-col bg-sheet">
+          <div className="flex h-[76px] shrink-0 items-center gap-2 border-b border-line-soft px-6">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <h1 className="truncate text-xl font-semibold tracking-[-0.01em]">{selected.buyerName}</h1>
+              {shop && (
+                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
+                  <PlatformBadge platform={shop.platform} size="xs" />
+                  <span data-testid="chat-shop" className="relative truncate">
                     <span className="text-ink">{shop.displayName}</span> <span className="max-xl:sr-only">{vi.inbox.onPlatform(vi.platform[shop.platform])}</span>
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                data-testid="toggle-buyer-panel"
-                aria-expanded={panelOpen}
-                aria-controls="buyer-panel"
-                onClick={() => setPanelOpen((v) => !v)}
-                className={`btn px-4 text-sm text-cobalt ${panelOpen ? 'bg-cobalt-tint' : 'bg-paper hover:bg-cobalt-tint'}`}
-              >
-                {orderCount > 0 ? vi.inbox.buyerPanel.count(orderCount) : vi.inbox.buyerPanel.show}
-              </button>
-              {next && (
-                <button type="button" data-testid="next-buyer" title={`${next.buyerName} (⌘J)`} aria-keyshortcuts="Meta+J" onClick={() => setPicked(next)} className="btn bg-paper px-4 text-sm text-cobalt hover:bg-cobalt-tint">
-                  {vi.inbox.nextUp.next}
-                </button>
+                  </span>
+                </p>
               )}
             </div>
-            {/* Siblings need keys of their own: with one key for both, React left the last buyer's messages in the next buyer's chat. */}
-            <Thread
-              key={`thread-${selected.id}`}
-              messages={messages}
-              buyerName={selected.buyerName}
-              footer={
-                <UnsentMessages
-                  items={unsent}
-                  onRetry={retry}
-                  onDismiss={(item) => void api.inbox.dismiss(item.id).then(refreshUnsent)}
-                />
-              }
-            />
-            {showDraft && (
-              <InlineDraft
-                key={pendingEscalation.id}
-                item={pendingEscalation}
-                onActed={escalations.refresh}
-                onWriteOwn={() => setReply({ draftId, own: true, focus: true })}
-              />
+            <button
+              type="button"
+              data-testid="toggle-buyer-panel"
+              aria-expanded={panelOpen}
+              aria-controls="buyer-panel"
+              onClick={() => setPanelOpen((v) => !v)}
+              className={`btn px-4 text-sm text-cobalt ${panelOpen ? 'bg-cobalt-tint' : 'bg-paper hover:bg-cobalt-tint'}`}
+            >
+              {orderCount > 0 ? vi.inbox.buyerPanel.count(orderCount) : vi.inbox.buyerPanel.show}
+            </button>
+            {next && (
+              <button type="button" data-testid="next-buyer" title={`${next.buyerName} (⌘J)`} aria-keyshortcuts="Meta+J" onClick={() => setPicked(next)} className="btn bg-paper px-4 text-sm text-cobalt hover:bg-cobalt-tint">
+                {vi.inbox.nextUp.next}
+              </button>
             )}
-            {shadow && (
-              <p role="note" data-testid="composer-dry-run-note" className="chat-column pb-1 text-[13px] text-muted">
-                {vi.inbox.unsent.composerDryRun}
-              </p>
-            )}
-            {!showDraft && <Composer
-              key={`composer-${selected.id}`}
-              ref={composerRef}
-              autoFocus={reply.focus}
-              latestMessageId={latestMessageId}
-              initialText={typedReply(selected.id)}
-              onTextChange={(text) => keepTypedReply(selected.id, text)}
-              maxLength={maxLength}
-              placeholder={shop && vi.inbox.placeholderFrom(shop.displayName, vi.platform[shop.platform])}
-              onShowDraft={pendingEscalation ? () => setReply({ draftId, own: false, focus: false }) : undefined}
-              send={async (text, basedOnMessageId) => {
-                sending.current = true;
-                try {
-                  const res = await api.inbox.send({ conversationId: selected.id, text, basedOnMessageId });
-                  void refreshUnsent();
-                  return res;
-                } finally {
-                  sending.current = false;
-                }
-              }}
-            />}
           </div>
-          <BuyerPanel
-            item={selected}
-            shop={shop}
-            onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)}
-            onInsertProduct={(line) => {
-              // Over the chat, the panel would cover the line it just wrote.
-              if (!window.matchMedia?.('(min-width: 1280px)')?.matches) setPanelOpen(false);
-              if (!showDraft) return composerRef.current?.insert(line);
-              const typed = typedReply(selected.id);
-              keepTypedReply(selected.id, typed ? `${typed}\n${line}` : line);
-              setReply({ draftId, own: true, focus: true });
-            }}
-            onOpenShop={onOpenShop}
-            onOrders={(of, count) => setOrders({ of, count })}
-            open={panelOpen}
-          />
+          {/* The orders stand under the bar, so opening them never squeezes the names or moves its buttons. */}
+          <div className="relative flex min-h-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col">
+              {/* Siblings need keys of their own: with one key for both, React left the last buyer's messages in the next buyer's chat. */}
+              <Thread
+                key={`thread-${selected.id}`}
+                messages={messages}
+                buyerName={selected.buyerName}
+                footer={
+                  <UnsentMessages
+                    items={unsent}
+                    onRetry={retry}
+                    onDismiss={(item) => void api.inbox.dismiss(item.id).then(refreshUnsent)}
+                  />
+                }
+              />
+              {showDraft && (
+                <InlineDraft
+                  key={pendingEscalation.id}
+                  item={pendingEscalation}
+                  onActed={escalations.refresh}
+                  onWriteOwn={() => setReply({ draftId, own: true, focus: true })}
+                />
+              )}
+              {shadow && (
+                <p role="note" data-testid="composer-dry-run-note" className="chat-column pb-1 text-note text-muted">
+                  {vi.inbox.unsent.composerDryRun}
+                </p>
+              )}
+              {!showDraft && <Composer
+                key={`composer-${selected.id}`}
+                ref={composerRef}
+                autoFocus={reply.focus}
+                latestMessageId={latestMessageId}
+                initialText={typedReply(selected.id)}
+                onTextChange={(text) => keepTypedReply(selected.id, text)}
+                maxLength={maxLength}
+                placeholder={shop && vi.inbox.placeholderFrom(shop.displayName, vi.platform[shop.platform])}
+                onShowDraft={pendingEscalation ? () => setReply({ draftId, own: false, focus: false }) : undefined}
+                send={async (text, basedOnMessageId) => {
+                  sending.current = true;
+                  try {
+                    const res = await api.inbox.send({ conversationId: selected.id, text, basedOnMessageId });
+                    void refreshUnsent();
+                    return res;
+                  } finally {
+                    sending.current = false;
+                  }
+                }}
+              />}
+            </div>
+            <BuyerPanel
+              item={selected}
+              shop={shop}
+              onSimulate={() => void api.dev.simulateBuyerMessage(selected.shopId, vi.inbox.simulateText, selected.platformConversationId)}
+              onInsertProduct={(line) => {
+                // Over the chat, the panel would cover the line it just wrote.
+                if (!window.matchMedia?.('(min-width: 1280px)')?.matches) setPanelOpen(false);
+                if (!showDraft) return composerRef.current?.insert(line);
+                const typed = typedReply(selected.id);
+                keepTypedReply(selected.id, typed ? `${typed}\n${line}` : line);
+                setReply({ draftId, own: true, focus: true });
+              }}
+              onOpenShop={onOpenShop}
+              onOrders={(of, count) => setOrders({ of, count })}
+              open={panelOpen}
+            />
+          </div>
         </div>
       ) : (
         loaded && toApprove.loaded && toAnswer.loaded && (

@@ -116,7 +116,7 @@ test('chats that are not from buyers are folded at the end, open on request, and
   render(<List items={[answered('ads', { counterpart: 'non_buyer', state: 'handled' }), answered('b')]} />);
   expect(names()).toEqual(['b']);
   const fold = screen.getByTestId('inbox-others');
-  expect(fold.textContent).toContain('Không phải khách (1)');
+  expect(fold.textContent).toBe('Không phải khách1');
   fireEvent.click(fold);
   expect(names()).toEqual(['b', 'ads']);
   fireEvent.click(fold);
@@ -241,4 +241,14 @@ test('keyboard navigation with arrows and j/k moves selection, scrolls into view
   } finally {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   }
+});
+
+test("only a buyer's unread words are bold: a chat the shop wrote last in has nothing left to read", () => {
+  const items = [
+    { ...item, id: 'a', buyerName: 'Khách A', unreadCount: 2, lastMessageFrom: 'buyer' as const },
+    { ...item, id: 'b', buyerName: 'Khách B', unreadCount: 2, lastMessageFrom: 'seller_ai' as const, needsReply: false },
+  ];
+  render(<ConversationList items={items} shops={[shop]} scope="all" onScope={vi.fn()} selectedId={null} onSelect={vi.fn()} />);
+  expect(screen.getByText('Khách A').className).toContain('font-semibold');
+  expect(screen.getByText('Khách B').className).not.toContain('font-semibold');
 });
