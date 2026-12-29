@@ -160,6 +160,12 @@ test('an order waits to be confirmed only when the platform says exactly that', 
   expect(['Chờ xác nhận', 'Pending', 'On hold', 'Tạm giữ', 'Chờ lấy hàng'].map((s) => orderStatusOf(s, 'tiktok'))).toEqual(['to_confirm', 'to_ship', 'to_ship', 'to_ship', 'to_ship']);
 });
 
+test('an order that got past payment never goes back to unpaid', () => {
+  f.run(HEAD + row('A1', '05', 'Chờ lấy hàng') + row('A2', '05', 'Chưa thanh toán'), O, '2026-12-20T00:00:00Z');
+  f.run(HEAD + row('A1', '05', 'Chờ xác nhận') + row('A2', '05', 'Chờ xác nhận'), O, '2026-12-21T00:00:00Z');
+  expect(['A1', 'A2'].map((id) => orders.get(f.shop.id, id)!.status)).toEqual(['to_ship', 'unpaid']);
+});
+
 test('on Shopee, "Chờ xác nhận" is also where unpaid orders are: they never count as sales', () => {
   f.run(HEAD + row('A1', '05', 'Chờ xác nhận') + row('A2', '05'), O);
   expect(orders.get(f.shop.id, 'A1')!.status).toBe('unpaid');

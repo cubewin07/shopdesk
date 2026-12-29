@@ -9,6 +9,8 @@ import { coversOf, daysOf, readOrders, type FileOrder } from './read-orders';
 
 /** Nothing happens to an order after these, except that it comes back. */
 const ENDED: ReadonlySet<OrderStatus> = new Set(['completed', 'cancelled', 'return_refund']);
+/** Known statuses that a file's "unpaid" may still replace. */
+const NOT_PAID_YET: ReadonlySet<OrderStatus> = new Set(['unpaid', 'other']);
 /** Days without an order around the file's own that the owner can vouch for. Further off is a typing mistake. */
 const MAX_EXTRA_DAYS = 100;
 
@@ -68,8 +70,9 @@ function newer(before: Order, o: FileOrder, fileAt: string, sync: string | undef
   return {
     ...before,
     ...pick(o, ['buyerName', 'deliveredAt', 'trackingNo']),
-    // A status nobody knows says nothing: a cancelled order would become a sale.
-    ...(o.status !== 'other' && pick(o, ['status', 'platformStatus'])),
+    // A status nobody knows says nothing: a cancelled order would become a sale. And no paid order becomes unpaid again:
+    // Shopee's "Chờ xác nhận" may mean either.
+    ...(o.status !== 'other' && !(o.status === 'unpaid' && !NOT_PAID_YET.has(before.status)) && pick(o, ['status', 'platformStatus'])),
     total: o.total || before.total,
     items: saysLess(o, before) ? before.items : o.items,
     readAt: fileAt,
