@@ -5,6 +5,7 @@ import type { EscalationsStore } from '../core/escalations/escalations-store';
 import type { AutopilotAlert, EventBus } from '../core/events';
 import type { HandbookStore } from '../core/handbooks/handbook-store';
 import type { InboxStore } from '../core/inbox/inbox-store';
+import { ordersForClaude } from '../core/orders/orders-for-claude';
 import type { OrdersStore } from '../core/orders/orders-store';
 import type { ProductsStore } from '../core/orders/products-store';
 import type { ReplyService } from '../core/replies/reply-service';
@@ -242,7 +243,7 @@ export class Autopilot {
     const started = this.now();
     let outcome: DecideOutcome;
     try {
-      outcome = await model.decide({ model: modelId, instructions: AUTOPILOT_INSTRUCTIONS, handbook: ctx.handbook.text, turn: ctx.turn, tools: lookupTools(ctx.shopId, this.d, ctx.conversationId) });
+      outcome = await model.decide({ model: modelId, instructions: AUTOPILOT_INSTRUCTIONS, handbook: ctx.handbook.text, turn: ctx.turn, tools: lookupTools(ctx.shopId, { ...this.d, orders: ordersForClaude(this.d.orders) }, ctx.conversationId) });
     } catch {
       outcome = { kind: 'error', error: 'unknown' };
     }

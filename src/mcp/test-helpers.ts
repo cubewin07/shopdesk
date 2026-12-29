@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { DutyRoster } from '../core/duty';
+import { ordersForClaude } from '../core/orders/orders-for-claude';
 import { EventFeed } from '../core/replies/event-feed';
 import { replyFixture } from '../core/replies/test-helpers';
 import type { McpDeps } from './deps';
@@ -13,7 +14,7 @@ export function mcpFixture() {
   const deps: McpDeps = {
     shops: f.repo,
     inbox: f.inbox,
-    orders: f.orders,
+    orders: ordersForClaude(f.orders),
     products: f.products,
     handbooks: f.handbooks,
     escalations: f.escalations,

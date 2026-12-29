@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { ordersForClaude } from '../core/orders/orders-for-claude';
 import { replyFixture } from '../core/replies/test-helpers';
 import { lookupTools } from './lookup-tools';
 
@@ -9,7 +10,7 @@ const setup = () => {
   f.products.upsert(other.id, { platformProductId: 'p9', name: 'ÁO THUN KHÁC', variants: [{ name: 'M', price: 99000, stock: 3 }] });
   const mine = f.order('c1');
   f.orders.upsert(other.id, { ...mine, platformOrderId: 'o-other' });
-  const tools = lookupTools(f.shop.id, f, 'none');
+  const tools = lookupTools(f.shop.id, { ...f, orders: ordersForClaude(f.orders) }, 'none');
   const run = (name: string, input: unknown) => JSON.parse(tools.find((t) => t.name === name)!.run(input)) as unknown;
   return { f, other, mine, tools, run };
 };
@@ -27,6 +28,18 @@ describe('lookup tools', () => {
     expect((run('list_orders', {}) as { platformOrderId: string }[]).map((o) => o.platformOrderId)).toEqual([mine.platformOrderId]);
   });
 
+  test('no order says who bought it', () => {
+    const { f, mine, run } = setup();
+    f.orders.upsert(f.shop.id, { ...mine, buyerName: 'Trần Thị Mai', updatedAt: new Date(Date.now() + 1000).toISOString() });
+    expect(f.orders.get(f.shop.id, mine.platformOrderId)!.buyerName).toBe('Trần Thị Mai');
+    for (const r of [run('list_orders', {}), run('get_order', { order_id: mine.platformOrderId })]) {
+      expect(JSON.stringify(r)).toContain(mine.platformOrderId);
+      expect(JSON.stringify(r)).not.toMatch(/Mai/);
+    }
+    // @ts-expect-error the app's own orders have names, so the tools can't be given them
+    lookupTools(f.shop.id, f, 'none');
+  });
+
   test('search_products returns price and stock', () => {
     expect(setup().run('search_products', { query: 'ao thun' })).toEqual([expect.objectContaining({ name: 'ÁO THUN BASIC', variants: [{ name: 'M', price: 129000, stock: 12 }] })]);
   });
@@ -41,7 +54,7 @@ describe('lookup tools', () => {
     const { f } = setup();
     const { conversationId } = f.buyer('một');
     f.buyer('hai');
-    const t = lookupTools(f.shop.id, f, conversationId).find((x) => x.name === 'get_conversation_history')!;
+    const t = lookupTools(f.shop.id, { ...f, orders: ordersForClaude(f.orders) }, conversationId).find((x) => x.name === 'get_conversation_history')!;
     expect((JSON.parse(t.run({})) as { text: string }[]).map((m) => m.text)).toEqual(['một', 'hai']);
   });
 });

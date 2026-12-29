@@ -18,6 +18,7 @@ import { Settings } from '../core/settings';
 import { EventBus } from '../core/events';
 import { Importer } from '../core/import/importer';
 import { InboxStore } from '../core/inbox/inbox-store';
+import { ordersForClaude } from '../core/orders/orders-for-claude';
 import { OrdersStore } from '../core/orders/orders-store';
 import { UnusualOrders } from '../core/orders/unusual-orders';
 import { ProductsStore } from '../core/orders/products-store';
@@ -268,7 +269,7 @@ app.whenReady().then(async () => {
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,
-    deps: { shops: repo, inbox, orders, products, handbooks, escalations, settings, replies, feed, duty: roster },
+    deps: { shops: repo, inbox, orders: ordersForClaude(orders), products, handbooks, escalations, settings, replies, feed, duty: roster },
     port: resolveMcpPort(process.env.SHOPDESK_MCP_PORT, settings.get('mcp.port')),
     log: (msg) => log.info(msg),
   });

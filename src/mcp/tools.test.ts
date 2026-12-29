@@ -94,6 +94,18 @@ describe('MCP tools', () => {
     expect((await call('get_conversation', { conversation_id: 'nope' })).isError).toBe(true);
   });
 
+  test('no order says who bought it', async () => {
+    f = mcpFixture();
+    const o = f.order('c1');
+    f.orders.upsert(f.shop.id, { ...o, buyerName: 'Trần Thị Mai', updatedAt: new Date(Date.now() + 1000).toISOString() });
+    const b = f.buyer('đơn của em sao rồi');
+    for (const r of [await call('list_orders', {}), await call('get_order', { shop_id: f.shop.id, order_id: o.platformOrderId }), await call('get_conversation', { conversation_id: b.conversationId })]) {
+      expect(r.isError).toBe(false);
+      expect(JSON.stringify(r.data)).toContain(o.platformOrderId);
+      expect(JSON.stringify(r.data)).not.toMatch(/Mai/);
+    }
+  });
+
   test('orders and products are readable', async () => {
     f = mcpFixture();
     const o = f.order('c1');
