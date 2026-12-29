@@ -353,6 +353,15 @@ describe('any period', () => {
     expect(report('last_month').series.points.at(-1)).toMatchObject({ previousRevenue: 100_000 });
   });
 
+  test('columns before the orders are known are empty, never 0', () => {
+    db.prepare('UPDATE order_sync SET complete_from = ? WHERE shop_id = ?').run('2026-12-08T17:00:00.000Z', a);
+    db.prepare('UPDATE order_sync SET complete_from = ? WHERE shop_id = ?').run('2026-12-15T17:00:00.000Z', b);
+    put(a, { total: 300_000, createdAt: '2026-12-10T03:00:00.000Z' });
+    const r = report('month', { bucket: 'week' });
+    expect(r.series.points.map((p) => p.revenue)).toEqual([null, 300_000, 0, 0, null]);
+    expect(r.shops.map((x) => x.activity.map((y) => y.orders))).toEqual([[null, 1, 0, 0, null], [null, null, 0, 0, null]]);
+  });
+
   test('chosen dates', () => {
     put(a, { total: 300_000, createdAt: '2026-12-10T03:00:00.000Z' });
     put(a, { total: 100_000, createdAt: '2026-12-09T03:00:00.000Z' });

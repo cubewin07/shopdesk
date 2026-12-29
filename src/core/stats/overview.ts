@@ -39,7 +39,7 @@ export interface OverviewPoint {
   at: string;
   /** Its end, exclusive. */
   until: string;
-  /** Null for time still to come. */
+  /** Null for time still to come, and for columns before any shop's orders are known. */
   revenue: number | null;
   orders: number | null;
   /** The same column one period earlier; null when that period isn't complete or had no such column. */
@@ -266,7 +266,7 @@ export class Overview {
       finance: f.finance,
       previousFinance: f.previous && this.sources.finance.figures({ ...counted, from: w.previousFrom, to: w.previousTo }),
       service: { replies: f.replies, ratings: f.ratings },
-      series: { unit: w.bucket, buckets: w.buckets, points: this.points(all, w, now, f.previous !== null) },
+      series: { unit: w.bucket, buckets: w.buckets, points: this.points(all, w, now, f.previous !== null, counted.shopIds.map((id) => Date.parse(complete.get(id)!))) },
       shops: this.shops(r, scope, open),
       compare: this.compare(r, scope),
       todo: this.todo(r, shown, open),
@@ -349,7 +349,8 @@ export class Overview {
     return rows.map((r) => ({ shopId: r.shop_id, status: r.status, total: r.total ?? 0, items: r.items_json ? (JSON.parse(r.items_json) as OrderItem[]) : [], at: Date.parse(r.created_at) }));
   }
 
-  private points(all: OrderRow[], w: PeriodWindow, now: number, comparable: boolean): OverviewPoint[] {
+  private points(all: OrderRow[], w: PeriodWindow, now: number, comparable: boolean, knownFrom: number[]): OverviewPoint[] {
+    const earliest = Math.min(...knownFrom, now);
     const sums = (edges: number[]) => {
       const out = Array.from({ length: edges.length - 1 }, () => ({ revenue: 0, orders: 0 }));
       for (const o of all) {
@@ -364,13 +365,14 @@ export class Overview {
     const prev = sums(w.previousEdges);
     return sums(w.edges).map((c, i) => {
       const at = w.edges[i]!;
-      const future = at > now;
+      // Nothing found in a column nobody's orders reach back to is not a column without sales.
+      const unknown = at > now || (c.orders === 0 && w.edges[i + 1]! <= earliest);
       const hadColumn = w.previousEdges[i + 1]! > w.previousEdges[i]!;
-      return { at: iso(at), until: iso(w.edges[i + 1]!), revenue: future ? null : c.revenue, orders: future ? null : c.orders, previousRevenue: comparable && hadColumn ? prev[i]!.revenue : null };
+      return { at: iso(at), until: iso(w.edges[i + 1]!), revenue: unknown ? null : c.revenue, orders: unknown ? null : c.orders, previousRevenue: comparable && hadColumn ? prev[i]!.revenue : null };
     });
   }
 
-  private activity(shop: ShopRow, orders: OrderRow[] | null, w: PeriodWindow, now: number): OverviewActivity[] {
+  private activity(shop: ShopRow, orders: OrderRow[] | null, w: PeriodWindow, now: number, knownFrom = 0): OverviewActivity[] {
     const reads = hasDataConnector({ platform: shop.platform, source: shop.source, sapoPageId: shop.sapo_page_id, shopManagerId: shop.shopmanager_id });
     const out = w.edges.slice(0, -1).map((at): OverviewActivity => {
       const future = at > now;
@@ -383,6 +385,10 @@ export class Overview {
     for (const o of orders ?? []) if (isSold(o)) add(o.at, 'orders');
     const sent = this.db.prepare("SELECT sent_at FROM messages WHERE shop_id = ? AND sender = 'buyer' AND sent_at >= ? AND sent_at < ?").all(shop.id, iso(w.from), iso(w.to)) as { sent_at: string }[];
     for (const m of sent) add(Date.parse(m.sent_at), 'messages');
+    // As in `points`: before its orders are known, none found is not none placed.
+    out.forEach((p, i) => {
+      if (p.orders === 0 && w.edges[i + 1]! <= knownFrom) p.orders = null;
+    });
     return out;
   }
 
@@ -417,7 +423,7 @@ export class Overview {
           needsReply,
           completeFrom: from > iso(x.w.from) ? from : null,
           staleSince: x.now - Date.parse(x.syncedAt.get(shopId)!) > ORDERS_STALE_MS ? x.syncedAt.get(shopId)! : null,
-          activity: this.activity(shop, mine, x.w, x.now),
+          activity: this.activity(shop, mine, x.w, x.now, Date.parse(from)),
         };
       }
       return { shopId, source: counts ? 'counts' : 'none', revenue: null, previousRevenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, staleSince: null, activity: this.activity(shop, null, x.w, x.now) };
