@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Shop } from '../../../../core/domain';
 import { needsShop, type ImportKind, type ImportOptions, type ImportPreview, type OpenedFile } from '../../../../core/import/types';
+import { ALWAYS } from '../../../../core/finance/types';
+import { vnDate } from '../../../../core/stats/period';
 import { vi } from '../../../i18n/vi';
 import { useImportPreview } from '../../../state/useImport';
 import { shopLabel } from '../../shop-display';
@@ -13,11 +15,11 @@ import { Coverage, Notes, Samples, SkippedLines, Summary } from './PreviewParts'
 import { isGone } from './text';
 
 const t = vi.money.imports;
-export const KINDS: readonly ImportKind[] = ['orders', 'payouts'];
+const KINDS: readonly ImportKind[] = ['orders', 'payouts', 'products', 'ads', 'costs', 'bank'];
 
 /** One opened file: what it is, whose it is, what it would bring in, and the button that brings it in. */
 export function ImportFile({ file, shops, onAnother }: { file: OpenedFile & { ok: true }; shops: Shop[]; onAnother: () => void }) {
-  const [kind, setKind] = useState<ImportKind | null>(file.guess && KINDS.includes(file.guess) ? file.guess : null);
+  const [kind, setKind] = useState<ImportKind | null>(file.guess);
   const [shopId, setShopId] = useState(shops.length === 1 ? shops[0]!.id : '');
   // What was chosen for this kind of file; another kind, shop or sheet starts over.
   const [more, setMore] = useState<Partial<ImportOptions>>({});
@@ -141,6 +143,14 @@ export function ImportFile({ file, shops, onAnother }: { file: OpenedFile & { ok
           {!result && kind === 'payouts' && shown.columns.some((c) => c.field === 'payoutRef') && shown.columns.some((c) => c.field === 'orderId') && (
             <Switch testId="import-whole" checked={more.wholePayouts ?? false} onChange={(wholePayouts) => change({ wholePayouts })} label={t.wholePayouts} description={t.wholePayoutsHint} />
           )}
+          {!result && (kind === 'ads' || kind === 'costs') && !shown.columns.some((c) => c.field === 'day') && (
+            <Labelled label={t.month}>
+              <input type="month" data-testid="import-month" value={more.month ?? ''} onChange={(e) => change({ month: e.target.value || undefined })} className="field self-start text-[14px] font-medium" />
+            </Labelled>
+          )}
+          {!result && kind === 'products' && shown.columns.some((c) => c.field === 'cost') && !shown.columns.some((c) => c.field === 'appliesFrom') && (
+            <AppliesFrom value={more.appliesFrom} onChange={(appliesFrom) => change({ appliesFrom })} />
+          )}
           <div className="grid grid-cols-2 items-start gap-x-14 gap-y-8 max-xl:grid-cols-1">
             {!result && <ColumnList key={`${kind}-${shown.sheet}`} kind={kind} preview={shown} onChange={(columns) => change({ columns })} />}
             <div className="flex min-w-0 flex-col gap-8">
@@ -150,6 +160,31 @@ export function ImportFile({ file, shops, onAnother }: { file: OpenedFile & { ok
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** From when the cost prices of the file hold. The importer takes today when nothing is chosen. */
+function AppliesFrom({ value, onChange }: { value: string | undefined; onChange: (day: string | undefined) => void }) {
+  const always = value === ALWAYS;
+  return (
+    <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div className="flex flex-col gap-1.5">
+        <span aria-hidden="true" className="label-sm">
+          {t.appliesLabel}
+        </span>
+        <SegmentedControl
+          testId="import-applies"
+          ariaLabel={t.appliesLabel}
+          value={always ? 'always' : 'from'}
+          options={[
+            { value: 'from', label: t.applies.from },
+            { value: 'always', label: t.applies.always },
+          ]}
+          onChange={(v) => onChange(v === 'always' ? ALWAYS : undefined)}
+        />
+      </div>
+      {!always && <input type="date" aria-label={t.appliesFrom} value={value ?? vnDate(Date.now())} onChange={(e) => onChange(e.target.value || undefined)} className="field text-[14px] font-medium" />}
     </div>
   );
 }

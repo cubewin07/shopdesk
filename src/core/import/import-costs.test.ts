@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { CostsStore } from '../finance/costs-store';
+import { importFixture } from './test-helpers';
+
+let f: ReturnType<typeof importFixture>;
+beforeEach(() => void (f = importFixture()));
+const costs = () => f.db.prepare('SELECT kind, amount, spread, on_day, platform, shop_id, note FROM costs ORDER BY on_day, rowid').raw().all();
+
+describe('ad spend', () => {
+  const HEAD = 'Ngày;Tên chiến dịch;Chi phí\n';
+  test('is a cost of the shop for each day; the same file twice adds nothing, a newer one corrects', () => {
+    const csv = (a: string) => `${HEAD}05/12/2026;Tìm kiếm;${a}\n06/12/2026;Tìm kiếm;0\n05/12/2026;Khám phá;50.000\nTổng;;999\n`;
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z').counts).toEqual({ added: 3, known: 0, updated: 0, skipped: 1 });
+    expect(costs()).toEqual([
+      ['ads', 200000, 'day', '2026-12-05', null, f.shop.id, 'Tìm kiếm'],
+      ['ads', 50000, 'day', '2026-12-05', null, f.shop.id, 'Khám phá'],
+      ['ads', 0, 'day', '2026-12-06', null, f.shop.id, 'Tìm kiếm'],
+    ]);
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z')).toMatchObject({ counts: { added: 0, known: 3, updated: 0 }, notes: [] });
+    expect(f.run(csv('210.000'), { kind: 'ads' }, '2026-12-08T00:00:00Z').counts).toMatchObject({ added: 0, known: 3, updated: 1 });
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z').counts).toMatchObject({ known: 3, updated: 0 });
+  });
+
+  test('ad costs already there for those days are pointed out, since both would count', () => {
+    new CostsStore(f.db).add({ kind: 'ads', amount: 3_000_000, spread: 'month', onDay: '2026-12-01', shopId: f.shop.id });
+    expect(f.preview(`${HEAD}05/12/2026;A;1\n06/12/2026;A;1\n30/11/2026;A;1\n`, { kind: 'ads' }).notes).toEqual([{ code: 'ads_overlap', days: 2 }]);
+  });
+
+  test('a file without days needs its month', () => {
+    const csv = 'Tên chiến dịch;Chi phí\nTìm kiếm;-200.000\nKhám phá;-50.000\n';
+    expect(f.preview(csv, { kind: 'ads' }).missing).toEqual([['day']]);
+    expect(f.run(csv, { kind: 'ads', month: '2026-11' }).counts.added).toBe(2);
+    expect(costs()[0]).toEqual(['ads', 200000, 'month', '2026-11-01', null, f.shop.id, 'Tìm kiếm']);
+  });
+});
+
+test('other costs: kinds by the owner’s words, months, and whom they belong to', () => {
+  const csv = `Ngày;Loại chi phí;Ghi chú;Số tiền;Shop
+Tháng 12/2026;Thuê kho;Gò Vấp;7.000.000;
+05/12/2026;Lương;Chị Tư;3.000.000;Chung
+05/12/2026;Thùng carton;;400.000;Shopee
+06/12/2026;Sửa máy in;;150.000;Bếp Nhà A
+07/12/2026;Điện;;150.000;Shop lạ
+08/12/2026;Điện;;-5;
+09/12/2026;Điện;;;
+`;
+  const p = f.run(csv, { kind: 'costs', shopId: undefined });
+  expect(costs()).toEqual([
+    ['rent', 7000000, 'month', '2026-12-01', null, null, 'Gò Vấp'],
+    ['wages', 3000000, 'day', '2026-12-05', null, null, 'Chị Tư'],
+    ['packaging', 400000, 'day', '2026-12-05', 'shopee', null, ''],
+    ['other', 150000, 'day', '2026-12-06', null, f.shop.id, 'Sửa máy in'],
+  ]);
+  expect(p.skipped).toEqual([{ line: 6, reason: 'unknown_owner', value: 'Shop lạ' }, { line: 7, reason: 'negative', value: '-5' }, { line: 8, reason: 'no_amount' }]);
+});
+
+test('a row the owner corrected by hand is never changed back by a file', () => {
+  const csv = (a: string) => `Ngày;Ghi chú;Số tiền\n05/12/2026;Băng keo;${a}\n`;
+  f.run(csv('10.000'), { kind: 'costs' }, '2026-12-06T00:00:00Z');
+  f.db.prepare("UPDATE costs SET amount = 12000, updated_at = '2026-12-30T00:00:00.000Z'").run();
+  expect(f.run(csv('11.000'), { kind: 'costs' }, '2026-12-20T00:00:00Z').counts).toMatchObject({ known: 1, updated: 0 });
+  expect(f.db.prepare('SELECT amount FROM costs').pluck().all()).toEqual([12000]);
+});

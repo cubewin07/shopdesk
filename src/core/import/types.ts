@@ -1,4 +1,5 @@
 import type { OrderStatus, Platform } from '../../connectors/types';
+import type { CostKind } from '../finance/types';
 import type { SheetProblem } from '../sheet/types';
 import type { VnDate } from '../stats/period';
 
@@ -92,6 +93,7 @@ export interface ImportSample {
   detail: string;
   amount: number | null;
   status?: OrderStatus;
+  cost?: CostKind;
 }
 
 export interface ImportCounts {

@@ -1,4 +1,5 @@
 import type { ImportKind, SkipReason } from '../../core/import/types';
+import type { CostKind } from '../../core/finance/types';
 import type { SheetProblem } from '../../core/sheet/types';
 import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
@@ -175,6 +176,7 @@ export const vi = {
       wholePayouts: 'File có đủ mọi dòng của từng đợt tiền về',
       wholePayoutsHint: 'Bật để ShopDesk cộng ra số tiền của mỗi đợt và so với sao kê ngân hàng. Để tắt nếu bạn chỉ tải một phần.',
       samples: 'Vài dòng đầu',
+      costKinds: { ads: 'Quảng cáo', rent: 'Mặt bằng', wages: 'Lương', packaging: 'Đóng gói', shipping: 'Vận chuyển', other: 'Khác' } satisfies Record<CostKind, string>,
       skippedTitle: 'Dòng bị bỏ qua',
       skippedMore: (n: string) => `Còn ${n} dòng nữa.`,
       line: (n: string) => `Dòng ${n}`,

@@ -20,6 +20,9 @@ export interface CostInput {
   note?: string;
 }
 
+/** The first day of a cost price that holds for every order so far. */
+export const ALWAYS: VnDate = '2000-01-01';
+
 export interface CostPriceInput {
   /** With a SKU the price holds for every shop that sells it. */
   sku?: string;

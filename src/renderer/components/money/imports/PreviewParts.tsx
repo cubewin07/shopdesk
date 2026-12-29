@@ -82,7 +82,7 @@ export function Samples({ preview }: { preview: ImportPreview }) {
       {preview.samples.map((s, i) => (
         <li key={i} className="flex min-h-12 items-center gap-4 border-b border-line py-2">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-semibold break-words">{s.title}</span>
+            <span className="font-semibold break-words">{[s.cost && t.costKinds[s.cost], s.title].filter(Boolean).join(': ')}</span>
             <span className="truncate text-[13.5px] text-muted" title={s.detail || undefined}>
               {[s.at && (s.at.length === 10 ? s.at.split('-').toReversed().join('/') : formatDateTime(s.at)), s.detail].filter(Boolean).join(' · ')}
             </span>
