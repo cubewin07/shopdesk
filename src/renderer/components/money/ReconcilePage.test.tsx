@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { PayoutRow, ReconciledOrder, ReconcileQuery, ReconcileReport } from '../../../core/reconcile/reconcile';
@@ -142,7 +142,7 @@ test('the rules are changed where they are used, and nonsense is refused', async
   expect(api.setRules).toHaveBeenCalledTimes(1);
   fireEvent.change(tolerance, { target: { value: '5.000' } });
   fireEvent.blur(tolerance);
-  await waitFor(() => expect(api.setRules).toHaveBeenLastCalledWith({ tolerance: 5_000, overdueDays: 14 }));
+  await waitFor(() => expect(api.setRules).toHaveBeenLastCalledWith({ tolerance: 5_000, overdueDays: 21 }));
 });
 
 test('problems from before the period are not hidden', async () => {
@@ -181,4 +181,36 @@ test('a date is typed key by key without moving the other one, and only whole pe
   fireEvent.change(day('Đến ngày'), { target: { value: '2026-12-15' } });
   expect(screen.queryByRole('alert')).toBeNull();
   await waitFor(() => expect(api.get.mock.lastCall![0].period).toEqual({ kind: 'custom', from: '2026-12-10', to: '2026-12-15' }));
+});
+
+test('both rules can be changed one right after the other, before the page has loaded again', async () => {
+  const saved = { ...none.rules };
+  api.setRules.mockImplementation(async (rules) => void Object.assign(saved, rules));
+  api.get.mockImplementation(async () => ({ ...none, rules: { ...saved } }));
+  show();
+  const tolerance = (await screen.findByTestId('rule-tolerance')) as HTMLInputElement;
+  const days = screen.getByTestId('rule-overdueDays') as HTMLInputElement;
+  let answer = () => {};
+  api.get.mockImplementationOnce(() => new Promise((done) => (answer = () => done({ ...none, rules: { tolerance: 5_000, overdueDays: 14 } }))));
+  fireEvent.change(tolerance, { target: { value: '5.000' } });
+  fireEvent.blur(tolerance);
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+  fireEvent.change(days, { target: { value: '10' } });
+  // The answer to the first change must not wipe what is being typed.
+  await act(async () => answer());
+  expect([tolerance.value, days.value]).toEqual(['5.000', '10']);
+  fireEvent.keyDown(days, { key: 'Enter' });
+  await waitFor(() => expect(api.setRules).toHaveBeenLastCalledWith({ tolerance: 5_000, overdueDays: 10 }));
+});
+
+test('a second rule saved before the first has come back keeps the first', async () => {
+  show();
+  const tolerance = await screen.findByTestId('rule-tolerance');
+  const days = screen.getByTestId('rule-overdueDays');
+  api.get.mockImplementation(() => new Promise(() => {}));
+  fireEvent.change(tolerance, { target: { value: '5.000' } });
+  fireEvent.blur(tolerance);
+  fireEvent.change(days, { target: { value: '10' } });
+  fireEvent.keyDown(days, { key: 'Enter' });
+  await waitFor(() => expect(api.setRules.mock.calls).toEqual([[{ tolerance: 5_000, overdueDays: 14 }], [{ tolerance: 5_000, overdueDays: 10 }]]));
 });

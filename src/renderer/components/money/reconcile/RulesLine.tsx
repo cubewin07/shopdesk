@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReconcileRulesSchema, type ReconcileRules } from '../../../../core/reconcile/rules';
 import { vi } from '../../../i18n/vi';
 import { formatCount } from '../../overview/format';
@@ -13,14 +13,29 @@ export function RulesLine({ rules, onChanged }: { rules: ReconcileRules; onChang
   const [draft, setDraft] = useState(written(rules));
   const [error, setError] = useState<string | null>(null);
   const { tolerance, overdueDays } = rules;
-  useEffect(() => setDraft(written({ tolerance, overdueDays })), [tolerance, overdueDays]);
+  /** The rules as last saved here, which the report only has once it is read again. */
+  const saved = useRef(rules);
+  // Each on its own: a new value of one must not wipe what is being typed in the other.
+  useEffect(() => {
+    saved.current = { ...saved.current, tolerance };
+    setDraft((d) => ({ ...d, tolerance: formatCount(tolerance) }));
+  }, [tolerance]);
+  useEffect(() => {
+    saved.current = { ...saved.current, overdueDays };
+    setDraft((d) => ({ ...d, overdueDays: String(overdueDays) }));
+  }, [overdueDays]);
 
   async function save(key: keyof ReconcileRules) {
-    if (read(draft[key]) === rules[key]) return setError(null);
-    const next = ReconcileRulesSchema.safeParse({ ...rules, [key]: read(draft[key]) });
+    const before = saved.current[key];
+    if (read(draft[key]) === before) return setError(null);
+    const next = ReconcileRulesSchema.safeParse({ ...saved.current, [key]: read(draft[key]) });
     if (!next.success) return setError(t.invalid[key]);
     setError(null);
-    await window.shopdesk.reconcile.setRules(next.data).then(onChanged, () => setError(t.failed));
+    saved.current = next.data;
+    await window.shopdesk.reconcile.setRules(next.data).then(onChanged, () => {
+      saved.current = { ...saved.current, [key]: before };
+      setError(t.failed);
+    });
   }
   const field = (key: keyof ReconcileRules, name: string, width: string) => (
     <input
