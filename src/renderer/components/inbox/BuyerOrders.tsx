@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Platform } from '../../../core/domain';
-import type { StoredOrder } from '../../../core/orders/orders-store';
+import type { BuyerGap, StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
+import { formatCount } from '../overview/format';
 import {
   formatMoney,
   itemLabel,
@@ -24,16 +25,19 @@ export function BuyerOrders({
   onOpen?: (order: StoredOrder) => void;
 }) {
   const [orders, setOrders] = useState<StoredOrder[]>([]);
+  /** Undefined until known: an empty list must not say "no orders" before that. */
+  const [gap, setGap] = useState<BuyerGap | null | undefined>(undefined);
 
   useEffect(() => {
     let seq = 0;
     const refresh = () => {
       const n = ++seq;
-      void window.shopdesk.orders
-        .forConversation(conversationId)
-        .then((list) => {
+      const { forConversation, buyerGap } = window.shopdesk.orders;
+      void Promise.all([forConversation(conversationId), buyerGap(conversationId)])
+        .then(([list, missing]) => {
           if (n !== seq) return;
           setOrders(list);
+          setGap(missing);
           onLoaded?.(list);
         });
     };
@@ -53,7 +57,7 @@ export function BuyerOrders({
   return (
     <section className="flex flex-col gap-2">
       <h3 className="label-sm">{t.orders}</h3>
-      {orders.length === 0 && (
+      {gap === null && orders.length === 0 && (
         <p className="text-[13.5px] text-muted">{t.noOrders}</p>
       )}
       <ul className="flex flex-col gap-2">
@@ -90,6 +94,11 @@ export function BuyerOrders({
           </li>
         ))}
       </ul>
+      {gap && (
+        <p data-testid="buyer-gap" className="text-[13px] leading-relaxed text-muted">
+          {gap.kind === 'partly' ? t.gaps.partly(formatCount(gap.n)) : t.gaps[gap.kind]}
+        </p>
+      )}
     </section>
   );
 }

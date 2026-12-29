@@ -72,3 +72,27 @@ test('test tools are tucked into a collapsed section, only for the fake platform
   await screen.findByTestId('buyer-order-2781');
   expect(screen.queryByTestId('dev-tools')).toBeNull();
 });
+
+test.each([
+  ['unnamed', 'không ghi ai mua'],
+  ['not_read', 'chưa đọc được đơn hàng'],
+  ['chat_unknown', 'không cho biết mã khách'],
+])('when orders are missing (%s) the panel says why instead of "no orders"', async (kind, words) => {
+  window.shopdesk.orders.forConversation = vi.fn(async () => []);
+  window.shopdesk.orders.buyerGap = vi.fn(async () => ({ kind }) as never);
+  renderPanel(shopee);
+  expect((await screen.findByTestId('buyer-gap')).textContent).toContain(words);
+  expect(screen.queryByText('Khách chưa có đơn hàng')).toBeNull();
+});
+
+test('a buyer known to have no orders is told so; some unnamed orders are mentioned beside the known ones', async () => {
+  window.shopdesk.orders.forConversation = vi.fn(async () => []);
+  renderPanel(shopee);
+  expect(await screen.findByText('Khách chưa có đơn hàng')).toBeTruthy();
+  cleanup();
+  window.shopdesk.orders.forConversation = vi.fn(async () => [order]);
+  window.shopdesk.orders.buyerGap = vi.fn(async () => ({ kind: 'partly' as const, n: 1200 }));
+  renderPanel(shopee);
+  expect((await screen.findByTestId('buyer-gap')).textContent).toContain('1.200 đơn');
+  expect(screen.getByTestId('buyer-order-2781')).toBeTruthy();
+});
