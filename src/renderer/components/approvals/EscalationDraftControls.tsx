@@ -58,7 +58,7 @@ export function HoldingCountdown({ item, compact = false }: { item: EscalationVi
   if (!active) {
     const label = item.holdingSent ? t.holdingSent : t.holdingNone;
     return (
-      <span data-testid="holding-chip" className={compact ? 'shrink-0 text-[13px] text-muted' : 'pill bg-white/80 text-lacquer-deep ring-1 ring-lacquer-line/70'}>
+      <span data-testid="holding-chip" className={compact ? 'shrink-0 text-note text-muted' : 'pill bg-white/80 text-lacquer-deep ring-1 ring-lacquer-line/70'}>
         {label}
       </span>
     );
@@ -66,7 +66,7 @@ export function HoldingCountdown({ item, compact = false }: { item: EscalationVi
 
   if (compact) {
     return (
-      <span data-testid="holding-chip" className={`shrink-0 text-[13px] ${active.urgent ? 'font-semibold text-lacquer' : 'text-muted'}`}>
+      <span data-testid="holding-chip" className={`shrink-0 text-note ${active.urgent ? 'text-lacquer-deep' : 'text-muted'}`}>
         {active.text}
       </span>
     );
@@ -136,7 +136,9 @@ export function EscalationDraftControls({
   const canRevert = edited && Boolean(item.draftText);
   const canSend = edited ? trimmed.length > 0 : Boolean(original);
   const controlsDisabled = busy || disabled;
-  const btnMinH = compact ? 'min-h-10 px-4 text-sm' : 'min-h-11';
+  const btnMinH = compact ? 'px-4 text-sm' : 'min-h-11';
+  // In Hộp thư the draft stands on a tint of its own, so its buttons need no outline.
+  const btnSecondary = compact ? 'btn bg-white text-cobalt hover:bg-cobalt-tint' : 'btn-secondary';
 
   const triggerPrimary = () => {
     if (controlsDisabled || !canSend) return;
@@ -156,7 +158,7 @@ export function EscalationDraftControls({
             data-testid="esc-revert"
             disabled={controlsDisabled}
             onClick={() => setText(item.draftText ?? '')}
-            className={`ml-auto rounded-md px-2 py-0.5 text-xs font-semibold text-jade hover:bg-jade-tint disabled:opacity-45 ${PRESS_TRANSITION}`}
+            className={`ml-auto rounded-full px-2 py-0.5 text-note font-semibold text-jade hover:bg-jade-tint disabled:opacity-45 ${PRESS_TRANSITION}`}
           >
             {t.revert}
           </button>
@@ -175,8 +177,8 @@ export function EscalationDraftControls({
           }
         }}
         rows={compact ? 2 : 3}
-        className={`rounded-[18px] border-2 border-transparent transition-[border-color,background-color] duration-150 focus:border-cobalt focus:bg-white disabled:opacity-60 motion-reduce:transition-none ${
-          compact ? 'field-sizing-content resize-none max-h-48 min-h-[76px] bg-white px-4 py-2.5 text-base leading-[26px]' : 'resize-y bg-jade-tint px-3.5 py-2.5 leading-normal'
+        className={`border-2 border-transparent transition-[border-color,background-color] duration-150 focus:border-cobalt focus:bg-white disabled:opacity-60 motion-reduce:transition-none ${
+          compact ? 'field-sizing-content resize-none max-h-48 min-h-[76px] rounded-[16px] bg-white px-3.5 py-2.5 text-base leading-[26px]' : 'resize-y rounded-[18px] bg-jade-tint px-3.5 py-2.5 leading-normal'
         }`}
       />
       {error && (
@@ -204,7 +206,7 @@ export function EscalationDraftControls({
               }
             }}
             placeholder={t.instructPlaceholder}
-            className={`field min-w-0 flex-1 ${compact ? 'min-h-9 text-sm' : ''}`}
+            className={`field min-w-0 flex-1 ${compact ? 'border-transparent text-sm' : ''}`}
           />
           <button
             type="button"
@@ -219,7 +221,7 @@ export function EscalationDraftControls({
             type="button"
             disabled={controlsDisabled}
             onClick={() => setInstructing(false)}
-            className={`btn-secondary ${btnMinH} ${PRESS_TRANSITION}`}
+            className={`${btnSecondary} ${btnMinH} ${PRESS_TRANSITION}`}
           >
             {t.cancel}
           </button>
@@ -245,7 +247,7 @@ export function EscalationDraftControls({
             data-testid="esc-instruct"
             disabled={controlsDisabled}
             onClick={() => setInstructing(true)}
-            className={`btn-secondary ${btnMinH} ${PRESS_TRANSITION}`}
+            className={`${btnSecondary} ${btnMinH} ${PRESS_TRANSITION}`}
           >
             {instructLabel}
           </button>

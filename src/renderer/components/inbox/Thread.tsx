@@ -60,7 +60,7 @@ function Notices({ run }: { run: StoredMessage[] }) {
   const last = run.at(-1)!;
   const sender = last.sender === 'system' ? 'system' : 'platform_bot';
   return (
-    <div data-testid="notices" data-sender={sender} className="flex w-full max-w-[82%] flex-col self-center text-[13px] text-muted">
+    <div data-testid="notices" data-sender={sender} className="flex w-full max-w-[min(520px,86%)] flex-col self-center text-note text-muted">
       <button
         type="button"
         aria-expanded={open}
@@ -172,7 +172,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           return (
             <div key={m.id} className="flex flex-col">
               {showDay && (
-                <div data-testid="day-separator" className={`self-center text-[13px] text-muted ${prev ? 'mt-8 mb-5' : 'mb-5'}`}>
+                <div data-testid="day-separator" className={`self-center text-note text-muted ${prev ? 'mt-8 mb-5' : 'mb-5'}`}>
                   {dayLabel(m.sentAt, effectiveNow)}
                 </div>
               )}
@@ -187,7 +187,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
                   className={`${topMargin} flex max-w-[min(520px,86%)] min-w-0 flex-col gap-1.5 ${mine ? 'items-end self-end' : 'items-start self-start'}`}
                 >
                   {!grouped && (
-                    <span data-testid="sender-label" className={`inline-flex items-center gap-1.5 text-[13px] ${ai ? 'text-jade' : 'text-muted'}`}>
+                    <span data-testid="sender-label" className={`inline-flex items-center gap-1.5 text-note ${ai ? 'text-jade' : 'text-muted'}`}>
                       <SenderIcon sender={m.sender} />
                       {/* Whose chat it is stands above it: on screen, the buyer's side needs only the time. */}
                       <span className={m.sender === 'buyer' ? 'sr-only' : undefined}>{m.sender === 'buyer' ? buyerName : vi.inbox.sender[m.sender]}</span>
@@ -210,7 +210,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           type="button"
           data-testid="new-messages-pill"
           onClick={jumpToBottom}
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-cobalt px-3.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-raise)] transition-colors duration-[var(--dur-fast)] hover:bg-cobalt-deep active:scale-[0.98]"
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-cobalt px-3.5 py-1.5 text-note font-semibold text-white shadow-[var(--shadow-raise)] transition-colors duration-[var(--dur-fast)] hover:bg-cobalt-deep active:scale-[0.98]"
         >
           {vi.inbox.thread.newMessages}
         </button>

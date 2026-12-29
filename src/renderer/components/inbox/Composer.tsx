@@ -102,7 +102,7 @@ export function Composer({ latestMessageId, send, maxLength, placeholder, onShow
   return (
     <div className="flex flex-col gap-1.5 bg-sheet chat-column pt-3 pb-6">
       {onShowDraft && (
-        <p className="px-1 text-sm text-muted">
+        <p className="px-4 text-sm text-muted">
           {vi.inbox.inlineDraft.waiting}{' '}
           <button type="button" data-testid="composer-show-draft" onClick={onShowDraft} className="font-semibold text-cobalt hover:underline">
             {vi.inbox.inlineDraft.show}
@@ -110,13 +110,14 @@ export function Composer({ latestMessageId, send, maxLength, placeholder, onShow
         </p>
       )}
       {alerts && (
-        <ul role="alert" data-testid="composer-error" className="rounded-xl border border-lacquer-line bg-lacquer-tint px-4 py-2.5 text-sm text-lacquer">
+        <ul role="alert" data-testid="composer-error" className="rounded-[16px] bg-lacquer-tint px-4 py-2.5 text-sm text-lacquer-deep">
           {alerts.map((e) => (
             <li key={e}>{e}</li>
           ))}
         </ul>
       )}
-      <div className="flex items-end gap-2.5">
+      {/* The only outline here: this is where the owner writes. */}
+      <div className="flex items-end gap-2 rounded-[24px] border-2 border-line bg-white p-1.5 transition-colors duration-[var(--dur-fast)] hover:border-control focus-within:border-cobalt">
         <textarea
           ref={textareaRef}
           autoFocus={autoFocus}
@@ -132,20 +133,20 @@ export function Composer({ latestMessageId, send, maxLength, placeholder, onShow
             }
           }}
           rows={rows}
-          className="field max-h-[156px] min-w-0 flex-1 resize-none overflow-y-auto rounded-[24px] py-3 text-base leading-[26px] transition-colors duration-[var(--dur-fast)]"
+          className="max-h-[156px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-2 text-base leading-[26px] placeholder:text-muted focus:outline-none"
         />
         <button
           type="button"
           data-testid="composer-send"
           onClick={() => void submit()}
           disabled={busy || !text.trim() || overLimit}
-          className="btn-primary min-h-[54px] px-6"
+          className="btn-primary text-sm"
         >
           {busy ? vi.inbox.sending : vi.inbox.send}
         </button>
       </div>
       {showCounter && (
-        <span data-testid="composer-counter" className={`self-end text-xs tabular-nums ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}>
+        <span data-testid="composer-counter" className={`self-end text-note tabular-nums ${overLimit ? 'font-semibold text-lacquer' : 'text-muted'}`}>
           {charCount}/{limit}
         </span>
       )}

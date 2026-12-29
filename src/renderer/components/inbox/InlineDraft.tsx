@@ -31,10 +31,10 @@ export function InlineDraft({
 
   return (
     <div className="chat-column bg-sheet pt-3 pb-6">
-      <section data-testid="inline-draft" aria-label={vi.inbox.inlineDraft.title} className="rounded-[24px] bg-jade-tint p-4">
-        <div className="mb-3 flex flex-wrap items-baseline gap-x-4 px-1" title={secondaryReason}>
+      <section data-testid="inline-draft" aria-label={vi.inbox.inlineDraft.title} className="rounded-[24px] bg-jade-tint p-3">
+        <div className="mt-1 mb-2 flex flex-wrap items-baseline justify-between gap-x-3 px-4" title={secondaryReason}>
           <p className="text-sm font-semibold text-jade-deep">{vi.inbox.inlineDraft.by}</p>
-          <p className="flex-1 text-sm whitespace-nowrap">{headline}</p>
+          <p className="flex-1 text-sm whitespace-nowrap max-xl:order-last max-xl:basis-full">{headline}</p>
           <HoldingCountdown item={item} compact />
           {/* Why Claude asked, in full on Cần duyệt; here it is one hover away. */}
           <span className="sr-only">{secondaryReason}</span>
@@ -50,7 +50,7 @@ export function InlineDraft({
               data-testid="inline-draft-write-own"
               disabled={disabled}
               onClick={onWriteOwn}
-              className={`btn ml-auto min-h-9 px-4 text-sm text-cobalt hover:bg-white/70 ${PRESS_TRANSITION}`}
+              className={`btn ml-auto px-4 text-sm text-cobalt hover:bg-white/70 ${PRESS_TRANSITION}`}
             >
               {vi.inbox.inlineDraft.writeOwn}
             </button>
