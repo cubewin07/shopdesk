@@ -78,7 +78,8 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
           />
         ))}
       </div>
-      <dl className="mt-3 flex flex-wrap justify-between gap-x-6 gap-y-3">
+      {/* Six figures don't fit side by side in the narrow window: two lines of three, so what is kept never stands alone. */}
+      <dl className={`mt-3 flex flex-wrap justify-between gap-x-6 gap-y-3 ${p.figures.length > 5 ? 'max-xl:grid max-xl:grid-cols-3' : ''}`}>
         {p.figures.map((f, i) => (
           <div key={f.part} data-testid={`money-${f.part}`} onMouseEnter={() => setAt(i)} className="flex flex-col">
             <dt className="flex items-center gap-[7px] text-[13.5px] whitespace-nowrap text-muted">

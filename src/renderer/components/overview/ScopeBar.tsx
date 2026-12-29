@@ -59,7 +59,8 @@ export function ScopeBar({ shops, scope, onScope, actions }: { shops: Shop[]; sc
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {choices && (
-        <div role="group" aria-label={t.label} className="flex flex-wrap items-center gap-2">
+        /* Its parts wrap one by one, so in a narrow window the actions share the last line. */
+        <div role="group" aria-label={t.label} className="contents">
           {platforms.length > 1 && chip('all', scope === 'all', t.all)}
           {platforms.length > 1 && platforms.map((p) => chip(`platform:${p}`, chosen === p, platformName[p], p))}
           <Select
