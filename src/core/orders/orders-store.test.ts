@@ -96,4 +96,29 @@ describe('OrdersStore.forConversation', () => {
     expect(store.forConversation(conversationId)).toEqual([]);
     expect(store.forConversation('unknown')).toEqual([]);
   });
+
+  test("orders with the source's own number can be asked about again; cancelled and old ones are not worth it", () => {
+    store.upsert(a, order({ platformOrderId: 'x1', sourceId: '901', createdAt: '2026-12-05T00:00:00.000Z' }));
+    store.upsert(a, order({ platformOrderId: 'x2', createdAt: '2026-12-05T00:00:00.000Z' }));
+    store.upsert(a, order({ platformOrderId: 'x3', sourceId: '903', status: 'cancelled', createdAt: '2026-12-05T00:00:00.000Z' }));
+    store.upsert(a, order({ platformOrderId: 'x4', sourceId: '904', createdAt: '2026-09-05T00:00:00.000Z' }));
+    const again = store.withSource(a, '2026-12-01T00:00:00.000Z');
+    expect(again.map((o) => [o.platformOrderId, o.sourceId])).toEqual([['x1', '901']]);
+    expect(again[0]).not.toHaveProperty('shopId');
+    expect(store.withSource(b, '2026-12-01T00:00:00.000Z')).toEqual([]);
+  });
+
+  test('orders the platform no longer lists as unfinished are closed, without guessing how they ended', () => {
+    const at = '2026-12-29T00:00:00.000Z';
+    store.upsert(a, order({ platformOrderId: 'gone', status: 'shipping' }));
+    store.upsert(a, order({ platformOrderId: 'open', status: 'to_ship' }));
+    store.upsert(a, order({ platformOrderId: 'done', status: 'completed' }));
+    store.upsert(a, order({ platformOrderId: 'unpaid', status: 'unpaid' }));
+    store.upsert(a, order({ platformOrderId: 'new', status: 'to_ship', updatedAt: '2026-12-29T00:01:00.000Z' }));
+    store.upsert(b, order({ platformOrderId: 'other-shop', status: 'shipping' }));
+    expect(store.closeOthers(a, ['open'], at)).toBe(1);
+    const status = (shop: string, id: string) => store.get(shop, id)!.status;
+    expect(['gone', 'open', 'done', 'unpaid', 'new'].map((id) => status(a, id))).toEqual(['other', 'to_ship', 'completed', 'unpaid', 'to_ship']);
+    expect(status(b, 'other-shop')).toBe('shipping');
+  });
 });
