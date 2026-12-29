@@ -393,7 +393,7 @@ test('a profit worked out from only some of what was sold says from how many', a
   const profit = [{ key: 'chao', name: 'CHẢO', units: 60, profit: 1_200_000, unitsLeftOut: 40 }, { key: 'vung', name: 'VUNG', units: 9, profit: 50_000, unitsLeftOut: 0 }];
   setup({ shops: [row('a')], totals, finance: finance({ gaps: ['goods', 'fees'] }), topProducts: { ...emptyReport().topProducts, units: soldPots, profit } });
   fireEvent.click(await screen.findByRole('radio', { name: 'Lãi' }));
-  expect(screen.getAllByTestId('top-product').map((r) => r.textContent)).toEqual(['CHẢO1,2 tr ₫60 trong 100 cái', 'VUNG50k ₫9 cái']);
+  expect(screen.getAllByTestId('top-product').map((r) => r.textContent)).toEqual(['CHẢO1,2 tr ₫60/100 cái', 'VUNG50k ₫9 cái']);
   expect(text('profit-note')).toBe('Có sản phẩm mới tính được lãi trên một phần số đã bán, vì thiếu giá vốn hoặc chưa rõ phí sàn.Điền giá vốnNhập file từ sàn');
 });
 

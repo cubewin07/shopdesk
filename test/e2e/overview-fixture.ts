@@ -99,7 +99,7 @@ export function fullReport(): OverviewReport {
       revenue: [],
       returned: [],
       revenueUnknown: 0,
-      profit: [{ key: 'a', name: LONG, units: 96, profit: 8_900_000 }, { key: 'b', name: 'Nồi inox 3 đáy', units: 87, profit: 5_100_000 }, { key: 'c', name: 'Vung kính 26cm', units: 60, profit: -240_000 }],
+      profit: [{ key: 'a', name: LONG, units: 96, profit: 8_900_000 }, { key: 'b', name: 'Nồi inox 3 đáy', units: 1087, profit: 5_100_000, unitsLeftOut: 1214 }, { key: 'c', name: 'Vung kính 26cm', units: 60, profit: -240_000 }],
       profitUnknown: 4,
       falling: [{ name: 'Nồi inox 3 đáy', units: 46, before: 71 }, { name: 'Quánh inox có vung', units: 18, before: 25 }, { name: LONG, units: 1096, before: 1412 }],
     },

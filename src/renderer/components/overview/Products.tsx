@@ -22,8 +22,8 @@ export function Products({ report, onOpenMoney }: { report: OverviewReport; onOp
   const nothing = rank === 'profit' ? gap.empty : rank === 'falling' && p.falling === null ? t.fallingUnknown : t.empty[rank];
   // With no list, the sentence in its place already says why.
   const note = rows.length > 0 ? gap.note : null;
-  // "60 trong 100 cái" needs more room, and the bars stay in line.
-  const beside = rank === 'profit' && p.profit.some((x) => x.unitsLeftOut) ? 'w-[136px]' : 'w-[84px]';
+  // "1.060/2.100 cái" needs more room, and the bars stay in line.
+  const beside = rank === 'profit' && p.profit.some((x) => x.unitsLeftOut) ? 'w-[112px]' : 'w-[84px]';
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       <List

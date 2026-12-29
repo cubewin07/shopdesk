@@ -230,6 +230,7 @@ test('visual tour of Tổng quan with everything known', async ({ launch }) => {
     else await page.getByTestId('overview').evaluate((el, y) => el.parentElement!.scrollTo(0, y), at);
     await page.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' });
   };
+  const shotHere = (name: string) => page.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' });
   const answer = async (report: unknown) => {
     await app.evaluate(
       ({ ipcMain }, x) => {
@@ -259,6 +260,10 @@ test('visual tour of Tổng quan with everything known', async ({ launch }) => {
     await page.getByRole('radio', { name: 'Theo shop' }).click();
     await page.getByRole('radio', { name: 'Đang giảm' }).click();
     await shot(`27d-overview-bottom${size}`, 9999);
+    expect(await fits()).toBe(true);
+    await page.getByRole('radio', { name: 'Lãi', exact: true }).click();
+    await page.getByTestId('profit-note').scrollIntoViewIfNeeded();
+    await shotHere(`27e-overview-product-profit${size}`);
     expect(await fits()).toBe(true);
 
     await answer(lossReport());

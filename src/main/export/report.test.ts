@@ -126,7 +126,7 @@ describe('the workbook of Tổng quan', () => {
     expect(list[0]!.rows.map((x) => x[1])).toContain(said);
     const page = reportHtml(r, SHOPS, ALL);
     expect(page.includes(said)).toBe(true);
-    expect(page.includes('60 trong 100 cái')).toBe(true);
+    expect(page.includes('60/100 cái')).toBe(true);
   });
 
   test("a product's name stays text in the file", () => {

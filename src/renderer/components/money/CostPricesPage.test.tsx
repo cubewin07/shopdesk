@@ -42,7 +42,7 @@ test('prices are typed down the list: Enter saves and goes on, and no row moves'
   await show();
   expect(screen.getByTestId('cost-prices-summary').textContent).toContain('3 đơn (900k ₫) của 90 ngày qua chưa tính được lãi');
   // "Giữ lại" is what Tổng quan calls profit; this money is the opposite.
-  expect(screen.getAllByTestId('missing-price')[0]!.textContent).toContain('700k ₫ doanh thu chưa tính được lãitrong 1 đơn');
+  expect(screen.getAllByTestId('missing-price')[0]!.textContent).toContain('700k ₫ doanh thutrong 1 đơn');
   type(field(`${PAN} (24cm)`), '80k');
   expect(document.activeElement).toBe(field(`${PAN} (28cm)`));
   await screen.findByText('Đã lưu 80.000 ₫');
