@@ -5,6 +5,7 @@ import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/i
 import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
 import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
 import type { OverviewPeriod, OverviewReport } from '../core/stats/overview';
+import type { OrderRead } from '../core/stats/shop-sync-store';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { OrderStatus } from '../connectors/types';
 import type { AuditEntry } from '../core/audit';
@@ -41,6 +42,7 @@ export const CHANNELS = {
   overviewGet: 'overview:get',
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
+  ordersReads: 'orders:reads',
   productsSearch: 'products:search',
   policyLimits: 'policy:limits',
   devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
@@ -213,6 +215,8 @@ export interface ShopDeskApi {
   orders: {
     list(filter: OrderFilter): Promise<StoredOrder[]>;
     forConversation(conversationId: string): Promise<StoredOrder[]>;
+    /** When each shop's orders were last read; a shop that is missing was never read. */
+    reads(): Promise<OrderRead[]>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
   policy: { limits(platform: Platform): Promise<{ maxLength: number }> };

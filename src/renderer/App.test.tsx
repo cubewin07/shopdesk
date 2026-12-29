@@ -66,7 +66,7 @@ beforeEach(() => {
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     overview: { get: vi.fn(async (period) => emptyReport(period)) },
-    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
+    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
     browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },

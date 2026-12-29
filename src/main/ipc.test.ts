@@ -78,7 +78,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db) });
+  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db), sync: new ShopSyncStore(db) });
 });
 
 describe('registerIpc', () => {
@@ -251,6 +251,11 @@ describe('orders and products ipc', () => {
   test('orders:list filters by status', async () => {
     await addFake();
     expect(((await ipc.invoke(CHANNELS.ordersList, { status: 'return_refund' })) as { platformOrderId: string }[]).map((o) => o.platformOrderId)).toEqual(['2790']);
+  });
+
+  test('orders:reads tells when each shop was read', async () => {
+    const res = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'F' })) as { shop: { id: string } };
+    await vi.waitFor(async () => expect(await ipc.invoke(CHANNELS.ordersReads)).toMatchObject([{ shopId: res.shop.id, syncedAt: expect.any(String) }]));
   });
 
   test('overview:get reports over every shop and refuses an unknown period', async () => {

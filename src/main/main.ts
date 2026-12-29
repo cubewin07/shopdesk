@@ -211,6 +211,7 @@ app.whenReady().then(async () => {
     detectOnly: sm.config.enabled ? (d) => sm.route(d) : undefined,
   });
   const sapoWiring = sapo;
+  const sync = new ShopSyncStore(db);
   const connectors = new ConnectorHost({
     repo,
     connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
@@ -218,7 +219,7 @@ app.whenReady().then(async () => {
     outbox,
     orders,
     products,
-    sync: new ShopSyncStore(db),
+    sync,
     bus,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
@@ -267,7 +268,7 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db) });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db), sync });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });

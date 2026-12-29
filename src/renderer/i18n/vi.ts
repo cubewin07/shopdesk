@@ -312,6 +312,11 @@ export const vi = {
     emptyFiltered: 'Không tìm thấy đơn hàng khớp bộ lọc',
     moreItems: (n: number) => `+${n} sản phẩm`,
     truncated: (n: number) => `Đang hiện ${n} đơn mới nhất. Dùng bộ lọc để xem đơn cũ hơn.`,
+    freshness: {
+      updated: (when: string) => `Cập nhật lúc ${when}`,
+      stale: (shop: string, when: string) => `${shop}: ngừng cập nhật từ ${when}`,
+      never: (shops: string) => `Chưa đọc được đơn của: ${shops}`,
+    },
     filterShop: 'Lọc theo shop',
     filterStatus: 'Lọc theo trạng thái',
     platformStatus: {

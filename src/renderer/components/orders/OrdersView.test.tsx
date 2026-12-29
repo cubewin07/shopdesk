@@ -28,7 +28,7 @@ const order = (i: number, over: Partial<StoredOrder> = {}): StoredOrder => ({
 function mountWithOrders(orderList: StoredOrder[], inboxItems: Partial<InboxItem>[] = []) {
   const list = vi.fn(async () => orderList);
   window.shopdesk = {
-    orders: { list, forConversation: vi.fn(async () => []) },
+    orders: { list, forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
     inbox: { list: vi.fn(async () => inboxItems) },
     onEvent: () => () => {},
   } as unknown as ShopDeskApi;
@@ -52,7 +52,7 @@ test('a chosen status also finds orders older than the newest ones loaded', asyn
   const newest = Array.from({ length: ORDERS_PAGE_LIMIT }, (_, i) => order(i));
   const old = order(9999, { status: 'to_ship', createdAt: '2026-10-20T00:00:00.000Z' });
   const list = vi.fn(async (f: { status?: string }) => (f.status === 'to_ship' ? [old] : newest));
-  window.shopdesk = { orders: { list }, inbox: { list: vi.fn(async () => []) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
+  window.shopdesk = { orders: { list, reads: vi.fn(async () => []) }, inbox: { list: vi.fn(async () => []) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
   render(<OrdersView shops={shops} initialStatus="to_ship" onOpenConversation={() => {}} />);
   expect(await screen.findByTestId('order-9999')).toBeTruthy();
   expect(screen.getByTestId('status-chip-to_ship').textContent).toContain('1');
@@ -149,7 +149,7 @@ test('clicking an order row opens the detail drawer and Mở trên sàn triggers
   const onOpenShop = vi.fn();
   const list = vi.fn(async () => [order(2781, { buyerId: 'b_ha', trackingNo: 'GHN999' })]);
   window.shopdesk = {
-    orders: { list, forConversation: vi.fn(async () => []) },
+    orders: { list, forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
     inbox: { list: vi.fn(async () => [{ id: 'c1', shopId: 's1', buyerId: 'b_ha', buyerName: 'Khách Hà' }]) },
     onEvent: () => () => {},
   } as unknown as ShopDeskApi;
