@@ -32,9 +32,9 @@ export function importProducts({ db, table, options, shop, fileAt, now }: Import
 
   skips.lines.sort((a, b) => a.line - b.line);
 
-  // The latest price of the same product on that day; one typed in after the file was made is newer than the file.
+  // The latest price of the same product on that day; one typed in, or told by another file, after this file was made is newer than it.
   const held = db.prepare(
-    `SELECT cost, applies_from AS appliesFrom, source, created_at AS createdAt FROM cost_prices
+    `SELECT cost, applies_from AS appliesFrom, created_at AS createdAt FROM cost_prices
      WHERE COALESCE(shop_id, '') = ? AND COALESCE(sku, '') = ? AND name_norm = ? AND variant_norm = ? AND applies_from <= ? ORDER BY applies_from DESC LIMIT 1`,
   );
   // Without a day from the file or the owner it is today, which says nothing about which price is newer.
@@ -44,16 +44,17 @@ export function importProducts({ db, table, options, shop, fileAt, now }: Import
   });
   const c = { added: 0, known: 0, updated: 0 };
   const write = rows.filter((r) => {
-    const there = held.get(r.shopId ?? '', r.sku ?? '', normalizeVi(r.name), normalizeVi(r.variant ?? ''), r.appliesFrom) as { cost: number; appliesFrom: string; source: string; createdAt: string } | undefined;
+    const there = held.get(r.shopId ?? '', r.sku ?? '', normalizeVi(r.name), normalizeVi(r.variant ?? ''), r.appliesFrom) as { cost: number; appliesFrom: string; createdAt: string } | undefined;
     const same = there?.cost === r.cost;
-    const typedLater = there?.source === 'manual' && there.createdAt > fileAt && (there.appliesFrom === r.appliesFrom || !r.dayGiven);
+    const saidLater = there !== undefined && there.createdAt > fileAt && (there.appliesFrom === r.appliesFrom || !r.dayGiven);
     if (!there) c.added += 1;
     else c.known += 1;
-    if (same || typedLater) return false;
+    if (same || saidLater) return false;
     if (there) c.updated += 1;
     return true;
   });
-  new CostPricesStore(db).add(write, 'file');
+  // As old as the file, so that a file made before it never undoes it.
+  new CostPricesStore(db, () => new Date(fileAt)).add(write, 'file');
 
   return {
     ...(products.length > 0 ? n : c),

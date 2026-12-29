@@ -103,3 +103,15 @@ describe('products the shop no longer sells', () => {
     expect(ids()).toEqual(['101', '555']);
   });
 });
+
+test('an older file never takes over the cost price of a newer one, with a day or without', () => {
+  const csv = (cost: string) => `Mã SKU;Tên hàng;Giá vốn\nCVD-24;Chảo;${cost}\n`;
+  for (const o of [P, { ...P, appliesFrom: '2026-12-01' }]) {
+    f = importFixture();
+    f.run(csv('120.000'), o, '2026-12-20T00:00:00Z');
+    expect(f.run(csv('100.000'), o, '2026-11-20T00:00:00Z').counts).toMatchObject({ added: 0, known: 1, updated: 0 });
+    expect(costs().map((c) => (c as unknown[])[4])).toEqual([120000]);
+    expect(f.run(csv('130.000'), o, '2026-12-25T00:00:00Z').counts).toMatchObject({ known: 1, updated: 1 });
+    expect(costs().map((c) => (c as unknown[])[4])).toEqual([130000]);
+  }
+});
