@@ -78,6 +78,8 @@ test('the same name under another SKU may be another variant, so it is not used'
 test('two SKUs with one name and two prices: a line without a SKU has no known cost', () => {
   const rows = [row({ sku: 'A24', cost: 80_000 }), row({ sku: 'A28', cost: 95_000, appliesFrom: '2026-12-01' })];
   expect(cost(rows, line())).toEqual({ cost: null, why: 'several' });
+  // Until the owner gives such lines a price of their own.
+  expect(cost([...rows, row({ cost: 88_000 })], line())).toEqual({ cost: 88_000 });
 });
 
 test('the default variant is no variant', () => {

@@ -125,7 +125,10 @@ export class CostBook {
       if (rows.length === 0) continue;
       const skus = [...new Set(rows.map((r) => r.skuKey).filter(Boolean))];
       const perSku = (skus.length > 0 ? skus : ['']).flatMap((s) => latest(rows.filter((r) => r.skuKey === s || !r.skuKey)));
-      return only(distinct(perSku));
+      const found = only(distinct(perSku));
+      // Codes that differ in price, and a price for the name alone: that one is for lines without a code.
+      const plain = rows.filter((r) => !r.skuKey);
+      return found.cost === null && !sku && plain.length > 0 ? only(distinct(latest(plain))) : found;
     }
     for (const shop of [shopId, null]) {
       const rows = valid(this.byProduct.get(id.product), shop).filter(fits);
