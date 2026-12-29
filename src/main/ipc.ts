@@ -1,14 +1,15 @@
 import { z } from 'zod';
 import type { NavCommand } from '../core/browser';
-import { NewShopInputSchema, PLATFORMS, SHOP_STAGES } from '../core/domain';
+import { NewShopInputSchema, ONLINE_PLATFORMS, SHOP_STAGES } from '../core/domain';
 import { loadPolicy } from '../core/policy/config';
 import { normalizeAddress } from './browser/address';
 import type { DownloadRegistry } from './browser/downloads';
 import type { EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
-import { OVERVIEW_PERIODS, type Overview } from '../core/stats/overview';
+import { OverviewQuerySchema, type Overview } from '../core/stats/overview';
 import type { ReviewsStore } from '../core/reviews/reviews-store';
+import { COMPLAINT_TOPICS } from '../core/stats/topic-names';
 import type { ShopSyncStore } from '../core/stats/shop-sync-store';
 import type { ProductsStore } from '../core/orders/products-store';
 import type { ChatHolds } from '../core/replies/chat-holds';
@@ -34,7 +35,7 @@ const ERR_DUPLICATE = 'Tên shop đã tồn tại trên sàn này';
 const ERR_INVALID = 'Thông tin shop không hợp lệ';
 
 const Id = z.string().min(1);
-const PlatformSchema = z.enum(PLATFORMS);
+const PlatformSchema = z.enum(ONLINE_PLATFORMS);
 const Bounds = z.object({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(0), height: z.number().int().min(0) });
 const Mode = z.enum(['auto', 'draft_only', 'off']);
 const Stage = z.enum(SHOP_STAGES);
@@ -55,8 +56,8 @@ function parseNav(raw: unknown): NavCommand {
   return { kind: 'go', url };
 }
 
-const OrderStatusSchema = z.enum(['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other']);
-const DateBound = z.string().regex(/^\d{4}-\d{2}-\d{2}/).refine((v) => !Number.isNaN(Date.parse(v)));
+export const OrderStatusSchema = z.enum(['unpaid', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other']);
+export const DateBound = z.string().regex(/^\d{4}-\d{2}-\d{2}/).refine((v) => !Number.isNaN(Date.parse(v)));
 const OrderFilterSchema = z.object({
   shopId: Id.optional(),
   status: OrderStatusSchema.optional(),
@@ -65,12 +66,17 @@ const OrderFilterSchema = z.object({
   to: DateBound.optional(),
   limit: z.number().int().min(1).max(500).optional(),
 });
-const ReviewFilterSchema = z.object({
+export const ReviewFilterSchema = z.object({
   shopIds: z.array(Id).max(200).optional(),
   ratings: z.array(z.number().int().min(1).max(5)).max(5).optional(),
   replied: z.boolean().optional(),
+  from: z.iso.datetime().optional(),
+  to: z.iso.datetime().optional(),
+  product: z.string().min(1).max(500).optional(),
+  complaint: z.enum([...COMPLAINT_TOPICS, 'other']).optional(),
   limit: z.number().int().min(1).max(500).optional(),
 });
+const ReviewTimeSchema = ReviewFilterSchema.pick({ from: true, to: true });
 const ProductQuery = z.object({ shopId: Id.optional(), query: z.string().max(100) });
 
 export interface InboxIpcDeps {
@@ -155,11 +161,11 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   });
 
   ipc.handle(CHANNELS.ordersList, (_e, raw) => orders.list(OrderFilterSchema.parse(raw)));
-  ipc.handle(CHANNELS.overviewGet, (_e, period) => overview.report(z.enum(OVERVIEW_PERIODS).parse(period)));
+  ipc.handle(CHANNELS.overviewGet, (_e, query) => overview.report(OverviewQuerySchema.parse(query)));
   ipc.handle(CHANNELS.ordersForConversation, (_e, id) => orders.forConversation(Id.parse(id)));
   ipc.handle(CHANNELS.ordersReads, () => sync.orderReads());
   ipc.handle(CHANNELS.reviewsList, (_e, raw) => reviews.list(ReviewFilterSchema.parse(raw)));
-  ipc.handle(CHANNELS.reviewsSummary, () => reviews.summary());
+  ipc.handle(CHANNELS.reviewsSummary, (_e, during) => reviews.summary(ReviewTimeSchema.optional().parse(during)));
   ipc.handle(CHANNELS.productsSearch, (_e, raw) => products.search(ProductQuery.parse(raw)));
   ipc.handle(CHANNELS.policyLimits, (_e, platform) => ({ maxLength: loadPolicy().platforms[PlatformSchema.parse(platform)].maxLength }));
   ipc.handle(CHANNELS.devSimulateOrderUpdate, async (_e, shopId, orderId, status) => {

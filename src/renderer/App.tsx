@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { OrderStatus } from '../connectors/types';
-import type { Platform, Shop } from '../core/domain';
+import { isOnline, type Platform, type Shop } from '../core/domain';
 import { ActivityView } from './components/activity/ActivityView';
 import { AddShopDialog } from './components/AddShopDialog';
 import { ApprovalsView } from './components/approvals/ApprovalsView';
@@ -11,7 +10,7 @@ import { EmptyState } from './components/EmptyState';
 import { HandbooksView } from './components/handbooks/HandbooksView';
 import { HistoryView } from './components/history/HistoryView';
 import { InboxView } from './components/inbox/InboxView';
-import { OrdersView } from './components/orders/OrdersView';
+import { OrdersView, type OrdersStart } from './components/orders/OrdersView';
 import { OverviewView } from './components/overview/OverviewView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
@@ -19,7 +18,8 @@ import { Rail } from './components/Rail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
 import { UpdateToast } from './components/UpdateSettings';
 import { WelcomeView } from './components/WelcomeView';
-import { TAB_IDS, type TabId } from './components/PageNav';
+import { MoneyView, type MoneySection } from './components/money/MoneyView';
+import { TAB_IDS, tabKey, type TabId } from './components/PageNav';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { OverlayProvider, useOverlayOpen, useOverlayStore } from './components/ui/overlay';
 import { ToastProvider, ToastStrip } from './components/ui/Toast';
@@ -27,7 +27,7 @@ import { vi } from './i18n/vi';
 import { useEscalations } from './state/useEscalations';
 import { useHotkeys } from './state/useHotkeys';
 import { ratingFigures } from './components/reviews/figures';
-import { ReviewsView } from './components/reviews/ReviewsView';
+import { ReviewsView, type CareSection } from './components/reviews/ReviewsView';
 import { useReviewSummary } from './state/useReviews';
 import { useInbox, useInboxCounts } from './state/useInbox';
 import { useNavState } from './state/useNavState';
@@ -46,10 +46,10 @@ export function App() {
 
 function AppShell() {
   const api = window.shopdesk;
-  const { shops, loaded } = useShops();
+  const { shops, everyShop, loaded } = useShops();
   const [tab, setTab] = useState<TabId | null>('overview');
   const [activeShopId, setActiveShopId] = useState<string | null>(null);
-  const firstRun = loaded && shops.length === 0;
+  const firstRun = loaded && everyShop.length === 0;
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Shop | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -62,7 +62,11 @@ function AppShell() {
     void api.shopManager.status().then((s) => setShopManagerDryRun(s.readOnly ? ['tiktok'] : s.enabled && s.dryRun ? ['shopee', 'tiktok'] : []));
   }, [api]);
   /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
-  const [ordersStart, setOrdersStart] = useState<{ status: OrderStatus | ''; seq: number }>({ status: '', seq: 0 });
+  const [ordersStart, setOrdersStart] = useState<{ filter: OrdersStart; shopId?: string; seq: number }>({ filter: '', seq: 0 });
+  /** The part Thu chi opens at, when a link asked for one. */
+  const [moneyStart, setMoneyStart] = useState<{ section: MoneySection; seq: number }>({ section: 'costs', seq: 0 });
+  /** The part of Đánh giá a link asked for. */
+  const [careStart, setCareStart] = useState<{ section: CareSection; seq: number }>({ section: 'ratings', seq: 0 });
   /** The section Cài đặt opens at, when a link asked for one. */
   const [settingsStart, setSettingsStart] = useState<{ section: string; seq: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -106,6 +110,8 @@ function AppShell() {
   );
 
   const openShop = (id: string) => {
+    // The store has no website: its orders are its page.
+    if (everyShop.some((s) => s.id === id && !isOnline(s))) return openStore(id);
     setActiveShopId(id);
     setTab(null);
   };
@@ -113,15 +119,29 @@ function AppShell() {
     setTab(t);
     setActiveShopId(null);
     setSettingsStart(null);
-    if (t === 'orders') setOrdersStart((cur) => (cur.status === '' ? cur : { status: '', seq: cur.seq + 1 }));
+    if (t === 'orders') setOrdersStart((cur) => (cur.filter === '' && !cur.shopId ? cur : { filter: '', seq: cur.seq + 1 }));
+    if (t === 'money') setMoneyStart((cur) => (cur.section === 'costs' ? cur : { section: 'costs', seq: cur.seq + 1 }));
+    if (t === 'reviews') setCareStart((cur) => (cur.section === 'ratings' ? cur : { section: 'ratings', seq: cur.seq + 1 }));
   };
   const openUpdate = () => {
     openTab('settings');
     setSettingsStart((cur) => ({ section: 'settings-update', seq: (cur?.seq ?? 0) + 1 }));
   };
-  const openOrders = (status: OrderStatus) => {
+  const openOrders = (filter: OrdersStart) => {
     openTab('orders');
-    setOrdersStart((cur) => ({ status, seq: cur.seq + 1 }));
+    setOrdersStart((cur) => ({ filter, seq: cur.seq + 1 }));
+  };
+  const openStore = (shopId: string) => {
+    openTab('orders');
+    setOrdersStart((cur) => ({ filter: '', shopId, seq: cur.seq + 1 }));
+  };
+  const openMoney = (section: MoneySection) => {
+    openTab('money');
+    setMoneyStart((cur) => ({ section, seq: cur.seq + 1 }));
+  };
+  const openCare = (section: CareSection) => {
+    openTab('reviews');
+    setCareStart((cur) => ({ section, seq: cur.seq + 1 }));
   };
   const openConversationInInbox = (id: string) => {
     setOpenConversation((cur) => ({ id, seq: (cur?.seq ?? 0) + 1 }));
@@ -141,8 +161,8 @@ function AppShell() {
       setPaletteOpen((v) => !v);
     },
     ...Object.fromEntries(
-      TAB_IDS.map((tabId, idx) => [
-        `mod+${idx + 1}`,
+      TAB_IDS.map((tabId) => [
+        `mod+${tabKey(tabId)}`,
         (e: KeyboardEvent) => {
           if (overlayStore.isOpen()) return;
           e.preventDefault();
@@ -175,7 +195,7 @@ function AppShell() {
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} startAt={settingsStart} />}
           {firstRun && (tab === 'overview' || tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
-          {tab === 'overview' && loaded && !firstRun && <OverviewView shops={shops} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} />}
+          {tab === 'overview' && loaded && !firstRun && <OverviewView shops={everyShop} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} onOpenMoney={openMoney} onOpenCare={openCare} />}
           {tab === 'inbox' && loaded && !firstRun && (
             <InboxView
               shopManagerDryRun={shopManagerDryRun}
@@ -185,12 +205,13 @@ function AppShell() {
               openConversationId={openConversation?.id ?? null}
             />
           )}
-          {tab === 'orders' && <OrdersView key={ordersStart.seq} initialStatus={ordersStart.status} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
-          {tab === 'reviews' && loaded && <ReviewsView shops={shops} onOpenShop={openShop} />}
+          {tab === 'orders' && <OrdersView key={ordersStart.seq} initialFilter={ordersStart.filter} initialShopId={ordersStart.shopId} shops={everyShop} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
+          {tab === 'reviews' && loaded && <ReviewsView key={`care-${careStart.seq}`} startAt={careStart.section} shops={shops} onOpenShop={openShop} onOpenConversation={openConversationInInbox} />}
+          {tab === 'money' && loaded && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={everyShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}
-          {tab === 'activity' && <ActivityView shops={shops} />}
+          {tab === 'activity' && <ActivityView shops={everyShop} />}
           {tab === null && !activeShopId && loaded && !firstRun && <EmptyState text={vi.pickShop} />}
         </div>
       </div>

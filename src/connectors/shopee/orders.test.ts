@@ -50,6 +50,7 @@ describe("one order's detail", () => {
     expect(toShopeeOrder(detail, AT)).toEqual({
       platformOrderId: '261225TEST0001',
       buyerId: '3000001',
+      buyerName: 'khach_thu',
       status: 'shipping',
       platformStatus: 'Đang giao',
       total: 1040000,
@@ -61,6 +62,12 @@ describe("one order's detail", () => {
       createdAt: '2026-12-25T01:03:58.000Z',
       updatedAt: AT,
     });
+  });
+
+  test('keeps the SKU, and says nothing about a buyer without a name', () => {
+    const o = toShopeeOrder(withData({ order_items: [{ amount: 1, order_price: '450000', product: { name: 'Chảo' }, item_model: { name: '28cm', sku: ' CVD-28 ' } }], buyer_user: { user_id: 3000001 } }), AT);
+    expect(o.items).toEqual([{ name: 'Chảo', variant: '28cm', sku: 'CVD-28', quantity: 1, price: 450000 }]);
+    expect(o).not.toHaveProperty('buyerName');
   });
 
   test.each([

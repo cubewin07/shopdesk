@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AuditActor, AuditLog } from '../audit';
-import type { Platform } from '../domain';
+import type { OnlinePlatform } from '../domain';
 import type { EventBus } from '../events';
 import type { InboxStore, StoredMessage } from '../inbox/inbox-store';
 import { checkContent, type GuardReason } from '../policy/guard';
@@ -60,7 +60,7 @@ interface OutboxDeps {
   inbox: InboxStore;
   bus: EventBus;
   audit: AuditLog;
-  platformOf: (shopId: string) => Platform | null;
+  platformOf: (shopId: string) => OnlinePlatform | null;
   now?: () => Date;
 }
 

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { SendResult } from '../connectors/types';
 import type { ChatPlatform } from './prompt';
+import { explainSendError } from './send-error';
 
 /** One escalation card on the owner's Telegram: which chat it is about and the suggested reply. */
 export interface OwnerCard {
@@ -109,7 +110,11 @@ const NOT_SENT: Record<string, string> = {
   dry_run: 'Đang chạy thử (không có --send) nên không gửi cho khách.',
   unknown_conversation: 'Không tìm thấy cuộc chat này trong AutoShopee.',
 };
-const why = (error: string) => NOT_SENT[error] ?? `Lỗi: ${error}`;
+function why(error: string): string {
+  if (NOT_SENT[error]) return NOT_SENT[error];
+  const e = explainSendError(error);
+  return `${e.why}. ${e.todo}`;
+}
 
 /** One Telegram update from the bot: a ✅ tap on a card, or a reply to a card. */
 export async function handleOwnerUpdate(raw: unknown, d: OwnerDeps): Promise<void> {

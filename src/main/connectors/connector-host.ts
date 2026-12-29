@@ -1,4 +1,4 @@
-import type { Shop } from '../../core/domain';
+import type { OnlineShop } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import type { InboxStore } from '../../core/inbox/inbox-store';
 import type { OrdersStore } from '../../core/orders/orders-store';
@@ -7,6 +7,7 @@ import type { EnqueueInput, EnqueueResult, Outbox, UnsentMessage } from '../../c
 import { OutboxProcessor } from '../../core/outbox/processor';
 import { loadPolicy } from '../../core/policy/config';
 import { REVIEW_DAYS, type ReviewsStore } from '../../core/reviews/reviews-store';
+import type { ChatSyncStore } from '../../core/stats/chat-sync-store';
 import type { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import type { ShopsRepo } from '../../core/store/shops-repo';
 import { connectorFor as defaultConnectorFor, NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
@@ -22,12 +23,14 @@ export interface ConnectorHostDeps {
   reviews: ReviewsStore;
   /** What each shop's figures in Tổng quan are based on. */
   sync: ShopSyncStore;
+  /** Which shops' chats are read, for the reply figures. */
+  chats?: ChatSyncStore;
   bus: EventBus;
   /** Chats a person is typing in. */
   holds?: { active(conversationId: string): boolean };
   views: Pick<ViewHost, 'workerPage' | 'senderPage' | 'ordersPage'>;
   /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
-  connectorFor?: (shop: Shop) => PlatformConnector;
+  connectorFor?: (shop: OnlineShop) => PlatformConnector;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   log?: (msg: string, details?: unknown) => void;
@@ -102,7 +105,7 @@ export class ConnectorHost {
     });
   }
 
-  async attach(shop: Shop): Promise<void> {
+  async attach(shop: OnlineShop): Promise<void> {
     if (this.connectors.has(shop.id)) return;
     const connector = this.deps.connectorFor ? this.deps.connectorFor(shop) : defaultConnectorFor(shop.platform);
     this.connectors.set(shop.id, connector);
@@ -134,11 +137,11 @@ export class ConnectorHost {
   }
 
   /** Orders and products, each with a re-sync timer. Also re-run after a login. */
-  private async syncCatalog(shop: Shop, connector: PlatformConnector): Promise<void> {
+  private async syncCatalog(shop: OnlineShop, connector: PlatformConnector): Promise<void> {
     await Promise.all([this.firstOrders(shop, connector), this.firstProducts(shop, connector)]).catch((e: unknown) => this.log('catalog sync failed', { shopId: shop.id, error: String(e) }));
   }
 
-  private async firstOrders(shop: Shop, connector: PlatformConnector): Promise<void> {
+  private async firstOrders(shop: OnlineShop, connector: PlatformConnector): Promise<void> {
     const orders = await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector, ORDER_BACKFILL_DAYS));
     if (this.connectors.get(shop.id) !== connector) return; // removed meanwhile
     if (orders !== 'unsupported') this.keepOrdersFresh(shop, connector, orders === 'ok');
@@ -147,7 +150,7 @@ export class ConnectorHost {
     this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
   }
 
-  private async firstProducts(shop: Shop, connector: PlatformConnector): Promise<void> {
+  private async firstProducts(shop: OnlineShop, connector: PlatformConnector): Promise<void> {
     if ((await this.safely(shop, 'products', () => this.syncProducts(shop.id, connector))) === 'ok' && this.connectors.get(shop.id) === connector && !this.productTimers.has(shop.id)) {
       const every = this.deps.every ?? defaultEvery;
       this.productTimers.set(
@@ -159,7 +162,7 @@ export class ConnectorHost {
     }
   }
 
-  private keepOrdersFresh(shop: Shop, connector: PlatformConnector, complete: boolean): void {
+  private keepOrdersFresh(shop: OnlineShop, connector: PlatformConnector, complete: boolean): void {
     if (this.orderTimers.has(shop.id)) return;
     const every = this.deps.every ?? defaultEvery;
     let runs = 0;
@@ -267,7 +270,7 @@ export class ConnectorHost {
   }
 
   /** Each sync part fails on its own: a platform without orders support still gets its chat. */
-  private async safely(shop: Shop, part: SyncPart, run: () => Promise<void>): Promise<PartResult> {
+  private async safely(shop: OnlineShop, part: SyncPart, run: () => Promise<void>): Promise<PartResult> {
     const connector = this.connectors.get(shop.id);
     try {
       await run();
@@ -362,12 +365,14 @@ export class ConnectorHost {
   }
 
   private async backfill(shopId: string, connector: PlatformConnector): Promise<void> {
+    const read = this.deps.chats?.start(shopId);
     const conversations = await connector.listConversations({ limit: BACKFILL_CONVERSATIONS });
     for (const c of conversations) {
       const conversationId = this.deps.inbox.ingestConversation(shopId, c);
       for (const m of await connector.getMessages(c.platformConversationId, { limit: BACKFILL_MESSAGES })) this.deps.inbox.ingestMessage(shopId, m);
       this.deps.bus.emit({ type: 'inbox.updated', shopId, conversationId, live: false });
     }
+    if (this.connectors.get(shopId) === connector) read?.(conversations);
   }
 
   private onEvent(shopId: string, e: ConnectorEvent): void {

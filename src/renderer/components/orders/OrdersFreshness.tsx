@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Shop } from '../../../core/domain';
+import { isOnline, type Shop } from '../../../core/domain';
 import { ORDERS_STALE_MS } from '../../../core/stats/shop-sync-store';
 import { vi } from '../../i18n/vi';
 import { useOrderReads } from '../../state/useOrders';
@@ -7,7 +7,9 @@ import { shopLabel } from '../shop-display';
 import { formatWhen } from './format';
 
 /** Says how current the orders are, so orders that stopped arriving never look like a quiet day. */
-export function OrdersFreshness({ shops }: { shops: Shop[] }) {
+export function OrdersFreshness({ shops: every }: { shops: Shop[] }) {
+  // The store's sales are typed in here: they are never late.
+  const shops = every.filter(isOnline);
   const reads = useOrderReads();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

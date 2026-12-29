@@ -307,6 +307,11 @@ test("lists the buyer's orders", () => {
   for (const part of ['#2790', 'Trả hàng/Hoàn tiền', '289.000', 'CHẢO CHỐNG DÍNH ×1']) expect(card.textContent).toContain(part);
 });
 
+test('an order whose total is not known says so', () => {
+  mount([{ ...esc, orders: [{ platformOrderId: '2790', status: 'to_ship', total: 0, items: 'CHẢO ×1' }] }]);
+  expect(screen.getByTestId('escalation-e1').textContent).toContain('CHẢO ×1Chưa rõ');
+});
+
 test('long spaceless Vietnamese buyer text and order items render cleanly with wrap styling', () => {
   const longText = 'chaochongdinhvanda28cmkhongcodauvaikhachhoirathoaimai'.repeat(2);
   const longItem = 'BONOIINOX3DAYCAOCAPCHONGDINHCHIUHIEUDUNGCHOmoiloaibeptu'.repeat(2);

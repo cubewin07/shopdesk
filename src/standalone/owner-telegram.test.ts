@@ -50,6 +50,13 @@ describe('owner Telegram actions', () => {
     expect(d.reply).toHaveBeenCalledWith(OWNER, 50, expect.stringContaining('Khách vừa nhắn thêm'));
   });
 
+  test('a resend the platform refuses again says why in plain words, and the card can be tried again', async () => {
+    const { d, card } = setup({ send: vi.fn(async () => ({ ok: false as const, error: 'sm_shopee_chat_reply: 90309999: Tool dispatch failed' })) });
+    await handleOwnerUpdate(tap(`send:${card.id}`), d);
+    expect(card.status).toBe('open');
+    expect(d.reply).toHaveBeenCalledWith(OWNER, 50, expect.stringContaining('captcha'));
+  });
+
   test('replying to the card sends the owner text to that buyer, without the freshness check', async () => {
     const { d, card } = setup();
     await handleOwnerUpdate(replyTo('Dạ shop gửi lại ảnh cho anh/chị ạ'), d);

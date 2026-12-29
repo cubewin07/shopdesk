@@ -2,6 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import path from 'node:path';
 import { expect, root, test } from './launch';
+import { fullReport, lossReport, SHOPS } from './overview-fixture';
 
 // Visual tour: screenshots every page with realistic fake data, for design review.
 // Run: pnpm exec playwright test test/e2e/tour.e2e.ts  → test-results/tour/*.png
@@ -149,6 +150,12 @@ test('visual tour of Tổng quan', async ({ launch }) => {
     await expect(page.getByTestId(`shop-item-${name}`)).toBeVisible();
   }
   await page.getByTestId('tab-inbox').click();
+  // The toasts of the new shops in the smallest window must not push the pause switch out of it. Checked first: they go after 4 seconds.
+  await page.setViewportSize({ width: 1040, height: 640 });
+  await expect(page.getByTestId('toast-viewport')).toBeVisible();
+  const pause = (await page.getByTestId('pause-toggle').boundingBox())!;
+  expect(pause.y + pause.height).toBeLessThanOrEqual(640);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByTestId('inbox-list').getByText('Kho nồi chảo').first()).toBeVisible();
   await shot('19-inbox-three-shops');
   // Only the list scrolls: hidden labels in its rows must not stretch the page.
@@ -167,13 +174,32 @@ test('visual tour of Tổng quan', async ({ launch }) => {
   await expect(page.getByTestId('overview-revenue')).not.toBeEmpty(); // just after midnight in Vietnam, today has no orders yet
   await page.mouse.move(700, 899);
   await shot('20-overview-today');
-  for (const [label, name] of [['Hôm qua', '20b-overview-yesterday'], ['7 ngày', '21-overview-7d'], ['30 ngày', '22-overview-30d']] as const) {
+  for (const [label, name] of [['Hôm qua', '20b-overview-yesterday'], ['7 ngày', '21-overview-7d'], ['30 ngày', '22-overview-30d'], ['Tháng này', '22b-overview-month']] as const) {
     await page.getByRole('radio', { name: label }).click();
     await expect(page.locator('[aria-busy="false"]')).toBeVisible();
     await expect(page.getByTestId('overview-revenue')).toContainText('₫');
     await expect(page.getByTestId('overview-shop-Kho nồi chảo')).toContainText('₫');
     await shot(name);
   }
+  // Without cost prices and fees there is no profit to show: a sentence and the way to fix it.
+  await expect(page.getByTestId('money-unknown')).toContainText('Điền giá vốn');
+  await expect(page.getByTestId('money-bar')).toHaveCount(0);
+  await page.getByTestId('overview-period-other').selectOption('quarter');
+  await expect(page.getByTestId('board-bucket').getByRole('radio', { name: 'Tuần' })).toBeChecked();
+  await shot('22c-overview-quarter-by-week');
+  await page.getByTestId('overview-period-other').selectOption('pick');
+  await expect(page.getByTestId('period-dialog')).toBeVisible();
+  await page.waitForTimeout(200);
+  await shot('22d-overview-choose-dates');
+  await page.getByTestId('period-dialog').getByRole('button', { name: 'Xem', exact: true }).click();
+  await expect(page.getByTestId('period-dialog')).toHaveCount(0);
+  await page.getByTestId('scope-shop').selectOption({ label: 'Kho nồi chảo' });
+  await expect(page.getByTestId('overview-shop-Bếp Xinh')).toHaveCount(0);
+  await expect(page.getByTestId('compare')).toHaveCount(0);
+  await shot('22e-overview-one-shop');
+  await page.getByTestId('scope-shop').selectOption('any');
+  await page.getByRole('radio', { name: '30 ngày' }).click();
+  await expect(page.getByTestId('overview-shop-Bếp Xinh')).toContainText('₫');
   await page.getByTestId('slot-0-20').hover();
   await expect(page.getByTestId('board-readout')).toContainText('đơn');
   await shot('23-overview-tooltip');
@@ -186,10 +212,6 @@ test('visual tour of Tổng quan', async ({ launch }) => {
   await page.setViewportSize({ width: 1040, height: 640 });
   await page.getByRole('radio', { name: 'Hôm qua' }).click();
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 0));
-  // Three toasts in the smallest window must not push the pause switch out of it.
-  await expect(page.getByTestId('toast-viewport')).toBeVisible();
-  const pause = (await page.getByTestId('pause-toggle').boundingBox())!;
-  expect(pause.y + pause.height).toBeLessThanOrEqual(640);
   await shot('25-overview-narrow');
   expect(await page.getByTestId('overview').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
@@ -197,5 +219,64 @@ test('visual tour of Tổng quan', async ({ launch }) => {
   await page.getByTestId('todo-toShip').click();
   await expect(page.getByTestId('status-chip-to_ship')).toHaveAttribute('aria-pressed', 'true');
   await shot('26-orders-to-ship');
+  await app.close();
+});
+
+/** Tổng quan with every part filled in, from an invented report: money, comparison and service in all their states. */
+test('visual tour of Tổng quan with everything known', async ({ launch }) => {
+  const { app, page } = await launch({ SHOPDESK_MCP_PORT: PORT });
+  await page.waitForSelector('[data-testid="welcome"]');
+  /** `at`: how far down, or the part to bring to the top. */
+  const shot = async (name: string, at: number | string = 0) => {
+    if (typeof at === 'string') await page.getByTestId(at).evaluate((el) => el.scrollIntoView());
+    else await page.getByTestId('overview').evaluate((el, y) => el.parentElement!.scrollTo(0, y), at);
+    await page.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' });
+  };
+  const shotHere = (name: string) => page.screenshot({ path: path.join(shots, `${name}.png`), animations: 'disabled' });
+  const answer = async (report: unknown) => {
+    await app.evaluate(
+      ({ ipcMain }, x) => {
+        for (const [channel, value] of [['shops:list', x.shops], ['overview:get', x.report]] as const) {
+          ipcMain.removeHandler(channel);
+          ipcMain.handle(channel, () => value);
+        }
+      },
+      { shops: SHOPS, report },
+    );
+    await page.reload();
+    await page.getByTestId('overview-revenue').waitFor();
+  };
+  const fits = () => page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollWidth <= el.parentElement!.clientWidth);
+
+  for (const [size, width, height] of [['', 1440, 900], ['-narrow', 1040, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    await answer(fullReport());
+    await page.getByRole('radio', { name: 'Tháng này' }).click();
+    await expect(page.getByTestId('money-title')).toHaveText('Cứ 100.000 ₫ bán ra, bạn giữ lại 25.100 ₫');
+    await shot(`27-overview-full${size}`);
+    await page.getByTestId('sales-chart').focus();
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('sales-readout')).toContainText('Tháng trước');
+    await shot(`27a-overview-sales-chart${size}`, 'sales-chart');
+    await page.getByTestId('money-path').focus();
+    for (const key of ['ArrowRight', 'ArrowRight']) await page.keyboard.press(key);
+    await expect(page.getByTestId('money-readout')).toContainText('hoa hồng');
+    await shot(`27b-overview-money-read${size}`, 'money-path');
+    await shot(`27c-overview-compare${size}`, 'compare');
+    await page.getByRole('radio', { name: 'Theo shop' }).click();
+    await page.getByRole('radio', { name: 'Đang giảm' }).click();
+    await shot(`27d-overview-bottom${size}`, 9999);
+    expect(await fits()).toBe(true);
+    await page.getByRole('radio', { name: 'Lãi', exact: true }).click();
+    await page.getByTestId('profit-note').scrollIntoViewIfNeeded();
+    await shotHere(`27e-overview-product-profit${size}`);
+    expect(await fits()).toBe(true);
+
+    await answer(lossReport());
+    await page.getByRole('radio', { name: 'Tháng này' }).click();
+    await expect(page.getByTestId('money-title')).toContainText('bạn lỗ');
+    await shot(`28-overview-loss${size}`, 'money-path');
+    expect(await fits()).toBe(true);
+  }
   await app.close();
 });

@@ -1,30 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import type { OrderFilter, StoredOrder } from '../../core/orders/orders-store';
+import type { OrderFilter, OrdersPage } from '../../core/orders/orders-store';
 
-/** Cross-shop orders for a filter, refreshed on sync and live order updates (latest wins). No filter, no orders. */
-export function useOrders(filter: OrderFilter | null): StoredOrder[] {
-  const [orders, setOrders] = useState<StoredOrder[]>([]);
+/** A page of Đơn hàng, read again on syncs, order changes and new warnings (latest wins). While another filter loads the last page stays. */
+export function useOrdersPage(filter: OrderFilter): OrdersPage | null {
+  const [page, setPage] = useState<OrdersPage | null>(null);
   const seq = useRef(0);
   const key = JSON.stringify(filter);
   useEffect(() => {
-    const f = JSON.parse(key) as OrderFilter | null;
-    if (!f) {
-      seq.current++;
-      setOrders([]);
-      return;
-    }
     const refresh = () => {
       const n = ++seq.current;
-      void window.shopdesk.orders.list(f).then((list) => {
-        if (n === seq.current) setOrders(list);
+      void window.shopdesk.orders.page(JSON.parse(key) as OrderFilter).then((p) => {
+        if (n === seq.current) setPage(p);
       });
     };
     refresh();
-    return window.shopdesk.onEvent((e) => {
-      if (e.type === 'order.updated' || e.type === 'orders.synced' || e.type === 'shop.removed') refresh();
+    const off = window.shopdesk.onEvent((e) => {
+      if (e.type === 'order.updated' || e.type === 'orders.synced' || e.type === 'orders.unusual_changed' || e.type === 'shop.removed') refresh();
     });
+    return () => {
+      off();
+      seq.current++;
+    };
   }, [key]);
-  return orders;
+  return page;
 }
 
 /** When each shop's orders were last read, by shop id. Null until known. */

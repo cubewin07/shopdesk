@@ -1,16 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { OrderStatus } from '../../../connectors/types';
-import type { Shop } from '../../../core/domain';
-import type { OrderFilter } from '../../../core/orders/orders-store';
+import type { Platform, Shop } from '../../../core/domain';
+import { EXTRA_GROUPS, groupOf, MAIN_GROUPS, statusesOf, type OrderGroup } from '../../../core/orders/groups';
+import type { ListedOrder, OrderFilter, OrderFlag, OrderSort } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
-import { useOrders } from '../../state/useOrders';
+import { useOrdersPage } from '../../state/useOrders';
+import { ExportButton } from '../ui/ExportButtons';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Select } from '../ui/Select';
-import { normalizeVi } from '../../text/normalize';
-import { isAlertStatus, ORDER_STATUSES, orderStatusLabel } from './format';
+import { useToast } from '../ui/Toast';
+import { formatCount } from '../overview/format';
+import { formatMoney, isAlertStatus, orderStatusLabel } from './format';
+import { useHotkeys } from '../../state/useHotkeys';
+import { SaleDialog } from '../store/SaleDialog';
+import { SaleDrawer } from '../store/SaleDrawer';
+import { StockDrawer } from '../store/StockDrawer';
+import { useOverlayStore } from '../ui/overlay';
+import { shopLabel } from '../shop-display';
 import { OrdersFreshness } from './OrdersFreshness';
 import { OrderDrawer } from './OrderDrawer';
-import { OrdersTable, type ConversationLinks } from './OrdersTable';
+import { OrdersTable } from './OrdersTable';
 
 /** The most the table loads at once (the IPC maximum). */
 export const ORDERS_PAGE_LIMIT = 500;
@@ -38,92 +47,121 @@ const daysAgoStart = (n: number) => {
 
 const CHIP_TRANSITION = 'transition-colors duration-150 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none';
 
+/** Typing waits this long before the store is searched. */
+export const SEARCH_WAIT_MS = 200;
+const NEWEST_FIRST: OrderSort = { by: 'date', dir: 'desc' };
+
+/** What Đơn hàng opens with: every order, those of one status, or the unusual ones. */
+export type OrdersStart = OrderStatus | 'unusual' | '';
+type Picked = OrderGroup | 'unusual' | '';
+
+function Chip({ id, label, count, active, alert = false, onClick }: { id: string; label: string; count: number | null; active: boolean; alert?: boolean; onClick: () => void }) {
+  const look = active
+    ? alert
+      ? 'border-lacquer bg-lacquer text-white'
+      : 'border-cobalt bg-cobalt text-white'
+    : alert
+      ? 'border-lacquer-line bg-lacquer-tint text-lacquer hover:border-lacquer/50'
+      : 'border-line bg-sheet text-ink-soft hover:border-control hover:bg-white';
+  return (
+    <button
+      type="button"
+      data-testid={`status-chip-${id}`}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold ${CHIP_TRANSITION} ${look}`}
+    >
+      <span>{label}</span>
+      {count !== null && <span className={`text-[12px] tabular-nums ${active ? 'text-white/80' : alert ? 'text-lacquer/80' : 'text-muted'}`}>{formatCount(count)}</span>}
+    </button>
+  );
+}
+
 export function OrdersView({
   shops,
-  initialStatus = '',
+  initialFilter = '',
+  initialShopId = '',
   onOpenConversation,
   onOpenShop,
 }: {
   shops: Shop[];
   /** Opened from Tổng quan: start with only these orders. */
-  initialStatus?: OrderStatus | '';
+  initialFilter?: OrdersStart;
+  /** Opened from the store's row there: start with its orders. */
+  initialShopId?: string;
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
 }) {
-  const [shopId, setShopId] = useState('');
-  const [status, setStatus] = useState<OrderStatus | ''>(initialStatus);
+  const [platform, setPlatform] = useState<Platform | ''>('');
+  const [shopId, setShopId] = useState(initialShopId);
+  const [picked, setPicked] = useState<Picked>(initialFilter === '' || initialFilter === 'unusual' ? initialFilter : groupOf(initialFilter));
+  const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<Period>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [sort, setSort] = useState<OrderSort>(NEWEST_FIRST);
   const [selectedOrderKey, setSelectedOrderKey] = useState<string | null>(null);
+  const [selling, setSelling] = useState(false);
+  const [counting, setCounting] = useState(false);
+  const toast = useToast();
+  const overlays = useOverlayStore();
+  useHotkeys({
+    'mod+n': (e) => {
+      if (overlays.isOpen()) return;
+      e.preventDefault();
+      setSelling(true);
+    },
+  });
+
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(typed.trim()), SEARCH_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [typed]);
 
   const filter: OrderFilter = {
     limit: ORDERS_PAGE_LIMIT,
+    sort,
+    ...(platform && { platform }),
     ...(shopId && { shopId }),
+    ...(search && { search }),
+    ...(picked === 'unusual' ? { unusual: true } : picked && { statuses: statusesOf(picked) }),
     ...(period === 'custom' && from && { from: localDayStart(from) }),
     ...(period === 'custom' && to && { to: localDayEnd(to) }),
     ...(period in PERIOD_DAYS && { from: daysAgoStart(PERIOD_DAYS[period as keyof typeof PERIOD_DAYS] - 1) }),
   };
-  const newest = useOrders(filter);
-  // The newest orders are not every order: one still waiting to ship may be older. Ask for the chosen status itself.
-  const ofStatus = useOrders(status ? { ...filter, status } : null);
-  const orders = useMemo(() => {
-    const seen = new Set(newest.map((o) => `${o.shopId}|${o.platformOrderId}`));
-    return [...newest, ...ofStatus.filter((o) => !seen.has(`${o.shopId}|${o.platformOrderId}`))];
-  }, [newest, ofStatus]);
+  const page = useOrdersPage(filter);
+  const orders = page?.orders ?? [];
 
-  const [links, setLinks] = useState<ConversationLinks>(new Map());
-  useEffect(() => {
-    void window.shopdesk.inbox.list({ view: 'all', limit: 500 }).then((items) => {
-      setLinks(new Map(items.filter((i) => i.buyerId).map((i) => [`${i.shopId}|${i.buyerId}`, { conversationId: i.id, buyerName: i.buyerName }])));
+  const platforms = useMemo(() => [...new Set(shops.map((s) => s.platform))], [shops]);
+  const shownShops = platform ? shops.filter((s) => s.platform === platform) : shops;
+  const oneShop = shops.find((s) => s.id === shopId);
+
+  const countOf = (g: OrderGroup) => (page ? statusesOf(g).reduce((n, s) => n + (page.counts[s] ?? 0), 0) : null);
+  const everything = page && Object.values(page.counts).reduce((n, c) => n + c, 0);
+  const matching = picked === 'unusual' ? (page?.unusual ?? 0) : picked ? (countOf(picked) ?? 0) : (everything ?? 0);
+  const groups = [...MAIN_GROUPS, ...EXTRA_GROUPS.filter((g) => picked === g || (countOf(g) ?? 0) > 0)];
+  const labelOf = (g: OrderGroup) => (oneShop && g !== 'done' ? orderStatusLabel(oneShop.platform, g) : vi.orders.groups[g]);
+  const pick = (p: Picked) => setPicked(picked === p ? '' : p);
+  const hasFilters = Boolean(platform || shopId || picked || search || period !== 'all');
+
+  const selectedOrder = orders.find((o) => `${o.shopId}|${o.platformOrderId}` === selectedOrderKey) ?? null;
+  const selectedShop = shops.find((s) => s.id === selectedOrder?.shopId);
+  const inStore = selectedShop?.platform === 'store';
+
+  const dismiss = (o: ListedOrder, f: OrderFlag) => {
+    const set = (dismissed: boolean) => window.shopdesk.orders.dismissUnusual(o.shopId, o.platformOrderId, f.reason, dismissed);
+    void set(true).then((done) => {
+      if (done) toast.show({ tone: 'success', title: vi.orders.flags.dismissed(o.platformOrderId), action: { label: vi.orders.flags.undo, onClick: () => void set(false) } });
     });
-  }, [orders]);
-
-  const selectedShop = useMemo(() => shops.find((s) => s.id === shopId), [shops, shopId]);
-
-  const searchedOrders = useMemo(() => {
-    const q = normalizeVi(search.trim().replace(/^#/, ''));
-    if (!q) return orders;
-    return orders.filter((o) => {
-      if (normalizeVi(o.platformOrderId).includes(q)) return true;
-      const buyerName = o.buyerId ? links.get(`${o.shopId}|${o.buyerId}`)?.buyerName : undefined;
-      if (buyerName && normalizeVi(buyerName).includes(q)) return true;
-      return normalizeVi(o.buyerId).includes(q);
-    });
-  }, [orders, links, search]);
-
-  const statusCounts = useMemo(() => {
-    const counts = new Map<OrderStatus, number>();
-    for (const o of searchedOrders) counts.set(o.status, (counts.get(o.status) ?? 0) + 1);
-    return counts;
-  }, [searchedOrders]);
-
-  const visibleOrders = useMemo(() => {
-    if (!status) return searchedOrders;
-    return searchedOrders.filter((o) => o.status === status);
-  }, [searchedOrders, status]);
-
-  const visibleStatuses = useMemo(
-    () => ORDER_STATUSES.filter((s) => (statusCounts.get(s) ?? 0) > 0 || s === status),
-    [statusCounts, status],
-  );
-
-  const hasFilters = Boolean(shopId || status || search.trim() || period !== 'all');
-
-  const selectedOrder = useMemo(
-    () => (selectedOrderKey ? orders.find((o) => `${o.shopId}|${o.platformOrderId}` === selectedOrderKey) ?? null : null),
-    [orders, selectedOrderKey],
-  );
-  const selectedOrderShop = selectedOrder ? shops.find((s) => s.id === selectedOrder.shopId) : undefined;
-  const selectedOrderLink = selectedOrder?.buyerId ? links.get(`${selectedOrder.shopId}|${selectedOrder.buyerId}`) : undefined;
+  };
 
   return (
     <div data-testid="orders" className="flex h-full min-h-0 flex-col gap-4 px-8 pt-7 pb-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="page-title">{vi.tabs.orders}</h1>
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[300px]">
+          <div className="relative min-w-[310px]">
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
@@ -138,16 +176,35 @@ export function OrdersView({
               data-testid="orders-search"
               aria-label={vi.orders.searchLabel}
               placeholder={vi.orders.searchPlaceholder}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
               className="field w-full pl-9"
             />
           </div>
+          {platforms.length > 1 && (
+            <Select
+              data-testid="orders-platform"
+              aria-label={vi.orders.filterPlatform}
+              value={platform}
+              onChange={(e) => {
+                const next = e.target.value as Platform | '';
+                setPlatform(next);
+                if (next && oneShop && oneShop.platform !== next) setShopId('');
+              }}
+            >
+              <option value="">{vi.orders.allPlatforms}</option>
+              {platforms.map((p) => (
+                <option key={p} value={p}>
+                  {vi.platform[p]}
+                </option>
+              ))}
+            </Select>
+          )}
           <Select aria-label={vi.orders.filterShop} value={shopId} onChange={(e) => setShopId(e.target.value)}>
             <option value="">{vi.orders.allShops}</option>
-            {shops.map((s) => (
+            {shownShops.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.displayName}
+                {shopLabel(s, shownShops)}
               </option>
             ))}
           </Select>
@@ -157,6 +214,15 @@ export function OrdersView({
       <OrdersFreshness shops={shops} />
 
       <div className="flex flex-wrap items-center gap-2.5">
+        <div className="order-last ml-auto flex items-center gap-2.5">
+          <ExportButton request={{ what: 'orders', filter }} />
+          <button type="button" data-testid="store-stock-open" onClick={() => setCounting(true)} className="btn-quiet">
+            {vi.store.stock}
+          </button>
+          <button type="button" data-testid="store-sale-open" title={vi.store.recordHint} onClick={() => setSelling(true)} className="btn-secondary">
+            {vi.store.record}
+          </button>
+        </div>
         <SegmentedControl testId="orders-period" ariaLabel={vi.orders.filterPeriod} value={period} options={PERIOD_OPTIONS} onChange={setPeriod} />
         {period === 'custom' && (
           <div className="flex flex-wrap items-center gap-3">
@@ -176,73 +242,56 @@ export function OrdersView({
       </div>
 
       <div role="group" aria-label={vi.orders.filterStatus} className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-testid="status-chip-all"
-          aria-pressed={status === ''}
-          onClick={() => setStatus('')}
-          className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold ${CHIP_TRANSITION} ${
-            status === ''
-              ? 'border-cobalt bg-cobalt text-white'
-              : 'border-line bg-sheet text-ink-soft hover:border-control hover:bg-white'
-          }`}
-        >
-          <span>{vi.orders.allChip}</span>
-          <span className={`text-[12px] tabular-nums ${status === '' ? 'text-white/80' : 'text-muted'}`}>{searchedOrders.length}</span>
-        </button>
-        {visibleStatuses.map((s) => {
-          const count = statusCounts.get(s) ?? 0;
-          const active = status === s;
-          const alert = isAlertStatus(s);
-          const label = selectedShop ? orderStatusLabel(selectedShop.platform, s) : vi.orderStatus[s];
-          return (
-            <button
-              key={s}
-              type="button"
-              data-testid={`status-chip-${s}`}
-              aria-pressed={active}
-              onClick={() => setStatus(active ? '' : s)}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold ${CHIP_TRANSITION} ${
-                active
-                  ? alert
-                    ? 'border-lacquer bg-lacquer text-white'
-                    : 'border-cobalt bg-cobalt text-white'
-                  : alert
-                    ? 'border-lacquer-line bg-lacquer-tint text-lacquer hover:border-lacquer/50'
-                    : 'border-line bg-sheet text-ink-soft hover:border-control hover:bg-white'
-              }`}
-            >
-              <span>{label}</span>
-              <span className={`text-[12px] tabular-nums ${active ? 'text-white/80' : alert ? 'text-lacquer/80' : 'text-muted'}`}>{count}</span>
-            </button>
-          );
-        })}
+        <Chip id="all" label={vi.orders.allChip} count={everything} active={picked === ''} onClick={() => setPicked('')} />
+        {groups.map((g) => (
+          <Chip key={g} id={g} label={labelOf(g)} count={countOf(g)} active={picked === g} alert={g !== 'done' && isAlertStatus(g)} onClick={() => pick(g)} />
+        ))}
+        {(picked === 'unusual' || (page?.unusual ?? 0) > 0) && (
+          <Chip id="unusual" label={vi.orders.unusual} count={page?.unusual ?? null} active={picked === 'unusual'} alert onClick={() => pick('unusual')} />
+        )}
       </div>
 
-      {(status ? ofStatus : newest).length >= ORDERS_PAGE_LIMIT && (
+      {page && matching > orders.length && orders.length > 0 && (
         <p role="status" className="rounded-xl border border-turmeric-line bg-turmeric-tint px-4 py-2.5 text-[13.5px] text-turmeric">
-          {vi.orders.truncated(ORDERS_PAGE_LIMIT)}
+          {vi.orders.truncated(formatCount(orders.length), formatCount(matching))}
         </p>
       )}
       <div className="card min-h-0 overflow-auto">
-        <OrdersTable
-          orders={visibleOrders}
-          shops={shops}
-          links={links}
-          emptyText={hasFilters ? vi.orders.emptyFiltered : vi.orders.empty}
-          selectedOrderKey={selectedOrderKey}
-          onOpenConversation={onOpenConversation}
-          onSelectOrder={(o) => setSelectedOrderKey(`${o.shopId}|${o.platformOrderId}`)}
-        />
+        {page && (
+          <OrdersTable
+            orders={orders}
+            shops={shops}
+            sort={sort}
+            onSort={setSort}
+            explain={picked === 'unusual'}
+            onDismiss={dismiss}
+            emptyText={picked === 'unusual' ? vi.orders.unusualEmpty : hasFilters ? vi.orders.emptyFiltered : vi.orders.empty}
+            selectedOrderKey={selectedOrderKey}
+            onOpenConversation={onOpenConversation}
+            onSelectOrder={(o) => setSelectedOrderKey(`${o.shopId}|${o.platformOrderId}`)}
+          />
+        )}
       </div>
+      {selling && (
+        <SaleDialog
+          onClose={() => setSelling(false)}
+          onSave={async (sale) => {
+            const saved = await window.shopdesk.store.record(sale);
+            toast.show({ tone: 'success', title: vi.store.dialog.saved(saved.id, formatMoney(saved.total, 'VND')) });
+          }}
+        />
+      )}
+      {counting && <StockDrawer onClose={() => setCounting(false)} />}
+      {inStore && selectedOrder && <SaleDrawer key={selectedOrder.platformOrderId} id={selectedOrder.platformOrderId} onClose={() => setSelectedOrderKey(null)} />}
       <OrderDrawer
-        order={selectedOrder}
-        shop={selectedOrderShop}
-        buyerName={selectedOrderLink?.buyerName}
-        conversationId={selectedOrderLink?.conversationId}
+        order={inStore ? null : selectedOrder}
+        shop={selectedShop}
+        buyerName={selectedOrder?.buyerName}
+        conversationId={selectedOrder?.conversationId ?? undefined}
         onClose={() => setSelectedOrderKey(null)}
         onOpenConversation={onOpenConversation}
         onOpenShop={onOpenShop}
+        onDismiss={selectedOrder ? (f) => dismiss(selectedOrder, f) : undefined}
       />
     </div>
   );

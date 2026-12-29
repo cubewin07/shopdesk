@@ -58,6 +58,8 @@ export const SmOrderRowSchema = z.object({
   orderSn: z.string().nullish(),
   shopDoc: z.string().nullish(),
   status: z.string(),
+  /** ShopManager's own words for the status. */
+  statusText: z.string().nullish(),
   totalAmount: z.number().nonnegative(),
   timeOrder: z.string(),
   trackingNumber: z.string().nullish(),

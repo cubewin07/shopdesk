@@ -1,4 +1,4 @@
-import type { Platform } from '../../core/domain';
+import type { OnlinePlatform } from '../../core/domain';
 import type { Conversation, Message, MessageKind, Sender } from '../types';
 import { SapoInboxSchema, SapoSentSchema } from './schema';
 
@@ -7,7 +7,7 @@ export type SapoEvent =
       type: 'inbox';
       pageId: string;
       pageName: string;
-      platform: Platform | null;
+      platform: OnlinePlatform | null;
       channelType: string;
       /** The platform's own shop id (Sapo calls it facebook_page_id on every channel). */
       channelPageId: string;
@@ -25,7 +25,7 @@ export class SapoPayloadError extends Error {
   }
 }
 
-const CHANNEL_PLATFORM: Record<string, Platform> = { shopee: 'shopee', tiktok_shop: 'tiktok', tiktokshop: 'tiktok', tiktok: 'tiktok', lazada: 'lazada' };
+const CHANNEL_PLATFORM: Record<string, OnlinePlatform> = { shopee: 'shopee', tiktok_shop: 'tiktok', tiktokshop: 'tiktok', tiktok: 'tiktok', lazada: 'lazada' };
 const KINDS: Record<string, MessageKind> = { text: 'text', image: 'image', video: 'video', sticker: 'sticker' };
 const HANDLED = new Set(['new_update_inbox_msg', 'post_inbox_msg']);
 

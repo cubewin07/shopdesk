@@ -11,10 +11,11 @@ const t = vi.activity;
 type Filter = 'all' | ActivityKind;
 
 const KIND_STYLE: Record<ActivityKind, { tone: string; path: string }> = {
-  // paper plane, flag, warning triangle, sliders, dot
+  // paper plane, flag, warning triangle, coin, sliders, dot
   sent: { tone: 'bg-jade-tint text-jade-deep', path: 'M3 11.5 21 3l-8.5 18-2-7.5L3 11.5Z' },
   escalated: { tone: 'bg-lacquer-tint text-lacquer', path: 'M5 21V4m0 0h11l-2 4 2 4H5' },
   problem: { tone: 'bg-turmeric-tint text-turmeric', path: 'M12 4 2.5 20h19L12 4Zm0 6v4m0 3v.01' },
+  money: { tone: 'bg-cobalt-tint text-cobalt', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm3 5.5c-.7-.9-1.7-1.3-3-1.3-1.8 0-3 .9-3 2.3 0 3.2 6 1.6 6 4.9 0 1.4-1.2 2.4-3 2.4-1.4 0-2.5-.5-3.2-1.5M12 5.5v13' },
   settings: { tone: 'bg-line-soft text-ink-soft', path: 'M4 7h10m4 0h2M4 17h4m4 0h8M14 5v4M8 15v4' },
   other: { tone: 'bg-line-soft text-muted', path: 'M12 12h.01' },
 };
@@ -43,7 +44,7 @@ export function ActivityView({ shops }: { shops: Shop[] }) {
   const shopName = (id: string | null) => (id ? (shops.find((s) => s.id === id)?.displayName ?? '') : '');
 
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = { all: 0, sent: 0, escalated: 0, problem: 0, settings: 0, other: 0 };
+    const c: Record<Filter, number> = { all: 0, sent: 0, escalated: 0, problem: 0, money: 0, settings: 0, other: 0 };
     for (const e of entries ?? []) {
       c.all++;
       c[activityKind(e.action)]++;

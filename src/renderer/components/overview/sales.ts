@@ -1,7 +1,7 @@
 import type { Shop } from '../../../core/domain';
 import type { OverviewReport, OverviewTotals } from '../../../core/stats/overview';
 import { vi } from '../../i18n/vi';
-import { change, formatCount, formatPct, formatVnd } from './format';
+import { change, formatCount, formatPct, formatVnd, vnDate, vnRange } from './format';
 
 const t = vi.overview.sales;
 
@@ -28,10 +28,38 @@ export interface Sales {
   missing: string | null;
 }
 
+const names = (list: string[]): string => new Intl.ListFormat('vi').format(list);
+
+/** What the period is compared with: "cùng giờ hôm qua", "1 đến 29/11". */
+export const earlierName = (r: OverviewReport): string => t.before[r.period.kind] ?? vnRange(r.previousFrom, r.previousTo, r.generatedAt);
+
+/** Part of the period's orders is missing, so its sales are a part too. */
+function incomplete(counted: OverviewReport['shops'], name: (id: string) => string): string | false {
+  const short = counted.filter((s) => s.completeFrom !== null);
+  const [first] = short;
+  if (!first) return false;
+  const together = short.every((s) => vnDate(s.completeFrom!) === vnDate(first.completeFrom!));
+  if (together && short.length === counted.length && short.length > 1) return t.incompleteAll(vnDate(first.completeFrom!));
+  const who = names(short.map((s) => name(s.shopId)).filter(Boolean));
+  return together ? t.incomplete(who, vnDate(first.completeFrom!)) : t.incompleteMany(who);
+}
+
+/** Reading stopped before the period's end, so its last sales are missing. */
+function stopped(counted: OverviewReport['shops'], name: (id: string) => string): string | false {
+  const late = counted.filter((s) => s.readUntil !== null);
+  const [first] = late;
+  if (!first) return false;
+  const who = names(late.map((s) => name(s.shopId)).filter(Boolean));
+  return late.every((s) => vnDate(s.readUntil!) === vnDate(first.readUntil!)) ? t.readUntil(who, vnDate(first.readUntil!)) : t.readUntilMany(who);
+}
+
 /** Sales in words, and only what is known: money from orders, else today's counts, else nothing. */
 export function salesOf(r: OverviewReport, shops: Shop[]): Sales {
   const name = (id: string) => shops.find((s) => s.id === id)?.displayName ?? '';
   const counted = r.shops.filter((s) => s.source === 'orders');
+  const stores = new Set(shops.filter((s) => s.platform === 'store').map((s) => s.id));
+  // `storeSince` says it better: next to other shops a young store takes nothing away from the period.
+  const short = r.storeSince ? counted.filter((s) => !stores.has(s.shopId)) : counted;
   const others = r.shops.filter((s) => s.source !== 'orders').map((s) => name(s.shopId)).filter(Boolean);
   const visitors = r.shops.reduce((n, s) => n + (s.visitors ?? 0), 0);
   const seen = visitors > 0 ? t.visitors(formatCount(visitors)) : null;
@@ -40,12 +68,12 @@ export function salesOf(r: OverviewReport, shops: Shop[]): Sales {
     const { totals, previous } = r;
     const sold = totals.orders > 0;
     return {
-      headline: sold ? formatVnd(totals.revenue) : t.noOrders[r.period],
+      headline: sold ? formatVnd(totals.revenue) : t.noOrders[r.period.kind],
       money: sold,
       detail: sold ? null : seen,
-      change: previous ? comparison(totals.revenue, previous.revenue, t.before[r.period]) : null,
+      change: previous ? comparison(totals.revenue, previous.revenue, earlierName(r)) : null,
       figures: figuresOf(totals, previous),
-      missing: others.length > 0 ? t.missing(new Intl.ListFormat('vi').format(others)) : null,
+      missing: [others.length > 0 && t.missing(names(others)), incomplete(short, name), stopped(counted, name), r.storeSince && t.storeSince(vnDate(r.storeSince))].filter(Boolean).join(' ') || null,
     };
   }
 
@@ -55,7 +83,7 @@ export function salesOf(r: OverviewReport, shops: Shop[]): Sales {
   let headline: string = t.noFigures;
   if (orders > 0) headline = t.ordersToday(formatCount(orders));
   // One shop's zero says nothing about the shops ShopDesk cannot read.
-  else if (only) headline = known.length === 1 && r.shops.length > 1 ? t.noOrdersAt(name(only.shopId)) : t.noOrders[r.period];
+  else if (only) headline = known.length === 1 && r.shops.length > 1 ? t.noOrdersAt(name(only.shopId)) : t.noOrders[r.period.kind];
   return { headline, money: false, detail: seen, change: null, figures: [], missing: t.missingAll };
 }
 

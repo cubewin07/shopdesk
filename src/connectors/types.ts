@@ -12,7 +12,7 @@ export interface PhotoLinks {
   height: number;
 }
 
-export type OrderStatus = 'unpaid' | 'to_ship' | 'shipping' | 'delivered' | 'completed' | 'cancelled' | 'cancel_requested' | 'return_refund' | 'other';
+export type OrderStatus = 'unpaid' | 'to_confirm' | 'to_ship' | 'shipping' | 'delivered' | 'completed' | 'cancelled' | 'cancel_requested' | 'return_refund' | 'other';
 
 /** Who the shop is talking to. A connector sets `non_buyer` only from platform data (another shop, a platform account), never by guessing from text. */
 export type Counterpart = 'buyer' | 'non_buyer';
@@ -41,6 +41,8 @@ export interface Message {
 export interface OrderItem {
   name: string;
   variant?: string;
+  /** The shop's own code for this variant, where the source gives one. */
+  sku?: string;
   quantity: number;
   price: number;
   /** Not a product: "+2 món khác", where the source names only the first product of the order. */
@@ -49,7 +51,10 @@ export interface OrderItem {
 
 export interface Order {
   platformOrderId: string;
+  /** The platform's id for the buyer, the same one its chats use. Empty where the source doesn't say who bought. */
   buyerId: string;
+  /** The buyer's name, where the source gives one. For showing and searching only: two buyers can share it. */
+  buyerName?: string;
   status: OrderStatus;
   platformStatus: string;
   total: number;
@@ -58,6 +63,10 @@ export interface Order {
   trackingNo?: string;
   createdAt: string;
   updatedAt: string;
+  /** When the buyer got it, only where the source says so. */
+  deliveredAt?: string;
+  /** From an imported file: when that file was made. */
+  readAt?: string;
   /** The platform's own number for asking about this order again, where that isn't `platformOrderId`. */
   sourceId?: string;
 }

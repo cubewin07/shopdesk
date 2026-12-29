@@ -1,14 +1,30 @@
+import type { ExportRequest, ExportResult } from './exports';
 import type { NavCommand, NavState } from '../core/browser';
 import type { NewShopInput, Platform, Shop, ShopMode, ShopStage } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/inbox/inbox-store';
 import type { UnsentMessage } from '../core/outbox/outbox';
-import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
-import type { OverviewPeriod, OverviewReport } from '../core/stats/overview';
-import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
+import type { BuyerGap, OrderFilter, OrdersPage, StoredOrder } from '../core/orders/orders-store';
+import type { UnusualLimits, UnusualReason } from '../core/orders/unusual';
+import type { OverviewQuery, OverviewReport } from '../core/stats/overview';
+import type { ComplaintCount, ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
+import type { BadProduct } from '../core/reviews/bad-ratings';
+import type { Bucket, PeriodSpec } from '../core/stats/period';
+import type { AskedChat, QuestionCounts } from '../core/stats/questions';
+import type { ReplyReport } from '../core/stats/replies';
+import type { ServiceSettings } from '../core/stats/service-settings';
+import type { QuestionTopic } from '../core/stats/topic-names';
 import type { OrderRead } from '../core/stats/shop-sync-store';
+import type { MatchError, SettlementLine } from '../core/finance/settlements-store';
+import type { BankChoice, PayoutLine, ReconcileQuery, ReconcileReport } from '../core/reconcile/reconcile';
+import type { ReconcileRules } from '../core/reconcile/rules';
 import type { StoredProduct } from '../core/orders/products-store';
+import type { CostItems } from '../core/finance/cost-items';
+import type { Sale, SaleInput, StockInput, StoreGoods } from '../core/store-sales/types';
+import type { CostsQuery, CostsReport } from '../core/finance/costs-report';
+import type { CostInput, CostPriceInput } from '../core/finance/types';
 import type { OrderStatus } from '../connectors/types';
+import type { ImportOptions, ImportPreview, ImportRecord, OpenedFile } from '../core/import/types';
 import type { AuditEntry } from '../core/audit';
 import type { Escalation } from '../core/escalations/escalations-store';
 import type { Handbook, HandbookProposal, HandbookScope } from '../core/handbooks/handbook-store';
@@ -44,12 +60,47 @@ export const CHANNELS = {
   browserState: 'browser:state',
   browserShowInFolder: 'browser:showInFolder',
   overviewGet: 'overview:get',
+  financeCosts: 'finance:costs',
+  financeAddCost: 'finance:addCost',
+  financeChangeCost: 'finance:changeCost',
+  financeRemoveCost: 'finance:removeCost',
+  financeCostItems: 'finance:costItems',
+  financeSetCostPrice: 'finance:setCostPrice',
+  financeCorrectCostPrice: 'finance:correctCostPrice',
+  financeRemoveCostPrice: 'finance:removeCostPrice',
+  storeRecord: 'store:record',
+  storeChange: 'store:change',
+  storeCancel: 'store:cancel',
+  storeSale: 'store:sale',
+  storeGoods: 'store:goods',
+  storeStock: 'store:stock',
+  storeCount: 'store:count',
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
   ordersReads: 'orders:reads',
+  ordersPage: 'orders:page',
+  ordersBuyerGap: 'orders:buyerGap',
+  ordersDismissUnusual: 'orders:dismissUnusual',
+  ordersUnusualLimits: 'orders:unusualLimits',
+  ordersSetUnusualLimits: 'orders:setUnusualLimits',
   reviewsList: 'reviews:list',
   reviewsSummary: 'reviews:summary',
+  serviceReplies: 'service:replies',
+  serviceQuestions: 'service:questions',
+  serviceAskedChats: 'service:askedChats',
+  serviceWaiting: 'service:waiting',
+  serviceComplaints: 'service:complaints',
+  serviceBadlyRated: 'service:badlyRated',
+  serviceSettings: 'service:settings',
+  serviceSetSettings: 'service:setSettings',
   productsSearch: 'products:search',
+  reconcileGet: 'reconcile:get',
+  reconcileOrder: 'reconcile:order',
+  reconcilePayout: 'reconcile:payout',
+  reconcileBankChoices: 'reconcile:bankChoices',
+  reconcileMatch: 'reconcile:match',
+  reconcileUndo: 'reconcile:undo',
+  reconcileSetRules: 'reconcile:setRules',
   policyLimits: 'policy:limits',
   devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
   escalationsList: 'escalations:list',
@@ -59,6 +110,14 @@ export const CHANNELS = {
   handbooksProposals: 'handbooks:proposals',
   handbooksDecide: 'handbooks:decide',
   auditRecent: 'audit:recent',
+  importsChoose: 'imports:choose',
+  importsOpen: 'imports:open',
+  importsPreview: 'imports:preview',
+  importsRun: 'imports:run',
+  importsClose: 'imports:close',
+  importsHistory: 'imports:history',
+  exportsSave: 'exports:save',
+  exportsReveal: 'exports:reveal',
   claudePaused: 'claude:paused',
   answersList: 'answers:list',
   answersCorrect: 'answers:correct',
@@ -114,6 +173,12 @@ export interface AutopilotStatus {
 }
 
 export type SetKeyResult = { ok: true } | { ok: false; error: 'invalid_format' | 'invalid_key' | 'secrets_unavailable' };
+
+/** One cost price for one or more things the shops sell. */
+export interface SetCostPrice extends Pick<CostPriceInput, 'cost' | 'appliesFrom'> {
+  /** `instead`: the ids of the prices the item has now. Those of one shop or code would otherwise go on beating the new one. */
+  items: (Pick<CostPriceInput, 'name' | 'variant' | 'sku'> & { instead?: string[] })[];
+}
 
 export interface ContentBounds {
   x: number;
@@ -174,6 +239,21 @@ export interface ShopManagerStatus {
   autoShops: number;
 }
 
+/** Which chats a figure of Chăm sóc khách is about. */
+export interface ServiceQuery {
+  period: PeriodSpec;
+  shopIds: string[];
+}
+/** `columns` are of this kind. */
+export type RepliesView = ReplyReport & { bucket: Bucket };
+/** A buyer nobody has answered within the limit. */
+export interface WaitingChat {
+  conversationId: string;
+  shopId: string;
+  buyerName: string;
+  since: string;
+}
+
 export interface McpInfo {
   running: boolean;
   port: number;
@@ -184,6 +264,8 @@ export interface McpInfo {
 }
 
 export type { ActResult, AuditEntry, Handbook, HandbookProposal, HandbookScope, OperatorAction };
+
+export type MatchResult = { ok: true } | { ok: false; error: MatchError };
 
 export type AddShopResult = { ok: true; shop: Shop } | { ok: false; error: string };
 
@@ -220,21 +302,101 @@ export interface ShopDeskApi {
     simulateBuyerMessage(shopId: string, text: string, conversationId?: string): Promise<void>;
     simulateOrderUpdate(shopId: string, platformOrderId: string, status: OrderStatus): Promise<void>;
   };
-  /** Tổng quan: figures over every shop. */
-  overview: { get(period: OverviewPeriod): Promise<OverviewReport> };
+  /** Tổng quan: figures over every shop, one platform or one shop. */
+  overview: { get(query: OverviewQuery): Promise<OverviewReport> };
+  /** Thu chi: Chi phí and Giá vốn. Every change is in Nhật ký with the old value. */
+  finance: {
+    costs(query: CostsQuery): Promise<CostsReport>;
+    addCost(cost: CostInput): Promise<void>;
+    changeCost(id: string, cost: CostInput): Promise<void>;
+    removeCost(id: string): Promise<void>;
+    /** Everything sold in the last `days` days, or stocked. */
+    costItems(days: number): Promise<CostItems>;
+    /** Holds from a day on; older orders keep theirs. */
+    setCostPrice(price: SetCostPrice): Promise<void>;
+    /** Puts a mistake right, for the orders since its first day too. */
+    correctCostPrice(id: string, cost: number): Promise<void>;
+    removeCostPrice(id: string): Promise<void>;
+  };
+  /** Sales over the counter (#37), kept by hand. Every change is in Nhật ký with the old value. */
+  store: {
+    record(sale: SaleInput): Promise<Sale>;
+    change(id: string, sale: SaleInput): Promise<Sale>;
+    cancel(id: string): Promise<Sale>;
+    sale(id: string): Promise<Sale | null>;
+    /** What fits the words typed so far, or a scanned SKU. */
+    goods(query: string): Promise<StoreGoods[]>;
+    stock(): Promise<StoreGoods[]>;
+    count(goods: StockInput): Promise<void>;
+  };
   /** Read-only orders and products (G4, G5). */
   orders: {
     list(filter: OrderFilter): Promise<StoredOrder[]>;
     forConversation(conversationId: string): Promise<StoredOrder[]>;
     /** When each shop's orders were last read; a shop that is missing was never read. */
     reads(): Promise<OrderRead[]>;
+    /** A filter's orders with their buyers' chats and warnings, and how many there are of each status. */
+    page(filter: OrderFilter): Promise<OrdersPage>;
+    /** Whether orders may be missing from `forConversation`, and why. */
+    buyerGap(conversationId: string): Promise<BuyerGap | null>;
+    /** Puts one warning aside, or brings it back with `dismissed` false. */
+    dismissUnusual(shopId: string, platformOrderId: string, reason: UnusualReason, dismissed: boolean): Promise<boolean>;
+    unusualLimits(): Promise<UnusualLimits>;
+    setUnusualLimits(limits: UnusualLimits): Promise<void>;
   };
   /** The buyers' ratings, read-only. */
   reviews: {
     list(filter: ReviewFilter): Promise<StoredReview[]>;
-    summary(): Promise<ReviewSummary>;
+    /** Of the last 90 days, or of a chosen time. */
+    summary(during?: { from?: string; to?: string }): Promise<ReviewSummary>;
+  };
+  /** Chăm sóc khách: reply speed, what buyers ask and complain about, and who waits too long. Read-only but for its settings. */
+  service: {
+    replies(q: ServiceQuery): Promise<RepliesView>;
+    /** Null when none of these shops' chats are read. */
+    questions(q: ServiceQuery): Promise<QuestionCounts | null>;
+    /** The chats behind one count, newest first. */
+    askedChats(q: ServiceQuery, topic: QuestionTopic): Promise<AskedChat[]>;
+    /** Buyers over the limit now, longest wait first. */
+    waiting(): Promise<WaitingChat[]>;
+    complaints(during: { from?: string; to?: string }): Promise<ComplaintCount[]>;
+    badlyRated(): Promise<BadProduct[]>;
+    settings(): Promise<ServiceSettings>;
+    setSettings(value: ServiceSettings): Promise<void>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
+  /** Thu chi → Đối soát: orders, payouts and the bank against each other. Never moves money. */
+  reconcile: {
+    get(query: ReconcileQuery): Promise<ReconcileReport>;
+    /** What the platform wrote about one order. */
+    order(shopId: string, platformOrderId: string): Promise<SettlementLine[]>;
+    /** What a payout is made of; null when there is no such payout. */
+    payout(id: string): Promise<PayoutLine[] | null>;
+    /** Bank entries a payout could be, likeliest first. */
+    bankChoices(payoutId: string): Promise<BankChoice[]>;
+    match(payoutId: string, bankEntryId: string): Promise<MatchResult>;
+    undo(payoutId: string): Promise<void>;
+    setRules(rules: ReconcileRules): Promise<void>;
+  };
+  /** Thu chi → Nhập file. A file is named by the id `choose` or `open` gives, never by a path. */
+  imports: {
+    /** Asks for a file with the system's dialog. Null: none was chosen. */
+    choose(): Promise<OpenedFile | null>;
+    /** A file dropped on the page. */
+    open(file: { name: string; modifiedAt: number; bytes: Uint8Array }): Promise<OpenedFile>;
+    /** What importing would do. Changes nothing. */
+    preview(id: string, options: ImportOptions): Promise<ImportPreview>;
+    run(id: string, options: ImportOptions): Promise<ImportPreview>;
+    close(id: string): Promise<void>;
+    history(): Promise<ImportRecord[]>;
+  };
+  /** Files taken out of ShopDesk (#30). The page says what it shows; the main process reads it again and writes it where the owner says. */
+  exports: {
+    /** Null: the owner closed the system's dialog. */
+    save(request: ExportRequest): Promise<ExportResult | null>;
+    /** Shows the last saved file in its folder. */
+    reveal(): Promise<void>;
+  };
   policy: { limits(platform: Platform): Promise<{ maxLength: number }> };
   /** Escalations waiting for the operator (Cần duyệt). */
   escalations: {

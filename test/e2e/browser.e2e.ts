@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -14,14 +15,14 @@ async function findPage(app: ElectronApplication, testId: string): Promise<Page>
 
 async function launchWithFakeShop(launch: Launch) {
   const downloads = mkdtempSync(path.join(tmpdir(), 'shopdesk-dl-'));
-  const { app, page } = await launch({ SHOPDESK_DOWNLOAD_DIR: downloads });
+  const { app, page, userData } = await launch({ SHOPDESK_DOWNLOAD_DIR: downloads });
   await page.getByTestId('add-shop').click();
   await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
   await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
   await expect(page.getByLabel('Tên shop')).toHaveCount(0);
   const shopPage = await findPage(app, 'fake-seller-center');
-  return { app, page, shopPage, downloads };
+  return { app, page, shopPage, downloads, userData };
 }
 
 test('pop-ups and new-tab links open in shop windows and close with the shop', async ({ launch }) => {
@@ -98,5 +99,18 @@ test('a shop opens again on the page it was on, and never stays blank', async ({
   // The site itself blanks the page: ShopDesk goes to the seller page instead.
   await reopened.evaluate(() => void (location.href = 'about:blank')).catch(() => undefined);
   await findPage(again.app, 'fake-seller-center');
+  await again.app.close();
+});
+
+test('a last page that no longer opens leaves no empty address: the seller page opens by itself', async ({ launch }) => {
+  const { app, userData, downloads } = await launchWithFakeShop(launch);
+  await app.close();
+  // An address that only downloads: the page itself never arrives.
+  execFileSync('sqlite3', [path.join(userData, 'shopdesk.sqlite'), "UPDATE shops SET last_page = 'fake-seller://center/export.csv'"]);
+
+  const again = await launch({ SHOPDESK_DOWNLOAD_DIR: downloads }, userData);
+  await again.page.getByTestId('shop-item-Shop thử').click(); // at once, as the owner does
+  await findPage(again.app, 'fake-seller-center');
+  await expect(again.page.getByTestId('nav-address')).toHaveValue('fake-seller://center/');
   await again.app.close();
 });

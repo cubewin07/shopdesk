@@ -13,11 +13,11 @@ export function List({ title, aside, empty, children }: { title: string; aside?:
   );
 }
 
-/** How large a row is beside the largest one. The number next to it says it exactly. */
+/** How large a row is beside the largest one. The number next to it says it exactly, so it has no track and no scale. */
 export function ShareBar({ share }: { share: number }) {
   return (
-    <span aria-hidden="true" className="h-2.5 w-[96px] shrink-0 rounded-full bg-line-soft">
-      <span className="block h-full rounded-full bg-cobalt" style={{ width: `${share * 100}%` }} />
+    <span aria-hidden="true" className="w-[112px] shrink-0">
+      <span className="block h-2 rounded-r-[4px] rounded-l-[1px] bg-cobalt" style={{ width: `max(2px, ${share * 100}%)` }} />
     </span>
   );
 }

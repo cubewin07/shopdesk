@@ -15,3 +15,14 @@ test.each([...INBOX, ...RAIL])('%s keeps to the type scale and one bold weight',
   expect(sizes.filter((s) => !SIZES.has(s))).toEqual([]);
   expect((source.match(/\bfont-(?:thin|light|medium|bold|extrabold|black)\b/g) ?? []).filter((w) => !(file === 'Rail.tsx' && w === 'font-bold'))).toEqual([]);
 });
+
+/** The statistics pages: the same scale. The headline figures and their stars are the only larger ones; bold is for the display face. */
+const STATISTICS = ['overview', 'reviews'].flatMap((dir) => readdirSync(join(COMPONENTS, dir)).filter((f) => f.endsWith('.tsx') && !f.includes('.test.')).map((f) => join(dir, f)));
+
+test.each(STATISTICS)('%s keeps small text to the type scale', (file) => {
+  const source = readFileSync(join(COMPONENTS, file), 'utf8');
+  const small = [...source.matchAll(/\btext-\[([\d.]+)px\]/g)].filter((m) => Number(m[1]) < 30);
+  expect(small.map((m) => m[0])).toEqual([]);
+  const bold = source.split('\n').filter((line) => /\bfont-bold\b/.test(line) && !line.includes('font-display'));
+  expect(bold).toEqual([]);
+});

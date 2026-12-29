@@ -6,9 +6,10 @@ import lazadaHandbook from '../../../config/handbooks/platform-lazada.vi.md?raw'
 import shopeeHandbook from '../../../config/handbooks/platform-shopee.vi.md?raw';
 import tiktokHandbook from '../../../config/handbooks/platform-tiktok.vi.md?raw';
 import { EscalationsStore } from '../../core/escalations/escalations-store';
-import { PLATFORMS } from '../../core/domain';
+import { ONLINE_PLATFORMS } from '../../core/domain';
 import { HandbookStore } from '../../core/handbooks/handbook-store';
 import { InboxStore } from '../../core/inbox/inbox-store';
+import { ordersForClaude } from '../../core/orders/orders-for-claude';
 import { OrdersStore } from '../../core/orders/orders-store';
 import { ProductsStore } from '../../core/orders/products-store';
 import { openDb } from '../../core/store/db';
@@ -21,12 +22,12 @@ export const EVAL_CASES_DIR = resolve(process.cwd(), 'eval/autopilot/cases');
 
 const Action = z.enum(['reply', 'escalate', 'no_reply']);
 const Variant = z.object({ name: z.string(), sku: z.string().optional(), price: z.number(), stock: z.number() });
-const ORDER_STATUSES = ['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const;
+const ORDER_STATUSES = ['unpaid', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const;
 
 export const EvalCaseSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   note: z.string(),
-  shop: z.object({ platform: z.enum(PLATFORMS), mode: z.enum(['auto', 'draft_only']) }),
+  shop: z.object({ platform: z.enum(ONLINE_PLATFORMS), mode: z.enum(['auto', 'draft_only']) }),
   /** The shop section of the handbook; the global default handbook is merged in as in the app. */
   handbook: z.string(),
   products: z.array(z.object({ platformProductId: z.string(), name: z.string(), variants: z.array(Variant) })),
@@ -93,5 +94,5 @@ export function caseFixture(c: EvalCase): { ctx: RunContext; tools: LookupTool[]
   }
   const ctx = buildContext(conversationId, { inbox, orders, escalations, handbooks, shops });
   if (!ctx) throw new Error(`case ${c.id}: no context`);
-  return { ctx, tools: lookupTools(shop.id, { products, orders, inbox }, conversationId) };
+  return { ctx, tools: lookupTools(shop.id, { products, orders: ordersForClaude(orders), inbox }, conversationId) };
 }

@@ -1,4 +1,4 @@
-import type { Platform } from '../domain';
+import type { OnlinePlatform } from '../domain';
 import { loadPolicy } from './config';
 import { normalizeVi } from './normalize';
 import { containsWord } from './word-match';
@@ -8,7 +8,7 @@ export type GuardReason = 'phone' | 'url' | 'email' | 'banned_word' | 'too_long'
 export type GuardResult = { ok: true } | { ok: false; reasons: GuardReason[]; matches: string[] };
 
 export interface GuardInput {
-  platform: Platform;
+  platform: OnlinePlatform;
   text: string;
   sellerMessagesSinceBuyer: number;
   lastBuyerMessageAt: string | null;

@@ -55,3 +55,20 @@ test('an unconfirmed send tells the owner to look on the platform before resendi
 test("a dropped reply of Claude's says why, not that the platform refused it", () => {
   expect(shortDetails({ outboxId: 'x', why: 'person_replied' })).toBe('đã trả lời trên sàn');
 });
+
+test('a payout matched by hand reads as what was matched to what', () => {
+  expect(shortDetails({ payoutRef: 'P1', payoutAmount: 440_000, bankAmount: 435_000, bankText: 'SHOPEE CK', platform: 'shopee' })).toBe('Lần trả P1 · 440.000 ₫ · ngân hàng ghi 435.000 ₫ · SHOPEE CK');
+  expect(shortDetails({ tolerance: 5_000, overdueDays: 21 })).toBe('bỏ qua chênh lệch đến 5.000 ₫ · quá hạn sau 21 ngày');
+  expect(activityKind('settings.reconcile')).toBe('settings');
+  expect(['reconcile.matched', 'reconcile.unmatched'].map(activityKind)).toEqual(['money', 'money']);
+});
+
+test('an import says what came in from which file', () => {
+  expect(activityKind('import.done')).toBe('money');
+  expect(shortDetails({ import: { kind: 'orders', file: 'don-12.xlsx', added: 1200, known: 30, skipped: 2 }, platform: 'shopee' })).toBe('Đơn hàng: 1.200 mới, 30 đã có, 2 bỏ qua · don-12.xlsx');
+});
+
+test('an exported file says what it holds, how many rows and what it is called', () => {
+  expect(shortDetails({ export: { what: 'orders', format: 'xlsx', covers: 'Mọi ngày, Shopee', file: 'don-hang-2026-12-29.xlsx', rows: 1250 } })).toBe('Đơn hàng · Mọi ngày, Shopee · 1.250 dòng · don-hang-2026-12-29.xlsx');
+  expect(shortDetails({ export: { what: 'report', format: 'pdf', covers: 'Tháng này, 01/12/2026 đến 29/12/2026, Tất cả sàn và shop', file: 'bao-cao.pdf', rows: null } })).toBe('Báo cáo bán hàng · Tháng này, 01/12/2026 đến 29/12/2026, Tất cả sàn và shop · bao-cao.pdf');
+});

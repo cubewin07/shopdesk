@@ -1,4 +1,4 @@
-import type { Platform } from '../../core/domain';
+import type { OnlinePlatform } from '../../core/domain';
 import { NotImplementedError } from '../registry';
 import type { Conversation, Message, PlatformConnector, SendResult, SessionState, ShopContext } from '../types';
 import type { SapoHub } from './hub';
@@ -12,7 +12,7 @@ const MAX_MESSAGES_PER_CONVERSATION = 50;
  * the hub to the extension (or nowhere, in dry run). Only ConnectorHost's outbox calls sendText.
  */
 export class SapoConnector implements PlatformConnector {
-  readonly platform: Platform;
+  readonly platform: OnlinePlatform;
   readonly urls = { login: SAPO_URL, home: SAPO_URL, chat: SAPO_URL };
   private readonly conversations = new Map<string, Conversation>();
   private readonly messages = new Map<string, Message[]>();
@@ -20,7 +20,7 @@ export class SapoConnector implements PlatformConnector {
 
   constructor(
     private readonly hub: SapoHub,
-    private readonly shop: { platform: Platform; sapoPageId: string },
+    private readonly shop: { platform: OnlinePlatform; sapoPageId: string },
   ) {
     this.platform = shop.platform;
   }

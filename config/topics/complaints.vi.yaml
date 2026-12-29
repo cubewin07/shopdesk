@@ -1,0 +1,167 @@
+# What buyers complain about (issue #28): counted in ratings of 1 to 3 stars only.
+# Whole words, compared without accents and capitals. So write phrases that still mean one thing without
+# accents: "vỡ" alone also finds "vỏ", "lâu" also "lau", "bẩn" also "bạn", "nứt" also "nút", "bị vỡ" also "bị vợ".
+# "không bị móp" is not counted as "móp", nor "không có trầy xước" as "xước".
+delivery:
+  - giao chậm
+  - giao hàng chậm
+  - giao hàng quá chậm
+  - giao hơi chậm
+  - giao quá chậm
+  - giao lâu
+  - giao hàng lâu
+  - giao quá lâu
+  - giao hơi lâu
+  - ship chậm
+  - ship lâu
+  - ship quá lâu
+  - vận chuyển chậm
+  - vận chuyển lâu
+  - chờ lâu
+  - đợi lâu
+  - chờ mãi
+  - đợi mãi
+  - lâu quá mới
+  - lâu mới nhận
+  - mãi mới nhận
+  - trễ hẹn
+  - giao trễ
+  - chưa nhận được hàng
+  - shipper thái độ
+  - shipper khó chịu
+  - shipper cộc
+  - shipper quăng
+  - shipper ném
+  - shipper vứt
+  - shipper không gọi
+quality:
+  - hàng lỗi
+  - bị lỗi
+  - sản phẩm lỗi
+  - kém chất lượng
+  - chất lượng kém
+  - chất lượng không tốt
+  - chất lượng tệ
+  - không bền
+  - mau hỏng
+  - nhanh hỏng
+  - bị hỏng
+  - hỏng rồi
+  - bong tróc
+  - bị bong
+  - đã bong
+  - bong lớp
+  - bị tróc
+  - tróc
+  - hết chống dính
+  - chống dính kém
+  - không chống dính
+  - bị dính
+  - dính chảo
+  - dính nồi
+  - bị rỉ
+  - rỉ sét
+  - gỉ sét
+  - ố vàng
+  - cháy đen
+  - bị cong
+  - cong vênh
+  - bị vênh
+  - lung lay
+  - ọp ẹp
+  - quá mỏng
+  - hơi mỏng
+  - mỏng quá
+  - mỏng hơn
+  - mỏng dính
+  - mùi hôi
+  - mùi khét
+  - có mùi
+  - trầy
+  - xước
+  - không dùng được bếp từ
+  - bếp từ không nhận
+packaging:
+  - móp
+  - móp méo
+  - bị méo
+  - bị bẹp
+  - bị lõm
+  - bị vỡ nát
+  - bị vỡ hết
+  - bị vỡ rồi
+  - tới bị vỡ
+  - đến bị vỡ
+  - bị vỡ nắp
+  - bị vỡ kính
+  - bị vỡ góc
+  - nắp bị vỡ
+  - kính bị vỡ
+  - vung bị vỡ
+  - nồi bị vỡ
+  - chảo bị vỡ
+  - hộp bị vỡ
+  - hàng bị vỡ
+  - vỡ nát
+  - vỡ kính
+  - vỡ nắp
+  - bị nứt
+  - nứt vỡ
+  - nứt nắp
+  - rách hộp
+  - hộp rách
+  - hộp nát
+  - bị nát
+  - đóng gói sơ sài
+  - đóng gói cẩu thả
+  - đóng gói kém
+  - đóng gói ẩu
+  - đóng gói không kỹ
+  - đóng gói không cẩn thận
+  - không có chống sốc
+  - không chống sốc
+  - không có hộp
+wrong_item:
+  - giao sai
+  - giao nhầm
+  - gửi sai
+  - gửi nhầm
+  - sai hàng
+  - nhầm hàng
+  - sai màu
+  - sai size
+  - sai kích thước
+  - sai mẫu
+  - nhầm size
+  - nhầm màu
+  - nhầm mẫu
+  - giao thiếu
+  - gửi thiếu
+  - thiếu hàng
+  - thiếu nắp
+  - thiếu vung
+  - bị thiếu
+  - không có nắp
+  - không có vung
+  - không đúng mẫu
+  - không giống hình
+  - không giống ảnh
+  - không giống mô tả
+  - không đúng mô tả
+  - khác hình
+service:
+  - không trả lời
+  - không rep
+  - không phản hồi
+  - trả lời chậm
+  - thái độ
+  - không hỗ trợ
+  - không giải quyết
+  - không cho đổi
+  - không cho trả
+  - không bảo hành
+  - thiếu trách nhiệm
+  - vô trách nhiệm
+  - lừa đảo
+  - nói một đằng
+  - làm ăn kiểu gì

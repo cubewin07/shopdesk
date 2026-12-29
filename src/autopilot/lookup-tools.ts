@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { OrderStatus } from '../connectors/types';
 import type { InboxStore } from '../core/inbox/inbox-store';
-import type { OrdersStore } from '../core/orders/orders-store';
+import type { OrdersForClaude } from '../core/orders/orders-for-claude';
 import type { ProductsStore } from '../core/orders/products-store';
 
 /** A read-only tool Claude may call during a run. SDK-free: the model adapter wraps it. */
@@ -13,7 +13,7 @@ export interface LookupTool {
   run(input: unknown): string;
 }
 
-const ORDER_STATUSES = ['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const satisfies readonly OrderStatus[];
+const ORDER_STATUSES = ['unpaid', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const satisfies readonly OrderStatus[];
 const Id = z.string().min(1).max(200);
 const json = (data: unknown) => JSON.stringify(data);
 const fail = (error: string) => json({ error });
@@ -35,7 +35,7 @@ function tool<S extends z.ZodRawShape>(name: string, description: string, shape:
  * The lookups a run may make, all bound to the conversation's own shop: Claude can never read
  * another shop's products, orders or chats, whatever the buyer asks for.
  */
-export function lookupTools(shopId: string, d: { products: ProductsStore; orders: OrdersStore; inbox: InboxStore }, conversationId: string): LookupTool[] {
+export function lookupTools(shopId: string, d: { products: ProductsStore; orders: OrdersForClaude; inbox: InboxStore }, conversationId: string): LookupTool[] {
   return [
     tool('search_products', 'Search this shop\'s products (accent-insensitive). Returns variants with price and stock: the only source of prices and stock you may quote.', { query: z.string().max(100) }, ({ query }) =>
       json(d.products.search({ shopId, query, limit: 20 })),

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { AuditLog } from '../../core/audit';
-import type { Shop } from '../../core/domain';
+import type { OnlineShop } from '../../core/domain';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
 import type { Detection } from '../../connectors/sapo/detection';
@@ -13,7 +13,7 @@ import { loadSapoConfig, type SapoConfig } from './local-config';
 export interface SapoWiring {
   config: SapoConfig;
   /** The Sapo connector for a Sapo shop, or null for any other shop. */
-  connectorFor(shop: Shop): PlatformConnector | null;
+  connectorFor(shop: OnlineShop): PlatformConnector | null;
   /** The token the Chrome extension needs (created once, kept in the SecretStore). */
   token(): string;
   start(): Promise<void>;
@@ -29,7 +29,7 @@ export function wireSapo(d: {
   secrets: SecretStore;
   repo: ShopsRepo;
   audit: AuditLog;
-  adopt: (shop: Shop) => Promise<void>;
+  adopt: (shop: OnlineShop) => Promise<void>;
   log: (msg: string, details?: unknown) => void;
   /** Detection only (ShopManager engine on): buyer messages go here; no Sapo shops, no sends through Sapo. */
   detectOnly?: (d: Detection) => void;
