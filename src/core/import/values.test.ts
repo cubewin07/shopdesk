@@ -40,6 +40,10 @@ describe('codes', () => {
   test('a rounded code is not a code', () => {
     expect(codeOf('5.8E+17')).toBe(BAD);
     expect(codeOf(5.8e17)).toBe(BAD);
+    // Excel keeps 15 digits: the 16th is a 0 that may have been anything.
+    expect(codeOf(4123456789012340)).toBe(BAD);
+    expect(codeOf(372812345678901)).toBe('372812345678901');
+    expect(codeOf('4123456789012341')).toBe('4123456789012341');
   });
 });
 

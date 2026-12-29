@@ -4,6 +4,7 @@ import { OrdersStore } from '../orders/orders-store';
 import { orderStatusOf } from './order-status';
 import { Overview } from '../stats/overview';
 import { ShopSyncStore } from '../stats/shop-sync-store';
+import { writeXlsx } from '../sheet/write-xlsx';
 import { importFixture } from './test-helpers';
 
 const HEAD = 'Mã đơn hàng;Ngày đặt hàng;Trạng Thái Đơn Hàng;Tên sản phẩm;Số lượng;Tổng giá trị đơn hàng (VND);Người Mua\n';
@@ -62,6 +63,14 @@ test('a status ShopDesk doesn’t know never replaces one it knows: a cancelled 
 test('a status that happens to be a word of the programming language is only an unknown one', () => {
   expect(f.run(HEAD + row('A1', '05', 'constructor'), O).notes).toEqual([{ code: 'unknown_status', values: [{ text: 'constructor', count: 1 }] }]);
   expect(orders.get(f.shop.id, 'A1')!.status).toBe('other');
+});
+
+test('pieces whose own codes Excel rounded to the same number are still two pieces', () => {
+  f = importFixture('lazada');
+  const headers = ['orderNumber', 'orderItemId', 'status', 'createTime', 'paidPrice', 'itemName'].map((header) => ({ header }));
+  const piece = [372812345678901, 4123456789012340, 'delivered', '15 Dec 2026 10:00', 200000, 'Chảo'];
+  const file = f.importer.open(writeXlsx([{ name: 'o', columns: headers, rows: [piece, piece] }]), 'o.xlsx', Date.parse('2026-12-28T00:00:00Z')) as { id: string };
+  expect(f.importer.preview(file.id, { ...O, shopId: f.shop.id }).samples).toMatchObject([{ amount: 400000, detail: 'Chảo ×2' }]);
 });
 
 describe('an order a connector reads too', () => {

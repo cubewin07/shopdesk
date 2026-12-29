@@ -20,10 +20,13 @@ export const isBlank = (c: Cell): boolean => c === null || (typeof c === 'string
 /** Accents, capitals and spaces don't matter. */
 export const plainText = (c: Cell): string => (isBlank(c) ? '' : normalizeVi(textOf(c)));
 
+/** Excel keeps 15 digits of a number and makes the rest 0, so a longer code in a number cell may be another one's. */
+const EXACT_BELOW = 1e15;
+
 /** A code: text, never a rounded number. */
 export function codeOf(c: Cell): Parsed<string> {
   if (isBlank(c) || typeof c === 'boolean') return null;
-  if (typeof c === 'number') return Number.isSafeInteger(c) ? String(c) : BAD;
+  if (typeof c === 'number') return Number.isInteger(c) && Math.abs(c) < EXACT_BELOW ? String(c) : BAD;
   if (isSheetTime(c)) return BAD;
   const s = textOf(c).replace(/^['#]+/, '').trim();
   return /^\d+([.,]\d+)?e\+?\d+$/i.test(s) ? BAD : s || null;
