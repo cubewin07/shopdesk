@@ -137,6 +137,16 @@ describe('answering closes the draft (R3, R5)', () => {
     expect(answer(f, b.conversationId)).toMatchObject({ status: 'queued' });
   });
 
+  test('approving a draft cancels a holding message that is still queued', () => {
+    const f = replyFixture();
+    const b = f.buyer('em muốn hoàn tiền');
+    const id = open(f, b.conversationId);
+    f.outbox.enqueue({ conversationId: b.conversationId, text: 'chờ shop chút ạ', origin: 'ai_auto', basedOnMessageId: b.messageId });
+    expect(f.replies.act(id, 'send')).toEqual({ status: 'done' });
+    f.deliverAll();
+    expect(f.inbox.messages(b.conversationId).filter((m) => m.sender !== 'buyer').map((m) => m.text)).toEqual(['CLAUDE']);
+  });
+
   test('a draft can be approved while the holding message is leaving', () => {
     const f = replyFixture();
     const b = f.buyer('em muốn hoàn tiền');
