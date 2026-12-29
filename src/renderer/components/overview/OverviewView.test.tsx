@@ -5,6 +5,7 @@ import type { Shop } from '../../../core/domain';
 import type { AppEvent } from '../../../core/events';
 import type { OverviewFigures, OverviewQuery, OverviewReport, OverviewShop } from '../../../core/stats/overview';
 import type { ShopDeskApi } from '../../../shared/ipc';
+import { ToastProvider } from '../ui/Toast';
 import { OverviewView } from './OverviewView';
 import { emptyReport, finance } from './test-helpers';
 
@@ -21,7 +22,7 @@ function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bế
   const get = vi.fn(async (q: OverviewQuery) => emptyReport(q, report));
   window.shopdesk = { overview: { get }, onEvent: (fn: typeof emit) => ((emit = fn), () => {}) } as unknown as ShopDeskApi;
   const on = { onOpenTab: vi.fn(), onOpenOrders: vi.fn(), onOpenShop: vi.fn(), onOpenMoney: vi.fn(), onOpenCare: vi.fn() };
-  const { rerender } = render(<OverviewView shops={shops} {...on} />);
+  const { rerender } = render(<OverviewView shops={shops} {...on} />, { wrapper: ToastProvider });
   return { ...on, get, rerender: (now: Shop[]) => rerender(<OverviewView shops={now} {...on} />), emit: (e: AppEvent) => act(() => emit(e)) };
 }
 const text = (id: string) => screen.getByTestId(id).textContent;
@@ -241,6 +242,11 @@ test('one platform or one shop: the page asks for it, and a removed shop falls b
   fireEvent.change(screen.getByTestId('scope-shop'), { target: { value: 'shop:c' } });
   await waitFor(() => expect(s.get).toHaveBeenLastCalledWith({ period: { kind: 'today' }, shopId: 'c' }));
   expect(screen.getByTestId('scope-tiktok').getAttribute('aria-pressed')).toBe('true');
+  // A file holds what the page shows: it asks the same question.
+  const save = vi.fn(async () => null);
+  window.shopdesk.exports = { save, reveal: vi.fn() };
+  fireEvent.click(screen.getByTestId('export-report-pdf'));
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ what: 'report', format: 'pdf', query: { period: { kind: 'today' }, shopId: 'c' } }));
   s.rerender(shops.filter((x) => x.id !== 'c'));
   await waitFor(() => expect(s.get).toHaveBeenLastCalledWith({ period: { kind: 'today' } }));
 });
@@ -389,7 +395,7 @@ test('low stock names the product, the variant and what is left', async () => {
 
 test('when the figures cannot be read it says so, instead of an empty page', async () => {
   window.shopdesk = { overview: { get: vi.fn(async () => Promise.reject(new Error('no handler'))) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
-  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} onOpenMoney={vi.fn()} onOpenCare={vi.fn()} />);
+  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} onOpenMoney={vi.fn()} onOpenCare={vi.fn()} />, { wrapper: ToastProvider });
   expect((await screen.findByRole('alert')).textContent).toContain('Không đọc được số liệu mới');
 });
 

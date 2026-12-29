@@ -8,6 +8,7 @@ import { DEFAULT_SERVICE_SETTINGS } from '../../../core/stats/service-settings';
 import type { ShopDeskApi } from '../../../shared/ipc';
 import { shopLabel } from '../shop-display';
 import { ratingFigures } from './figures';
+import { ToastProvider } from '../ui/Toast';
 import { ReviewsView, type CareSection } from './ReviewsView';
 
 afterEach(cleanup);
@@ -52,7 +53,7 @@ function mount({ bad = [] as BadProduct[], startAt = undefined as CareSection | 
     onEvent: () => () => {},
   } as unknown as ShopDeskApi;
   const onOpenShop = vi.fn();
-  render(<ReviewsView shops={shops} startAt={startAt} onOpenShop={onOpenShop} />);
+  render(<ReviewsView shops={shops} startAt={startAt} onOpenShop={onOpenShop} />, { wrapper: ToastProvider });
   return { list, onOpenShop };
 }
 

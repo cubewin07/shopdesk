@@ -10,6 +10,7 @@ import { formatCount } from '../overview/format';
 import { List, ShareBar } from '../overview/List';
 import { PlatformBadge } from '../PlatformBadge';
 import { shopLabel } from '../shop-display';
+import { ExportButton } from '../ui/ExportButtons';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { formatAverage, LOW_STARS, ratingFigures, STARS } from './figures';
 import { duringOf, type CarePeriod } from './period';
@@ -187,6 +188,9 @@ export function RatingsPart({ shops, allShops, period, onPeriod, onOpenShop }: C
               {t.showAll}
             </button>
           )}
+          <span className="ml-auto">
+            <ExportButton request={{ what: 'reviews', filter }} />
+          </span>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <SegmentedControl testId="reviews-answered" ariaLabel={t.filterAnswered} value={answered} options={ANSWERED} onChange={setAnswered} />

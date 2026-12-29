@@ -6,6 +6,7 @@ import type { CostsQuery, CostsReport } from '../../../core/finance/costs-report
 import { COST_KINDS, type CostInput } from '../../../core/finance/types';
 import type { ShopDeskApi } from '../../../shared/ipc';
 import { OverlayProvider } from '../ui/overlay';
+import { ToastProvider } from '../ui/Toast';
 import { CostsPage } from './CostsPage';
 
 const shops = [
@@ -43,7 +44,9 @@ afterEach(cleanup);
 const show = async () => {
   render(
     <OverlayProvider>
-      <CostsPage shops={shops} onOpenSection={onOpenSection} />
+      <ToastProvider>
+        <CostsPage shops={shops} onOpenSection={onOpenSection} />
+      </ToastProvider>
     </OverlayProvider>,
   );
   await screen.findByTestId('costs-ads');

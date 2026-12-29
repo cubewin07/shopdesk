@@ -11,6 +11,7 @@ import type { CareSection } from '../reviews/ReviewsView';
 import type { ShopScope } from '../shop-scope';
 import { Compare } from './Compare';
 import { DayBoard } from './DayBoard';
+import { ExportReport } from '../ui/ExportButtons';
 import { MoneyPath } from './MoneyPath';
 import { PeriodPicker } from './PeriodPicker';
 import { Products } from './Products';
@@ -40,7 +41,8 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
   const [picked, setScope] = useState<ShopScope>('all');
   const counted = countedShops(shops);
   const scope = validScope(picked, counted);
-  const { report, loading, failed } = useOverview({ period, ...(bucket && { bucket }), ...scopeQuery(scope) });
+  const query = { period, ...(bucket && { bucket }), ...scopeQuery(scope) };
+  const { report, loading, failed } = useOverview(query);
   return (
     <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col px-10 pt-7 pb-12 max-xl:px-7">
       <header>
@@ -63,8 +65,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
             }}
           />
         </div>
-        {/* "Xuất báo cáo" (#30) goes in `actions`, at the right of the filter it follows. */}
-        <ScopeBar shops={counted} scope={scope} onScope={setScope} actions={null} />
+        <ScopeBar shops={counted} scope={scope} onScope={setScope} actions={<ExportReport query={query} />} />
       </header>
       {failed && (
         <p role="alert" className="card mt-4 border-lacquer-line bg-lacquer-tint px-5 py-4 font-semibold text-lacquer">

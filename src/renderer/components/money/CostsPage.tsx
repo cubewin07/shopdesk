@@ -9,6 +9,7 @@ import { change, formatCount, formatPct, formatShort, formatVnd } from '../overv
 import { List } from '../overview/List';
 import { PlatformBadge } from '../PlatformBadge';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { ExportButton } from '../ui/ExportButtons';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { CostDialog } from './CostDialog';
 import { longDay, vnToday } from './cost-item';
@@ -39,7 +40,8 @@ export function CostsPage({ shops, onOpenSection }: MoneyPageProps) {
   const [custom, setCustom] = useState(days);
   if (valid && (custom.from !== days.from || custom.to !== days.to)) setCustom(days);
   const spec: PeriodSpec = period === 'custom' ? { kind: 'custom', ...custom } : { kind: period };
-  const { data, failed, refresh } = useCosts({ period: spec, ...(platform && { platform }) });
+  const query = { period: spec, ...(platform && { platform }) };
+  const { data, failed, refresh } = useCosts(query);
   const mine = PLATFORMS.filter((p) => shops.some((s) => s.platform === p));
 
   return (
@@ -47,9 +49,12 @@ export function CostsPage({ shops, onOpenSection }: MoneyPageProps) {
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <SegmentedControl testId="costs-period" ariaLabel={t.periodLabel} value={period} options={PERIODS} onChange={setPeriod} />
-          <button type="button" data-testid="cost-add" onClick={() => setEditing('new')} className="btn-primary">
-            {t.add}
-          </button>
+          <div className="flex items-center gap-2.5">
+            <ExportButton request={{ what: 'costs', query }} />
+            <button type="button" data-testid="cost-add" onClick={() => setEditing('new')} className="btn-primary">
+              {t.add}
+            </button>
+          </div>
         </div>
         {period === 'custom' && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

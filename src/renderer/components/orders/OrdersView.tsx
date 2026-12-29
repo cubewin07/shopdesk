@@ -5,6 +5,7 @@ import { EXTRA_GROUPS, groupOf, MAIN_GROUPS, statusesOf, type OrderGroup } from 
 import type { ListedOrder, OrderFilter, OrderFlag, OrderSort } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { useOrdersPage } from '../../state/useOrders';
+import { ExportButton } from '../ui/ExportButtons';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Select } from '../ui/Select';
 import { useToast } from '../ui/Toast';
@@ -214,6 +215,7 @@ export function OrdersView({
 
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="order-last ml-auto flex items-center gap-2.5">
+          <ExportButton request={{ what: 'orders', filter }} />
           <button type="button" data-testid="store-stock-open" onClick={() => setCounting(true)} className="btn-quiet">
             {vi.store.stock}
           </button>

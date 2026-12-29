@@ -10,6 +10,7 @@ import { ScopeSelect } from '../ScopeSelect';
 import { shopLabel } from '../shop-display';
 import type { ShopScope } from '../shop-scope';
 import { Drawer } from '../ui/Drawer';
+import { ExportButton } from '../ui/ExportButtons';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import type { MoneyPageProps } from './MoneyView';
 import { OrderSheet } from './reconcile/OrderSheet';
@@ -37,7 +38,8 @@ const scopeQuery = (scope: ShopScope): Pick<ReconcileQuery, 'platform' | 'shopId
 export function ReconcilePage({ shops, onOpenSection }: MoneyPageProps) {
   const [period, setPeriod] = useState<PeriodSpec>({ kind: '30d' });
   const [scope, setScope] = useState<ShopScope>('all');
-  const { report, failed, reload } = useReconcile({ period, ...scopeQuery(scope) });
+  const query = { period, ...scopeQuery(scope) };
+  const { report, failed, reload } = useReconcile(query);
   const toImports = (
     <button type="button" data-testid="reconcile-to-imports" onClick={() => onOpenSection('imports')} className="font-semibold whitespace-nowrap text-cobalt underline underline-offset-2">
       {t.toImports}
@@ -59,7 +61,10 @@ export function ReconcilePage({ shops, onOpenSection }: MoneyPageProps) {
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             <SegmentedControl testId="reconcile-period" ariaLabel={t.periodLabel} value={period.kind as PeriodChoice} options={PERIOD_OPTIONS} onChange={choose} />
-            {shops.length > 1 && <ScopeSelect testId="reconcile-scope" shops={shops} scope={scope} onScope={setScope} />}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {shops.length > 1 && <ScopeSelect testId="reconcile-scope" shops={shops} scope={scope} onScope={setScope} />}
+              <ExportButton request={{ what: 'reconcile', query }} />
+            </div>
           </div>
           {period.kind === 'custom' && (
             <div className="flex flex-wrap items-center gap-4">
