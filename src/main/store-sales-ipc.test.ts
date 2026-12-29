@@ -11,7 +11,7 @@ import { CHANNELS } from '../shared/ipc';
 import { registerStoreSalesIpc } from './store-sales-ipc';
 
 let invoke: <T = void>(channel: string, ...args: unknown[]) => T;
-const sale = { items: [{ name: 'Chảo vân đá', quantity: 1, price: 150_000 }], discount: 0, payment: 'cash', soldAt: '2026-12-22T07:00:00.000Z' };
+const sale = { items: [{ name: 'Chảo vân đá', quantity: 1, price: 150_000 }], discount: 0, payment: 'cash', soldAt: '2026-12-22T08:00:00.000Z' };
 
 beforeEach(() => {
   const db = openDb(':memory:');
