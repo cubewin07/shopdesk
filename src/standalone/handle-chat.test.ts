@@ -71,6 +71,47 @@ describe('handleChat', () => {
     expect(d.log).toHaveBeenCalledWith(expect.stringContaining('stale_shop_replied'));
   });
 
+  test.each([
+    ['sm_shopee_chat_reply: 90309999: Tool dispatch failed', 'captcha'],
+    ['sm_shopee_chat_reply: user_is_unauthorizedUser is unauthorized.: Tool dispatch failed', 'đăng nhập chat Shopee'],
+  ])('a reply the platform refused (%s) goes to the owner with the unsent text and its cards, once', async (error, cause) => {
+    const d = deps({ send: true, sendText: vi.fn(async () => ({ ok: false as const, error })), answer: { action: 'reply', reply: 'Dạ có ạ', summary: 'hỏi bếp từ', productIds: ['222'] } });
+    expect(await handleChat(job, d)).toEqual({ outcome: 'send_failed', lastBuyerMessageId: 'b1' });
+    expect(d.sendText).toHaveBeenCalledOnce(); // these last for hours, and Shopee is asking for a human: no blind retry
+    expect(d.sendCard).not.toHaveBeenCalled();
+    expect(d.telegram).toHaveBeenCalledOnce();
+    const [text, card] = d.telegram.mock.calls[0]!;
+    expect(text.split('\n')[0]).toBe('⚠️ CHƯA GỬI ĐƯỢC CHO KHÁCH');
+    expect(text).toContain('Shopee · Shopbepxinh · khách khach_a');
+    expect(text).toContain('• Nồi này dùng bếp từ được không shop?');
+    expect(text).toContain(cause);
+    expect(text).toContain('Dạ có ạ');
+    expect(text).toContain('✅ Gửi gợi ý');
+    expect(card).toEqual({ job, draft: 'Dạ có ạ', productIds: ['222'] });
+  });
+
+  test('a reply that may have gone out has no resend button, so the buyer cannot get it twice', async () => {
+    const d = deps({ send: true, sendText: vi.fn(async () => ({ ok: false as const, error: 'unconfirmed' })), answer: { action: 'reply', reply: 'Dạ có ạ' } });
+    expect(await handleChat(job, d)).toMatchObject({ outcome: 'send_failed' });
+    const [text, card] = d.telegram.mock.calls[0]!;
+    expect(text.split('\n')[0]).toBe('⚠️ CHƯA CHẮC ĐÃ GỬI CHO KHÁCH');
+    expect(text).toContain('Dạ có ạ');
+    expect(text).not.toContain('✅ Gửi gợi ý');
+    expect(card).toMatchObject({ draft: '' });
+  });
+
+  test('ShopManager going away during the send is told to the owner too', async () => {
+    const d = deps({ send: true, sendText: vi.fn(async () => Promise.reject(new Error('ShopManager unreachable: timeout'))) });
+    expect(await handleChat(job, d)).toEqual({ outcome: 'send_failed', lastBuyerMessageId: 'b1' });
+    expect(d.telegram.mock.calls[0]![0]).toContain('không phản hồi');
+  });
+
+  test('the buyer writing again during the send tells nobody: that message gets its own run', async () => {
+    const d = deps({ send: true, sendText: vi.fn(async () => ({ ok: false as const, error: 'stale_buyer_wrote' })) });
+    expect(await handleChat(job, d)).toMatchObject({ outcome: 'send_failed' });
+    expect(d.telegram).not.toHaveBeenCalled();
+  });
+
   test('the escalation message says who, what the buyer wrote, why, and the suggested reply', async () => {
     const d = deps({
       send: true,
