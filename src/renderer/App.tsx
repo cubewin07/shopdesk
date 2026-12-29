@@ -120,6 +120,7 @@ function AppShell() {
     setActiveShopId(null);
     setSettingsStart(null);
     if (t === 'orders') setOrdersStart((cur) => (cur.filter === '' && !cur.shopId ? cur : { filter: '', seq: cur.seq + 1 }));
+    if (t === 'money') setMoneyStart((cur) => (cur.section === 'costs' ? cur : { section: 'costs', seq: cur.seq + 1 }));
     if (t === 'reviews') setCareStart((cur) => (cur.section === 'ratings' ? cur : { section: 'ratings', seq: cur.seq + 1 }));
   };
   const openUpdate = () => {
