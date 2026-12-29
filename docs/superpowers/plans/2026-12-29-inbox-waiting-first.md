@@ -99,3 +99,11 @@ The user found Hộp thư "too messy and dense, hard to navigate and tell". Meas
 - [x] A small, softly tinted mark for each platform, everywhere; the shop's name in dark text beside it, in one column (solid tiles and coloured names were too noisy, grey names too faint)
 - [x] The open chat and the reply box name the shop and the platform
 - [x] Found on the way: a chat with a draft kept the last buyer's messages (two siblings with one React key), and a loading chat showed them for a moment
+
+### Task 9: One grid, one scale
+
+- [x] Every column's text starts 24px in; times, counts and buttons share the right edge; the shops' column never shifts
+- [x] The top bar runs over the chat and the orders, so opening them squeezes nothing
+- [x] One reply box with its button inside, no scrollbar while it is empty; no outline anywhere else
+- [x] The rail uses the same sizes and the same small platform marks
+- [x] `type-scale.test.ts` keeps Hộp thư and the rail to the four sizes and one bold weight
