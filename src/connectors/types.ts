@@ -65,6 +65,8 @@ export interface Order {
   updatedAt: string;
   /** When the buyer got it, only where the source says so. */
   deliveredAt?: string;
+  /** From an imported file: when that file was made. */
+  readAt?: string;
   /** The platform's own number for asking about this order again, where that isn't `platformOrderId`. */
   sourceId?: string;
 }

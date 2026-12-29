@@ -68,7 +68,7 @@ describe('orders', () => {
 
   test('the time an import says it covers counts, also where it has no rows', () => {
     order('late');
-    db.prepare("INSERT INTO imports VALUES ('i1', 'payouts', ?, 'a.xlsx', 0, 0, 0, '2026-12-01', '2026-12-25', ?)").run(shop, NOW.toISOString());
+    db.prepare("INSERT INTO imports (id, kind, shop_id, file_name, rows_added, rows_known, rows_skipped, covers_from, covers_to, created_at) VALUES ('i1', 'payouts', ?, 'a.xlsx', 0, 0, 0, '2026-12-01', '2026-12-25', ?)").run(shop, NOW.toISOString());
     expect(report().counts.overdue).toBe(1);
   });
 
@@ -167,7 +167,7 @@ describe('payouts and the bank', () => {
     reconcile.matchCertain();
     // Without an import that says what it covers, only the days with entries are known to be read.
     expect(states()).toMatchObject({ sure: 'matched', twins: 'choose', lost: 'no_statement', back: 'nothing_due', soon: 'waiting' });
-    db.prepare("INSERT INTO imports VALUES ('i1', 'bank', NULL, 's.csv', 4, 0, 0, '2026-12-01', '2026-12-24', ?)").run(NOW.toISOString());
+    db.prepare("INSERT INTO imports (id, kind, shop_id, file_name, rows_added, rows_known, rows_skipped, covers_from, covers_to, created_at) VALUES ('i1', 'bank', NULL, 's.csv', 4, 0, 0, '2026-12-01', '2026-12-24', ?)").run(NOW.toISOString());
     expect(states()).toMatchObject({ lost: 'missing', late: 'no_statement' });
     expect(report().payouts.slice(0, 2).map((p) => p.ref).toSorted()).toEqual(['lost', 'twins']);
     const r = report();

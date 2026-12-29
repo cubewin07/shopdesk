@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
@@ -16,6 +16,7 @@ import { TemplateResponder } from '../core/templates/template-responder';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
 import { EventBus } from '../core/events';
+import { Importer } from '../core/import/importer';
 import { InboxStore } from '../core/inbox/inbox-store';
 import { OrdersStore } from '../core/orders/orders-store';
 import { UnusualOrders } from '../core/orders/unusual-orders';
@@ -40,6 +41,7 @@ import { registerReconcileIpc } from './reconcile-ipc';
 import { registerOrdersIpc, watchUnusualOrders } from './orders-ipc';
 import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
+import { registerImportIpc } from './import-ipc';
 import { registerIpc } from './ipc';
 import { openKeychain } from './keychain';
 import { DownloadRegistry } from './browser/downloads';
@@ -310,6 +312,13 @@ app.whenReady().then(async () => {
   registerFinanceIpc(ipcMain, { db, finance, audit });
   registerOrdersIpc(ipcMain, { orders, unusual });
   watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });
+  registerImportIpc(ipcMain, {
+    importer: new Importer({ db, bus, audit }),
+    choosePath: async () => {
+      const r = await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'Excel, CSV', extensions: ['xlsx', 'csv', 'txt'] }] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+  });
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
   const settlements = new SettlementsStore(db);
   const bank = new BankStore(db);

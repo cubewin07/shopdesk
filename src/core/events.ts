@@ -4,6 +4,7 @@ import type { DutyHolder } from './duty';
 import type { UnusualReason } from './orders/unusual';
 import type { SessionState, Shop } from './domain';
 import type { BadProduct } from './reviews/bad-ratings';
+import type { ImportKind } from './import/types';
 import type { UpdateState } from './update/update-flow';
 import type { EscalationStatus } from './escalations/escalations-store';
 
@@ -32,6 +33,7 @@ export type AppEvent =
   | { type: 'buyer.waiting'; minutes: number; waits: { shopId: string; conversationId: string; since: string }[] }
   /** Products that have just collected too many low ratings. Once until they recover and get worse again. */
   | { type: 'product.badlyRated'; products: BadProduct[] }
+  | { type: 'import.done'; kind: ImportKind }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | {
       type: 'outbox.failed';

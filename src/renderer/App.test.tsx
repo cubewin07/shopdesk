@@ -103,6 +103,7 @@ beforeEach(() => {
       proposals: vi.fn(async () => []),
       decide: vi.fn(async () => {}),
     },
+    imports: { choose: vi.fn(async () => null), open: vi.fn(), preview: vi.fn(), run: vi.fn(), close: vi.fn(async () => {}), history: vi.fn(async () => []) },
     audit: { recent: vi.fn(async () => []) },
     claude: { paused: vi.fn(async () => false), setPaused: vi.fn(async () => {}) },
     answers: { list: vi.fn(async () => []), correct: vi.fn(async () => {}) },
