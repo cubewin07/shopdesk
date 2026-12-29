@@ -2,7 +2,10 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+// Real git, ditto and zsh: a few seconds on a busy Mac.
+vi.setConfig({ testTimeout: 30_000 });
 
 const scripts = path.resolve(__dirname, '../scripts');
 let dir: string;
@@ -80,7 +83,7 @@ describe('swap-app.sh', () => {
 describe('app-build.sh', () => {
   const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
   let repo: string;
-  const build = (extra: NodeJS.ProcessEnv = {}) => spawnSync(path.join(scripts, 'app-build.sh'), [], { env: { ...env, SHOPDESK_SOURCE_URL: repo, PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, ...extra }, encoding: 'utf8' });
+  const build = (extra: NodeJS.ProcessEnv = {}, args: string[] = []) => spawnSync(path.join(scripts, 'app-build.sh'), args, { env: { ...env, SHOPDESK_SOURCE_URL: repo, PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, ...extra }, encoding: 'utf8' });
   const release = (version: string) => {
     writeFileSync(path.join(repo, 'version'), version);
     git(repo, 'add', '-A');
@@ -113,6 +116,28 @@ fi`);
     const second = release('2');
     expect(build().stdout).toContain(`READY ${second} ${app}`);
     expect(versionOf(app).trim()).toBe('2');
+  });
+
+  test('builds the commit it is given, not a newer one', () => {
+    const passed = release('1');
+    release('2');
+    const app = path.join(dir, 'home/next/ShopDesk.app');
+    for (let i = 0; i < 2; i++) {
+      expect(build({}, [passed]).stdout).toContain(`READY ${passed} ${app}`); // a new clone, then the kept one
+      expect(versionOf(app).trim()).toBe('1');
+    }
+  });
+
+  test('refuses a commit that is not in main', () => {
+    release('1');
+    git(repo, 'switch', '-qc', 'other');
+    const other = release('2');
+    git(repo, 'switch', '-q', 'main');
+    for (const commit of [other, 'main', 'f'.repeat(40)]) {
+      const r = build({}, [commit]);
+      expect(r.status).toBe(6);
+      expect(r.stdout).not.toContain('READY');
+    }
   });
 
   test('a build that fails says so and is never ready', () => {

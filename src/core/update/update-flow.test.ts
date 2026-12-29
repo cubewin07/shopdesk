@@ -11,10 +11,10 @@ function setup(over: Partial<UpdateFlowDeps> = {}, expected: string | null = nul
     current: { commit: 'a'.repeat(40), date: null },
     unsupported: null,
     check: vi.fn(async () => NEXT),
-    build: async (onStep) => {
+    build: async (commit, onStep) => {
       onStep('package');
-      calls.push('build');
-      return { commit: NEXT.commit, appPath: '/next/ShopDesk.app' };
+      calls.push(`build ${commit}`);
+      return { commit, appPath: '/next/ShopDesk.app' };
     },
     holdWork: async () => void calls.push('hold'),
     resumeWork: () => void calls.push('resume'),
@@ -42,7 +42,7 @@ describe('UpdateFlow', () => {
     expect(s.flow.state().phase).toEqual({ kind: 'available', version: NEXT });
     expect(s.calls).toEqual([]);
     await s.flow.start();
-    expect(s.calls).toEqual(['build', 'hold', 'backup', 'restart /next/ShopDesk.app']);
+    expect(s.calls).toEqual([`build ${NEXT.commit}`, 'hold', 'backup', 'restart /next/ShopDesk.app']);
     expect(s.steps()).toEqual(['fetch', 'package', 'finish_sends', 'backup', 'restart']);
     expect(s.expected()).toBe(NEXT.commit);
   });
@@ -90,7 +90,7 @@ describe('UpdateFlow', () => {
     const s = setup();
     await s.flow.check();
     await Promise.all([s.flow.start(), s.flow.start()]);
-    expect(s.calls.filter((c) => c === 'build')).toHaveLength(1);
+    expect(s.calls.filter((c) => c.startsWith('build'))).toHaveLength(1);
   });
 
   test('a check that fails keeps a version already found', async () => {
