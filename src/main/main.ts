@@ -213,7 +213,7 @@ app.whenReady().then(async () => {
   const sapoWiring = sapo;
   const connectors = new ConnectorHost({
     repo,
-    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
+    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
     inbox,
     outbox,
     orders,

@@ -118,6 +118,9 @@ export interface ShopContext {
   emit: (e: ConnectorEvent) => void;
 }
 
+/** What another source can read for a shop whose own connector can't. */
+export type ShopReads = Pick<PlatformConnector, 'listOrders' | 'getOrder'>;
+
 /** Spec §6.2. */
 export interface PlatformConnector {
   readonly platform: Platform;

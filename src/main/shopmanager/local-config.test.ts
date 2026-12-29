@@ -7,8 +7,8 @@ import { loadShopManagerConfig, SHOPMANAGER_CONFIG_FILE } from './local-config';
 const dir = () => mkdtempSync(path.join(tmpdir(), 'sm-cfg-'));
 
 describe('loadShopManagerConfig', () => {
-  test('no file: enabled, dry run, local MCP address, 90 s poll', () => {
-    expect(loadShopManagerConfig(dir())).toEqual({ config: { enabled: true, url: 'http://127.0.0.1:23090/mcp', dryRun: true, pollMs: 90_000 }, error: null });
+  test('no file: enabled, not read-only, dry run, local MCP address, 90 s poll', () => {
+    expect(loadShopManagerConfig(dir())).toEqual({ config: { enabled: true, read: false, url: 'http://127.0.0.1:23090/mcp', dryRun: true, pollMs: 90_000 }, error: null });
   });
 
   test('reads the owner’s file', () => {

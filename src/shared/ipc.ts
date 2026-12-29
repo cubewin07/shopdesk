@@ -153,6 +153,8 @@ export interface SapoInfo {
 /** AutoShopee ShopManager, the engine for Shopee and TikTok chats. */
 export interface ShopManagerStatus {
   enabled: boolean;
+  /** The engine is off, but ShopManager still fills in what ShopDesk can't read (orders, TikTok chats, ratings). Never sends. */
+  readOnly: boolean;
   hasToken: boolean;
   /** true: approved replies are recorded, never sent to buyers (the shadow week). */
   dryRun: boolean;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OrderStatus } from '../connectors/types';
-import type { Shop } from '../core/domain';
+import type { Platform, Shop } from '../core/domain';
 import { ActivityView } from './components/activity/ActivityView';
 import { AddShopDialog } from './components/AddShopDialog';
 import { ApprovalsView } from './components/approvals/ApprovalsView';
@@ -52,10 +52,11 @@ function AppShell() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [openConversation, setOpenConversation] = useState<{ id: string; seq: number } | null>(null);
-  // The shadow week: while ShopManager is in dry run, its shops say that replies are only recorded.
-  const [shopManagerDryRun, setShopManagerDryRun] = useState(false);
+  // Platforms whose ShopManager shops say that replies are only recorded: both in its shadow week,
+  // TikTok alone while ShopManager is read-only (Shopee then sends by itself).
+  const [shopManagerDryRun, setShopManagerDryRun] = useState<readonly Platform[]>([]);
   useEffect(() => {
-    void api.shopManager.status().then((s) => setShopManagerDryRun(s.enabled && s.dryRun));
+    void api.shopManager.status().then((s) => setShopManagerDryRun(s.readOnly ? ['tiktok'] : s.enabled && s.dryRun ? ['shopee', 'tiktok'] : []));
   }, [api]);
   /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
   const [ordersStart, setOrdersStart] = useState<{ status: OrderStatus | ''; seq: number }>({ status: '', seq: 0 });

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import list from '../../../test/fixtures/shopee/conversation-list.json';
 import history from '../../../test/fixtures/shopee/history.json';
 import metrics from '../../../test/fixtures/shopee/key-metrics.json';
@@ -6,7 +6,7 @@ import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
 import { NotLoggedInError } from '../registry';
-import type { ConnectorEvent, InputPage, PageHandle } from '../types';
+import type { ConnectorEvent, InputPage, Order, PageHandle } from '../types';
 import { runConnectorContract } from '../contract';
 import { ShopeeConnector } from './shopee-connector';
 import { DRAIN_SCRIPT, INSTALL_SCRIPT, type TapDrain } from './tap-script';
@@ -440,6 +440,17 @@ describe('ShopeeConnector', () => {
     expect(h.scripts.some((s) => s.includes('get_order_list_meta_v2') && s.includes('1000001'))).toBe(true);
     expect(h.scripts.some((s) => s.includes('search_order_list_index'))).toBe(false);
     expect(h.logs.map((l) => l[0])).toContain('shopee orders present; details are not readable yet');
+  });
+
+  test('orders come from the helper source when there is one, even before the login check', async () => {
+    const order = { platformOrderId: 'A1' } as Order;
+    const reads = { listOrders: vi.fn(async () => [order]), getOrder: vi.fn(async () => order) };
+    const c = new ShopeeConnector({ reads });
+    expect(c.ordersUnreadable).toBeUndefined();
+    const since = new Date();
+    expect(await c.listOrders({ since, limit: 5 })).toEqual([order]);
+    expect(reads.listOrders).toHaveBeenCalledWith({ since, limit: 5 });
+    expect(await c.getOrder('A1')).toBe(order);
   });
 
   describe('counts for today', () => {

@@ -88,7 +88,7 @@ beforeEach(() => {
       start: vi.fn(async () => {}),
       takeNotice: vi.fn(async () => null),
     },
-    shopManager: { status: vi.fn(async () => ({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 })) },
+    shopManager: { status: vi.fn(async () => ({ enabled: true, readOnly: false, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 })) },
     mcp: {
       info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
       rotateToken: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't2' })),

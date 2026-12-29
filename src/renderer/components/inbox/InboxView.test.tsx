@@ -228,14 +228,14 @@ test('shadow week: the reply box of a ShopManager conversation says replies are 
   const smShop = { ...shop, platform: 'shopee', shopManagerId: 'sm-1' } as Shop;
   const { rerender } = render(
     <ToastProvider>
-      <InboxView shops={[smShop]} shopManagerDryRun />
+      <InboxView shops={[smShop]} shopManagerDryRun={['shopee', 'tiktok']} />
     </ToastProvider>,
   );
   (await screen.findByTestId('conversation-Khách Hà')).click();
   expect((await screen.findByTestId('composer-dry-run-note')).textContent).toContain('Chạy thử');
   rerender(
     <ToastProvider>
-      <InboxView shops={[smShop]} shopManagerDryRun={false} />
+      <InboxView shops={[smShop]} shopManagerDryRun={[]} />
     </ToastProvider>,
   );
   expect(screen.queryByTestId('composer-dry-run-note')).toBeNull();

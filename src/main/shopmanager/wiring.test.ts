@@ -9,7 +9,8 @@ import { Settings } from '../../core/settings';
 import { writeFileSync } from 'node:fs';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
-import type { AllowedTool, ShopManagerClient } from '../../connectors/shopmanager/client';
+import { SourceUnavailableError } from '../../connectors/registry';
+import { ShopManagerError, type AllowedTool, type ShopManagerClient } from '../../connectors/shopmanager/client';
 import { ShopManagerConnector } from '../../connectors/shopmanager/shopmanager-connector';
 import { wireShopManager } from './wiring';
 
@@ -27,11 +28,12 @@ const SELLERS = {
   },
 };
 
-function setup(opts: { token?: boolean; db?: ReturnType<typeof openDb>; dryRun?: boolean } = {}) {
+function setup(opts: { token?: boolean; db?: ReturnType<typeof openDb>; dryRun?: boolean; config?: Record<string, unknown> } = {}) {
   const db = opts.db ?? openDb(':memory:');
   const settings = new Settings(db, new EventBus());
   const userDataDir = mkdtempSync(path.join(tmpdir(), 'sm-ud-'));
   if (opts.dryRun === false) writeFileSync(path.join(userDataDir, 'shopmanager.local.json'), JSON.stringify({ dryRun: false }));
+  if (opts.config) writeFileSync(path.join(userDataDir, 'shopmanager.local.json'), JSON.stringify(opts.config));
   const repo = new ShopsRepo(db);
   const audit = new AuditLog(db);
   const secrets = new MemorySecretStore();
@@ -42,23 +44,28 @@ function setup(opts: { token?: boolean; db?: ReturnType<typeof openDb>; dryRun?:
     call: vi.fn(async (tool: AllowedTool, _a: unknown, schema: { parse: (x: unknown) => unknown }) => schema.parse(tool === 'sm_system_context' ? SELLERS : { items: [], total: 0 })),
     health: vi.fn(async () => true),
   };
+  const homeDir = mkdtempSync(path.join(tmpdir(), 'sm-home-'));
+  const made: { url: string; token: string; reloadToken?: () => string | null }[] = [];
   const w = wireShopManager({
     userDataDir,
     settings,
-    homeDir: mkdtempSync(path.join(tmpdir(), 'sm-home-')),
+    homeDir,
     secrets,
     repo,
     audit,
     adopt: async (shop) => void adopted.push(shop.displayName),
     alert: (t) => void alerts.push(t),
     log: () => {},
-    makeClient: () => client as unknown as Pick<ShopManagerClient, 'call' | 'health'>,
+    makeClient: (o) => {
+      made.push(o);
+      return client as unknown as Pick<ShopManagerClient, 'call' | 'health'>;
+    },
     setTimer: (fn) => {
       queueMicrotask(fn);
       return () => {};
     },
   });
-  return { w, repo, audit, adopted, alerts, client, db, settings };
+  return { w, repo, audit, adopted, alerts, client, db, settings, secrets, homeDir, made };
 }
 
 describe('wireShopManager', () => {
@@ -90,7 +97,7 @@ describe('wireShopManager', () => {
   test('status reports dry run, the shops served and whether ShopManager answers', async () => {
     const h = setup();
     await h.w.start();
-    expect(await h.w.status()).toEqual({ enabled: true, hasToken: true, dryRun: true, connected: true, shops: 2, autoShops: 0 });
+    expect(await h.w.status()).toEqual({ enabled: true, readOnly: false, hasToken: true, dryRun: true, connected: true, shops: 2, autoShops: 0 });
     const [first] = h.repo.list();
     h.repo.update(first!.id, { mode: 'auto' });
     expect((await h.w.status()).autoShops).toBe(1);
@@ -101,7 +108,7 @@ describe('wireShopManager', () => {
   test('status without a token says so and never calls ShopManager', async () => {
     const h = setup({ token: false });
     await h.w.start();
-    expect(await h.w.status()).toEqual({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 });
+    expect(await h.w.status()).toEqual({ enabled: true, readOnly: false, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 });
     expect(h.client.health).not.toHaveBeenCalled();
   });
 
@@ -135,6 +142,65 @@ describe('wireShopManager', () => {
     h.repo.update(s!.id, { mode: 'auto' });
     await setup({ db: h.db, dryRun: false }).w.start();
     expect(h.repo.get(s!.id)!.mode).toBe('auto');
+  });
+
+  test('AutoShopee changed its key: the new one is read again, kept, and never written to the log', () => {
+    const h = setup();
+    writeFileSync(path.join(h.homeDir, '.claude.json'), JSON.stringify({ mcpServers: { shopmanager: { headers: { Authorization: 'Bearer new-key' } } } }));
+    expect(h.made[0]!.reloadToken!()).toBe('new-key');
+    expect(h.secrets.get(secretKeys.shopManagerToken)).toBe('new-key');
+    expect(h.audit.recent(5).map((e) => e.action)).toContain('shopmanager.token_refreshed');
+    expect(JSON.stringify(h.audit.recent(5))).not.toContain('new-key');
+  });
+
+  describe('read only: the engine is off, ShopManager only fills in what ShopDesk cannot read', () => {
+    const readOnly = (config: Record<string, unknown> = {}) => {
+      const h = setup({ config: { enabled: false, read: true, ...config } });
+      const shopee = h.repo.upsertShopManagerShop({ smShopId: 'sm-shopee', platform: 'shopee', name: 'A', sellerId: '1' }).shop;
+      const tiktok = h.repo.upsertShopManagerShop({ smShopId: 'sm-tiktok', platform: 'tiktok', name: 'B', sellerId: null }).shop;
+      return { ...h, shopee, tiktok };
+    };
+
+    test('start adds no shops and changes none', async () => {
+      const h = readOnly();
+      h.repo.update(h.shopee.id, { mode: 'auto' });
+      await h.w.start();
+      expect(h.adopted).toEqual([]);
+      expect(h.alerts).toEqual([]);
+      expect(h.repo.get(h.shopee.id)!.mode).toBe('auto');
+    });
+
+    test('TikTok is read through ShopManager; Shopee keeps its own connector and only gets orders', async () => {
+      const h = readOnly();
+      expect(h.w.connectorFor(h.tiktok)).toBeInstanceOf(ShopManagerConnector);
+      expect(h.w.connectorFor(h.shopee)).toBeNull();
+      expect(h.w.readsFor(h.tiktok)).toBeNull();
+      expect(await h.w.readsFor(h.shopee)!.listOrders({})).toEqual([]);
+      expect(h.client.call.mock.calls.at(-1)![0]).toBe('sm_shopee_order_search');
+    });
+
+    test('it can never send, whatever the file says about dry run', async () => {
+      const h = readOnly({ dryRun: false });
+      expect(await h.w.connectorFor(h.tiktok)!.sendText('c1', 'Dạ')).toEqual({ ok: false, error: 'dry_run' });
+      expect(h.client.call.mock.calls.some(([tool]) => tool.endsWith('_reply'))).toBe(false);
+      expect(await h.w.status()).toMatchObject({ enabled: false, readOnly: true, dryRun: true, connected: true });
+    });
+
+    test('ShopManager being closed is "not available now", an unreadable answer stays an error', async () => {
+      const h = readOnly();
+      h.client.call.mockRejectedValueOnce(new ShopManagerError('unreachable', 'down'));
+      await expect(h.w.readsFor(h.shopee)!.listOrders({})).rejects.toBeInstanceOf(SourceUnavailableError);
+      h.client.call.mockRejectedValueOnce(new ShopManagerError('bad_response', 'shape'));
+      await expect(h.w.readsFor(h.shopee)!.listOrders({})).rejects.toBeInstanceOf(ShopManagerError);
+    });
+
+    test('off means off: without "read" nothing is called', () => {
+      const h = setup({ config: { enabled: false } });
+      const { shop } = h.repo.upsertShopManagerShop({ smShopId: 'sm-tiktok', platform: 'tiktok', name: 'B', sellerId: null });
+      expect(h.w.connectorFor(shop)).toBeNull();
+      expect(h.w.readsFor(shop)).toBeNull();
+      expect(h.made).toEqual([]);
+    });
   });
 
   test('a detection nobody can find is audited and alerted', async () => {

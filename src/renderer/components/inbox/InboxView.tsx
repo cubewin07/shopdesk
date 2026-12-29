@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { UnsentMessage } from '../../../core/outbox/outbox';
-import type { Shop } from '../../../core/domain';
+import type { Platform, Shop } from '../../../core/domain';
 import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
@@ -27,11 +27,11 @@ export function InboxView({
   openConversationId,
   onOpenApprovals,
   onOpenShop,
-  shopManagerDryRun = false,
+  shopManagerDryRun,
 }: {
   shops: Shop[];
   /** ShopManager is in dry run (the shadow week): its shops' replies are only recorded. */
-  shopManagerDryRun?: boolean;
+  shopManagerDryRun?: readonly Platform[];
   openConversationId?: string | null;
   onOpenApprovals?: () => void;
   onOpenShop?: (shopId: string) => void;

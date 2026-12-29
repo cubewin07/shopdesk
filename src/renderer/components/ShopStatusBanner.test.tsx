@@ -40,11 +40,11 @@ test('a web-only shop gets a quiet note that its chats are not read yet', () => 
 });
 
 test('shadow week: a ShopManager shop says replies are recorded, not sent; other shops say nothing', () => {
-  const { rerender } = render(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', shopManagerId: 'sm-1' }} shopManagerDryRun />);
+  const { rerender } = render(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', shopManagerId: 'sm-1' }} shopManagerDryRun={['shopee']} />);
   expect(screen.getByTestId('shop-dry-run-note').textContent).toContain('chưa gửi cho khách');
-  rerender(<ShopStatusBanner shop={shop} shopManagerDryRun />);
+  rerender(<ShopStatusBanner shop={shop} shopManagerDryRun={['shopee']} />);
   expect(screen.queryByTestId('shop-dry-run-note')).toBeNull();
-  rerender(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', shopManagerId: 'sm-1' }} shopManagerDryRun={false} />);
+  rerender(<ShopStatusBanner shop={{ ...shop, platform: 'shopee', shopManagerId: 'sm-1' }} shopManagerDryRun={[]} />);
   expect(screen.queryByTestId('shop-dry-run-note')).toBeNull();
 });
 

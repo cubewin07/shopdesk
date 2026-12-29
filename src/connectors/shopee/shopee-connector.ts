@@ -1,5 +1,5 @@
 import { NotImplementedError, NotLoggedInError } from '../registry';
-import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext, ShopToday } from '../types';
+import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext, ShopReads, ShopToday } from '../types';
 import { chatFetch, type ChatRequest, type ChatResponse } from './chat-api';
 import { sendViaChatBox } from './chat-box';
 import { mapConversationList, mapHistory } from './history';
@@ -41,6 +41,8 @@ export interface ShopeeConnectorOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Poll step for the chat-box sender (tests use 0). */
   stepMs?: number;
+  /** Reads the orders, which Shopee signs. Without it `ordersUnreadable` is set. */
+  reads?: ShopReads;
 }
 
 interface OwnWaiter {
@@ -62,7 +64,7 @@ const defaultEvery = (fn: () => void, ms: number) => {
 export class ShopeeConnector implements PlatformConnector {
   readonly platform = 'shopee' as const;
   readonly urls = { login: HOME, home: HOME, chat: HOME };
-  readonly ordersUnreadable = true as const;
+  readonly ordersUnreadable?: true;
 
   private ctx: ShopContext | null = null;
   private stops: (() => void)[] = [];
@@ -94,7 +96,11 @@ export class ShopeeConnector implements PlatformConnector {
   private sendChain: Promise<unknown> = Promise.resolve();
   private readonly ownWaiters = new Set<OwnWaiter>();
 
+  private readonly reads: ShopReads | undefined;
+
   constructor(opts: ShopeeConnectorOptions = {}) {
+    this.reads = opts.reads;
+    if (!opts.reads) this.ordersUnreadable = true;
     this.every = opts.every ?? defaultEvery;
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? (() => {});
@@ -234,7 +240,8 @@ export class ShopeeConnector implements PlatformConnector {
     this.emit({ type: 'session.changed', state: 'verification_required' });
   }
 
-  async listOrders(): Promise<Order[]> {
+  async listOrders(opts: Parameters<ShopReads['listOrders']>[0] = {}): Promise<Order[]> {
+    if (this.reads) return this.reads.listOrders(opts);
     const shopId = this.requireLoggedIn('listOrders');
     return listShopeeOrders(
       (req) => this.fetch(req),
@@ -261,7 +268,8 @@ export class ShopeeConnector implements PlatformConnector {
     }
   }
 
-  async getOrder(): Promise<Order> {
+  async getOrder(platformOrderId: string): Promise<Order> {
+    if (this.reads) return this.reads.getOrder(platformOrderId);
     throw new NotImplementedError('shopee.getOrder');
   }
 
