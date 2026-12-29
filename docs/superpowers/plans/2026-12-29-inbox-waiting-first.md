@@ -1,0 +1,78 @@
+# Hộp thư: waiting buyers first Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The owner sees at a glance who needs an answer, from which shop, and answers in one box.
+
+**Architecture:** Renderer only. The list becomes one queue with sections instead of platform → shop groups; the thread folds platform notices; the reply area shows either Claude's draft or the owner's own box; orders and products open from a button. No change to the store, IPC, outbox or escalations.
+
+**Spec:** §6.8 Hộp thư and the 2026-12-29 decision log row (both updated here).
+
+## Design (approved by the user, 2026-12-29)
+
+The user found Hộp thư "too messy and dense, hard to navigate and tell". Measured on the real shops: about 270 chats, 9 waiting, yet every shop had its own section; two shops share one name; about 80 previews began with "Tin nhắn đặc biệt" in front of readable text; a draft put two boxes and two Gửi buttons on screen.
+
+**Approaches:** (A) one list, waiting first, shop on every row; (B) keep the shop groups and fold quiet shops; (C) A's list only. The user picked A with all the other changes. It replaces the by-shop grouping decided earlier the same day; the shop picker still narrows to one platform or shop.
+
+| Part | What it does |
+|---|---|
+| Tabs | **Cần trả lời** (drafts and unanswered buyers) and **Tất cả**. Opens on Tất cả, which has the waiting buyers on top |
+| Order | Đang chờ in `nextUp` order, then Đã trả lời newest first, then Không phải khách, folded |
+| Row | Name and one status (or the time); the last message, with who wrote it when it was the shop; platform and shop |
+| Icons | Shop picker and search open a field under the tabs. A narrowed list always shows its picker |
+| Shops with a problem | Login and connection problems above the list; paused and web-only shops below it |
+| Thread | Consecutive platform notices are one line that opens. "Tin nhắn đặc biệt" only when a message has no text |
+| Reply | Claude's draft, or the owner's box after **Tự viết**. A half-typed reply is never swapped for a draft |
+| Orders, products | A panel behind a button that says how many orders the buyer has |
+
+## Global Constraints
+
+- UI strings are Vietnamese, in `src/renderer/i18n/vi.ts`; code and docs in English.
+- Existing `data-testid`s keep their meaning. Every reply still goes through `api.inbox.send` or `EscalationDraftControls`.
+- Each commit leaves `pnpm lint && pnpm typecheck && pnpm test` green.
+
+## Review Focus
+
+1. A draft arrives while the owner is typing or sending: their box, text and any refusal stay.
+2. A list narrowed to one shop never looks like the whole list.
+3. A chat opened from elsewhere is visible in the list, even in a folded or cut-off part.
+4. "Chèn vào tin" while a draft is shown puts the line in the owner's box, not nowhere.
+5. More chats than are loaded: the list says older ones exist.
+
+## Tasks
+
+### Task 1: One list, waiting first
+
+**Files:** create `inbox/list-sections.ts` (+ test), `inbox/ListNotes.tsx`; rename `shop-groups.ts` to `list-state.ts`; rewrite `ConversationList.tsx`, `ConversationRow.tsx`, their tests; delete `ShopSection.tsx`; modify `InboxView.tsx`, `NextUp.tsx`, `vi.ts`.
+
+**Produces:** `listSections(items: InboxItem[], now?: number): { waiting: InboxItem[]; answered: InboxItem[]; others: InboxItem[] }`; `type ListTab = 'needs_reply' | 'all'`.
+
+- [ ] Failing tests: sections and order; each chat once, the first copy wins; tabs and counts; row says platform and shop; folded non-buyers; 30 answered rows then more; notes; search and picker behind icons
+- [ ] Implement; with no chat open, the middle says how many wait and offers Trả lời lần lượt, without repeating the list
+- [ ] Commit
+
+### Task 2: A calmer thread
+
+**Files:** `message-body.ts`, `Thread.tsx`, tests, `vi.ts`.
+
+- [ ] Failing tests: `other` with text shows only the text; three notices are one line with the newest text, and open; a buyer's label is just the time
+- [ ] Implement, commit
+
+### Task 3: One reply box
+
+**Files:** `InlineDraft.tsx`, `Composer.tsx`, `InboxView.tsx`, `App.tsx`, tests, `vi.ts`.
+
+- [ ] Failing tests: a draft replaces the box; Tự viết and Xem bản nháp switch; a half-typed reply, or one being sent, keeps the box; inserting a product switches to the box
+- [ ] Implement, commit
+
+### Task 4: Orders and products behind a button
+
+**Files:** `BuyerPanel.tsx`, `InboxView.tsx`, tests, `vi.ts`.
+
+- [ ] Failing tests: closed at first; the button says `2 đơn`, and stays open for the next buyer; another buyer's count is never shown
+- [ ] Implement, commit
+
+### Task 5: Spec, e2e, looking at it
+
+- [ ] Spec §6.8 and decision log; e2e and tour follow the new layout
+- [ ] Full e2e; look at the tour pictures in a wide and in the smallest window; fix what looks wrong
