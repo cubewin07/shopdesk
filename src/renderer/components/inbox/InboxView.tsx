@@ -139,8 +139,8 @@ export function InboxView({
               <div className="ml-1 flex min-w-0 flex-1 flex-col">
                 <h1 className="truncate text-xl leading-7 font-semibold tracking-[-0.01em]">{selected.buyerName}</h1>
                 {shop && (
-                  <p data-testid="chat-shop" className="truncate text-sm text-muted">
-                    {shop.displayName} {vi.inbox.onPlatform(vi.platform[shop.platform])}
+                  <p data-testid="chat-shop" className="relative truncate text-sm text-muted">
+                    <span className="text-ink">{shop.displayName}</span> <span className="max-xl:sr-only">{vi.inbox.onPlatform(vi.platform[shop.platform])}</span>
                   </p>
                 )}
               </div>

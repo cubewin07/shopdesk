@@ -96,6 +96,6 @@ The user found Hộp thư "too messy and dense, hard to navigate and tell". Meas
 
 ### Task 8: Which shop, which platform
 
-- [x] A small, softly tinted mark for each platform, everywhere; the shop's name in quiet text on every row (solid tiles and coloured names were too noisy)
+- [x] A small, softly tinted mark for each platform, everywhere; the shop's name in dark text beside it, in one column (solid tiles and coloured names were too noisy, grey names too faint)
 - [x] The open chat and the reply box name the shop and the platform
 - [x] Found on the way: a chat with a draft kept the last buyer's messages (two siblings with one React key), and a loading chat showed them for a moment

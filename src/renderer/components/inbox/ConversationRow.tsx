@@ -35,14 +35,14 @@ export function ConversationRow({ item: it, shop, selected, now, onSelect, butto
       aria-current={selected ? 'true' : undefined}
       className={`flex w-full min-w-0 items-start gap-3 rounded-[16px] px-3 py-3 text-left transition-colors duration-[var(--dur-fast)] ${selected ? 'bg-cobalt-tint' : 'hover:bg-paper'}`}
     >
-      {shop && <PlatformBadge platform={shop.platform} size="sm" />}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span data-line className="flex min-w-0 items-baseline gap-3">
           <span className={`min-w-0 flex-1 truncate text-base leading-6 ${unread ? 'font-semibold' : ''}`}>{it.buyerName}</span>
-          {/* Which shop was written to is never what gives way: a long buyer's name is cut first. */}
+          {/* The shops stand in one column, each with its platform's mark; a long buyer's name is cut first. */}
           {shop && (
-            <span data-shop className="relative max-w-[132px] shrink-0 truncate text-[13px] text-muted" title={`${shop.displayName}, ${vi.platform[shop.platform]}`}>
-              {shop.displayName}
+            <span data-shop className="relative flex w-[134px] shrink-0 items-center gap-1.5 self-center text-sm text-ink" title={`${shop.displayName}, ${vi.platform[shop.platform]}`}>
+              <PlatformBadge platform={shop.platform} size="xs" />
+              <span className="min-w-0 truncate">{shop.displayName}</span>
               <span className="sr-only">, {vi.platform[shop.platform]}</span>
             </span>
           )}

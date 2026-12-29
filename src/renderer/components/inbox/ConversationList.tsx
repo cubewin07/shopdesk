@@ -107,7 +107,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
     );
 
   return (
-    <div className="flex w-[384px] shrink-0 flex-col max-xl:w-[340px] border-r border-line">
+    <div className="flex w-[400px] shrink-0 flex-col max-xl:w-[360px] border-r border-line">
       <div className="flex h-[76px] shrink-0 items-center gap-2 px-4">
         <div className="relative flex min-w-0 flex-1 items-center">
           <input
