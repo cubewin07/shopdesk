@@ -3,10 +3,10 @@ import type { FigureScope, RatingFigures } from '../stats/sources';
 import type { ComplaintKind } from '../stats/topic-names';
 import { complaintsIn } from '../stats/topics';
 import type { Database } from '../store/db';
+import { lastDays, REVIEW_DAYS } from './review-days';
 import { badlyRated, LOW_STARS, reviewProductKey, type BadProduct } from './bad-ratings';
 
-/** How far back ShopDesk shows ratings, and reads them. */
-export const REVIEW_DAYS = 90;
+export { REVIEW_DAYS };
 
 export interface StoredReview extends Review {
   shopId: string;
@@ -90,7 +90,7 @@ export class ReviewsStore {
   ) {}
 
   private since(): string {
-    return iso(this.now() - REVIEW_DAYS * 86_400_000);
+    return iso(lastDays(REVIEW_DAYS, this.now()));
   }
 
   /** What one read returned. `full`: it went back as far as ShopDesk keeps reviews. */
@@ -196,7 +196,7 @@ export class ReviewsStore {
 
   /** Products that collected too many low ratings lately, over every shop. */
   badlyRated(limits: { lowRatings: number; lowShare: number; ratingDays: number }): BadProduct[] {
-    return badlyRated(this.list({ from: iso(this.now() - limits.ratingDays * 86_400_000), limit: -1 }), limits);
+    return badlyRated(this.list({ from: iso(lastDays(limits.ratingDays, this.now())), limit: -1 }), limits);
   }
 
   private reads(): ReviewSummary['reads'] {
