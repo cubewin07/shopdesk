@@ -1150,6 +1150,7 @@ export const vi = {
     filterPlatform: 'Lọc theo sàn',
     sortBy: (column: string) => `Sắp xếp theo ${column.toLocaleLowerCase('vi-VN')}`,
     unknownBuyer: 'Chưa rõ người mua',
+    unknownTotal: 'Chưa rõ',
     unknownBuyerWhy: 'Nơi ShopDesk lấy đơn này không cho biết ai đã mua.',
     flags: {
       title: 'Vì sao cần xem',

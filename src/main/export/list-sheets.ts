@@ -8,7 +8,7 @@ import type { OutCell, OutColumn, OutSheet } from '../../core/sheet/write-xlsx';
 import { ORDERS_STALE_MS, type OrderRead } from '../../core/stats/shop-sync-store';
 import { formatCount, formatVnd } from '../../renderer/components/overview/format';
 import { whyOf } from '../../renderer/components/money/reconcile/text';
-import { orderStatusLabel } from '../../renderer/components/orders/format';
+import { knownTotal, orderStatusLabel } from '../../renderer/components/orders/format';
 import { vi } from '../../renderer/i18n/vi';
 import { platformName } from '../../shared/labels.vi';
 import { unusualReason } from '../../shared/unusual.vi';
@@ -37,8 +37,7 @@ export function ordersFile(page: OrdersPage, f: OrderFilter, shops: Shop[], read
   const c = t.orders.columns;
   const i = t.orders.item;
   const { orders } = page;
-  // Sources that give no total store 0, and nobody sells for 0 ₫.
-  const total = (o: (typeof orders)[number]) => (o.total === 0 && shops.find((s) => s.id === o.shopId)?.platform !== 'store' ? null : o.total);
+  const total = (o: (typeof orders)[number]) => knownTotal(o.total, shops.find((s) => s.id === o.shopId)?.platform);
   const foreign = orders.some((o) => o.currency !== 'VND');
   const status = (o: (typeof orders)[number]): string => {
     const shop = shops.find((s) => s.id === o.shopId);

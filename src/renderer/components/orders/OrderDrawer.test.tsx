@@ -38,6 +38,11 @@ describe('OrderDetail', () => {
     expect(container.textContent).not.toMatch(/(^|[^\d.])0\s₫/);
   });
 
+  test('nor is a total it does not give', () => {
+    render(<OrderDetail order={{ ...sampleOrder, total: 0 }} shop={tiktokShop} buyerName={undefined} conversationId={undefined} onOpenConversation={() => {}} />);
+    expect(screen.getByTestId('order-total').textContent).toBe('Chưa rõ');
+  });
+
   test('renders items with variant, quantity, price, total, buyer, date, per-platform status, and tracking', () => {
     render(
       <OrderDetail

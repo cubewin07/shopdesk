@@ -4,10 +4,10 @@ import type { BuyerGap, StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { formatCount } from '../overview/format';
 import {
-  formatMoney,
   itemLabel,
   orderStatusLabel,
   statusClass,
+  totalText,
 } from '../orders/format';
 
 /** The buyer's orders in this shop, kept live (G4). A card opens the order's details. */
@@ -83,7 +83,7 @@ export function BuyerOrders({
                 {o.items[0] ? itemLabel(o.items[0]) : ''}
               </div>
               <div className="font-semibold tabular-nums">
-                {formatMoney(o.total, o.currency)}
+                {totalText(o, platform)}
               </div>
               {o.trackingNo && (
                 <div className="text-muted">

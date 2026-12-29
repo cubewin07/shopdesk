@@ -5,7 +5,7 @@ import { unusualReason } from '../../../shared/unusual.vi';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { Flags } from './Flags';
-import { formatDateTime, formatMoney, formatWhen, itemLabel, orderStatusLabel, statusClass } from './format';
+import { formatDateTime, formatWhen, itemLabel, orderStatusLabel, statusClass, totalText } from './format';
 import { EmptyState } from '../ui/EmptyState';
 
 interface Props {
@@ -126,7 +126,7 @@ export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, 
                   {first ? itemLabel(first) : ''}
                   {rest.length > 0 && <span className="ml-1 text-xs text-muted">{vi.orders.moreItems(rest.length)}</span>}
                 </td>
-                <td className={`${td} text-right font-semibold whitespace-nowrap tabular-nums xl:pr-6`}>{formatMoney(o.total, o.currency)}</td>
+                <td className={`${td} text-right font-semibold whitespace-nowrap tabular-nums xl:pr-6`}>{totalText(o, shop?.platform)}</td>
                 <td className={td}>
                   <span className={`pill ${statusClass(o.status)}`}>{shop ? orderStatusLabel(shop.platform, o.status) : vi.orderStatus[o.status]}</span>
                   {!explain &&

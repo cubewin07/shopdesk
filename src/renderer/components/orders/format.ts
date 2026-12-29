@@ -20,6 +20,14 @@ export function formatMoney(amount: number, currency: string): string {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency }).format(amount);
 }
 
+/** Sources that give no total store 0, and nobody sells for 0 ₫: only the counter store does, when it gives something away. */
+export const knownTotal = (total: number, platform: Platform | undefined): number | null => (total === 0 && platform !== 'store' ? null : total);
+/** An order's total, or that nobody knows it. */
+export function totalText(o: { total: number; currency: string }, platform: Platform | undefined): string {
+  const total = knownTotal(o.total, platform);
+  return total === null ? vi.orders.unknownTotal : formatMoney(total, o.currency);
+}
+
 export function formatDateTime(iso: string): string {
   return iso ? new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 }
