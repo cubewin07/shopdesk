@@ -28,6 +28,7 @@ import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerClaudeIpc } from './claude-ipc';
+import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
 import { registerIpc } from './ipc';
 import { openKeychain } from './keychain';
@@ -96,6 +97,7 @@ let viewHost: ElectronViewHost | null = null;
 let sapo: SapoWiring | null = null;
 let shopManagerEngine: ShopManagerWiring | null = null;
 let stopDigest: (() => void) | null = null;
+let service: ServiceWiring | null = null;
 let update: ReturnType<typeof wireUpdate> | null = null;
 
 const createWindow = () => {
@@ -278,6 +280,20 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
+  service = wireService({
+    db,
+    ipc: ipcMain,
+    bus,
+    audit,
+    settings,
+    repo,
+    inbox,
+    reviews,
+    chats,
+    notify: (title, body) => {
+      if (Notification.isSupported()) new Notification({ title, body }).show();
+    },
+  });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
   alertOwner = (text) => void tg.notifier.alert(text);
@@ -389,6 +405,7 @@ app.on('will-quit', () => {
   void sapo?.stop();
   void shopManagerEngine?.stop();
   stopDigest?.();
+  service?.stop();
   void telegram?.stop();
   autopilot?.stop();
 });

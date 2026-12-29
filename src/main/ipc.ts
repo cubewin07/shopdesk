@@ -9,6 +9,7 @@ import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
 import { OVERVIEW_PERIODS, type Overview } from '../core/stats/overview';
 import type { ReviewsStore } from '../core/reviews/reviews-store';
+import { COMPLAINT_TOPICS } from '../core/stats/topic-names';
 import type { ShopSyncStore } from '../core/stats/shop-sync-store';
 import type { ProductsStore } from '../core/orders/products-store';
 import type { EnqueueResult } from '../core/outbox/outbox';
@@ -67,8 +68,13 @@ const ReviewFilterSchema = z.object({
   shopIds: z.array(Id).max(200).optional(),
   ratings: z.array(z.number().int().min(1).max(5)).max(5).optional(),
   replied: z.boolean().optional(),
+  from: z.iso.datetime().optional(),
+  to: z.iso.datetime().optional(),
+  product: z.string().min(1).max(500).optional(),
+  complaint: z.enum([...COMPLAINT_TOPICS, 'other']).optional(),
   limit: z.number().int().min(1).max(500).optional(),
 });
+const ReviewTimeSchema = ReviewFilterSchema.pick({ from: true, to: true });
 const ProductQuery = z.object({ shopId: Id.optional(), query: z.string().max(100) });
 
 export interface InboxIpcDeps {
@@ -133,7 +139,7 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   ipc.handle(CHANNELS.ordersForConversation, (_e, id) => orders.forConversation(Id.parse(id)));
   ipc.handle(CHANNELS.ordersReads, () => sync.orderReads());
   ipc.handle(CHANNELS.reviewsList, (_e, raw) => reviews.list(ReviewFilterSchema.parse(raw)));
-  ipc.handle(CHANNELS.reviewsSummary, () => reviews.summary());
+  ipc.handle(CHANNELS.reviewsSummary, (_e, during) => reviews.summary(ReviewTimeSchema.optional().parse(during)));
   ipc.handle(CHANNELS.productsSearch, (_e, raw) => products.search(ProductQuery.parse(raw)));
   ipc.handle(CHANNELS.policyLimits, (_e, platform) => ({ maxLength: loadPolicy().platforms[PlatformSchema.parse(platform)].maxLength }));
   ipc.handle(CHANNELS.devSimulateOrderUpdate, async (_e, shopId, orderId, status) => {

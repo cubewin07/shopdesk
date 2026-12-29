@@ -35,7 +35,17 @@ const api: ShopDeskApi = {
   },
   reviews: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.reviewsList, filter),
-    summary: () => ipcRenderer.invoke(CHANNELS.reviewsSummary),
+    summary: (during) => ipcRenderer.invoke(CHANNELS.reviewsSummary, during),
+  },
+  service: {
+    replies: (q) => ipcRenderer.invoke(CHANNELS.serviceReplies, q),
+    questions: (q) => ipcRenderer.invoke(CHANNELS.serviceQuestions, q),
+    askedChats: (q, topic) => ipcRenderer.invoke(CHANNELS.serviceAskedChats, q, topic),
+    waiting: () => ipcRenderer.invoke(CHANNELS.serviceWaiting),
+    complaints: (during) => ipcRenderer.invoke(CHANNELS.serviceComplaints, during),
+    badlyRated: () => ipcRenderer.invoke(CHANNELS.serviceBadlyRated),
+    settings: () => ipcRenderer.invoke(CHANNELS.serviceSettings),
+    setSettings: (value) => ipcRenderer.invoke(CHANNELS.serviceSetSettings, value),
   },
   products: {
     search: (q) => ipcRenderer.invoke(CHANNELS.productsSearch, q),

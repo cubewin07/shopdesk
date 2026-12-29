@@ -601,6 +601,7 @@ export const vi = {
       'autopilot.duty_set': 'Đổi người trực shop',
       'autopilot.decision': 'Claude tự động quyết định',
       'settings.holding_delay': 'Đổi thời gian gửi tin giữ khách',
+      'settings.service': 'Đổi cảnh báo chăm sóc khách',
       'answer.corrected': 'Góp ý câu trả lời',
       'app.start': 'Mở ShopDesk',
       'autopilot.enabled': 'Bật Claude tự động',

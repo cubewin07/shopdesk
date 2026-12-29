@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../core/domain';
 import type { AppEvent } from '../core/events';
+import { DEFAULT_SERVICE_SETTINGS } from '../core/stats/service-settings';
 import type { ShopDeskApi } from '../shared/ipc';
 import { App } from './App';
 import { emptyReport } from './components/overview/test-helpers';
@@ -68,6 +69,16 @@ beforeEach(() => {
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     overview: { get: vi.fn(async (period) => emptyReport(period)) },
     reviews: { list: vi.fn(async () => []), summary: vi.fn(async () => ({ counts: [], reads: [] })) },
+    service: {
+      replies: vi.fn(async () => ({ bucket: 'day' as const, total: null, shops: [], columns: [], hours: [] })),
+      questions: vi.fn(async () => null),
+      askedChats: vi.fn(async () => []),
+      waiting: vi.fn(async () => []),
+      complaints: vi.fn(async () => []),
+      badlyRated: vi.fn(async () => []),
+      settings: vi.fn(async () => DEFAULT_SERVICE_SETTINGS),
+      setSettings: vi.fn(async () => {}),
+    },
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
