@@ -609,6 +609,8 @@ export const vi = {
       parts: { goods: 'Giá vốn', fees: 'Phí sàn', returns: 'Hoàn, trả hàng', ads: 'Quảng cáo', operating: 'Vận hành và khác', net: 'Lãi ròng' },
       loss: 'Lỗ',
       ofSales: (pct: string) => `${pct} doanh thu`,
+      /** When some orders are left out of these figures. */
+      ofCovered: (pct: string) => `${pct} doanh thu đã tính`,
       notEntered: 'Chưa nhập',
       received: (paid: string) => `Sàn đã trả ${paid}`,
       /** Shown while the fees are pointed at. */
