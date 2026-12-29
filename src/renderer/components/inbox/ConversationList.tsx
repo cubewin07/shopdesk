@@ -160,7 +160,7 @@ export function ConversationList({ items, shops, tab, onTab, counts, scope, onSc
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[14.5px] whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${active ? 'bg-cobalt-tint font-bold text-cobalt' : 'font-medium text-quiet hover:bg-paper'}`}
             >
               {t.tabs[v]}
-              {v === 'needs_reply' && waitingCount > 0 && <span className="tabular-nums">{waitingCount}</span>}
+              {v === 'needs_reply' && waitingCount > 0 && <span className="font-bold text-turmeric tabular-nums">{waitingCount}</span>}
             </button>
           );
         })}
@@ -206,7 +206,7 @@ export function ConversationList({ items, shops, tab, onTab, counts, scope, onSc
         </div>
       )}
       <ListNotes shops={inView} allShops={shops} statuses={['needs_login', 'degraded']} onOpenShop={onOpenShop} />
-      <div data-testid="inbox-list" role="group" aria-label={vi.tabs.inbox} tabIndex={0} onKeyDown={onListKeyDown} className="flex flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3 focus:outline-none">
+      <div data-testid="inbox-list" role="group" aria-label={vi.tabs.inbox} tabIndex={0} onKeyDown={onListKeyDown} className="relative flex flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3 focus:outline-none">
         {!found && (
           <div className="flex flex-col items-start gap-2 px-3 pt-4 text-sm text-muted">
             <span>{q ? t.noSearchResults : everything ? t.empty : t.noneWaiting}</span>

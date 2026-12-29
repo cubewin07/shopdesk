@@ -149,7 +149,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-sheet">
-      <div ref={scrollRef} data-testid="thread" onScroll={handleScroll} className="flex flex-1 flex-col overflow-y-auto px-6 py-5">
+      <div ref={scrollRef} data-testid="thread" onScroll={handleScroll} className="relative flex flex-1 flex-col overflow-y-auto px-6 py-5">
         {messages.map((m, i) => {
           const prev = i > 0 ? messages[i - 1]! : null;
           const showDay = !prev || dayKey(prev.sentAt) !== dayKey(m.sentAt);
