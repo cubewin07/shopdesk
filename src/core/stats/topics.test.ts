@@ -37,6 +37,8 @@ test('a coating that came off and a pot thinner than expected are about quality'
 test.each(['Không có trầy xước gì', 'Nồi không trầy xước', 'Dùng lâu vẫn không bong tróc', 'Ko có bị móp', 'Shipper nhiệt tình, dễ thương', 'Mua về bị vợ chê nặng'])('praise or small talk is no complaint: %s', (text) => expect(complaintsIn(text)).toEqual([]));
 test.each([
   ['Nắp kính bị vỡ', ['packaging']],
+  ['Giao tới bị vỡ', ['packaging']],
+  ['Bị vỡ hết rồi', ['packaging']],
   ['Shipper quăng hàng trước cổng', ['delivery']],
   ['Không dùng được, bị trầy xước hết', ['quality']],
 ])('still a complaint: %s', (text, topics) => expect(complaintsIn(text)).toEqual(topics));
@@ -44,6 +46,8 @@ test.each([
 test.each(['Shop có mà em không thấy', 'Tôi chào shop', 'Shop bán hàng gia dụng lâu chưa'])('words that only look alike without accents are no question: %s', (text) => expect(questionsIn(text)).toEqual([]));
 test.each([
   ['Shop có mã nào không', ['discount']],
+  ['Shop có mã không ạ', ['discount']],
+  ['Tôi chảo như thế nào vậy shop', ['usage']],
   ['Chảo gang này có cần tôi chảo trước không', ['usage']],
   ['Có phải hàng giả không vậy', ['genuine']],
 ])('still a question: %s', (text, topics) => expect(questionsIn(text)).toEqual(topics));
