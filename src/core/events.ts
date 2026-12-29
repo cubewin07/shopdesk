@@ -2,6 +2,7 @@ import type { OrderStatus } from '../connectors/types';
 import type { NavState } from './browser';
 import type { DutyHolder } from './duty';
 import type { SessionState, Shop } from './domain';
+import type { BadProduct } from './reviews/bad-ratings';
 import type { UpdateState } from './update/update-flow';
 import type { EscalationStatus } from './escalations/escalations-store';
 
@@ -20,6 +21,10 @@ export type AppEvent =
   | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }
   | { type: 'orders.synced'; shopId: string }
   | { type: 'reviews.synced'; shopId: string }
+  /** Buyers nobody has answered within the limit. One per wait; several together after quiet hours or a restart. */
+  | { type: 'buyer.waiting'; minutes: number; waits: { shopId: string; conversationId: string; since: string }[] }
+  /** Products that have just collected too many low ratings. Once until they recover and get worse again. */
+  | { type: 'product.badlyRated'; products: BadProduct[] }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | {
       type: 'outbox.failed';
