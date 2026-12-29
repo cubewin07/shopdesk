@@ -66,6 +66,44 @@ test('one price for every variant without one, and Enter goes past them', async 
   expect(setCostPrice).toHaveBeenCalledTimes(1);
 });
 
+test('with the keyboard alone: Tab to the box, tick it, and leaving it saves for every variant', async () => {
+  await show();
+  const input = field(`${PAN} (24cm)`);
+  const box = within(screen.getAllByTestId('missing-price')[0]!).getByRole('checkbox');
+  const typed = () => {
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: '90k' } });
+    act(() => box.focus());
+  };
+  typed();
+  expect(setCostPrice).not.toHaveBeenCalled();
+  fireEvent.click(box);
+  act(() => field(`${PAN} (28cm)`).focus());
+  await waitFor(() => expect(screen.getAllByText('Đã lưu 90.000 ₫')).toHaveLength(2));
+  expect(setCostPrice.mock.calls.map(([p]) => p.items)).toEqual([[{ name: PAN, variant: '24cm' }, { name: PAN, variant: '28cm' }]]);
+});
+
+test('Enter on the box saves and goes on as in the field; an unticked box saves the one', async () => {
+  await show();
+  const input = field(`${PAN} (24cm)`);
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: '90k' } });
+  const box = within(screen.getAllByTestId('missing-price')[0]!).getByRole('checkbox');
+  act(() => box.focus());
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(document.activeElement).toBe(field(`${PAN} (28cm)`));
+  await screen.findByText('Đã lưu 90.000 ₫');
+  expect(setCostPrice.mock.calls.map(([p]) => p.items)).toEqual([[{ name: PAN, variant: '24cm' }]]);
+});
+
+test('clicking the words beside the box keeps the cursor in the field, as clicking the box does', async () => {
+  await show();
+  const label = screen.getAllByText('Dùng cho cả 2 loại chưa có giá')[0]!;
+  // A press that isn't prevented would leave the field and save for one.
+  expect(fireEvent.mouseDown(label)).toBe(false);
+  expect(fireEvent.mouseDown(within(label).getByRole('checkbox'))).toBe(false);
+});
+
 test('what can’t be read is said, keeps the cursor and saves nothing', async () => {
   await show();
   type(field('Nồi inox'), '95');

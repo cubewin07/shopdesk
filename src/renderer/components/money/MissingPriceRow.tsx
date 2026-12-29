@@ -54,7 +54,7 @@ export function MissingPriceRow({ item, shops, siblings, known, onEnter, onSaved
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (save()) onEnter(e.currentTarget, targets.map((i) => i.key));
+      if (save()) onEnter(input.current!, targets.map((i) => i.key));
     } else if (e.key === 'Escape' && text !== sent.current) {
       setText(sent.current);
       setError(null);
@@ -83,7 +83,8 @@ export function MissingPriceRow({ item, shops, siblings, known, onEnter, onSaved
         {item.heldOrders > 0 && <span className="font-semibold">{t.holds(formatShort(item.heldSales))}</span>}
         <span className="text-[13.5px] text-muted">{item.heldOrders > 0 ? t.heldOrders(formatCount(item.heldOrders)) : item.sold > 0 ? t.sold(formatCount(item.sold)) : item.stock !== null ? t.inStock(formatCount(item.stock)) : ''}</span>
       </div>
-      <div className="flex w-[230px] shrink-0 flex-col gap-1.5">
+      {/* Going from the price to its box is not leaving: the price is saved for whoever the box says. */}
+      <div className="flex w-[230px] shrink-0 flex-col gap-1.5" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && save()}>
         <AmountField
           label={t.priceOf(name)}
           hideLabel
@@ -93,7 +94,6 @@ export function MissingPriceRow({ item, shops, siblings, known, onEnter, onSaved
           placeholder={known ? pricesText(item).replace(' ₫', '') : '95k'}
           value={text}
           onValue={setText}
-          onBlur={() => save()}
           onKeyDown={onKeyDown}
           error={error}
         />
@@ -103,8 +103,8 @@ export function MissingPriceRow({ item, shops, siblings, known, onEnter, onSaved
           </span>
         )}
         {!known && siblings.length > 0 && (
-          <label className="flex items-center justify-end gap-2 px-1 text-[13px] text-quiet">
-            <input type="checkbox" checked={forAll} onChange={(e) => setForAll(e.target.checked)} onMouseDown={(e) => e.preventDefault()} className="h-4 w-4 accent-cobalt" />
+          <label onMouseDown={(e) => e.preventDefault()} className="flex items-center justify-end gap-2 px-1 text-[13px] text-quiet">
+            <input type="checkbox" checked={forAll} onChange={(e) => setForAll(e.target.checked)} onKeyDown={onKeyDown} className="h-4 w-4 accent-cobalt" />
             {t.forAll(siblings.length + 1)}
           </label>
         )}
