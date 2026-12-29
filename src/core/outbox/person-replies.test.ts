@@ -25,6 +25,10 @@ describe('personAnswered', () => {
     expect(personAnswered([buyer('q1'), shop('real', 'Dạ  còn ạ ')], [row('ai_auto', 'Dạ còn ạ', 'q1', 'sm-send:1')], 'q1')).toBe(false);
   });
 
+  test('the same Vietnamese letters in another Unicode form are the same text', () => {
+    expect(personAnswered([buyer('q1'), shop('real', 'Dạ còn ạ'.normalize('NFD'))], [row('ai_auto', 'Dạ còn ạ', 'q1', 'sm-send:1')], 'q1')).toBe(false);
+  });
+
   test("one row explains one message: Claude's sentence of yesterday, repeated by a person today", () => {
     const thread = [buyer('q0'), shop('a', 'Dạ còn ạ'), buyer('q1'), shop('b', 'Dạ còn ạ')];
     expect(personAnswered(thread, [row('ai_auto', 'Dạ còn ạ', 'q0', 'sm-send:1')])).toBe(true);

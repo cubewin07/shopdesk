@@ -25,7 +25,8 @@ export interface ShopReply {
 
 export const isAi = (origin: OutboxOrigin): boolean => origin === 'ai_auto' || origin === 'ai_after_instruction';
 
-const squash = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+/** Vietnamese letters can be written in two ways that look the same, so the form is evened out too. */
+const squash = (text: string | null) => (text ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 
 /**
  * Who wrote each shop message. Platforms label them all as a person's, ours too and sometimes before
