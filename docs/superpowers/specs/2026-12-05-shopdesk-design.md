@@ -56,7 +56,7 @@ The owner (the builder's dad) runs about 6 shops: **3 on Shopee, 1–2 on TikTok
 - Flash Sale management, label printing, shipping actions, packing scans
 - Product copying, listing creation, AI product descriptions, competitor spying, ads
 - Auto-replying to product reviews
-- Staff accounts and permissions, multi-user access, cloud sync, a mobile app
+- Staff accounts and permissions, multi-user access, cloud sync (a phone app was a non-goal until 2026-12-29; see `2026-12-29-iphone-web-app-design.md`)
 - Windows packaging (the code stays cross-platform, but only macOS is built and tested)
 - Zalo notifications
 - Official platform API connectors
@@ -68,7 +68,7 @@ The owner (the builder's dad) runs about 6 shops: **3 on Shopee, 1–2 on TikTok
 - Claude states a price, stock level, promotion, gift or policy that isn't in the product data or the handbook.
 - Double replies (Claude and a human both answer), or a reply sent to the wrong buyer or shop.
 - Claude handles a return, refund, exchange or complaint on its own.
-- Buyer data leaves the machine, except to Claude (to answer) and to the owner's own Telegram (escalations).
+- Buyer data leaves the machine, except to Claude (to answer), to the owner's own Telegram (escalations, until the phone app replaces it) and to the owner's own paired phone, over an encrypted private link.
 - The owner has to sit at the computer for the system to work.
 
 ## 4. Constraints and known facts
@@ -251,8 +251,8 @@ Connectors also emit normalized events on the core event bus:
 | `orders` | `shop_id`, `platform_order_id`, `buyer_id`, `status` (normalized) + `platform_status`, `total`, `currency`, `items_json`, `tracking_no`, `created_at`, `updated_at`, `raw_json` |
 | `products` | `shop_id`, `platform_product_id`, `name`, `variants_json` (name, sku, price, stock), `updated_at` |
 | `handbooks` | `scope` (`global` \| `platform:<p>` \| `shop:<id>`), `content_md`, `version`, `updated_at` |
-| `escalations` | `id`, `conversation_id`, `category`, `reason`, `draft_text`, `holding_sent`, `holding_due_at`, `status` (`pending` \| `sent_draft` \| `sent_edited` \| `instructed` \| `ignored` \| `expired`), `owner_text`, `telegram_message_id`, `created_at`, `resolved_at` |
-| `outbox` | `id`, `conversation_id`, `text`, `origin` (`ai_auto` \| `ai_after_instruction` \| `human_app` \| `owner_telegram`), `status` (`queued` \| `sending` \| `sent` \| `failed` \| `blocked`), `guard_result_json`, `attempts`, `created_at`, `sent_at` |
+| `escalations` | `id`, `conversation_id`, `category`, `reason`, `draft_text`, `holding_sent`, `holding_due_at`, `status` (`pending` \| `sent_draft` \| `sent_edited` \| `instructed` \| `ignored` \| `expired` \| `answered`), `owner_text`, `telegram_message_id`, `created_at`, `resolved_at` |
+| `outbox` | `id`, `conversation_id`, `text`, `origin` (`ai_auto` \| `ai_after_instruction` \| `human_app` \| `owner_telegram` \| `owner_phone`), `status` (`queued` \| `sending` \| `sent` \| `failed` \| `blocked` \| `superseded`), `guard_result_json`, `attempts`, `created_at`, `sent_at` |
 | `audit_log` | `ts`, `actor` (`claude` \| `owner` \| `operator` \| `system`), `action`, `shop_id`, `conversation_id`, `details_json` |
 | `settings` | key/value (non-secret only) |
 
@@ -303,6 +303,8 @@ Claude: send_reply(...)          Claude: escalate(...)
 The guard runs on the owner's Telegram text too. If it blocks the owner's text, the bot tells him why.
 
 **3. Freshness check.** Claude passes `based_on_message_id`, the newest buyer message it has read. The send is rejected as `stale` if newer buyer messages arrived since, or if any human or AI reply was sent since. This prevents double replies and replies to outdated questions.
+
+**One answer per question** (2026-12-29). A person's reply always beats Claude's: it cancels Claude's queued replies, closes the pending draft, and makes a late reply from Claude `stale`. While the owner types, Claude holds off on that chat. Rules R1–R7: `2026-12-29-iphone-web-app-design.md` §3.
 
 **4. Pacing.** Keep a minimum gap between sends per shop (a configurable range with random jitter), plus a "typing" delay that grows with text length. If `split_lines` is true (the default), a multi-line reply is sent as several short messages, one per line, within the consecutive-message limit.
 
@@ -373,6 +375,8 @@ The prompt text lives in the repo (`src/mcp/prompts/on-duty.md`) so it can be re
 **Operations note.** A long on-duty session grows its context. Claude Code compacts automatically, but the operations doc recommends restarting the duty session daily. The built-in autopilot (§6.11) removes this limitation.
 
 ### 6.7 Telegram bot
+
+> **To be replaced** by the owner's phone app (decision 2026-12-29). It stays until the app covers everything below; no new features here. See `2026-12-29-iphone-web-app-design.md` §6.
 
 - Uses **grammY** with long polling (no public URL or server needed).
 - **Pairing:**
@@ -576,3 +580,6 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-24 | The user likes the redesign. Tổng quan takes over the figures of Sapo's overview, without its tiles. Left out: gross profit (no cost prices) and customer counts (ShopManager's orders do not say who bought) | User (choice of figures by Claude) |
 | 2026-12-26 | ShopDesk is installed in Applications and updates itself by pulling `main` and building on each Mac, because the only users are the builder's own two Macs. No Apple Developer account and no releases for now; signing and notarization stay in the packaging phase | User |
 | 2026-12-26 | Feedback is posted from the app as public GitHub issues with a type label (`bug`, `change`, `enhancement`), using each Mac's `gh` login instead of a key stored in ShopDesk | User |
+| 2026-12-29 | The owner gets ShopDesk on his iPhone as a **Home Screen web app** served by the Mac, with no cloud server: overview, chats, and helping Claude answer. Design: `2026-12-29-iphone-web-app-design.md` | User |
+| 2026-12-29 | The phone app **replaces Telegram**, which is removed once the app covers everything it does. The host is a Mac Studio that stays on | User |
+| 2026-12-29 | Claude and a person never both answer: the person's reply wins, and typing holds the chat for 2 minutes. Afterwards Claude may take that buyer's next question | User (rules by the builder) |
