@@ -13,7 +13,7 @@ const shop = (id: string, platform: Platform, displayName: string): Shop => ({
   id, platform, displayName, partition: `persist:shop-${id}`, proxy: null, mode: 'auto', dryRun: false, status: 'active', platformShopId: null, color: '#000',
   createdAt: '2026-12-05T00:00:00.000Z', source: 'native', sapoPageId: null, shopManagerId: platform === 'tiktok' ? id : null,
 });
-export const SHOPS: Shop[] = [shop('sp', 'shopee', 'Bếp Xinh'), shop('sp2', 'shopee', 'Gia dụng An Tâm'), shop('tt', 'tiktok', 'Bếp Xinh TikTok'), shop('lz', 'lazada', 'Kho nồi chảo')];
+export const SHOPS: Shop[] = [shop('sp', 'shopee', 'Bếp Xinh'), shop('sp2', 'shopee', 'Gia dụng An Tâm'), shop('tt', 'tiktok', 'Bếp Xinh TikTok'), shop('lz', 'lazada', 'Kho nồi chảo'), shop('store', 'store', 'Cửa hàng')];
 
 const totals = (revenue: number, orders: number, cancelled: number, returned: number): OverviewTotals => ({ revenue, orders, averageOrder: Math.round(revenue / orders), units: Math.round(orders * 1.3), cancelled, returned });
 
@@ -43,7 +43,10 @@ const SP = totals(70_200_000, 161, 6, 5);
 const SP2 = totals(34_000_000, 80, 3, 2);
 const TT = totals(51_900_000, 128, 10, 7);
 const LZ = totals(18_350_000, 31, 1, 0);
-const ALL = totals(174_450_000, 400, 20, 14);
+/** Sales over the counter, recorded since the 9th: nobody writes to it or rates it, and it pays no platform. */
+const ST = totals(12_600_000, 38, 1, 0);
+const STORE = row(ST, null, { completeFrom: '2026-12-08T17:00:00.000Z', finance: money(ST.revenue, 38, 0.34, { fees: 0, feeParts: {}, ads: null, received: null, sharedLeftOut: 7_000_000, goods: Math.round(ST.revenue * 0.66) }) });
+const ALL = totals(187_050_000, 438, 21, 14);
 const LONG = 'Chảo chống dính vân đá đáy từ cao cấp kèm nắp kính cường lực và xẻng gỗ';
 
 export function fullReport(): OverviewReport {
@@ -61,8 +64,8 @@ export function fullReport(): OverviewReport {
     totals: ALL,
     previous: totals(155_700_000, 371, 18, 12),
     completeFrom: null,
-    storeSince: null,
-    finance: money(ALL.revenue, 400, 0.251, { operating: 7_000_000, feesEstimated: 4_000_000, ordersEstimated: 96, refunds: 2_100_000, returnedFees: 900_000, ordersWithoutCost: 14, salesWithoutCost: 3_200_000 }),
+    storeSince: '2026-12-08T17:00:00.000Z',
+    finance: money(ALL.revenue, 438, 0.251, { operating: 7_000_000, feesEstimated: 4_000_000, ordersEstimated: 96, refunds: 2_100_000, returnedFees: 900_000, ordersWithoutCost: 14, salesWithoutCost: 3_200_000 }),
     previousFinance: money(155_700_000, 371, 0.258, { operating: 7_000_000 }),
     service: { replies: replies(318, 6), ratings: { count: 87, average: 4.7, stars: [2, 3, 1, 8, 73], completeFrom: null } },
     series: { unit: 'day', buckets: ['day', 'week'], points: days.map((i) => ({ at: iso(FROM + i * DAY), until: iso(FROM + (i + 1) * DAY), revenue: i > 28 ? null : wave(i, 6_000_000), orders: i > 28 ? null : wave(i, 14), previousRevenue: i > 29 ? null : wave(i + 1, 5_400_000) })) },
@@ -71,18 +74,21 @@ export function fullReport(): OverviewReport {
       { ...board, shopId: 'sp2', revenue: SP2.revenue, previousRevenue: 29_600_000, orders: SP2.orders, toShip: 1, needsReply: 0, activity: activity(3) },
       { ...board, shopId: 'tt', revenue: TT.revenue, previousRevenue: 42_900_000, orders: TT.orders, toShip: 4, needsReply: 3, activity: activity(4) },
       { ...board, shopId: 'lz', revenue: LZ.revenue, previousRevenue: 19_700_000, orders: LZ.orders, toShip: 0, needsReply: 0, activity: activity(1).map((a) => ({ ...a, messages: null })) },
+      { ...board, shopId: 'store', revenue: ST.revenue, previousRevenue: null, orders: ST.orders, toShip: 0, needsReply: 0, completeFrom: '2026-12-08T17:00:00.000Z', activity: activity(1).map((a, i) => ({ orders: i < 8 ? null : a.orders, messages: null })) },
     ],
     compare: {
       platforms: [
         { platform: 'shopee', shopIds: ['sp', 'sp2'], unread: [], ...row(totals(104_200_000, 241, 9, 7), 90_600_000, { replies: replies(200, 4), ratings: stars(4.8) }) },
         { platform: 'tiktok', shopIds: ['tt'], unread: [], ...row(TT, 42_900_000, { replies: replies(100, 41), ratings: stars(4.6) }) },
         { platform: 'lazada', shopIds: ['lz'], unread: [], ...row(LZ, 19_700_000, { finance: money(LZ.revenue, 31, 0.2, { ads: null, feesEstimated: 1, gaps: ['ads'], sharedLeftOut: 7_000_000 }) }) },
+        { platform: 'store', shopIds: ['store'], unread: [], ...STORE },
       ],
       shops: [
         { shopId: 'sp', ...row(SP, 61_000_000, { replies: replies(150, 3), ratings: stars(4.9) }) },
         { shopId: 'sp2', ...row(SP2, 29_600_000, { replies: replies(50, 9), ratings: stars(4.7) }) },
         { shopId: 'tt', ...row(TT, 42_900_000, { replies: replies(100, 41), ratings: stars(4.6) }) },
         { shopId: 'lz', ...row(LZ, 19_700_000) },
+        { shopId: 'store', ...STORE },
       ],
     },
     todo: { needsReply: 5, waitingOwner: 1, toShip: 12, toConfirm: 0, toShipOnPlatform: 0, toShipAt: null, cancelRequested: 0, unpaid: 3, unpaidOnPlatform: 0, shipping: 41, shippingOnPlatform: 0, unusualOrders: 3, waitingTooLong: 2, badlyRatedProducts: 1 },
