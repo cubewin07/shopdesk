@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { UnsentMessage } from '../../../core/outbox/outbox';
 import type { Platform, Shop } from '../../../core/domain';
-import type { InboxView as View } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { Kbd } from '../ui/Kbd';
@@ -14,11 +13,12 @@ import { useEscalations } from '../../state/useEscalations';
 import { useConversation, useInbox, useInboxCountsByShop, useUnsent } from '../../state/useInbox';
 import { BuyerPanel } from './BuyerPanel';
 import { Composer, type ComposerHandle } from './Composer';
-import { ConversationList } from './ConversationList';
+import { ConversationList, type ListTab } from './ConversationList';
 import { InlineDraft } from './InlineDraft';
-import { nextAfter, nextUp } from './next-up';
+import { nextAfter } from './next-up';
 import { NextUp } from './NextUp';
-import { listLayout, sumCounts } from './shop-groups';
+import { listSections } from './list-sections';
+import { listLayout, sumCounts } from './list-state';
 import { refusalLines } from './send-result';
 import { Thread } from './Thread';
 import { keepTypedReply, typedReply } from './typed-replies';
@@ -42,7 +42,7 @@ export function InboxView({
   onOpenShop?: (shopId: string) => void;
 }) {
   const api = window.shopdesk;
-  const [view, setView] = useState<View>('all');
+  const [tab, setTab] = useState<ListTab>('all');
   const [picked, setPicked] = useState<InboxItem | null>(null);
   const selectedId = picked?.id ?? null;
   const [panelOpen, setPanelOpen] = useState(false);
@@ -54,13 +54,15 @@ export function InboxView({
   useEffect(() => void (listLayout.scope = scope), [scope]);
   const shown = shops.filter((s) => inScope(s, scope));
   // One shop's chats are loaded on their own, so busier shops never push its older ones out.
-  const { items, loaded } = useInbox(view, LIST_LIMIT, scope.startsWith('shop:') ? scope.slice('shop:'.length) : undefined);
+  const { items: newest, loaded } = useInbox('all', LIST_LIMIT, scope.startsWith('shop:') ? scope.slice('shop:'.length) : undefined);
   const counts = useInboxCountsByShop();
   const escalations = useEscalations();
   const toApprove = useInbox('waiting_owner');
   const toAnswer = useInbox('needs_reply');
+  // Waiting chats are asked for on their own too, so one older than the newest ones is still listed.
+  const items = [...newest, ...toApprove.items, ...toAnswer.items].filter((i) => shown.some((s) => s.id === i.shopId));
   // The queue follows the chosen shops, like the list next to it.
-  const queue = nextUp([...toApprove.items, ...toAnswer.items].filter((i) => scope === 'all' || shown.some((s) => s.id === i.shopId)));
+  const queue = listSections(items).waiting;
   const next = nextAfter(queue, selectedId);
   const overlay = useOverlayStore();
   useHotkeys({
@@ -117,9 +119,9 @@ export function InboxView({
       <ConversationList
         items={items}
         shops={shops}
-        view={view}
+        tab={tab}
+        onTab={setTab}
         counts={counts}
-        onFilter={setView}
         scope={scope}
         onScope={setScope}
         onOpenShop={onOpenShop}
@@ -212,7 +214,7 @@ export function InboxView({
         </div>
       ) : (
         loaded && toApprove.loaded && toAnswer.loaded && (
-          <NextUp queue={queue} shops={shops} hasConversations={items.length > 0 || sumCounts(counts, shops).all > 0} onOpen={setPicked} />
+          <NextUp queue={queue} hasConversations={items.length > 0 || sumCounts(counts, shops).all > 0} onOpen={setPicked} />
         )
       )}
     </div>

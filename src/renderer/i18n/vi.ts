@@ -1,5 +1,4 @@
 import type { Platform } from '../../core/domain';
-import type { InboxView } from '../../core/inbox/inbox-store';
 import type { OverviewPeriod, ProductRanking } from '../../core/stats/overview';
 import type { DisplayStatus } from '../components/shop-display';
 import type { GuardReason } from '../../core/policy/guard';
@@ -176,18 +175,16 @@ export const vi = {
     wholePlatform: (platform: string, n: number) => `Cả ${n} shop ${platform}`,
   },
   inbox: {
-    filters: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa trả lời', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,
+    tabs: { needs_reply: 'Cần trả lời', all: 'Tất cả' },
+    sections: { waiting: 'Đang chờ', answered: 'Đã trả lời', others: (n: number) => `Không phải khách (${n})` },
+    noneWaiting: 'Không còn khách nào chờ trả lời',
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
     clearSearch: 'Xóa tìm kiếm',
     noSearchResults: 'Không tìm thấy cuộc trò chuyện nào',
     empty: 'Chưa có tin nhắn nào',
-    /** The list by platform and shop. */
     shops: {
-      waiting: (n: number) => `${n} chờ`,
-      total: (n: number) => `${n} cuộc trò chuyện`,
-      more: (n: number) => `Xem thêm ${n} khách`,
-      none: 'Chưa có tin nhắn nào',
-      older: 'Xem tin nhắn cũ hơn của shop này',
+      more: (n: number) => `Xem thêm (còn ${n} khách)`,
+      older: 'Chọn một shop để xem tin nhắn cũ hơn',
       openShop: 'Mở trang shop',
       note: {
         web_only: 'ShopDesk chưa đọc được tin nhắn của shop này.',
@@ -202,7 +199,6 @@ export const vi = {
       order: 'Khách chờ lâu nhất ở trên cùng.',
       withDrafts: (n: number) => `${n} khách đã có bản nháp của Claude, chỉ cần bạn duyệt.`,
       start: 'Trả lời lần lượt',
-      more: (n: number) => `Còn ${n} khách nữa.`,
       next: 'Khách tiếp theo',
       allDone: 'Đã trả lời hết khách',
       allDoneHint: 'Khách nhắn mới sẽ hiện ở đây.',
@@ -266,14 +262,12 @@ export const vi = {
       other: 'Tin nhắn đặc biệt',
     },
     rowStatus: {
-      nonBuyer: 'Không phải khách',
       waiting: 'Cần duyệt',
       needsReply: 'Chưa trả lời',
       waitingUnderMinute: 'Vừa nhắn',
       waitingMinutes: (n: number) => `Chờ ${n} phút`,
       waitingHours: (n: number) => `Chờ ${n} giờ`,
       waitingDays: (n: number) => `Chờ ${n} ngày`,
-      claude: 'Claude đã trả lời',
     },
     composerHint: 'Enter để gửi · Shift+Enter để xuống dòng',
     overLimit: (max: number) => `Tin nhắn vượt quá giới hạn ${max} ký tự của sàn`,

@@ -7,7 +7,7 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import type { EscalationView, ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { InboxView } from './InboxView';
-import { listLayout } from './shop-groups';
+import { listLayout } from './list-state';
 import { keepTypedReply } from './typed-replies';
 
 afterEach(() => {

@@ -1,69 +1,76 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { messageBody } from './message-body';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Shop } from '../../../core/domain';
-import type { InboxItem, InboxView } from '../../../core/inbox/inbox-store';
+import type { InboxItem } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { normalizeVi } from '../../text/normalize';
 import { ScopeSelect } from '../ScopeSelect';
-import { displayStatus } from '../shop-display';
 import { inScope, type ShopScope } from '../shop-scope';
 import { ConversationRow } from './ConversationRow';
-import { groupByShop, listLayout, sumCounts, type CountsByShop } from './shop-groups';
-import { ShopSection } from './ShopSection';
+import { ListNotes } from './ListNotes';
+import { listSections } from './list-sections';
+import { sumCounts, type CountsByShop } from './list-state';
+import { messageBody } from './message-body';
+
+/** Who waits for an answer (drafts to approve among them), or every chat with those on top. */
+export type ListTab = 'needs_reply' | 'all';
+const TABS: ListTab[] = ['needs_reply', 'all'];
 
 interface Props {
   items: InboxItem[];
   shops: Shop[];
-  view: InboxView;
+  tab: ListTab;
+  onTab: (tab: ListTab) => void;
   /** Exact counts; without them, those of the loaded chats. */
   counts?: CountsByShop;
-  onFilter: (v: InboxView) => void;
-  scope?: ShopScope;
-  onScope?: (scope: ShopScope) => void;
+  scope: ShopScope;
+  onScope: (scope: ShopScope) => void;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onOpenShop?: (shopId: string) => void;
   now?: number;
 }
 
-const VIEWS: InboxView[] = ['all', 'unread', 'needs_reply', 'waiting_owner'];
-/** A busy shop must not push the next one off the screen: this many chats at first, then more on request. */
-const FIRST = 6;
-const MORE = 20;
+/** Answered chats shown at first, and how many more each time. */
+const PAGE = 30;
 
-function countLoaded(items: InboxItem[]): CountsByShop {
-  const out: CountsByShop = {};
-  for (const i of items) {
-    const c = (out[i.shopId] ??= { all: 0, unread: 0, needs_reply: 0, waiting_owner: 0 });
-    c.all += 1;
-    if (i.unreadCount > 0) c.unread += 1;
-    if (i.needsReply) c.needs_reply += 1;
-    if (i.state === 'waiting_owner') c.waiting_owner += 1;
-  }
-  return out;
+const SHOP_ICON = 'M4 9.5 5.5 4h13L20 9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12.5V20h13v-7.5';
+const SEARCH_ICON = 'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM20.5 20.5 16 16';
+
+function IconToggle({ testId, label, path, on, onClick }: { testId: string; label: string; path: string; on: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-label={label}
+      title={label}
+      aria-expanded={on}
+      onClick={onClick}
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-[var(--dur-fast)] ${on ? 'bg-cobalt-tint text-cobalt' : 'text-quiet hover:bg-paper hover:text-cobalt'}`}
+    >
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d={path} />
+      </svg>
+    </button>
+  );
 }
 
-/** The chats, by platform and shop: a buyer is always read next to the shop they wrote to. */
-export function ConversationList({ items, shops, view, counts, onFilter, scope = 'all', onScope, selectedId, onSelect, onOpenShop, now }: Props) {
+const LINK = 'min-h-9 px-3 text-left text-[13px] font-semibold text-cobalt hover:underline';
+
+/** One list of every shop's chats, with the buyers who wait on top. */
+export function ConversationList({ items, shops, tab, onTab, counts, scope, onScope, selectedId, onSelect, onOpenShop, now }: Props) {
+  const t = vi.inbox;
   const [liveNow, setLiveNow] = useState(() => Date.now());
+  const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
-  const [folded, setFolded] = useState(listLayout.folded);
-  /** Chats shown per shop, once more were asked for. */
-  const [shown, setShown] = useState<Record<string, number>>({});
+  const [picking, setPicking] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+  const [othersOpen, setOthersOpen] = useState(false);
   const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   useEffect(() => {
     if (now !== undefined) return;
     const id = setInterval(() => setLiveNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, [now]);
-
-  const selectedShop = items.find((i) => i.id === selectedId)?.shopId;
-  // A chat opened from elsewhere (⌘J, an order) is never hidden in a folded shop.
-  useEffect(() => {
-    if (selectedShop) setFolded((f) => (f.has(selectedShop) ? new Set([...f].filter((id) => id !== selectedShop)) : f));
-  }, [selectedShop, selectedId]);
-  useEffect(() => void (listLayout.folded = folded), [folded]);
-
   useEffect(() => {
     if (!selectedId) return;
     rowRefs.current.get(selectedId)?.scrollIntoView?.({ block: 'nearest' });
@@ -71,40 +78,36 @@ export function ConversationList({ items, shops, view, counts, onFilter, scope =
 
   const effectiveNow = now ?? liveNow;
   const inView = shops.filter((s) => inScope(s, scope));
-  const byShop = counts ?? countLoaded(items);
-  const chipCounts = sumCounts(byShop, inView);
+  const shopById = new Map(inView.map((s) => [s.id, s]));
+  const mine = items.filter((it) => shopById.has(it.shopId));
+  const exact = counts && sumCounts(counts, inView);
+  const waitingCount = exact ? exact.needs_reply + exact.waiting_owner : listSections(mine, effectiveNow).waiting.length;
+
   const q = normalizeVi(query);
-  const matching = q ? items.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(messageBody(it.lastKind, it.lastText)).includes(q)) : items;
-  const everything = view === 'all' && !q;
-  const groups = groupByShop(matching, inView)
-    // Narrowed down, a shop without a match only takes room. Otherwise every shop is there, so a missing one is never a riddle.
-    .map((g) => ({ ...g, shops: g.shops.filter((s) => s.items.length > 0 || everything || (!q && (byShop[s.shop.id]?.[view] ?? 0) > 0)) }))
-    .filter((g) => g.shops.length > 0)
-    .map((g) => ({
-      ...g,
-      shops: g.shops.map((s) => {
-        const open = q !== '' || !folded.has(s.shop.id);
-        const picked = s.items.findIndex((i) => i.id === selectedId);
-        const limit = q || inView.length === 1 ? s.items.length : Math.max(shown[s.shop.id] ?? FIRST, picked + 1);
-        return { ...s, open, rows: open ? s.items.slice(0, limit) : [], left: Math.max(0, s.items.length - limit) };
-      }),
-    }));
-  const rows = groups.flatMap((g) => g.shops.flatMap((s) => s.rows));
-  const found = groups.some((g) => g.shops.some((s) => s.items.length > 0 || (!q && (byShop[s.shop.id]?.[view] ?? 0) > 0)));
+  const matching = q ? mine.filter((it) => normalizeVi(it.buyerName).includes(q) || normalizeVi(messageBody(it.lastKind, it.lastText)).includes(q)) : mine;
+  const { waiting, answered, others } = listSections(matching, effectiveNow);
+  const everything = tab === 'all';
+  // The open chat is always among the rows, however far down it stands.
+  const limit = q ? answered.length : Math.max(shown, answered.findIndex((it) => it.id === selectedId) + 1);
+  const answeredRows = everything ? answered.slice(0, limit) : [];
+  const showOthers = q !== '' || othersOpen || others.some((it) => it.id === selectedId);
+  const otherRows = everything && showOthers ? others : [];
+  const rows = [...waiting, ...answeredRows, ...otherRows];
+  const found = rows.length > 0 || (everything && others.length > 0);
+  const older = everything && !q && !scope.startsWith('shop:') && mine.length > 0 && (exact?.all ?? 0) > mine.length;
 
-  const toggle = (shopId: string) =>
-    setFolded((f) => {
-      const next = new Set(f);
-      if (!next.delete(shopId)) next.add(shopId);
-      return next;
-    });
+  const closeSearch = () => {
+    setQuery('');
+    setSearching(false);
+  };
+  const togglePicker = () => {
+    // Closing it goes back to all shops: a narrowed list must not look like the whole one.
+    if (scope !== 'all') onScope('all');
+    setPicking(!(picking || scope !== 'all'));
+  };
 
-  function onListKeyDown(e: KeyboardEvent<HTMLUListElement>) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
-    if (rows.length === 0) return;
-
+  function onListKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.metaKey || e.ctrlKey || e.altKey || rows.length === 0) return;
     const isDown = e.key === 'ArrowDown' || e.key === 'j';
     const isUp = e.key === 'ArrowUp' || e.key === 'k';
     if (!isDown && !isUp) return;
@@ -117,138 +120,131 @@ export function ConversationList({ items, shops, view, counts, onFilter, scope =
     rowRefs.current.get(nextId)?.focus({ preventScroll: true });
   }
 
+  const section = (title: string | null, chats: InboxItem[], after?: ReactNode) =>
+    (chats.length > 0 || after) && (
+      <section>
+        {title && <h2 className="px-3 pt-4 pb-1.5 text-[13px] font-semibold text-muted">{title}</h2>}
+        <ul className="flex flex-col gap-0.5">
+          {chats.map((it) => (
+            <li key={it.id}>
+              <ConversationRow
+                item={it}
+                shop={shopById.get(it.shopId)}
+                selected={selectedId === it.id}
+                now={effectiveNow}
+                onSelect={onSelect}
+                buttonRef={(el) => {
+                  if (el) rowRefs.current.set(it.id, el);
+                  else rowRefs.current.delete(it.id);
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+        {after}
+      </section>
+    );
+
   return (
-    <div className="flex w-[336px] shrink-0 flex-col border-r border-line pt-2">
-      <div className="flex flex-col gap-2 px-4 pt-3 pb-3">
-        {onScope && shops.length > 1 && (
-          <ScopeSelect testId="inbox-scope" shops={shops} scope={scope} onScope={onScope} wrapperClassName="w-full" className="min-h-9 text-sm font-semibold" />
-        )}
-        <div className="relative flex items-center">
-          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-3 h-4 w-4 text-muted">
-            <circle cx="9" cy="9" r="6" />
-            <path strokeLinecap="round" d="m13.5 13.5 3.5 3.5" />
-          </svg>
-          <input
-            type="text"
-            data-testid="inbox-search"
-            aria-label={vi.inbox.searchPlaceholder}
-            placeholder={vi.inbox.searchPlaceholder}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && query.length > 0) {
-                e.preventDefault();
-                setQuery('');
-              }
-            }}
-            className="field w-full py-1.5 pr-8 pl-9 text-sm"
-          />
-          {query.length > 0 && (
-            <button
-              type="button"
-              data-testid="inbox-search-clear"
-              aria-label={vi.inbox.clearSearch}
-              onClick={() => setQuery('')}
-              className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-md text-sm text-muted transition-colors duration-[var(--dur-fast)] hover:bg-paper hover:text-ink"
-            >
-              ×
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="flex gap-1 border-b border-line px-3 pb-3">
-        {VIEWS.map((v) => {
-          const active = view === v;
-          const count = chipCounts[v];
-          const tone = count === 0 ? 'text-muted' : v === 'waiting_owner' ? 'text-lacquer' : v === 'needs_reply' ? 'text-turmeric' : 'text-ink';
-          const label = vi.inbox.filters[v];
+    <div className="flex w-[336px] shrink-0 flex-col border-r border-line">
+      <div className="flex h-[66px] shrink-0 items-center gap-1 border-b border-line pr-3 pl-4">
+        {TABS.map((v) => {
+          const active = tab === v;
           return (
             <button
               key={v}
               type="button"
               data-testid={`inbox-filter-${v}`}
-              onClick={() => onFilter(v)}
+              onClick={() => onTab(v)}
               aria-pressed={active}
-              title={label}
-              aria-label={`${label} (${count})`}
-              className={`flex min-h-[52px] flex-1 rounded-[16px] flex-col items-center justify-center gap-1 whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${
-                active ? 'bg-cobalt-tint' : 'hover:bg-paper'
-              }`}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[14.5px] whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${active ? 'bg-cobalt-tint font-bold text-cobalt' : 'font-medium text-quiet hover:bg-paper'}`}
             >
-              <span className={`font-display text-xl leading-none font-bold tabular-nums ${tone}`}>{count}</span>
-              <span className={`text-xs leading-none ${active ? 'font-bold text-cobalt' : 'font-medium text-muted'}`}>{label}</span>
+              {t.tabs[v]}
+              {v === 'needs_reply' && waitingCount > 0 && <span className="tabular-nums">{waitingCount}</span>}
             </button>
           );
         })}
+        <span className="flex-1" />
+        {shops.length > 1 && <IconToggle testId="inbox-scope-toggle" label={vi.shopScope.pick} path={SHOP_ICON} on={picking || scope !== 'all'} onClick={togglePicker} />}
+        <IconToggle testId="inbox-search-toggle" label={t.searchPlaceholder} path={SEARCH_ICON} on={searching} onClick={() => (searching ? closeSearch() : setSearching(true))} />
       </div>
-      <ul data-testid="inbox-list" tabIndex={0} onKeyDown={onListKeyDown} className="flex flex-1 flex-col gap-3 overflow-y-auto px-2 pb-3 focus:outline-none">
-        {!found && !q && <li className="px-3 pt-4 text-muted">{vi.inbox.empty}</li>}
-        {!found && q && (
-          <li className="flex flex-col items-start gap-2 px-3 pt-4 text-sm text-muted">
-            <span>{vi.inbox.noSearchResults}</span>
-            <button type="button" onClick={() => setQuery('')} className="text-[13px] font-semibold text-cobalt hover:underline">
-              {vi.inbox.clearSearch}
-            </button>
-          </li>
+      {(picking || scope !== 'all' || searching) && (
+        <div className="flex shrink-0 flex-col gap-2 border-b border-line px-4 py-3">
+          {(picking || scope !== 'all') && <ScopeSelect testId="inbox-scope" shops={shops} scope={scope} onScope={onScope} wrapperClassName="w-full" className="min-h-9 text-sm font-semibold" />}
+          {searching && (
+            <div className="relative flex items-center">
+              <input
+                type="text"
+                // Opened by the search icon, so typing starts right away.
+                autoFocus
+                data-testid="inbox-search"
+                aria-label={t.searchPlaceholder}
+                placeholder={t.searchPlaceholder}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape') return;
+                  e.preventDefault();
+                  if (query) setQuery('');
+                  else closeSearch();
+                }}
+                className="field w-full py-1.5 pr-9 text-sm"
+              />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="inbox-search-clear"
+                  aria-label={t.clearSearch}
+                  onClick={() => setQuery('')}
+                  className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-md text-sm text-muted transition-colors duration-[var(--dur-fast)] hover:bg-paper hover:text-ink"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      <ListNotes shops={inView} allShops={shops} statuses={['needs_login', 'degraded']} onOpenShop={onOpenShop} />
+      <div data-testid="inbox-list" role="group" aria-label={vi.tabs.inbox} tabIndex={0} onKeyDown={onListKeyDown} className="flex flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3 focus:outline-none">
+        {!found && (
+          <div className="flex flex-col items-start gap-2 px-3 pt-4 text-sm text-muted">
+            <span>{q ? t.noSearchResults : everything ? t.empty : t.noneWaiting}</span>
+            {q && (
+              <button type="button" onClick={() => setQuery('')} className="text-[13px] font-semibold text-cobalt hover:underline">
+                {t.clearSearch}
+              </button>
+            )}
+          </div>
         )}
-        {groups.map((g) => (
-          <li key={g.platform}>
-            <h2 data-testid={`inbox-platform-${g.platform}`} className="flex min-h-8 items-end px-2.5 pb-0.5 text-[12.5px] font-semibold text-quiet">
-              {vi.platform[g.platform]}
-            </h2>
-            <ul className="flex flex-col gap-1.5">
-              {g.shops.map(({ shop, items: chats, open, rows: visible, left }) => {
-                const c = byShop[shop.id];
-                return (
-                  <ShopSection
-                    key={shop.id}
-                    shop={shop}
-                    waiting={(c?.needs_reply ?? 0) + (c?.waiting_owner ?? 0)}
-                    total={q ? chats.length : (c?.[view] ?? 0)}
-                    open={open}
-                    onToggle={() => toggle(shop.id)}
-                    onOpenShop={onOpenShop}
-                  >
-                    {/* Counted but not loaded: busier shops filled the list. */}
-                    {chats.length === 0 && !q && (c?.[view] ?? 0) > 0 && onScope && (
-                      <button type="button" data-testid={`inbox-older-${shop.displayName}`} onClick={() => onScope(`shop:${shop.id}`)} className="min-h-8 px-3 text-left text-[13px] font-semibold text-cobalt hover:underline">
-                        {vi.inbox.shops.older}
-                      </button>
-                    )}
-                    {chats.length === 0 && (c?.[view] ?? 0) === 0 && displayStatus(shop) === 'active' && <p className="px-3 py-1.5 text-[13px] text-muted">{vi.inbox.shops.none}</p>}
-                    <ul className="flex flex-col gap-0.5 pt-0.5">
-                      {visible.map((it) => (
-                        <li key={it.id}>
-                          <ConversationRow
-                            item={it}
-                            selected={selectedId === it.id}
-                            now={effectiveNow}
-                            onSelect={onSelect}
-                            buttonRef={(el) => {
-                              if (el) rowRefs.current.set(it.id, el);
-                              else rowRefs.current.delete(it.id);
-                            }}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                    {left > 0 && (
-                      <button
-                        type="button"
-                        data-testid={`inbox-more-${shop.displayName}`}
-                        onClick={() => setShown((s) => ({ ...s, [shop.id]: visible.length + MORE }))}
-                        className="mt-0.5 min-h-8 px-3 text-[13px] font-semibold text-cobalt hover:underline"
-                      >
-                        {vi.inbox.shops.more(left)}
-                      </button>
-                    )}
-                  </ShopSection>
-                );
-              })}
-            </ul>
-          </li>
-        ))}
-      </ul>
+        {section(everything ? t.sections.waiting : null, waiting)}
+        {section(
+          t.sections.answered,
+          answeredRows,
+          everything && answered.length > limit && (
+            <button type="button" data-testid="inbox-more" onClick={() => setShown(limit + PAGE)} className={LINK}>
+              {t.shops.more(answered.length - limit)}
+            </button>
+          ),
+        )}
+        {older && (
+          <button type="button" data-testid="inbox-older" onClick={() => setPicking(true)} className={LINK}>
+            {t.shops.older}
+          </button>
+        )}
+        {everything && others.length > 0 && (
+          <section className="mt-3 border-t border-line-soft pt-2">
+            <button type="button" data-testid="inbox-others" aria-expanded={showOthers} onClick={() => setOthersOpen((v) => !v)} className="flex min-h-9 w-full items-center gap-2 rounded-full px-3 text-left text-[13px] font-semibold text-muted hover:bg-paper">
+              <span className="flex-1">{t.sections.others(others.length)}</span>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={showOthers ? '' : '-rotate-90'}>
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            {section(null, otherRows)}
+          </section>
+        )}
+        {everything && !q && <ListNotes shops={inView} allShops={shops} statuses={['paused', 'web_only']} onOpenShop={onOpenShop} />}
+      </div>
     </div>
   );
 }
