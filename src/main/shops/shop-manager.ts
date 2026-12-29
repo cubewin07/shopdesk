@@ -35,9 +35,19 @@ export class ShopManager {
   }
 
   async start(): Promise<void> {
+    // Every page first: connecting a shop reads its chats, and the owner may open the next shop meanwhile.
+    const opened: OnlineShop[] = [];
     for (const shop of this.deps.repo.list()) {
-      await this.openViews(shop, this.deps.repo.lastPage(shop.id) ?? homeUrlFor(shop));
-      await this.ready(shop);
+      try {
+        await this.openViews(shop, this.deps.repo.lastPage(shop.id) ?? homeUrlFor(shop));
+        opened.push(shop);
+      } catch (e) {
+        this.deps.audit.record({ actor: 'system', action: 'shop.ready_failed', shopId: shop.id, details: { error: String(e) } });
+      }
+    }
+    for (const shop of opened) {
+      // Removed while the shops before it connected.
+      if (this.deps.repo.get(shop.id)) await this.ready(shop);
     }
   }
 
@@ -127,7 +137,7 @@ export class ShopManager {
     this.deps.views.navigate(shopId, cmd, homeUrlFor(shop));
   }
 
-  /** A site blanked its own page: show the seller page instead (not the last page, which may blank itself again). */
+  /** The shop has no page to show: open the seller page (not the last page, which may end up empty again). */
   leaveBlankPage(shopId: string): void {
     const shop = this.deps.repo.get(shopId);
     if (shop) void this.deps.views.loadWorkspace(shopId, homeUrlFor(shop));
