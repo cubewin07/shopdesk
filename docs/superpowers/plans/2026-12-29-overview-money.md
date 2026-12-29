@@ -11,7 +11,7 @@
 ## Foundation (done, on `feat/overview-figures`)
 
 - [x] `src/core/stats/period.ts`: periods, what each is compared with, and the board's columns
-- [x] Migration 020 and `src/core/finance/`: `types.ts`, `SettlementsStore`, `CostsStore`, `CostPricesStore`, `BankStore`
+- [x] Migration 021 and `src/core/finance/`: `types.ts`, `SettlementsStore`, `CostsStore`, `CostPricesStore`, `BankStore`
 - [x] `src/core/stats/sources.ts`: what Tổng quan needs from the other parts. `UNKNOWN_SOURCES` stands in until they are wired
 - [x] `src/core/orders/sold.ts`: one rule for what counts as sold, `productKey`, `lineSales`
 - [x] The Thu chi page (`src/renderer/components/money/`), four empty parts
@@ -20,7 +20,7 @@
 
 - **Own files.** Work in your track's files. In shared files (`src/shared/ipc.ts`, `src/preload/preload.ts`, `src/main/main.ts`, `src/main/ipc.ts`, `src/renderer/i18n/vi.ts`, `src/renderer/App.tsx`, `src/core/events.ts`) only add your own lines, grouped together, next to the most closely related ones. Don't reorder, reformat or rename anything there.
 - **IPC** of a new part goes in its own `src/main/<part>-ipc.ts` with `zod` on every argument, like `claude-ipc.ts`. `main.ts` only calls it.
-- **Migrations:** only the number given to your track. If you need none, leave it unused.
+- **Migrations:** only the number given to your track. 020 is left free for `feat/one-answer-per-question` (PR #46): a missing number runs whenever it arrives, so the two can merge in either order. If you need none, leave it unused.
 - **Contracts** in `sources.ts`, `finance/types.ts` and `period.ts` are shared. Adding an optional field is fine; say so in your report. Changing or removing one is not: ask first.
 - **Never guess:** what isn't known is `null` and is said in words. Never 0, never a partial sum shown as whole.
 - **Look:** the enamel tokens in `src/renderer/index.css`, ruled lists (`overview/List.tsx`), `SegmentedControl`, `Dialog`, `Drawer`. No tiles, no card grids. Colour only where it means something, never alone. Read the mock first. Vietnamese strings in `vi.ts`, plain words, no jargon.
@@ -46,7 +46,7 @@ Files: `src/core/stats/overview.ts`, `src/renderer/components/overview/`, `src/r
 
 ## Track B: files in (#20), branch `file-import`
 
-Files: `src/core/sheet/` (reading and writing .xlsx and .csv), `src/core/import/`, `src/main/import-ipc.ts`, `money/ImportsPage.tsx`, `src/core/stats/shop-sync-store.ts`. Migration: 021.
+Files: `src/core/sheet/` (reading and writing .xlsx and .csv), `src/core/import/`, `src/main/import-ipc.ts`, `money/ImportsPage.tsx`, `src/core/stats/shop-sync-store.ts`. Migration: 022.
 
 - [x] `src/core/sheet/`: read .xlsx (ZIP with `node:zlib`, no new dependency) and .csv (UTF-8 with or without BOM, comma, semicolon or tab) into rows; write .xlsx with real numbers and dates, for track H. Limits: 30 MB file, 300 MB unpacked, 200.000 rows. Never runs formulas or follows links
 - [x] Six kinds: orders, products with stock and cost price, payouts, ad spend and other costs, bank statement. Columns are found by name, ignoring case and accents; the owner can correct the match, and it is remembered per kind and platform
@@ -58,7 +58,7 @@ Files: `src/core/sheet/` (reading and writing .xlsx and .csv), `src/core/import/
 
 ## Track C: costs and profit (#24, #25), branch `costs-profit`
 
-Files: `src/core/finance/` (except `settlements-store.ts` and `bank-store.ts`), `src/main/finance-ipc.ts`, `money/CostsPage.tsx`, `money/CostPricesPage.tsx`. Migration: 022.
+Files: `src/core/finance/` (except `settlements-store.ts` and `bank-store.ts`), `src/main/finance-ipc.ts`, `money/CostsPage.tsx`, `money/CostPricesPage.tsx`. Migration: none (number 022 went to track B).
 
 - [x] Finding a line's cost price on the day of the order: by SKU, then shop with product and variant, then product and variant, then product alone when it has a single cost
 - [x] `Finance implements FinanceSource`, exactly as spec §4: coverage, estimates, gaps, monthly costs per day, shared costs

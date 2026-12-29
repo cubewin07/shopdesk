@@ -83,7 +83,7 @@ A figure ShopDesk doesn't have says so. It is never 0 and never a partial sum pa
 
 Everything lands in one place whatever its source, keyed so that the same thing is never counted twice. A new page **Thu chi** in the rail (⌘0) holds it, in four parts: **Chi phí, Giá vốn, Đối soát, Nhập file**.
 
-### Tables (migration 020)
+### Tables (migration 021)
 
 | Table | One row is | Never twice because |
 |---|---|---|
