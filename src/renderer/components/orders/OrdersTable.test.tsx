@@ -87,6 +87,14 @@ test('a buyer nobody names is said to be unknown, with the reason', () => {
   expect(screen.getByText('Chưa rõ người mua').title).toContain('không cho biết');
 });
 
+test('a total the source does not give is unknown, never 0 ₫; what the store gave away is 0 ₫', () => {
+  const store = { id: 's2', displayName: 'Tại cửa hàng', platform: 'store' } as Shop;
+  render(<OrdersTable orders={[order({ total: 0 }), order({ shopId: 's2', platformOrderId: 'CH0001', total: 0 })]} shops={[shop, store]} {...rest} />);
+  expect(within(screen.getByTestId('order-2781')).getByText('Chưa rõ')).toBeTruthy();
+  expect(screen.getByTestId('order-2781').textContent).not.toMatch(/(^|[^\d.])0\s₫/);
+  expect(within(screen.getByTestId('order-CH0001')).getByText(/^0\s₫$/)).toBeTruthy();
+});
+
 test('column headers sort, say how, and turn round on a second press', () => {
   const onSort = vi.fn();
   const { rerender } = render(<OrdersTable orders={orders} shops={[shop]} {...rest} onSort={onSort} />);

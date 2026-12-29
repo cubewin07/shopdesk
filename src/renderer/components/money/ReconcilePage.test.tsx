@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { PayoutRow, ReconciledOrder, ReconcileQuery, ReconcileReport } from '../../../core/reconcile/reconcile';
@@ -32,7 +32,7 @@ const api = {
   bankChoices: vi.fn(async () => [{ id: 'b1', bookedAt: '2026-12-13T03:00:00.000Z', amount: 440_000, description: 'SHOPEE CK', fits: true }]),
   match: vi.fn(async (): Promise<{ ok: true } | { ok: false; error: 'entry_taken' }> => ({ ok: true })),
   undo: vi.fn(async () => {}),
-  setRules: vi.fn(async () => {}),
+  setRules: vi.fn(async (_rules: unknown) => {}),
 };
 const onOpenSection = vi.fn();
 const show = () =>
@@ -45,6 +45,8 @@ const show = () =>
 
 beforeEach(() => {
   report = none;
+  api.get.mockImplementation(async () => report);
+  api.setRules.mockImplementation(async () => {});
   window.shopdesk = { reconcile: api, onEvent: () => () => {} } as unknown as ShopDeskApi;
 });
 afterEach(() => {
@@ -140,7 +142,7 @@ test('the rules are changed where they are used, and nonsense is refused', async
   expect(api.setRules).toHaveBeenCalledTimes(1);
   fireEvent.change(tolerance, { target: { value: '5.000' } });
   fireEvent.blur(tolerance);
-  await waitFor(() => expect(api.setRules).toHaveBeenLastCalledWith({ tolerance: 5_000, overdueDays: 14 }));
+  await waitFor(() => expect(api.setRules).toHaveBeenLastCalledWith({ tolerance: 5_000, overdueDays: 21 }));
 });
 
 test('problems from before the period are not hidden', async () => {
@@ -149,4 +151,66 @@ test('problems from before the period are not hidden', async () => {
   expect(await screen.findByText(/còn 3 đơn lệch hoặc quá hạn/)).toBeTruthy();
   fireEvent.click(screen.getByTestId('reconcile-earlier'));
   await waitFor(() => expect(api.get.mock.lastCall![0].period.kind).toBe('custom'));
+});
+
+test('without a bank statement, what reached the bank is not known, and not 0 ₫', async () => {
+  const history = [{ platform: 'shopee' as const, month: '2026-12', settled: 440_000, transferred: 440_000, payouts: 1, arrived: 0 }];
+  report = { ...none, hasStatement: false, history };
+  show();
+  expect((await screen.findByTestId('reconcile-history')).querySelector('tbody td:last-child')!.textContent).toBe('–');
+  cleanup();
+  report = { ...none, history };
+  show();
+  expect((await screen.findByTestId('reconcile-history')).querySelector('tbody td:last-child')!.textContent).toBe('0 ₫');
+});
+
+test('a date is typed key by key without moving the other one, and only whole periods are asked for', async () => {
+  show();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Chọn ngày' }));
+  const day = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+  fireEvent.change(day('Từ ngày'), { target: { value: '2026-12-10' } });
+  fireEvent.change(day('Đến ngày'), { target: { value: '2026-12-29' } });
+  await waitFor(() => expect(api.get.mock.lastCall![0].period).toEqual({ kind: 'custom', from: '2026-12-10', to: '2026-12-29' }));
+  // "15" passes through the first; a typed year passes through the year 2.
+  for (const half of ['2026-12-01', '0002-12-15', '']) {
+    fireEvent.change(day('Đến ngày'), { target: { value: half } });
+    expect(day('Từ ngày').value).toBe('2026-12-10');
+    expect(screen.getByRole('alert').textContent).toContain('Ngày bắt đầu phải trước ngày kết thúc');
+  }
+  expect(api.get.mock.lastCall![0].period).toEqual({ kind: 'custom', from: '2026-12-10', to: '2026-12-29' });
+  fireEvent.change(day('Đến ngày'), { target: { value: '2026-12-15' } });
+  expect(screen.queryByRole('alert')).toBeNull();
+  await waitFor(() => expect(api.get.mock.lastCall![0].period).toEqual({ kind: 'custom', from: '2026-12-10', to: '2026-12-15' }));
+});
+
+test('both rules can be changed one right after the other, before the page has loaded again', async () => {
+  const saved = { ...none.rules };
+  api.setRules.mockImplementation(async (rules) => void Object.assign(saved, rules));
+  api.get.mockImplementation(async () => ({ ...none, rules: { ...saved } }));
+  show();
+  const tolerance = (await screen.findByTestId('rule-tolerance')) as HTMLInputElement;
+  const days = screen.getByTestId('rule-overdueDays') as HTMLInputElement;
+  let answer = () => {};
+  api.get.mockImplementationOnce(() => new Promise((done) => (answer = () => done({ ...none, rules: { tolerance: 5_000, overdueDays: 14 } }))));
+  fireEvent.change(tolerance, { target: { value: '5.000' } });
+  fireEvent.blur(tolerance);
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+  fireEvent.change(days, { target: { value: '10' } });
+  // The answer to the first change must not wipe what is being typed.
+  await act(async () => answer());
+  expect([tolerance.value, days.value]).toEqual(['5.000', '10']);
+  fireEvent.keyDown(days, { key: 'Enter' });
+  await waitFor(() => expect(api.setRules).toHaveBeenLastCalledWith({ tolerance: 5_000, overdueDays: 10 }));
+});
+
+test('a second rule saved before the first has come back keeps the first', async () => {
+  show();
+  const tolerance = await screen.findByTestId('rule-tolerance');
+  const days = screen.getByTestId('rule-overdueDays');
+  api.get.mockImplementation(() => new Promise(() => {}));
+  fireEvent.change(tolerance, { target: { value: '5.000' } });
+  fireEvent.blur(tolerance);
+  fireEvent.change(days, { target: { value: '10' } });
+  fireEvent.keyDown(days, { key: 'Enter' });
+  await waitFor(() => expect(api.setRules.mock.calls).toEqual([[{ tolerance: 5_000, overdueDays: 14 }], [{ tolerance: 5_000, overdueDays: 10 }]]));
 });

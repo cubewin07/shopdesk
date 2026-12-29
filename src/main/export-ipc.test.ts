@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { Order } from '../connectors/types';
 import { AuditLog } from '../core/audit';
+import { EventBus } from '../core/events';
 import { BankStore } from '../core/finance/bank-store';
 import { CostsStore } from '../core/finance/costs-store';
 import { Finance } from '../core/finance/finance';
@@ -22,6 +23,7 @@ import { ShopsRepo } from '../core/store/shops-repo';
 import type { ExportRequest, ExportResult } from '../shared/exports';
 import { CHANNELS } from '../shared/ipc';
 import { registerExportIpc } from './export-ipc';
+import { ShopManager, type ShopManagerDeps } from './shops/shop-manager';
 
 const NOW = new Date('2026-12-29T08:00:00.000Z');
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
@@ -35,6 +37,7 @@ let shown: string[];
 let audit: AuditLog;
 let shopee: string;
 let tiktok: string;
+let store: string;
 const file = (name = suggested.at(-1)!) => readFileSync(path.join(dir, name));
 const sheets = () => Object.fromEntries(readSheets(file()).map((s) => [s.name, s.rows.map((r) => r.cells)]));
 /** The rows under a sheet's header, by their columns. */
@@ -51,18 +54,23 @@ beforeEach(() => {
   const repo = new ShopsRepo(db);
   shopee = repo.create({ platform: 'shopee', displayName: 'Gia Dụng Hà' }).id;
   tiktok = repo.create({ platform: 'tiktok', displayName: 'Bếp Hà' }).id;
+  store = repo.openStore('Tại cửa hàng').id;
   const orders = new OrdersStore(db);
   const order = (id: string, over: Partial<Order> = {}, shop = shopee) =>
     orders.upsert(shop, { platformOrderId: id, buyerId: 'b1', buyerName: '=cmd|calc', status: 'completed', platformStatus: '', total: 500_000, currency: 'VND', items: [{ name: 'Chảo vân đá', variant: '28cm', quantity: 2, price: 250_000 }], createdAt: '2026-12-05T03:00:00.000Z', updatedAt: '2026-12-05T03:00:00.000Z', ...over });
   order('26120500000000000001');
   order('A2', { total: 0, status: 'to_ship', createdAt: '2026-12-06T03:00:00.000Z' });
   order('T1', { buyerName: 'chị Lan' }, tiktok);
+  order('CH0001', { buyerId: '', buyerName: '', total: 300_000 }, store);
+  order('CH0002', { buyerId: '', buyerName: '', total: 0, createdAt: '2026-12-07T03:00:00.000Z' }, store);
   const sync = new ShopSyncStore(db);
   sync.recordOrders(shopee, '2026-10-01T00:00:00.000Z', '2026-12-29T02:00:00.000Z');
+  sync.recordOrders(store, '2026-10-01T00:00:00.000Z', '2026-12-29T02:00:00.000Z');
   const finance = new Finance(db);
   new CostsStore(db).add({ kind: 'ads', amount: 310_000, onDay: '2026-12-01', spread: 'month', note: 'Quảng cáo Tết' });
   const reviews = new ReviewsStore(db);
   audit = new AuditLog(db);
+  const manager = new ShopManager({ repo, audit, bus: new EventBus() } as ShopManagerDeps);
   registerExportIpc(
     { handle: (c, fn) => void handlers.set(c, fn), on: () => {} },
     {
@@ -74,7 +82,7 @@ beforeEach(() => {
       reconcile: new Reconcile({ db, settlements: new SettlementsStore(db), bank: new BankStore(db), rules: () => DEFAULT_RULES, now: () => NOW }),
       sync,
       audit,
-      shops: () => repo.list(),
+      shops: () => manager.list(),
       choosePath: async (name) => {
         suggested.push(name);
         return closes ? null : path.join(dir, name);
@@ -107,6 +115,15 @@ describe('lists', () => {
     expect(cover.map((r) => r[1])).toContain('Gia Dụng Hà: đơn ngừng cập nhật từ 29/12/2026, nên có thể thiếu.');
   });
 
+  test('the counter store is in the lists by name, and what it gave away for 0 ₫ stays 0', async () => {
+    await save({ what: 'orders', filter: { shopId: store, sort: { by: 'date', dir: 'asc' } } });
+    expect(table('Đơn hàng').map((r) => [r['Shop'], r['Sàn'], r['Tổng tiền']])).toEqual([
+      ['Tại cửa hàng', 'Tại cửa hàng', 300_000],
+      ['Tại cửa hàng', 'Tại cửa hàng', 0],
+    ]);
+    expect(sheets()['Về file này']).toContainEqual(['Sàn và shop', 'Tại cửa hàng']);
+  });
+
   test('Chi phí: what each cost adds to the period, and which month it is for', async () => {
     expect(await save({ what: 'costs', query: { period: { kind: 'custom', from: '2026-12-01', to: '2026-12-10' } } })).toEqual({ file: 'chi-phi-2026-12-01-den-2026-12-10.xlsx', rows: 1 });
     expect(table('Chi phí')).toEqual([expect.objectContaining({ Ngày: null, 'Cả tháng': '12/2026', Loại: 'Quảng cáo', 'Số tiền': 310_000, 'Tính vào khoảng này': 100_000, 'Ghi chú': 'Quảng cáo Tết' })]);
@@ -134,6 +151,25 @@ describe('the report', () => {
     expect(pages).toHaveLength(1);
     expect(pages[0]).toContain('500.000 ₫');
     expect(file().toString()).toBe('%PDF-1.7');
+  });
+
+  test('for days the owner chose, every file and Nhật ký say only the days', async () => {
+    const period = { kind: 'custom' as const, from: '2026-12-01', to: '2026-12-10' };
+    const days = '01/12/2026 đến 10/12/2026';
+    for (const q of [{ what: 'report', format: 'xlsx', query: { period } }, { what: 'costs', query: { period } }, { what: 'reconcile', query: { period } }] as const) {
+      await save(q);
+      expect(sheets()['Về file này']).toContainEqual(['Khoảng thời gian', days]);
+    }
+    await save({ what: 'report', format: 'pdf', query: { period } });
+    expect(pages[0]).toContain(`<strong>${days}</strong>`);
+    expect(logged().map((e) => (e.details as { export: { covers: string } }).export.covers)).toEqual(Array(4).fill(`${days}, Tất cả sàn và shop`));
+    await save({ what: 'costs', query: { period: { kind: 'last_month' } } });
+    expect(sheets()['Về file này']).toContainEqual(['Khoảng thời gian', 'Tháng trước, 01/11/2026 đến 30/11/2026']);
+  });
+
+  test('has the counter store beside the shops', async () => {
+    await save({ what: 'report', format: 'xlsx', query: { period: { kind: 'month' } } });
+    expect(table('Từng shop').find((r) => r['Shop'] === 'Tại cửa hàng')).toMatchObject({ Sàn: 'Tại cửa hàng', 'Doanh thu': 300_000 });
   });
 });
 

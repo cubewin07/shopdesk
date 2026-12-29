@@ -58,7 +58,10 @@ test('orders left out are counted, each with the way to fix it, and shares are o
   const open = show(finance({ sales: 110_000_000, ordersWithoutCost: 14, salesWithoutCost: 7_000_000, ordersWithoutFees: 5, salesWithoutFees: 3_000_000 }));
   expect(text('money-notes')).toContain('Chưa tính 14 đơn chưa có giá vốn (7 tr).');
   expect(text('money-notes')).toContain('Chưa tính 5 đơn chưa rõ phí sàn (3 tr).');
-  expect(text('money-goods')).toContain('54%');
+  // Chi phí and So các sàn speak of all sales, so these shares say they are of a part.
+  expect(text('money-goods')).toBe('Giá vốn54.000.000 ₫54% doanh thu đã tính');
+  fireEvent.mouseEnter(screen.getByTestId('money-bar-ads'));
+  expect(text('money-readout')).toBe('Quảng cáo: 6.000.000 ₫, 6% doanh thu đã tính');
   fireEvent.click(screen.getByRole('button', { name: 'Điền giá vốn' }));
   fireEvent.click(screen.getByRole('button', { name: 'Nhập file từ sàn' }));
   expect(open.mock.calls).toEqual([['costPrices'], ['imports']]);

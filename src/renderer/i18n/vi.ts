@@ -154,8 +154,8 @@ export const vi = {
       howTo: 'Gõ giá một cái, ví dụ 95k, rồi Enter để sang dòng sau',
       knownTitle: 'Đã có giá vốn',
       priceOf: (name: string) => `Giá vốn một cái của ${name}`,
-      holds: (sales: string) => `giữ lại ${sales} ₫`,
-      heldOrders: (n: string) => `${n} đơn chưa tính được lãi`,
+      holds: (sales: string) => `${sales} ₫ doanh thu chưa tính được lãi`,
+      heldOrders: (n: string) => `trong ${n} đơn`,
       sold: (n: string) => `đã bán ${n}`,
       notSold: 'chưa bán',
       inStock: (n: string) => `còn ${n} trong kho`,
@@ -614,6 +614,8 @@ export const vi = {
       parts: { goods: 'Giá vốn', fees: 'Phí sàn', returns: 'Hoàn, trả hàng', ads: 'Quảng cáo', operating: 'Vận hành và khác', net: 'Lãi ròng' },
       loss: 'Lỗ',
       ofSales: (pct: string) => `${pct} doanh thu`,
+      /** When some orders are left out of these figures. */
+      ofCovered: (pct: string) => `${pct} doanh thu đã tính`,
       notEntered: 'Chưa nhập',
       received: (paid: string) => `Sàn đã trả ${paid}`,
       /** Shown while the fees are pointed at. */
@@ -682,15 +684,22 @@ export const vi = {
       empty: {
         units: 'Chưa bán được sản phẩm nào trong khoảng này.',
         revenue: 'Chưa bán được sản phẩm nào trong khoảng này.',
-        profit: 'Chưa tính được lãi của sản phẩm nào, vì chưa có giá vốn.',
         returned: 'Không có sản phẩm nào bị trả trong khoảng này.',
         falling: 'Không có sản phẩm nào bán giảm từ 20% trở lên.',
-      } satisfies Record<ProductRanking, string>,
+      } satisfies Record<Exclude<ProductRanking, 'profit'>, string>,
       unread: 'Hiện khi ShopDesk đọc được đơn hàng của shop.',
       fallingUnknown: 'Chưa so được, vì ShopDesk chưa có đủ đơn của cả hai khoảng.',
-      profitUnknown: (n: string) => `${n} sản phẩm đã bán chưa có giá vốn nên chưa tính lãi.`,
+      /** Profit by product, and why some of it can't be worked out. */
+      profit: {
+        none: (why: string) => `Chưa tính được lãi của sản phẩm nào, vì ${why}.`,
+        unknown: (n: string, why: string) => `Chưa tính được lãi của ${n} sản phẩm, vì ${why}.`,
+        partly: (why: string) => `Có sản phẩm mới tính được lãi trên một phần số đã bán, vì ${why}.`,
+        both: (n: string, why: string) => `Chưa tính được lãi của ${n} sản phẩm, và có sản phẩm mới tính được lãi trên một phần số đã bán, vì ${why}.`,
+        why: { goods: 'còn thiếu giá vốn', fees: 'chưa rõ sàn trừ bao nhiêu phí', goodsAndFees: 'thiếu giá vốn hoặc chưa rõ phí sàn', prices: 'đơn nhiều món không ghi giá từng món' },
+      },
       before: (now: string, before: string) => `${now} cái, trước đó ${before}`,
       pieces: (n: string) => `${n} cái`,
+      piecesOf: (counted: string, sold: string) => `${counted} trong ${sold} cái`,
       sold: (n: string) => `bán ${n} cái`,
       revenueUnknown: (n: string) => `${n} sản phẩm chưa rõ doanh thu, vì đơn nhiều món không ghi giá từng món.`,
     },
@@ -1004,7 +1013,7 @@ export const vi = {
     },
     products: {
       sheet: 'Sản phẩm',
-      columns: { rank: 'Xếp theo', place: 'Hạng', name: 'Sản phẩm', units: 'Bán ra', before: 'Bán ra kỳ trước', revenue: 'Doanh thu', profit: 'Lãi', returned: 'Bị trả' },
+      columns: { rank: 'Xếp theo', place: 'Hạng', name: 'Sản phẩm', units: 'Bán ra', before: 'Bán ra kỳ trước', revenue: 'Doanh thu', profit: 'Lãi', profitUnits: 'Số cái đã tính lãi', returned: 'Bị trả' },
     },
     stock: { sheet: 'Sắp hết hàng', columns: { shop: 'Shop', platform: 'Sàn', name: 'Sản phẩm', variant: 'Phân loại', left: 'Còn lại' } },
     service: {
@@ -1151,6 +1160,7 @@ export const vi = {
     filterPlatform: 'Lọc theo sàn',
     sortBy: (column: string) => `Sắp xếp theo ${column.toLocaleLowerCase('vi-VN')}`,
     unknownBuyer: 'Chưa rõ người mua',
+    unknownTotal: 'Chưa rõ',
     unknownBuyerWhy: 'Nơi ShopDesk lấy đơn này không cho biết ai đã mua.',
     flags: {
       title: 'Vì sao cần xem',

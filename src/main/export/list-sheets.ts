@@ -8,11 +8,11 @@ import type { OutCell, OutColumn, OutSheet } from '../../core/sheet/write-xlsx';
 import { ORDERS_STALE_MS, type OrderRead } from '../../core/stats/shop-sync-store';
 import { formatCount, formatVnd } from '../../renderer/components/overview/format';
 import { whyOf } from '../../renderer/components/money/reconcile/text';
-import { orderStatusLabel } from '../../renderer/components/orders/format';
+import { knownTotal, orderStatusLabel } from '../../renderer/components/orders/format';
 import { vi } from '../../renderer/i18n/vi';
 import { platformName } from '../../shared/labels.vi';
 import { unusualReason } from '../../shared/unusual.vi';
-import { at, coverSheet, fullDay, fullDays, moment, scopeText, shopName, shopPlatform, type CoverLine } from './cover';
+import { at, coverSheet, fullDay, fullDays, moment, periodText, scopeText, shopName, shopPlatform, type CoverLine } from './cover';
 
 const t = vi.exports;
 const cover = t.cover;
@@ -37,8 +37,7 @@ export function ordersFile(page: OrdersPage, f: OrderFilter, shops: Shop[], read
   const c = t.orders.columns;
   const i = t.orders.item;
   const { orders } = page;
-  // Sources that give no total store 0, and nobody sells for 0 ₫.
-  const total = (o: (typeof orders)[number]) => (o.total === 0 && shops.find((s) => s.id === o.shopId)?.platform !== 'store' ? null : o.total);
+  const total = (o: (typeof orders)[number]) => knownTotal(o.total, shops.find((s) => s.id === o.shopId)?.platform);
   const foreign = orders.some((o) => o.currency !== 'VND');
   const status = (o: (typeof orders)[number]): string => {
     const shop = shops.find((s) => s.id === o.shopId);
@@ -100,7 +99,7 @@ export function ordersFile(page: OrdersPage, f: OrderFilter, shops: Shop[], read
 
 export function costsFile(r: CostsReport, q: CostsQuery, shops: Shop[], now: Date): ListFile {
   const c = t.costs.columns;
-  const period = `${vi.overview.periods[q.period.kind]}, ${fullDays(r.from, r.to)}`;
+  const period = periodText(q.period.kind, r.from, r.to);
   const scope = scopeText(shops, q);
   const owner = (i: CostsReport['items'][number]) => (i.shopId ? shopName(shops, i.shopId) : i.platform ? platformName[i.platform] : vi.money.costs.shared);
   return {
@@ -125,7 +124,7 @@ export function costsFile(r: CostsReport, q: CostsQuery, shops: Shop[], now: Dat
 export function reconcileFile(r: ReconcileReport, q: ReconcileQuery, shops: Shop[], span: { from: string; to: string }, now: Date): ListFile {
   const c = t.reconcile.columns;
   const words = vi.money.reconcile;
-  const period = `${vi.overview.periods[q.period.kind]}, ${fullDays(span.from, span.to)}`;
+  const period = periodText(q.period.kind, span.from, span.to);
   const scope = scopeText(shops, q);
   const orders = ORDER_RESULTS.flatMap((result) => r.orders[result]);
   const who = (shopId: string): OutCell[] => [shopName(shops, shopId), shopPlatform(shops, shopId)];

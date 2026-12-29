@@ -362,14 +362,39 @@ test('falling products show both periods and the change; without both, it says w
   expect(screen.getByText('Chưa so được, vì ShopDesk chưa có đủ đơn của cả hai khoảng.')).toBeTruthy();
 });
 
+const soldPots = [{ name: 'NỒI', units: 4, revenue: 2_000_000, returned: 0, shopIds: ['a'] }];
 test('products by profit, and what is left out for want of a cost price', async () => {
   const profit = [{ key: 'noi', name: 'NỒI', units: 4, profit: 1_200_000 }, { key: 'vung', name: 'VUNG', units: 9, profit: -50_000 }];
-  const s = setup({ shops: [row('a')], totals, topProducts: { ...emptyReport().topProducts, profit, profitUnknown: 3 } });
+  const s = setup({ shops: [row('a')], totals, finance: finance({ gaps: ['goods'] }), topProducts: { ...emptyReport().topProducts, units: soldPots, profit, profitUnknown: 3 } });
   fireEvent.click(await screen.findByRole('radio', { name: 'Lãi' }));
   expect(screen.getAllByTestId('top-product').map((r) => r.textContent)).toEqual(['NỒI1,2 tr ₫4 cái', 'VUNG-50k ₫9 cái']);
-  expect(screen.getByText(/3 sản phẩm đã bán chưa có giá vốn/)).toBeTruthy();
-  fireEvent.click(screen.getAllByRole('button', { name: 'Điền giá vốn' }).at(-1)!);
+  expect(text('profit-note')).toBe('Chưa tính được lãi của 3 sản phẩm, vì còn thiếu giá vốn.Điền giá vốn');
+  fireEvent.click(within(screen.getByTestId('profit-note')).getByRole('button', { name: 'Điền giá vốn' }));
   expect(s.onOpenMoney).toHaveBeenLastCalledWith('costPrices');
+});
+
+test('without the fees, profit by product says it is the fees, and leads to the file that has them', async () => {
+  const s = setup({ shops: [row('a')], totals, finance: finance({ net: null, gaps: ['fees'] }), topProducts: { ...emptyReport().topProducts, units: soldPots, profitUnknown: 1 } });
+  fireEvent.click(await screen.findByRole('radio', { name: 'Lãi' }));
+  expect(screen.getByText('Chưa tính được lãi của sản phẩm nào, vì chưa rõ sàn trừ bao nhiêu phí.')).toBeTruthy();
+  expect(text('profit-note')).toBe('Nhập file từ sàn');
+  fireEvent.click(within(screen.getByTestId('profit-note')).getByRole('button'));
+  expect(s.onOpenMoney).toHaveBeenLastCalledWith('imports');
+});
+
+test('with nothing sold, profit by product asks for nothing', async () => {
+  setup({ shops: [row('a')], finance: finance({ gaps: [] }) });
+  fireEvent.click(await screen.findByRole('radio', { name: 'Lãi' }));
+  expect(screen.getByText('Chưa bán được sản phẩm nào trong khoảng này.')).toBeTruthy();
+  expect(screen.queryByTestId('profit-note')).toBeNull();
+});
+
+test('a profit worked out from only some of what was sold says from how many', async () => {
+  const profit = [{ key: 'chao', name: 'CHẢO', units: 60, profit: 1_200_000, unitsLeftOut: 40 }, { key: 'vung', name: 'VUNG', units: 9, profit: 50_000, unitsLeftOut: 0 }];
+  setup({ shops: [row('a')], totals, finance: finance({ gaps: ['goods', 'fees'] }), topProducts: { ...emptyReport().topProducts, units: soldPots, profit } });
+  fireEvent.click(await screen.findByRole('radio', { name: 'Lãi' }));
+  expect(screen.getAllByTestId('top-product').map((r) => r.textContent)).toEqual(['CHẢO1,2 tr ₫60 trong 100 cái', 'VUNG50k ₫9 cái']);
+  expect(text('profit-note')).toBe('Có sản phẩm mới tính được lãi trên một phần số đã bán, vì thiếu giá vốn hoặc chưa rõ phí sàn.Điền giá vốnNhập file từ sàn');
 });
 
 test('service: shops and days that are not in the figures are named, and the details are one click away', async () => {

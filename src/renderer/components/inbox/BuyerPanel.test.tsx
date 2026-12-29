@@ -54,6 +54,12 @@ test("order status uses the platform's own wording", async () => {
   expect((await screen.findByTestId('buyer-order-2781')).textContent).toContain('Chờ vận chuyển');
 });
 
+test('a total the platform does not give is said to be unknown', async () => {
+  window.shopdesk.orders.forConversation = vi.fn(async () => [{ ...order, total: 0 }]);
+  renderPanel(shopee);
+  expect((await screen.findByTestId('buyer-order-2781')).textContent).toMatch(/×1Chưa rõ/);
+});
+
 test('clicking an order card opens the order drawer', async () => {
   renderPanel(shopee);
   fireEvent.click(await screen.findByTestId('buyer-order-2781'));

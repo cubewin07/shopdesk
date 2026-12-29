@@ -16,7 +16,7 @@ import type { Database } from '../core/store/db';
 import { vi } from '../renderer/i18n/vi';
 import type { ExportKind, ExportNote, ExportRequest, ExportResult } from '../shared/exports';
 import { CHANNELS } from '../shared/ipc';
-import { fullDays, scopeText } from './export/cover';
+import { periodText, scopeText } from './export/cover';
 import { costsFile, ordersFile, reconcileFile, reviewsFile, type ListFile } from './export/list-sheets';
 import { reportHtml } from './export/report-html';
 import { reportSheets } from './export/report-sheets';
@@ -36,6 +36,7 @@ export interface ExportIpcDeps {
   reconcile: Reconcile;
   sync: ShopSyncStore;
   audit: AuditLog;
+  /** `ShopManager.list`, as the pages have it: `ShopsRepo.list` leaves out the counter store. */
   shops: () => Shop[];
   /** Asks the owner where to save, with the system's own dialog. Null: they closed it. */
   choosePath: (suggested: string, format: Format) => Promise<string | null>;
@@ -77,7 +78,7 @@ export function registerExportIpc(ipc: IpcMainLike, d: ExportIpcDeps): void {
         const r = d.overview.report(q.query);
         const scope = { name: scopeText(shops, q.query), everything: !q.query.platform && !q.query.shopId };
         const make = q.format === 'xlsx' ? sheets(reportSheets(r, shops, scope)) : () => d.printPdf(reportHtml(r, shops, scope));
-        return { covers: `${vi.overview.periods[r.period.kind]}, ${fullDays(r.from, r.to)}, ${scope.name}`, rows: null, days: daysOf(Date.parse(r.from), Date.parse(r.to)), make };
+        return { covers: `${periodText(r.period.kind, r.from, r.to)}, ${scope.name}`, rows: null, days: daysOf(Date.parse(r.from), Date.parse(r.to)), make };
       }
       case 'orders':
         return list(ordersFile(d.orders.page({ ...q.filter, limit: -1 }), q.filter, shops, d.sync.orderReads(), at));

@@ -1,7 +1,7 @@
 import { platformName } from '../../shared/labels.vi';
 import type { Platform, Shop } from '../../core/domain';
 import type { OutSheet } from '../../core/sheet/write-xlsx';
-import { vnDate as vnDay } from '../../core/stats/period';
+import { vnDate as vnDay, type PeriodSpec } from '../../core/stats/period';
 import { vi } from '../../renderer/i18n/vi';
 
 const t = vi.exports.cover;
@@ -25,6 +25,9 @@ export function fullDays(from: string, to: string): string {
   const [a, b] = [fullDay(from), fullDay(Date.parse(to) - 1)];
   return a === b ? a : `${a} đến ${b}`;
 }
+
+/** "Tháng này, 01/12/2026 đến 29/12/2026"; days the owner chose have no name of their own. */
+export const periodText = (kind: PeriodSpec['kind'], from: string, to: string): string => (kind === 'custom' ? fullDays(from, to) : `${vi.overview.periods[kind]}, ${fullDays(from, to)}`);
 
 export const shopName = (shops: readonly Shop[], id: string | null | undefined): string => shops.find((s) => s.id === id)?.displayName ?? '';
 export const shopPlatform = (shops: readonly Shop[], id: string): string => {

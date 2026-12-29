@@ -5,8 +5,11 @@ const oneDecimal = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 export const formatCount = (n: number): string => int.format(n);
 export const formatVnd = (n: number): string => `${int.format(Math.round(n))} ₫`;
 
-/** A share from 0 to 1: "5%", "0,4%". Decimals only where whole numbers would hide a small share. */
-export const formatPct = (share: number): string => `${share < 0.1 ? oneDecimal.format(share * 100) : int.format(Math.round(share * 100))}%`;
+/** A share from 0 to 1: "5%", "0,4%", "99,7%". Decimals only where whole numbers would hide a small share, or a small rest: 100% is all of it. */
+export function formatPct(share: number): string {
+  if (share >= 0.995 && share < 1) return `${oneDecimal.format(Math.floor(share * 1000) / 10)}%`;
+  return `${share < 0.1 ? oneDecimal.format(share * 100) : int.format(Math.round(share * 100))}%`;
+}
 
 /** For axes and tight columns: "850k", "9,2 tr", "1,3 tỷ". */
 export function formatShort(n: number): string {

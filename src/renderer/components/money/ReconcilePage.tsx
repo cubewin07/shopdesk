@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReconciledOrder, ReconcileQuery, ReconcileReport } from '../../../core/reconcile/reconcile';
-import { vnDate, type PeriodSpec } from '../../../core/stats/period';
+import { PeriodSpecSchema, vnDate, type PeriodSpec } from '../../../core/stats/period';
 import { DAY_MS } from '../../../core/stats/vn-time';
 import { MIN_ORDERS } from '../../../core/reconcile/unusual-fees';
 import { vi } from '../../i18n/vi';
@@ -37,6 +37,8 @@ const scopeQuery = (scope: ShopScope): Pick<ReconcileQuery, 'platform' | 'shopId
 /** Đối soát: what an order should bring in, what the platform paid, and what reached the bank. What is wrong comes first. */
 export function ReconcilePage({ shops, onOpenSection }: MoneyPageProps) {
   const [period, setPeriod] = useState<PeriodSpec>({ kind: '30d' });
+  /** What stands in the two date fields, also while it makes no period yet. */
+  const [days, setDays] = useState({ from: '', to: '' });
   const [scope, setScope] = useState<ShopScope>('all');
   const query = { period, ...scopeQuery(scope) };
   const { report, failed, reload } = useReconcile(query);
@@ -46,13 +48,14 @@ export function ReconcilePage({ shops, onOpenSection }: MoneyPageProps) {
     </button>
   );
   const today = vnDate(Date.now());
-  const choose = (kind: PeriodChoice) => setPeriod(kind === 'custom' ? { kind, from: vnDate(Date.now() - 29 * DAY_MS), to: today } : { kind });
-  const setDay = (end: 'from' | 'to', day: string) => {
-    if (period.kind !== 'custom' || !day) return;
-    const next = { ...period, [end]: day };
-    // The other end follows, so the period never runs backwards.
-    setPeriod(next.from <= next.to ? next : { ...next, from: day, to: day });
+  const isPeriod = (d: typeof days) => PeriodSpecSchema.safeParse({ kind: 'custom', ...d }).success;
+  // A date is typed key by key: until the days make a period, the last ones that did stay on the page.
+  const showDays = (next: typeof days) => {
+    setDays(next);
+    if (isPeriod(next)) setPeriod({ kind: 'custom', ...next });
   };
+  const showSince = (daysAgo: number) => showDays({ from: vnDate(Date.now() - daysAgo * DAY_MS), to: today });
+  const choose = (kind: PeriodChoice) => (kind === 'custom' ? showSince(29) : setPeriod({ kind }));
   const empty = report?.noFile && scope === 'all';
 
   return (
@@ -71,9 +74,14 @@ export function ReconcilePage({ shops, onOpenSection }: MoneyPageProps) {
               {(['from', 'to'] as const).map((end) => (
                 <label key={end} className="flex items-center gap-2 text-[14px] font-semibold text-muted">
                   {t[end]}
-                  <input type="date" value={period[end]} max={today} onChange={(e) => setDay(end, e.target.value)} className="field text-[14px] font-medium" />
+                  <input type="date" value={days[end]} max={today} onChange={(e) => showDays({ ...days, [end]: e.target.value })} className="field text-[14px] font-medium" />
                 </label>
               ))}
+              {!isPeriod(days) && (
+                <span role="alert" className="text-[13.5px] font-semibold text-lacquer">
+                  {vi.money.costs.badDays}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -89,7 +97,7 @@ export function ReconcilePage({ shops, onOpenSection }: MoneyPageProps) {
         </p>
       )}
       {report && !report.noFile && (
-        <Orders report={report} shops={shops} toImports={toImports} onReload={reload} onEarlier={() => setPeriod({ kind: 'custom', from: vnDate(Date.now() - FAR_BACK_DAYS * DAY_MS), to: today })} />
+        <Orders report={report} shops={shops} toImports={toImports} onReload={reload} onEarlier={() => showSince(FAR_BACK_DAYS)} />
       )}
       {report && (!report.noFile || report.hasStatement) && <Money report={report} shops={shops} toImports={toImports} onReload={reload} />}
     </div>
@@ -297,7 +305,7 @@ function Money({ report, shops, toImports, onReload }: PartProps) {
         />
       )}
 
-      {!report.noFile && <PaidByMonth months={report.history} />}
+      {!report.noFile && <PaidByMonth months={report.history} hasStatement={report.hasStatement} />}
 
       <Drawer open={openId !== null && shown !== undefined} onClose={() => setOpenId(null)} title={shown ? t.payouts.ref(shown.ref) : ''} description={shown ? [shopById(shops, shown.shopId)?.displayName, shortDate(shown.paidAt)].filter(Boolean).join(', ') : undefined} width={560} testId="payout-sheet">
         {shown && <PayoutSheet key={`${shown.id}|${shown.bank?.id ?? ''}`} payout={shown} onChanged={onReload} />}

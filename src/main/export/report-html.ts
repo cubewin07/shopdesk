@@ -8,7 +8,7 @@ import { productRows } from '../../renderer/components/overview/product-rows';
 import { earlierName, readsOrders, salesOf, type Figure, type Tone } from '../../renderer/components/overview/sales';
 import { vi } from '../../renderer/i18n/vi';
 import { platformName } from '../../shared/labels.vi';
-import { fullDays, moment, shopName, shopPlatform } from './cover';
+import { fullDays, moment, periodText, shopName, shopPlatform } from './cover';
 import { FONT_FACES } from './fonts';
 import { html, Html } from './html';
 import { reportNotes, type ReportScope } from './report-sheets';
@@ -56,7 +56,7 @@ small{display:block;font-size:8pt;font-weight:400}small.up,small.down{font-weigh
 
 /** Tổng quan as a page to read and print. Nothing in it runs or loads: see `printPdf`. */
 export function reportHtml(r: OverviewReport, shops: Shop[], scope: ReportScope): string {
-  const body = html`<header class="head"><h1>${t.title}</h1><p><strong>${o.periods[r.period.kind]}, ${fullDays(r.from, r.to)}</strong><br>${scope.name}<br><span class="quiet">${t.asOf(moment(new Date(r.generatedAt)))}</span></p></header>
+  const body = html`<header class="head"><h1>${t.title}</h1><p><strong>${periodText(r.period.kind, r.from, r.to)}</strong><br>${scope.name}<br><span class="quiet">${t.asOf(moment(new Date(r.generatedAt)))}</span></p></header>
 ${sales(r, shops)}${readsOrders(r) && chart(r)}${money(r, scope.everything)}${compareViews(r).map((v) => compare(v, r, shops))}${readsOrders(r) && products(r)}${stock(r, shops)}${service(r)}
 <section><h2>${t.notes}</h2><ul class="notes">${reportNotes(r, shops, scope).map((n) => html`<li>${n}</li>`)}</ul></section>`;
   const head = html`<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:"><title>${t.title} ${fullDays(r.from, r.to)}</title><style>${new Html(STYLE)}</style></head><body>${body}</body></html>`;
@@ -104,7 +104,7 @@ ${known && p.revenue! > 0 && html`<rect x="${px(mid - wide / 2)}" y="${px(y(p.re
 ${p.previousRevenue !== null && p.previousRevenue > 0 && html`<rect x="${px(mid - line / 2)}" y="${px(y(p.previousRevenue) - 1.75)}" width="${px(line)}" height="3.5" rx="1.75" fill="#5d668a" stroke="#fff" stroke-width="1.5"/>`}`;
   })}
 ${marks.map((m) => html`<text x="${px(within(m.x))}" y="${HEIGHT + 15}" text-anchor="middle">${m.text}</text>`)}</svg>
-<p class="keys"><span><span class="dot" style="background:#2338a0"></span>${t.now}</span><span><span class="dash"></span>${t.before}: ${earlierName(r)}</span></p></section>`;
+<p class="keys"><span><span class="dot" style="background:#2338a0"></span>${t.now}</span>${points.some((p) => p.previousRevenue !== null) && html`<span><span class="dash"></span>${t.before}: ${earlierName(r)}</span>`}</p></section>`;
 }
 
 function money(r: OverviewReport, everything: boolean): Html {

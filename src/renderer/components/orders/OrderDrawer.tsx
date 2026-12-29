@@ -5,7 +5,7 @@ import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { Drawer } from '../ui/Drawer';
 import { Flags } from './Flags';
-import { formatDateTime, formatMoney, orderStatusLabel, statusClass } from './format';
+import { formatDateTime, formatMoney, orderStatusLabel, statusClass, totalText } from './format';
 
 const t = vi.orders.drawer;
 const COPY_RESET_MS = 1800;
@@ -163,7 +163,7 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
         </ul>
         <div className="flex items-center justify-between rounded-[18px] border-2 border-line bg-paper/70 px-4 py-3">
           <span className="text-sm font-semibold text-muted">{t.total}</span>
-          <span className="text-base font-bold text-ink tabular-nums">{formatMoney(order.total, order.currency)}</span>
+          <span data-testid="order-total" className="text-base font-bold text-ink tabular-nums">{totalText(order, shop?.platform)}</span>
         </div>
       </section>
     </div>

@@ -1,9 +1,14 @@
 import { expect, test } from 'vitest';
-import { axisTop, change, formatShort, formatVnd, formatWait, vnDate, vnHour, vnRange } from './format';
+import { axisTop, change, formatPct, formatShort, formatVnd, formatWait, vnDate, vnHour, vnRange } from './format';
 
 test('money in full and in short', () => {
   expect(formatVnd(18_420_000)).toBe('18.420.000 ₫');
   expect([0, 950, 850_000, 9_240_000, 12_000_000, 1_300_000_000, -2_500_000].map(formatShort)).toEqual(['0', '950', '850k', '9,2 tr', '12 tr', '1,3 tỷ', '-2,5 tr']);
+});
+
+test('a share reads as whole only when it is', () => {
+  // 339 of 340 buyers answered: one is still waiting.
+  expect([1, 339 / 340, 0.9996, 0.994, 0.796, 0.054, 0].map(formatPct)).toEqual(['100%', '99,7%', '99,9%', '99%', '80%', '5,4%', '0%']);
 });
 
 test('hours and dates are Vietnam time', () => {

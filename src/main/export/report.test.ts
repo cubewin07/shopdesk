@@ -84,6 +84,20 @@ describe('the workbook of Tổng quan', () => {
     expect(line(none, 'Lãi ròng')[3]).toBe('Chưa tính được lãi, vì ShopDesk chưa đọc được đơn hàng nào.');
   });
 
+  test('money given back is empty until a payout file says it, and 0 where it is known to be none', () => {
+    const returns = (over: Partial<OverviewReport>) => line(sheet(reportSheets(report(over), SHOPS, ALL), 'Số liệu chính'), 'Hoàn, trả hàng');
+    expect(returns({ finance: finance(), previousFinance: finance({ received: 1 }) })).toEqual(['Hoàn, trả hàng', null, 0, 'Chưa biết']);
+    expect(returns({ finance: finance({ received: 70_000_000 }) })).toEqual(['Hoàn, trả hàng', 0, null, null]);
+    expect(returns({ finance: finance({ received: 70_000_000, refunds: 200_000, returnedFees: 50_000 }) })[1]).toBe(250_000);
+    // Platforms take nothing from what is sold over the counter.
+    const store = { platform: 'store' as const, shopIds: ['ch'], unread: [], ...row({ totals: totals(1_000_000, 2), finance: finance() }) };
+    const shopee = { ...store, platform: 'shopee' as const, shopIds: ['sp'], totals: totals(2_000_000, 2) };
+    const platforms = sheet(reportSheets(report({ compare: { platforms: [shopee, store], shops: [] } }), SHOPS, ALL), 'Từng sàn');
+    expect([0, 1].map((r) => cell(platforms, r, 'Hoàn, trả hàng'))).toEqual([null, 0]);
+    const alone = report({ finance: finance(), shops: [{ ...report().shops[0]!, shopId: 'ch' }] });
+    expect(line(sheet(reportSheets(alone, [...SHOPS, shop('ch', 'store', 'Tại cửa hàng')], ALL), 'Số liệu chính'), 'Hoàn, trả hàng')).toEqual(['Hoàn, trả hàng', 0, null, null]);
+  });
+
   test('columns still to come are left out, and a day nobody read is not a day without sales', () => {
     const days = sheet(reportSheets(report(), SHOPS, ALL), 'Theo ngày');
     expect(days.rows).toEqual([
@@ -99,6 +113,20 @@ describe('the workbook of Tổng quan', () => {
     expect(cell(platforms, 0, 'Ghi chú')).toBe('Quảng cáo: chưa nhập');
     expect(cell(platforms, 1, 'Doanh thu')).toBeNull();
     expect(cell(platforms, 1, 'Ghi chú')).toContain('Chưa đọc được');
+  });
+
+  test('profit by product: what is missing, and how many of the pieces sold it counts', () => {
+    const topProducts = { ...report().topProducts, profit: [{ key: 'chao', name: 'CHẢO', units: 60, profit: 1_200_000, unitsLeftOut: 40 }], profitUnknown: 2 };
+    const r = report({ topProducts, finance: finance({ gaps: ['fees'] }) });
+    const list = reportSheets(r, SHOPS, ALL);
+    const products = sheet(list, 'Sản phẩm');
+    const at = products.rows.findIndex((x) => x[0] === 'Lãi');
+    expect([cell(products, at, 'Bán ra'), cell(products, at, 'Số cái đã tính lãi'), cell(products, at, 'Lãi')]).toEqual([100, 60, 1_200_000]);
+    const said = 'Chưa tính được lãi của 2 sản phẩm, và có sản phẩm mới tính được lãi trên một phần số đã bán, vì chưa rõ sàn trừ bao nhiêu phí.';
+    expect(list[0]!.rows.map((x) => x[1])).toContain(said);
+    const page = reportHtml(r, SHOPS, ALL);
+    expect(page.includes(said)).toBe(true);
+    expect(page.includes('60 trong 100 cái')).toBe(true);
   });
 
   test("a product's name stays text in the file", () => {
@@ -120,6 +148,15 @@ describe('the printed page', () => {
     expect(/<script|<img|<link|url\((?!data:)/.test(page)).toBe(false);
     expect(page.includes("default-src 'none'")).toBe(true);
     expect(body).not.toMatch(/undefined|null|NaN|\[object/);
+  });
+
+  test('the chart names the earlier period only when it draws one', () => {
+    const { series } = report();
+    const alone = { ...series, points: series.points.map((p) => ({ ...p, previousRevenue: null })) };
+    expect(reportHtml(report(), SHOPS, ALL).includes('Kỳ trước: ')).toBe(true);
+    const page = reportHtml(report({ previous: null, series: alone }), SHOPS, ALL);
+    expect(page.includes('<svg')).toBe(true);
+    expect(page.includes('Kỳ trước')).toBe(false);
   });
 
   test('without any orders it says so instead of drawing zeros', () => {

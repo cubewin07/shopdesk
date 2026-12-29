@@ -339,7 +339,7 @@ app.whenReady().then(async () => {
     reconcile,
     sync,
     audit,
-    shops: () => repo.list(),
+    shops: () => manager!.list(),
     choosePath: async (suggested, format) => {
       const r = await dialog.showSaveDialog(window, { defaultPath: path.join(app.getPath('documents'), suggested), filters: [{ name: format === 'pdf' ? 'PDF' : 'Excel', extensions: [format] }] });
       return r.canceled || !r.filePath ? null : r.filePath;
