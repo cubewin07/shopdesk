@@ -477,8 +477,9 @@ describe('ShopeeConnector', () => {
       const onTruncated = vi.fn();
       const list = await h.connector.listOrders({ since: new Date('2026-12-01'), onTruncated });
       expect(list.map((x) => [x.platformOrderId, x.buyerId, x.status])).toEqual([['261225TEST0001', '3000001', 'shipping']]);
+      expect(list[0]!.sourceId).toBe('200000000000001');
       expect(onTruncated).not.toHaveBeenCalled();
-      expect(o.st).toMatchObject({ opened: 1, closed: 1 });
+      expect(o.st).toMatchObject({ opened: 4, closed: 4, most: 1 }); // a page for each tab
       expect(h.loads.some((u) => u.includes('/portal/sale/order'))).toBe(false); // the chat page stays where it is
     });
 
@@ -488,7 +489,7 @@ describe('ShopeeConnector', () => {
       const o = ordersPage();
       await h.connector.attach({ ...h.ctx, openOrders: o.openOrders });
       await Promise.all([h.connector.listOrders({}), h.connector.listOrders({})]);
-      expect(o.st).toMatchObject({ opened: 2, closed: 2, most: 1 });
+      expect(o.st).toMatchObject({ opened: 5, closed: 5, most: 1 });
     });
 
     test('after a captcha ShopDesk stops opening the page', async () => {
@@ -500,16 +501,42 @@ describe('ShopeeConnector', () => {
       expect(o.st).toMatchObject({ opened: 1, closed: 1 });
     });
 
-    test('an order in an unknown format is reported once, by field name', async () => {
+    test('after the owner logged in again the page is opened again', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok(detail);
+      const refused = ordersPage({ verification: true });
+      const fine = ordersPage();
+      let open = refused.openOrders;
+      await h.connector.attach({ ...h.ctx, openOrders: () => open() });
+      await expect(h.connector.listOrders({})).rejects.toThrow(/verification/);
+      open = fine.openOrders;
+      await expect(h.connector.listOrders({})).rejects.toBeInstanceOf(SourceUnavailableError);
+      h.api['/api/selleraccount/shop_info/'] = { status: 401, redirected: false, finalUrl: '', json: null };
+      await h.tick(5 * 60_000);
+      h.api['/api/selleraccount/shop_info/'] = SHOP_INFO;
+      await h.tick(5 * 60_000);
+      expect(await h.connector.listOrders({})).toHaveLength(1);
+    });
+
+    test('stored orders are asked for again, and the unfinished ones are named', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok(detail);
+      await h.connector.attach({ ...h.ctx, openOrders: ordersPage({ cards: 0, ids: [], empty: true }).openOrders });
+      const onOpen = vi.fn();
+      const stored: Order = { platformOrderId: '261225TEST0001', sourceId: '200000000000001', buyerId: '', status: 'to_ship', platformStatus: '', total: 1, currency: 'VND', items: [], createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' };
+      expect((await h.connector.listOrders({ stored: [stored], onOpen })).map((o) => o.status)).toEqual(['shipping']);
+      expect(onOpen).toHaveBeenCalledWith([]);
+    });
+
+    test('an order in an unknown format is reported by field name', async () => {
       const h = harness();
       h.api[DETAIL] = ok({ code: 0, data: { ...detail.data, total_price: 'abc' } });
       await h.connector.attach({ ...h.ctx, openOrders: ordersPage().openOrders });
-      await expect(h.connector.listOrders({})).rejects.toThrow();
-      await expect(h.connector.listOrders({})).rejects.toThrow();
-      const errors = h.events.filter((e) => e.type === 'connector.error');
-      expect(errors).toHaveLength(1);
-      expect(JSON.stringify(errors)).toContain('data.total_price');
-      expect(JSON.stringify(errors)).not.toContain('abc');
+      const onUnreadable = vi.fn();
+      await expect(h.connector.listOrders({ onUnreadable })).rejects.toThrow();
+      expect(onUnreadable).toHaveBeenCalledTimes(1);
+      expect(onUnreadable.mock.calls[0]![0]).toContain('data.total_price');
+      expect(onUnreadable.mock.calls[0]![0]).not.toContain('abc');
     });
   });
 

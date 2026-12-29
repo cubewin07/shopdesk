@@ -58,7 +58,7 @@ export interface OrderPageDeps {
 }
 
 /** `null` when it takes longer than `ms`. */
-function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+export function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout>;
   const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), ms)));
   return Promise.race([p, late]).finally(() => clearTimeout(timer));

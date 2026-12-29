@@ -50,6 +50,8 @@ export interface Order {
   trackingNo?: string;
   createdAt: string;
   updatedAt: string;
+  /** The platform's own number for asking about this order again, where that isn't `platformOrderId`. */
+  sourceId?: string;
 }
 
 export interface ProductVariant {
@@ -165,7 +167,18 @@ export interface PlatformConnector {
    * Newest first. Calls `onTruncated` when it knows that more orders match than it returns, with the time
    * from which the list is complete if that isn't its oldest order.
    */
-  listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: (completeFrom?: string) => void }): Promise<Order[]>;
+  listOrders(opts: {
+    since?: Date;
+    status?: OrderStatus;
+    limit?: number;
+    onTruncated?: (completeFrom?: string) => void;
+    /** Orders ShopDesk has with a `sourceId`, for a source that must ask about each one again. */
+    stored?: readonly Order[];
+    /** Some orders came in a format ShopDesk doesn't know; the others are returned. */
+    onUnreadable?: (error: string) => void;
+    /** The codes of every order the platform still lists as unfinished, when it showed all of them. */
+    onOpen?: (platformOrderIds: string[]) => void;
+  }): Promise<Order[]>;
   getOrder(platformOrderId: string): Promise<Order>;
   listProducts(opts: { query?: string; limit?: number }): Promise<Product[]>;
   /** Newest first, back to `since`. Calls `onTruncated` when older ones in that time are left out. Absent where ShopDesk can't read them. */
