@@ -38,6 +38,7 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
   // The same money told by another report, which names the payout differently or not at all.
   const byMoney = db.prepare(`SELECT ${SELECT} FROM settlements WHERE shop_id = ? AND platform_order_id = ? AND net = ? AND settled_at >= ? AND settled_at < ?`);
   const remove = db.prepare('DELETE FROM settlements WHERE id = ?');
+  const rename = db.prepare('UPDATE settlements SET natural_key = ? WHERE id = ?');
 
   // Two equal amounts in one file are two amounts, never one told twice.
   const inFile = new Set(read.settlements.map((s) => s.naturalKey));
@@ -54,6 +55,11 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
       continue;
     }
     n.known += 1;
+    // Its lines are kept under this file's key, where the next file with lines of it looks.
+    if (f.lines && there.naturalKey !== s.naturalKey) {
+      rename.run(s.naturalKey, there.id);
+      there.naturalKey = s.naturalKey;
+    }
     // What this file leaves out stays as it was; what it says otherwise counts only when it is newer. Lines always add up.
     const merged: Values = Object.fromEntries(VALUES.map((v) => [v, s[v] ?? there[v]]));
     const contradicts = VALUES.some((v) => there[v] !== null && merged[v] !== there[v]);

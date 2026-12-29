@@ -166,6 +166,13 @@ describe('one row per fee (Lazada)', () => {
     expect(f.run(HEAD + one, P).counts).toEqual({ added: 0, known: 1, updated: 0, skipped: 0 });
   });
 
+  test('lines of a settlement first told by another report still add up with those of the next file', () => {
+    f.run('Order No.,Transaction Date,Thực nhận\n900,10 Dec 2026,192000\n', P);
+    expect(f.run(HEAD + line('Item Price Credit', '200000') + line('Commission', '-8000'), P).counts).toMatchObject({ added: 0, known: 1 });
+    expect(f.run(HEAD + line('Payment Fee', '-4000', '900', 'paid', '1', '11 Dec 2026'), P).counts).toEqual({ added: 0, known: 1, updated: 1, skipped: 0 });
+    expect(rows()).toMatchObject([{ id: '900', commission: 8000, pay: 4000, net: 188000 }]);
+  });
+
   test('two equal lines in one file are two lines', () => {
     f.run(HEAD + line('Item Price Credit', '100000') + line('Item Price Credit', '100000'), P);
     expect(rows()).toMatchObject([{ net: 200000 }]);
