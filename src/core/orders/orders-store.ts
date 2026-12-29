@@ -67,7 +67,7 @@ export class OrdersStore {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (shop_id, platform_order_id) DO UPDATE SET
            buyer_id = excluded.buyer_id, status = excluded.status, platform_status = excluded.platform_status, total = excluded.total,
-           currency = excluded.currency, items_json = excluded.items_json, tracking_no = excluded.tracking_no,
+           currency = excluded.currency, items_json = excluded.items_json, tracking_no = COALESCE(excluded.tracking_no, tracking_no),
            created_at = excluded.created_at, updated_at = excluded.updated_at, raw_json = excluded.raw_json`,
       )
       .run(shopId, o.platformOrderId, o.buyerId || null, o.status, o.platformStatus, o.total, o.currency, JSON.stringify(o.items), o.trackingNo ?? null, o.createdAt, o.updatedAt, JSON.stringify(o));

@@ -41,6 +41,12 @@ describe('OrdersStore.upsert', () => {
     expect(store.get(a, '2781')).toMatchObject({ shopId: a, status: 'delivered', items: [{ name: 'ÁO THUN BASIC', quantity: 1 }], trackingNo: 'SPX1' });
   });
 
+  test('a known tracking number stays when a newer read has none', () => {
+    store.upsert(a, order());
+    store.upsert(a, order({ trackingNo: undefined, status: 'delivered', updatedAt: '2026-12-05T08:00:00.000Z' }));
+    expect(store.get(a, '2781')).toMatchObject({ status: 'delivered', trackingNo: 'SPX1' });
+  });
+
   test('the same order id in two shops is two orders', () => {
     store.upsert(a, order());
     store.upsert(b, order({ status: 'cancelled' }));
