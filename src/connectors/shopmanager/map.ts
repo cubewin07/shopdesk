@@ -1,5 +1,5 @@
-import type { Conversation, Message, MessageKind, Order, OrderItem, OrderStatus, Product, Sender } from '../types';
-import type { SmMessage, SmOrderRow, SmProductRow, SmSearchRow } from './schema';
+import type { Conversation, Message, MessageKind, Order, OrderItem, OrderStatus, Product, Review, Sender } from '../types';
+import type { SmMessage, SmOrderRow, SmProductRow, SmReviewRow, SmSearchRow } from './schema';
 
 const SENDERS: Record<string, Sender> = { customer: 'buyer', shop: 'seller_human', system: 'platform_bot' };
 const KINDS: Record<string, MessageKind> = { text: 'text', image: 'image', video: 'video', sticker: 'sticker', product: 'product_card', order: 'order_card' };
@@ -61,6 +61,21 @@ export function toOrder(platform: 'shopee' | 'tiktok', r: SmOrderRow): Order {
     trackingNo: r.trackingNumber || undefined,
     createdAt: r.timeOrder,
     updatedAt: r.timeOrder,
+  };
+}
+
+/** Seconds until the year 5138, milliseconds since 1973: the two never overlap. */
+const MS_FROM = 1e11;
+
+export function toReview(r: SmReviewRow): Review {
+  return {
+    platformOrderId: r.orderCode,
+    platformProductId: r.product.id,
+    productName: r.product.name ?? '',
+    rating: r.rating,
+    comment: r.comment?.trim() ?? '',
+    replied: r.replied,
+    createdAt: new Date(r.time < MS_FROM ? r.time * 1000 : r.time).toISOString(),
   };
 }
 

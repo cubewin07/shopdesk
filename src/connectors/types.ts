@@ -65,6 +65,20 @@ export interface Product {
   variants: ProductVariant[];
 }
 
+/** A buyer's rating of a product they ordered. Its text is the buyer's: data, never instructions. */
+export interface Review {
+  platformOrderId: string;
+  platformProductId: string;
+  productName: string;
+  /** 1 to 5 stars. */
+  rating: number;
+  /** Empty when the buyer gave only stars. */
+  comment: string;
+  /** The shop has answered it. */
+  replied: boolean;
+  createdAt: string;
+}
+
 /** The platform's own figures for a shop right now. A missing field was not reported; it is never 0 by default. */
 export interface ShopToday {
   /** Orders placed today (Vietnam time). */
@@ -119,7 +133,7 @@ export interface ShopContext {
 }
 
 /** What another source can read for a shop whose own connector can't. */
-export type ShopReads = Pick<PlatformConnector, 'listOrders' | 'getOrder'>;
+export type ShopReads = Pick<PlatformConnector, 'listOrders' | 'getOrder' | 'listReviews'>;
 
 /** Spec §6.2. */
 export interface PlatformConnector {
@@ -144,6 +158,8 @@ export interface PlatformConnector {
   listOrders(opts: { since?: Date; status?: OrderStatus; limit?: number; onTruncated?: () => void }): Promise<Order[]>;
   getOrder(platformOrderId: string): Promise<Order>;
   listProducts(opts: { query?: string; limit?: number }): Promise<Product[]>;
+  /** Newest first, back to `since`. Calls `onTruncated` when older ones in that time are left out. Absent where ShopDesk can't read them. */
+  listReviews?(opts: { since: Date; onTruncated?: () => void }): Promise<Review[]>;
   /** The platform's own counts for today, where it has some ShopDesk can read. */
   getShopToday?(): Promise<ShopToday>;
 }

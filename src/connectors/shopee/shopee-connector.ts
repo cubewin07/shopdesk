@@ -65,6 +65,8 @@ export class ShopeeConnector implements PlatformConnector {
   readonly platform = 'shopee' as const;
   readonly urls = { login: HOME, home: HOME, chat: HOME };
   readonly ordersUnreadable?: true;
+  /** Only with a helper source: ShopDesk doesn't read Shopee's rating pages itself yet. */
+  readonly listReviews?: PlatformConnector['listReviews'];
 
   private ctx: ShopContext | null = null;
   private stops: (() => void)[] = [];
@@ -101,6 +103,7 @@ export class ShopeeConnector implements PlatformConnector {
   constructor(opts: ShopeeConnectorOptions = {}) {
     this.reads = opts.reads;
     if (!opts.reads) this.ordersUnreadable = true;
+    if (opts.reads?.listReviews) this.listReviews = (o) => opts.reads!.listReviews!(o);
     this.every = opts.every ?? defaultEvery;
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? (() => {});

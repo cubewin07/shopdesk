@@ -1,8 +1,8 @@
 import { NotImplementedError } from '../registry';
-import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, Review, SendResult, SessionState, ShopContext } from '../types';
 import { ShopManagerError, type ShopManagerClient } from './client';
-import { toConversation, toMessage, toOrder, toProduct } from './map';
-import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
+import { toConversation, toMessage, toOrder, toProduct, toReview } from './map';
+import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmReviewListSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
 
 
 /** Failures that say nothing about whether ShopManager sent the reply. */
@@ -25,6 +25,7 @@ export interface ShopManagerConnectorOptions {
   /** Also read chats the shop already answered. Off: only chats waiting for a reply, all that answering needs. */
   allChats?: boolean;
   every?: (fn: () => void, ms: number) => () => void;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 const PAGE = 20;
@@ -36,6 +37,10 @@ const CLOCK_SLACK_MS = 60_000;
 const MAX_ROWS = 100;
 /** ShopManager shows at most 20 product rows per call, whatever the limit. */
 const PRODUCT_PAGE = 20;
+/** Ratings are read live from Seller Center: at most this many pages at once, with a breath in between. */
+const REVIEW_PAGE = 50;
+const MAX_REVIEW_PAGES = 20;
+const REVIEW_GAP_MS = 700;
 const SM_URL = 'about:blank';
 
 const defaultEvery = (fn: () => void, ms: number) => {
@@ -304,6 +309,30 @@ export class ShopManagerConnector implements PlatformConnector {
       if (r.items.length < PRODUCT_PAGE || r.hasMore === false) break;
     }
     return out;
+  }
+
+  /** Newest first, back to `since`, or until 20 pages (1,000 ratings). */
+  async listReviews(opts: { since: Date; onTruncated?: () => void }): Promise<Review[]> {
+    const tool = this.platform === 'shopee' ? 'sm_shopee_review_list' : 'sm_tiktok_review_list';
+    const since = opts.since.toISOString();
+    const sleep = this.o.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
+    const out = new Map<string, Review>();
+    let cursor: string | undefined;
+    for (let page = 1; page <= MAX_REVIEW_PAGES; page++) {
+      if (page > 1) await sleep(REVIEW_GAP_MS);
+      const r = await this.client.call(tool, { shopId: this.shop.smShopId, page, limit: REVIEW_PAGE, ...(cursor && { cursor }) }, SmReviewListSchema);
+      const before = out.size;
+      const rows = r.items.map(toReview);
+      for (const x of rows) if (x.createdAt >= since) out.set(`${x.platformOrderId}|${x.platformProductId}`, x);
+      const p = r.pagination;
+      const next = this.platform === 'shopee' ? p?.nextCursor : undefined;
+      const last = rows.length === 0 || p?.has_more === false || (this.platform === 'shopee' ? !next : p?.total != null && page * REVIEW_PAGE >= p.total);
+      // Nothing new means the rest is older than `since`, or a list that repeats itself.
+      if (last || out.size === before || rows.some((x) => x.createdAt < since)) return [...out.values()];
+      cursor = next ?? undefined;
+    }
+    opts.onTruncated?.();
+    return [...out.values()];
   }
 
   private orderTool(): 'sm_shopee_order_search' | 'sm_tiktok_order_search' {

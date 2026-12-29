@@ -124,6 +124,55 @@ describe('ShopManagerConnector orders, products, health', () => {
     expect(sessions()).toEqual(['logged_out', 'ok']);
   });
 
+  describe('ratings', () => {
+    const DAY = 86_400;
+    const NOW_S = 1_798_500_000;
+    const since = new Date((NOW_S - 90 * DAY) * 1000);
+    const row = (n: number, daysAgo: number, tiktok = false) => {
+      const s = NOW_S - Math.round(daysAgo * DAY);
+      return { rating: 5, comment: null, product: { id: '1', name: 'Chảo' }, orderCode: `O${n}`, replied: true, time: tiktok ? `${s}000` : s };
+    };
+    const serve = (ref: SmShopRef, page: (a: Record<string, unknown>) => unknown) => {
+      const calls: Record<string, unknown>[] = [];
+      const client = {
+        call: vi.fn(async (_t: AllowedTool, a: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => (calls.push(a), schema.parse(page(a)))),
+        health: vi.fn(async () => true),
+      };
+      return { calls, client, c: new ShopManagerConnector(client as unknown as Pick<ShopManagerClient, 'call' | 'health'>, ref, { dryRun: true, sleep: async () => {} }) };
+    };
+
+    test('Shopee: seconds, the next page by cursor, and no further than asked', async () => {
+      const all = Array.from({ length: 180 }, (_, i) => row(i, i));
+      const h = serve(SHOPEE, (a) => {
+        const at = (Number(a.page) - 1) * 50;
+        return { items: all.slice(at, at + 50), pagination: { page: a.page, limit: 50, nextCursor: String(at + 50) } };
+      });
+      const onTruncated = vi.fn();
+      const out = await h.c.listReviews({ since, onTruncated });
+      expect(out).toHaveLength(91);
+      expect(out[0]).toEqual({ platformOrderId: 'O0', platformProductId: '1', productName: 'Chảo', rating: 5, comment: '', replied: true, createdAt: new Date(NOW_S * 1000).toISOString() });
+      expect(h.calls).toEqual([{ shopId: 'sm-shop-shopee-1', page: 1, limit: 50 }, { shopId: 'sm-shop-shopee-1', page: 2, limit: 50, cursor: '50' }]);
+      expect(h.client.call.mock.calls[0]![0]).toBe('sm_shopee_review_list');
+      expect(onTruncated).not.toHaveBeenCalled();
+    });
+
+    test('TikTok: milliseconds as text, pages counted up to the total', async () => {
+      const all = Array.from({ length: 60 }, (_, i) => row(i, i / 10, true));
+      const h = serve(TIKTOK, (a) => ({ items: all.slice((Number(a.page) - 1) * 50, Number(a.page) * 50), pagination: { page: a.page, size: 50, total: 60, next_cursor: 'x' } }));
+      const out = await h.c.listReviews({ since });
+      expect(out).toHaveLength(60);
+      expect(out[0]!.createdAt).toBe(new Date(NOW_S * 1000).toISOString());
+      expect(h.calls.map((a) => a.page)).toEqual([1, 2]);
+    });
+
+    test('it stops after 20 pages and says that older ones are missing', async () => {
+      const h = serve(SHOPEE, (a) => ({ items: Array.from({ length: 50 }, (_, i) => row(Number(a.page) * 100 + i, 1)), pagination: { nextCursor: String(a.page) } }));
+      const onTruncated = vi.fn();
+      expect(await h.c.listReviews({ since, onTruncated })).toHaveLength(1000);
+      expect(onTruncated).toHaveBeenCalledTimes(1);
+    });
+  });
+
   test('a poll that failed is reported, and the next one that works says the shop is fine again', async () => {
     const h = setup(TIKTOK);
     await h.connector.attach(h.ctx);

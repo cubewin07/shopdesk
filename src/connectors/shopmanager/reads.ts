@@ -18,5 +18,6 @@ export function shopManagerReads(c: ShopManagerConnector): ShopReads {
   return {
     listOrders: (opts) => available(() => c.listOrders(opts)),
     getOrder: (id) => available(() => c.getOrder(id)),
+    listReviews: (opts) => available(() => c.listReviews(opts)),
   };
 }

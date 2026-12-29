@@ -16,6 +16,9 @@ export const ALLOWED_TOOLS = [
   'sm_shopee_order_search',
   'sm_tiktok_order_search',
   'sm_shopee_product_search',
+  // Live reads of Seller Center's rating pages: call them sparingly.
+  'sm_shopee_review_list',
+  'sm_tiktok_review_list',
   'sm_shopee_chat_reply',
   'sm_tiktok_chat_reply',
   // A product card from this shop's own catalogue, after a reply (the runner checks the product first).
