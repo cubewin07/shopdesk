@@ -10,7 +10,7 @@ import { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
-import { connectorFor, NotLoggedInError } from '../../connectors/registry';
+import { connectorFor, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
 import type { PageHandle } from '../../connectors/types';
 import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
@@ -228,6 +228,18 @@ describe('ConnectorHost', () => {
     expect(ctx.syncFailed!()).toBe(false);
   });
 
+  test('a shop left marked as broken by an earlier launch is cleared once its chats are read', async () => {
+    const s = setup('fake');
+    s.repo.update(s.shop.id, { status: 'degraded' });
+    await s.host.attach(s.repo.get(s.shop.id)!);
+    expect(s.repo.get(s.shop.id)!.status).toBe('active');
+    const broken = setup('fake');
+    broken.repo.update(broken.shop.id, { status: 'degraded' });
+    vi.spyOn(broken.fake, 'listConversations').mockRejectedValue(new Error('x'));
+    await broken.host.attach(broken.repo.get(broken.shop.id)!);
+    expect(broken.repo.get(broken.shop.id)!.status).toBe('degraded');
+  });
+
   test('catching up after sleep fetches missed chats, and a failure leaves the shop as it is', async () => {
     const s = setup('fake');
     await s.host.attach(s.shop);
@@ -299,10 +311,41 @@ describe('ConnectorHost', () => {
       const list = vi.spyOn(s.fake, 'listOrders').mockResolvedValue([order('new', 0)]);
       const announced = s.events.filter((e) => e.type === 'orders.synced').length;
       await s.tick();
-      expect(Math.round((Date.now() - list.mock.calls[0]![0].since!.getTime()) / DAY)).toBe(3);
+      expect(Math.round((Date.now() - list.mock.calls[0]![0].since!.getTime()) / DAY)).toBe(14);
       expect(s.orders.get(s.shop.id, 'new')).not.toBeNull();
       expect(s.events.filter((e) => e.type === 'orders.synced')).toHaveLength(announced + 1);
       expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+    });
+
+    test('orders that could not be read at the start are tried again, all of them, and the shop recovers', async () => {
+      const s = withTimers();
+      const list = vi.spyOn(s.fake, 'listOrders').mockRejectedValueOnce(new Error('timeout'));
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+      await s.tick();
+      expect(Math.round((Date.now() - Date.parse(completeFrom(s)!)) / DAY)).toBe(60);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      await s.tick();
+      expect(Math.round((Date.now() - list.mock.calls.at(-1)![0].since!.getTime()) / DAY)).toBe(14);
+    });
+
+    test('a helper source that is closed leaves the shop as it was, and is asked again', async () => {
+      const s = withTimers();
+      vi.spyOn(s.fake, 'listOrders').mockRejectedValueOnce(new SourceUnavailableError('closed'));
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      expect(completeFrom(s)).toBeUndefined();
+      await s.tick();
+      expect(completeFrom(s)).toBeDefined();
+    });
+
+    test('while one part still fails, another part working does not clear the warning', async () => {
+      const s = withTimers();
+      vi.spyOn(s.fake, 'listOrders').mockRejectedValueOnce(new Error('timeout'));
+      vi.spyOn(s.fake, 'listProducts').mockRejectedValue(new Error('shape'));
+      await s.host.attach(s.shop);
+      await s.tick();
+      expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
     });
 
     test('a failed refresh is logged and leaves the shop as it was', async () => {

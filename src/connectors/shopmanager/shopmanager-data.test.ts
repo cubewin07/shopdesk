@@ -124,6 +124,17 @@ describe('ShopManagerConnector orders, products, health', () => {
     expect(sessions()).toEqual(['logged_out', 'ok']);
   });
 
+  test('a poll that failed is reported, and the next one that works says the shop is fine again', async () => {
+    const h = setup(TIKTOK);
+    await h.connector.attach(h.ctx);
+    vi.spyOn(h.connector['client'], 'call').mockRejectedValueOnce(new Error('busy'));
+    await h.runTimers();
+    expect(h.events.map((e) => e.type)).toEqual(['connector.error']);
+    await h.runTimers();
+    await h.runTimers();
+    expect(h.events.slice(1)).toEqual([{ type: 'session.changed', state: 'ok' }]);
+  });
+
   test('listProducts pages 20 rows at a time so a full listing is complete', async () => {
     const many = Array.from({ length: 230 }, (_, i) => ({ productId: String(i), name: `P${i}`, sku: null, priceMin: 1, priceMax: 1, stock: 1 }));
     const calls: Record<string, unknown>[] = [];

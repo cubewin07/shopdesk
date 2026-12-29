@@ -59,6 +59,7 @@ export class ShopManagerConnector implements PlatformConnector {
   private readonly known = new Set<string>();
   private baselined = false;
   private healthy = true;
+  private pollFailed = false;
   private stops: (() => void)[] = [];
 
   constructor(
@@ -72,7 +73,7 @@ export class ShopManagerConnector implements PlatformConnector {
   attach(ctx: ShopContext): Promise<void> {
     this.ctx = ctx;
     const every = this.o.every ?? defaultEvery;
-    this.stops.push(every(() => void this.refresh().catch((e: unknown) => this.emit({ type: 'connector.error', error: `poll: ${String(e)}` })), this.o.pollMs ?? DEFAULT_POLL_MS));
+    this.stops.push(every(() => void this.poll(), this.o.pollMs ?? DEFAULT_POLL_MS));
     this.stops.push(every(() => void this.checkHealth(), HEALTH_MS));
     return Promise.resolve();
   }
@@ -113,6 +114,18 @@ export class ShopManagerConnector implements PlatformConnector {
     for (const m of out) this.seen.add(m.platformMessageId);
     this.known.add(conversationId);
     return out;
+  }
+
+  private async poll(): Promise<void> {
+    try {
+      await this.refresh();
+    } catch (e) {
+      this.pollFailed = true;
+      return this.emit({ type: 'connector.error', error: `poll: ${String(e)}` });
+    }
+    // The error marked the shop as broken: say that it isn't any more.
+    if (this.pollFailed && this.healthy) this.emit({ type: 'session.changed', state: 'ok' });
+    this.pollFailed = false;
   }
 
   /** One poll pass. The first pass only records what is already there (no replies to old chats). */
