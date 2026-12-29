@@ -1,7 +1,9 @@
 import type { Review } from '../../connectors/types';
 import type { FigureScope, RatingFigures } from '../stats/sources';
+import type { ComplaintKind } from '../stats/topic-names';
+import { complaintsIn } from '../stats/topics';
 import type { Database } from '../store/db';
-import { badlyRated, reviewProductKey, type BadProduct } from './bad-ratings';
+import { badlyRated, LOW_STARS, reviewProductKey, type BadProduct } from './bad-ratings';
 
 /** How far back ShopDesk shows ratings, and reads them. */
 export const REVIEW_DAYS = 90;
@@ -21,7 +23,16 @@ export interface ReviewFilter {
   to?: string;
   /** Of one product, by its `BadProduct.key`. */
   product?: string;
+  /** Low ratings that complain about this. */
+  complaint?: ComplaintKind;
   limit?: number;
+}
+
+/** Low ratings of one shop that complain about one thing. A rating can be in several, but not in `other` too. */
+export interface ComplaintCount {
+  shopId: string;
+  complaint: ComplaintKind;
+  count: number;
 }
 
 /** Reviews of one star count in one shop. */
@@ -60,7 +71,14 @@ const toReview = (r: Row): StoredReview => ({
   createdAt: r.created_at,
 });
 
+const complaintsOf = (r: StoredReview): ComplaintKind[] => {
+  if (r.rating > LOW_STARS) return [];
+  const topics = complaintsIn(r.comment);
+  return topics.length > 0 ? topics : ['other'];
+};
+
 const LIVE = 'JOIN shops s ON s.id = r.shop_id AND s.deleted_at IS NULL';
+const LOW = Array.from({ length: LOW_STARS }, (_, i) => i + 1);
 const iso = (t: number) => new Date(t).toISOString();
 const marks = (list: readonly unknown[]) => list.map(() => '?').join(', ');
 
@@ -124,11 +142,14 @@ export class ReviewsStore {
       args.push(f.replied ? 1 : 0);
     }
     const limit = f.limit ?? 200;
-    // A product is found by its name, whatever its accents, which SQL can't compare.
-    const { product } = f;
+    // Names and words are compared without accents, which SQL can't do.
+    const { product, complaint } = f;
+    const byText = product !== undefined || complaint !== undefined;
     const sql = `SELECT r.* FROM reviews r ${LIVE} WHERE ${where.join(' AND ')} ORDER BY r.created_at DESC, r.platform_order_id DESC LIMIT ?`;
-    const list = (this.db.prepare(sql).all(...args, product === undefined ? limit : -1) as Row[]).map(toReview);
-    return product === undefined ? list : list.filter((r) => reviewProductKey(r) === product).slice(0, limit);
+    const list = (this.db.prepare(sql).all(...args, byText ? -1 : limit) as Row[]).map(toReview);
+    if (!byText) return list;
+    const found = list.filter((r) => (product === undefined || reviewProductKey(r) === product) && (complaint === undefined || complaintsOf(r).includes(complaint)));
+    return limit < 0 ? found : found.slice(0, limit);
   }
 
   /** Counts per shop and star, of the last 90 days or of a chosen time. */
@@ -158,6 +179,19 @@ export class ReviewsStore {
       completeFrom: Date.parse(since) > scope.from ? since : null,
       unread: scope.shopIds.filter((id) => !reads.has(id)),
     };
+  }
+
+  /** What the low ratings complain about, per shop. */
+  complaints(during: { from?: string; to?: string } = {}): ComplaintCount[] {
+    const by = new Map<string, ComplaintCount>();
+    for (const r of this.list({ ...during, ratings: LOW, limit: -1 }))
+      for (const complaint of complaintsOf(r)) {
+        const key = `${r.shopId}|${complaint}`;
+        const cur = by.get(key) ?? { shopId: r.shopId, complaint, count: 0 };
+        by.set(key, cur);
+        cur.count++;
+      }
+    return [...by.values()];
   }
 
   /** Products that collected too many low ratings lately, over every shop. */

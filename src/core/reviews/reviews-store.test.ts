@@ -105,3 +105,31 @@ test('a product’s ratings are found by its name, and only the last days make i
   expect(store.list({ product: store.badlyRated(limits)[0]!.key })).toHaveLength(3);
   expect(store.badlyRated({ ...limits, ratingDays: 17 })).toEqual([]);
 });
+
+test('what low ratings complain about, each count opening its reviews', () => {
+  store.record(
+    a,
+    [
+      review(1, { rating: 1, comment: 'Giao chậm, hộp bị móp' }),
+      review(2, { rating: 3, comment: 'giao cham qua' }),
+      review(3, { rating: 2, comment: '' }),
+      review(4, { rating: 5, comment: 'Giao chậm nhưng nồi đẹp' }),
+    ],
+    read(),
+  );
+  store.record(b, [review(5, { rating: 1, comment: 'Giao nhầm size' })], read());
+  expect(store.complaints()).toHaveLength(4);
+  expect(store.complaints()).toEqual(
+    expect.arrayContaining([
+      { shopId: a, complaint: 'delivery', count: 2 },
+      { shopId: a, complaint: 'packaging', count: 1 },
+      { shopId: a, complaint: 'other', count: 1 },
+      { shopId: b, complaint: 'wrong_item', count: 1 },
+    ]),
+  );
+  const ids = (complaint: 'delivery' | 'other', limit = 10) => store.list({ complaint, limit }).map((r) => r.platformOrderId);
+  expect(ids('delivery')).toEqual(['o2', 'o1']);
+  expect(ids('delivery', 1)).toEqual(['o2']);
+  expect(ids('other')).toEqual(['o3']);
+  expect(store.complaints({ from: '2026-12-15T00:00:00.000Z' })).toEqual([{ shopId: b, complaint: 'wrong_item', count: 1 }]);
+});
