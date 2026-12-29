@@ -43,7 +43,10 @@ export interface OrderItem {
 
 export interface Order {
   platformOrderId: string;
+  /** The platform's id for the buyer, the same one its chats use. Empty where the source doesn't say who bought. */
   buyerId: string;
+  /** The buyer's name, where the source gives one. For showing and searching only: two buyers can share it. */
+  buyerName?: string;
   status: OrderStatus;
   platformStatus: string;
   total: number;
@@ -52,6 +55,10 @@ export interface Order {
   trackingNo?: string;
   createdAt: string;
   updatedAt: string;
+  /** When the buyer got it, only where the source says so. */
+  deliveredAt?: string;
+  /** From an imported file: when that file was made. */
+  readAt?: string;
   /** The platform's own number for asking about this order again, where that isn't `platformOrderId`. */
   sourceId?: string;
 }
