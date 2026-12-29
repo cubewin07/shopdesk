@@ -37,15 +37,15 @@ This is an exception to "no new work builds on ShopManager" (roadmap, 2026-12-21
 
 ## Tasks
 
-- [ ] 1. `ShopManagerConnector`: page orders by cursor; read answered chats too (`allChats`)
-- [ ] 2. Read-only mode: config, key reload, wiring, Shopee orders from ShopManager
-- [ ] 3. `ConnectorHost`: retry failed syncs, a shop recovers by itself
-- [ ] 4. Show the mode in Cài đặt and the composer; Đơn hàng shows when each shop was read
-- [ ] 5. Unread and duplicate chats
-- [ ] 6. Hộp thư by platform and shop
-- [ ] 7. Reviews: connector, store, sync
-- [ ] 8. Đánh giá page
-- [ ] 9. Check against real data in a separate profile; e2e and tour screenshots
+- [x] 1. `ShopManagerConnector`: page orders by cursor; read answered chats too (`allChats`)
+- [x] 2. Read-only mode: config, key reload, wiring, Shopee orders from ShopManager
+- [x] 3. `ConnectorHost`: retry failed syncs, a shop recovers by itself
+- [x] 4. Show the mode in Cài đặt and the composer; Đơn hàng shows when each shop was read
+- [x] 5. Unread and duplicate chats
+- [x] 6. Hộp thư by platform and shop
+- [x] 7. Reviews: connector, store, sync
+- [x] 8. Đánh giá page
+- [x] 9. Check against real data in a separate profile; e2e and tour screenshots
 
 ## Left out
 
