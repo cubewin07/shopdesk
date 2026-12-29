@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BAD, codeOf, dateOrderOf, moneyOf, monthOf, numberOf, whenOf } from './values';
+import { BAD, codeOf, dateOrderOf, moneyOf, monthOf, numberOf, whenOf, worksBothWays } from './values';
 
 describe('numbers', () => {
   test.each([
@@ -75,9 +75,13 @@ describe('dates are read in Vietnam time', () => {
   test('a column that only works month first is read month first, all of it', () => {
     expect(dateOrderOf(['05/12/2026', '12/29/2026 10:00'])).toBe('mdy');
     expect(whenOf('05/12/2026', 'mdy')).toMatchObject({ day: '2026-05-12' });
-    expect(dateOrderOf(['05/12/2026', '06/12/2026'])).toBe('dmy');
+    expect(dateOrderOf(['05/12/2026', '29/12/2026'])).toBe('dmy');
     expect(dateOrderOf(['12/29/2026', '29/12/2026'])).toBe('dmy');
     expect(dateOrderOf(['10:00 12/29/2026'])).toBe('mdy');
+  });
+  test('one that works both ways settles nothing', () => {
+    expect(dateOrderOf(['05/12/2026', '06/12/2026'])).toBeNull();
+    expect(['05/12/2026', '10:00 05/12/2026', '12/12/2026', '29/12/2026', '2026-12-05', null].map(worksBothWays)).toEqual([true, true, false, false, false, false]);
   });
 
   test('months', () => {

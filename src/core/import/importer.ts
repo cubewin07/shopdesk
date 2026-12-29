@@ -152,7 +152,8 @@ export class Importer {
     this.d.db
       .prepare('INSERT INTO imports (id, kind, shop_id, file_name, rows_added, rows_known, rows_skipped, created_at, file_at) VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?)')
       .run(importId, o.kind, o.shopId ?? null, file.name, at, file.fileAt);
-    const r = IMPORTERS[o.kind]({ db: this.d.db, table: new Table(body, columns), options: o, shop, fileAt: file.fileAt, now: this.now(), importId });
+    const table = new Table(body, columns);
+    const r = IMPORTERS[o.kind]({ db: this.d.db, table, options: o, shop, fileAt: file.fileAt, now: this.now(), importId });
     const skipped = r.skips.lines;
     this.d.db
       .prepare('UPDATE imports SET rows_added = ?, rows_known = ?, rows_skipped = ?, covers_from = ?, covers_to = ? WHERE id = ?')
@@ -163,7 +164,7 @@ export class Importer {
       directionUnknown: r.directionUnknown ?? false,
       counts: { added: r.added, known: r.known, updated: r.updated, skipped: skipped.length },
       skipped: skipped.slice(0, SKIPPED_SHOWN),
-      notes: [...base.notes, ...r.notes],
+      notes: [...base.notes, ...(table.unsure ? [{ code: 'dates_unsure' as const, ...table.unsure }] : []), ...r.notes],
       samples: r.samples,
       days: r.days ?? null,
       complete: r.complete ?? false,

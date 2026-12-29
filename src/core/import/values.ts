@@ -134,21 +134,33 @@ function zoneOf(z: string | undefined, fallback: number): number {
   return z[0] === '-' ? -n : n;
 }
 
+/** The first two numbers of a date that starts with its day or its month. */
+function dayAndMonth(c: Cell): [number, number] | null {
+  if (typeof c !== 'string') return null;
+  const s = c.trim();
+  const m = SLASHED.exec(s) ?? TIME_FIRST.exec(s)?.slice(3);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
+/** 05/12/2026 is 5 December or 12 May. */
+export function worksBothWays(c: Cell): boolean {
+  const d = dayAndMonth(c);
+  return d !== null && d[0] <= 12 && d[1] <= 12 && d[0] !== d[1];
+}
+
 /**
- * Which way round a column writes its days. One date that only works as month/day settles it for the whole
- * column; two that disagree leave day/month, and the impossible ones are then skipped by name.
+ * Which way round these dates are written. One that only works as month/day settles it for all of them; two that
+ * disagree leave day/month, and the impossible ones are then skipped by name. Null: every date works both ways.
  */
-export function dateOrderOf(cells: Iterable<Cell>): DateOrder {
+export function dateOrderOf(cells: Iterable<Cell>): DateOrder | null {
   let monthFirst = false;
   for (const c of cells) {
-    if (typeof c !== 'string') continue;
-    const s = c.trim();
-    const m = SLASHED.exec(s) ?? TIME_FIRST.exec(s)?.slice(3);
-    if (!m) continue;
-    if (Number(m[1]) > 12) return 'dmy';
-    if (Number(m[2]) > 12) monthFirst = true;
+    const d = dayAndMonth(c);
+    if (!d) continue;
+    if (d[0] > 12) return 'dmy';
+    if (d[1] > 12) monthFirst = true;
   }
-  return monthFirst ? 'mdy' : 'dmy';
+  return monthFirst ? 'mdy' : null;
 }
 
 /** "11/2026", "Tháng 11/2026", "2026-11": a whole month, as its first day. */

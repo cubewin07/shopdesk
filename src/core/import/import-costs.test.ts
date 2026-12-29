@@ -10,16 +10,16 @@ const costs = () => f.db.prepare('SELECT kind, amount, spread, on_day, platform,
 describe('ad spend', () => {
   const HEAD = 'Ngày;Tên chiến dịch;Chi phí\n';
   test('is a cost of the shop for each day; the same file twice adds nothing, a newer one corrects', () => {
-    const csv = (a: string) => `${HEAD}05/12/2026;Tìm kiếm;${a}\n06/12/2026;Tìm kiếm;0\n05/12/2026;Khám phá;50.000\nTổng;;999\n`;
-    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z').counts).toEqual({ added: 3, known: 0, updated: 0, skipped: 1 });
+    const csv = (a: string) => `${HEAD}15/12/2026;Tìm kiếm;${a}\n16/12/2026;Tìm kiếm;0\n15/12/2026;Khám phá;50.000\nTổng;;999\n`;
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-17T00:00:00Z').counts).toEqual({ added: 3, known: 0, updated: 0, skipped: 1 });
     expect(costs()).toEqual([
-      ['ads', 200000, 'day', '2026-12-05', null, f.shop.id, 'Tìm kiếm'],
-      ['ads', 50000, 'day', '2026-12-05', null, f.shop.id, 'Khám phá'],
-      ['ads', 0, 'day', '2026-12-06', null, f.shop.id, 'Tìm kiếm'],
+      ['ads', 200000, 'day', '2026-12-15', null, f.shop.id, 'Tìm kiếm'],
+      ['ads', 50000, 'day', '2026-12-15', null, f.shop.id, 'Khám phá'],
+      ['ads', 0, 'day', '2026-12-16', null, f.shop.id, 'Tìm kiếm'],
     ]);
-    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z')).toMatchObject({ counts: { added: 0, known: 3, updated: 0 }, notes: [] });
-    expect(f.run(csv('210.000'), { kind: 'ads' }, '2026-12-08T00:00:00Z').counts).toMatchObject({ added: 0, known: 3, updated: 1 });
-    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z').counts).toMatchObject({ known: 3, updated: 0 });
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-17T00:00:00Z')).toMatchObject({ counts: { added: 0, known: 3, updated: 0 }, notes: [] });
+    expect(f.run(csv('210.000'), { kind: 'ads' }, '2026-12-18T00:00:00Z').counts).toMatchObject({ added: 0, known: 3, updated: 1 });
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-17T00:00:00Z').counts).toMatchObject({ known: 3, updated: 0 });
   });
 
   test('ad costs already there for those days are pointed out, since both would count', () => {

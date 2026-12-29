@@ -29,5 +29,8 @@ A column is matched only by its whole name (capitals, accents and punctuation do
 
 - **Sales in a payout file** are kept only when they equal ShopDesk's own totals for more than half of at least 3 orders found in both. Platforms count sales before or after vouchers and shipping, and their files don't say which.
 - **Fees** may be written below or above zero. The sign most commission, payment and tax cells have decides for the whole file; without such cells, whether sales less fees come to what was paid, then the sign of the other fees. In files with one row per fee, the amounts must have signs. When nothing settles it, nothing is imported.
-- **A long code Excel rounded** (5,8E+17) is skipped, never repaired.
+- **Dates like 05/12/2026** are day/month unless a date in the file only works as month/day. When every date works both ways they are read as day/month, and the page asks the owner to check one.
+- **A date on the 1st under "Tháng" or "Month"** means the whole month: that is what Excel makes of a typed 11/2026.
+- **A long code Excel rounded** (5,8E+17, or any code of 16 digits or more in a number cell) is skipped, never repaired.
+- **An older product file** never brings back a product the last read of the shop no longer had.
 - **Payouts are added up** only when the owner says the file has every line of them.

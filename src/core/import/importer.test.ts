@@ -87,3 +87,15 @@ test('of two columns with one name, the one the owner chose is remembered', () =
   expect(p.samples).toMatchObject([{ amount: 900000 }]);
   expect(p.columns.filter((c) => c.header === 'Số tiền')).toMatchObject([{ index: 2, field: null }, { index: 4, field: 'amount', by: 'remembered' }]);
 });
+
+test('day or month first is decided by every date of the file; when none decides, the owner is asked to look', () => {
+  const f = importFixture('tiktok');
+  const read = (created: string, delivered: string) => {
+    const p = f.preview(`Order ID,Order Status,Created Time,Delivered Time,Order Amount\n1,Completed,${created},${delivered},100000\n2,Canceled,${created},,100000\n`, O);
+    return [p.samples[0]!.at!.slice(0, 10), p.notes];
+  };
+  expect(read('12/05/2026 10:00:00', '12/14/2026 09:00:00')).toEqual(['2026-12-05', []]);
+  expect(read('05/12/2026 10:00:00', '14/12/2026 09:00:00')).toEqual(['2026-12-05', []]);
+  expect(read('05/12/2026 10:00:00', '06/12/2026 09:00:00')).toEqual(['2026-12-05', [{ code: 'dates_unsure', text: '05/12/2026 10:00:00', day: '2026-12-05' }]]);
+  expect(read('2026-12-05 10:00:00', '')).toEqual(['2026-12-05', []]);
+});

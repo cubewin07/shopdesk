@@ -458,6 +458,7 @@ export const vi = {
         unknownFee: (list: string) => `Có loại phí ShopDesk chưa biết, sẽ tính vào “Phí khác”: ${list}.`,
         unexplained: (n: string) => `${n} đơn có tiền hàng trừ phí không bằng tiền sàn trả. Có thể một cột phí chưa được chọn.`,
         grossDiffers: 'Cột tiền hàng trong file không tính giống tổng tiền đơn trong ShopDesk, nên ShopDesk không dùng cột đó.',
+        datesUnsure: (text: string, day: string, month: string) => `Kiểm tra lại ngày: ShopDesk đọc “${text}” là ngày ${day} tháng ${month}. Nếu sai, đừng nhập file này; tải lại file có ngày viết kiểu ngày/tháng/năm.`,
         oneStatus: (status: string) => `Mọi đơn trong file đều là “${status}”. Nếu bạn đã lọc trước khi tải, file không có đủ đơn của những ngày này.`,
         adsOverlap: (n: string) => `${n} ngày trong file đã có chi phí quảng cáo nhập từ trước. Nhập file này sẽ cộng thêm vào.`,
       },

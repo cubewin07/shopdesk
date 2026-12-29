@@ -1,13 +1,19 @@
 import type { Cell, SheetRow } from '../sheet/types';
+import type { VnDate } from '../stats/period';
 import { offsetOf } from './columns';
 import type { ColumnMatch, SkippedLine, SkipReason } from './types';
-import { BAD, codeOf, dateOrderOf, moneyOf, plainText, textOf, whenOf, type DateOrder, type Parsed, type When } from './values';
+import { BAD, codeOf, dateOrderOf, moneyOf, plainText, textOf, whenOf, worksBothWays, type DateOrder, type Parsed, type When } from './values';
+
+/** Fields that hold a date. */
+const DATE_FIELDS = ['createdAt', 'deliveredAt', 'settledAt', 'day', 'appliesFrom'];
 
 /** The rows under the header, read by field instead of by column. */
 export class Table {
   private readonly columns = new Map<string, number[]>();
   private readonly headers = new Map<string, string>();
-  private readonly dates = new Map<string, { order: DateOrder; offset: number }>();
+  private readonly dates = new Map<string, { order?: DateOrder; offset: number }>();
+  /** A date that was read as day/month only because nothing in the file says otherwise. */
+  unsure: { text: string; day: VnDate } | null = null;
 
   constructor(
     readonly rows: readonly SheetRow[],
@@ -17,7 +23,7 @@ export class Table {
       if (!c.field) continue;
       this.columns.set(c.field, [...(this.columns.get(c.field) ?? []), c.index]);
       if (!this.headers.has(c.field)) this.headers.set(c.field, c.header);
-      if (!this.dates.has(c.field)) this.dates.set(c.field, { order: 'dmy', offset: offsetOf(c.header) });
+      if (!this.dates.has(c.field)) this.dates.set(c.field, { offset: offsetOf(c.header) });
     }
   }
 
@@ -54,13 +60,21 @@ export class Table {
   when(r: SheetRow, field: string): Parsed<When> {
     const d = this.dates.get(field);
     if (!d) return null;
-    if (!this.ordered.has(field)) {
-      d.order = dateOrderOf(this.rows.map((x) => this.cell(x, field)));
-      this.ordered.add(field);
-    }
+    d.order ??= this.orderOf(field);
     return whenOf(this.cell(r, field), d.order, d.offset);
   }
-  private readonly ordered = new Set<string>();
+  /** A column whose own dates settle it goes by them. Otherwise the other date columns of the file do; in the end it is day/month, as in Vietnam. */
+  private orderOf(field: string): DateOrder {
+    const cells = (f: string) => this.rows.map((r) => this.cell(r, f));
+    const own = dateOrderOf(cells(field));
+    if (own) return own;
+    const others = new Set(DATE_FIELDS.filter((f) => f !== field && this.has(f)).map((f) => dateOrderOf(cells(f))).filter((o) => o !== null));
+    if (others.size === 1) return [...others][0]!;
+    const cell = cells(field).find(worksBothWays);
+    const when = cell === undefined ? null : whenOf(cell, 'dmy', this.dates.get(field)!.offset);
+    if (when !== null && when !== BAD) this.unsure ??= { text: textOf(cell!), day: when.day };
+    return 'dmy';
+  }
 
   /** As above, but a value that makes no sense is a reason to leave the line out. */
   amount(r: SheetRow, field: string): number | null {
