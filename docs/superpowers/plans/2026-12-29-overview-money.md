@@ -48,7 +48,7 @@ Files: `src/core/stats/overview.ts`, `src/renderer/components/overview/`, `src/r
 
 Files: `src/core/sheet/` (reading and writing .xlsx and .csv), `src/core/import/`, `src/main/import-ipc.ts`, `money/ImportsPage.tsx`, `src/core/stats/shop-sync-store.ts`. Migration: 021.
 
-- [ ] `src/core/sheet/`: read .xlsx (ZIP with `node:zlib`, no new dependency) and .csv (UTF-8 with or without BOM, comma, semicolon or tab) into rows; write .xlsx with real numbers and dates, for track H. Limits: 30 MB file, 300 MB unpacked, 200.000 rows. Never runs formulas or follows links
+- [x] `src/core/sheet/`: read .xlsx (ZIP with `node:zlib`, no new dependency) and .csv (UTF-8 with or without BOM, comma, semicolon or tab) into rows; write .xlsx with real numbers and dates, for track H. Limits: 30 MB file, 300 MB unpacked, 200.000 rows. Never runs formulas or follows links
 - [ ] Six kinds: orders, products with stock and cost price, payouts, ad spend and other costs, bank statement. Columns are found by name, ignoring case and accents; the owner can correct the match, and it is remembered per kind and platform
 - [ ] A preview before anything is written: rows that are new, already known and skipped, each skipped one with its line number and reason
 - [ ] Order files: one order over several rows becomes one order; the same order from a connector is the same row; newer data wins; a cancelled order with an empty amount still counts
