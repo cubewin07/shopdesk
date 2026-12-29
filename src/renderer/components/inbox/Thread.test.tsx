@@ -217,3 +217,27 @@ test('a short chat stands just above the reply box, not at the top', () => {
   expect(top.className).toBe('mt-auto');
   expect(top.nextElementSibling!.textContent).toContain('tin 1');
 });
+
+test("a buyer's photo is shown in the chat, and opens large", () => {
+  render(<Thread messages={[msg(1, { kind: 'image', text: null, photo: { width: 400, height: 300 } })]} buyerName="Khách Hà" />);
+  const small = screen.getByRole('button', { name: 'Xem ảnh lớn, Khách Hà gửi' });
+  expect(small.querySelector('img')!.getAttribute('src')).toBe('shopdesk-photo://thumb/id1');
+  fireEvent.click(small);
+  const dialog = screen.getByRole('dialog', { name: 'Ảnh Khách Hà gửi' });
+  expect(dialog.querySelector('img')!.getAttribute('src')).toBe('shopdesk-photo://full/id1');
+  fireEvent.keyDown(document, { key: 'Escape' });
+});
+
+test('a photo that does not load says so and can be tried again', () => {
+  render(<Thread messages={[msg(1, { kind: 'image', text: null, photo: { width: 400, height: 300 } })]} buyerName="Khách Hà" />);
+  fireEvent.error(screen.getByTestId('thread').querySelector('img')!);
+  expect(screen.getByTestId('thread').textContent).toContain('Không tải được ảnh');
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  expect(screen.getByTestId('thread').querySelector('img')!.getAttribute('src')).toBe('shopdesk-photo://thumb/id1?try=1');
+});
+
+test('a photo ShopDesk has no link to is still named', () => {
+  render(<Thread messages={[msg(1, { kind: 'image', text: null })]} buyerName="Khách Hà" />);
+  expect(screen.getByText('Hình ảnh')).toBeTruthy();
+  expect(screen.getByTestId('thread').querySelector('img')).toBeNull();
+});

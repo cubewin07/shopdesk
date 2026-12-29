@@ -41,5 +41,14 @@ test('unified inbox: backfill, simulated buyer, reply, guard block', async ({ la
   await expect(page.getByTestId('composer-error')).toContainText('Có số điện thoại');
   await expect(page.getByTestId('composer-error')).toContainText('Có từ bị sàn cấm (zalo, facebook…)');
   await page.screenshot({ path: path.join(shotsDir, '4-inbox-blocked.png') });
+
+  // 5. a buyer's photo really loads in the chat, and opens large
+  await page.getByTestId('conversation-nguyenvan_k92').click();
+  const photo = page.getByTestId('thread').getByRole('button', { name: 'Xem ảnh lớn' }).locator('img');
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600);
+  await photo.click();
+  await expect.poll(() => page.getByTestId('photo-large').locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('photo-large')).toHaveCount(0);
   await app.close();
 });

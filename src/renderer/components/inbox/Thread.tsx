@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { messageBody } from './message-body';
+import { Photo } from './Photo';
 import type { Sender } from '../../../connectors/types';
 import type { StoredMessage } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
@@ -221,9 +222,13 @@ export function Thread({ messages, buyerName, now, footer, unread = 0 }: { messa
                       <span className="text-muted tabular-nums">{time(m.sentAt)}</span>
                     </span>
                   )}
-                  <div title={time(m.sentAt)} className={`max-w-full px-4 py-3 text-base leading-[26px] text-pretty whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>
-                    {body}
-                  </div>
+                  {m.photo ? (
+                    <Photo messageId={m.id} size={m.photo} from={m.sender === 'buyer' ? buyerName : vi.inbox.sender[m.sender]} />
+                  ) : (
+                    <div title={time(m.sentAt)} className={`max-w-full px-4 py-3 text-base leading-[26px] text-pretty whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>
+                      {body}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

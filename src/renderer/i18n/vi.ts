@@ -176,6 +176,14 @@ export const vi = {
   },
   inbox: {
     sections: { waiting: 'Cần trả lời', answered: 'Đã trả lời', others: 'Không phải khách' },
+    photo: {
+      title: (from: string) => `Ảnh ${from} gửi`,
+      enlarge: (from: string) => `Xem ảnh lớn, ${from} gửi`,
+      enlargeHint: 'Xem ảnh lớn',
+      failed: 'Không tải được ảnh',
+      retry: 'Thử lại',
+      close: 'Đóng',
+    },
     unread: {
       title: 'Chưa đọc',
       only: (n: number) => `${n} chưa đọc`,
