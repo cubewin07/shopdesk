@@ -42,12 +42,13 @@ export function demoOrders(shopId: string, products: readonly Product[], now = D
       const [r1, r2, r3, r4] = [random(), random(), random(), random()];
       if (at > now) continue;
       // Squared, so the first products sell most.
-      const product = products[Math.floor(r1 * r1 * products.length)]!;
-      const variant = product.variants[Math.floor(r2 * product.variants.length)]!;
+      // Yesterday's first order was sold with a digit too few: a product with many sales, and an order that goes through.
+      const mistake = d === 1 && i === 0;
+      const product = products[mistake ? 0 : Math.floor(r1 * r1 * products.length)]!;
+      const variant = product.variants[mistake ? 0 : Math.floor(r2 * product.variants.length)]!;
       const quantity = r3 > 0.85 ? 2 : 1;
-      // Yesterday's first order was sold with a digit too few.
-      const price = d === 1 && i === 0 ? Math.round(variant.price / 10) : variant.price;
-      const status = statusFor((now - at) / DAY, r4);
+      const price = mistake ? Math.round(variant.price / 10) : variant.price;
+      const status = statusFor((now - at) / DAY, mistake ? 1 : r4);
       const iso = new Date(at).toISOString();
       out.push({
         platformOrderId: `D${shopId.slice(0, 4)}${String(64 - d).padStart(2, '0')}${String(i).padStart(2, '0')}`.toUpperCase(),
