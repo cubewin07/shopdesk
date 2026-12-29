@@ -9,7 +9,7 @@ import { moneyPath } from '../../renderer/components/overview/money';
 import { readsOrders, salesOf } from '../../renderer/components/overview/sales';
 import { vi } from '../../renderer/i18n/vi';
 import { platformName } from '../../shared/labels.vi';
-import { coverSheet, fullDays, moment, shopName, shopPlatform } from './cover';
+import { coverSheet, fullDays, moment, periodText, shopName, shopPlatform } from './cover';
 
 const t = vi.exports;
 const o = vi.overview;
@@ -54,7 +54,7 @@ export function reportSheets(r: OverviewReport, shops: Shop[], scope: ReportScop
     coverSheet(
       [
         [t.cover.what, t.kinds.report],
-        [t.cover.period, `${o.periods[r.period.kind]}, ${fullDays(r.from, r.to)}`],
+        [t.cover.period, periodText(r.period.kind, r.from, r.to)],
         [t.cover.comparedWith, [o.sales.before[r.period.kind], fullDays(r.previousFrom, r.previousTo)].filter(Boolean).join(', ')],
         [t.cover.scope, scope.name],
         [t.cover.madeAt, moment(new Date(r.generatedAt))],

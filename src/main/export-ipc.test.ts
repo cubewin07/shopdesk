@@ -151,6 +151,20 @@ describe('the report', () => {
     expect(file().toString()).toBe('%PDF-1.7');
   });
 
+  test('for days the owner chose, every file and Nhật ký say only the days', async () => {
+    const period = { kind: 'custom' as const, from: '2026-12-01', to: '2026-12-10' };
+    const days = '01/12/2026 đến 10/12/2026';
+    for (const q of [{ what: 'report', format: 'xlsx', query: { period } }, { what: 'costs', query: { period } }, { what: 'reconcile', query: { period } }] as const) {
+      await save(q);
+      expect(sheets()['Về file này']).toContainEqual(['Khoảng thời gian', days]);
+    }
+    await save({ what: 'report', format: 'pdf', query: { period } });
+    expect(pages[0]).toContain(`<strong>${days}</strong>`);
+    expect(logged().map((e) => (e.details as { export: { covers: string } }).export.covers)).toEqual(Array(4).fill(`${days}, Tất cả sàn và shop`));
+    await save({ what: 'costs', query: { period: { kind: 'last_month' } } });
+    expect(sheets()['Về file này']).toContainEqual(['Khoảng thời gian', 'Tháng trước, 01/11/2026 đến 30/11/2026']);
+  });
+
   test('has the counter store beside the shops', async () => {
     await save({ what: 'report', format: 'xlsx', query: { period: { kind: 'month' } } });
     expect(table('Từng shop').find((r) => r['Shop'] === 'Tại cửa hàng')).toMatchObject({ Sàn: 'Tại cửa hàng', 'Doanh thu': 300_000 });
