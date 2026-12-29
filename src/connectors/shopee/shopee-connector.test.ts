@@ -2,12 +2,14 @@ import { describe, expect, test, vi } from 'vitest';
 import list from '../../../test/fixtures/shopee/conversation-list.json';
 import history from '../../../test/fixtures/shopee/history.json';
 import metrics from '../../../test/fixtures/shopee/key-metrics.json';
+import detail from '../../../test/fixtures/shopee/order-detail.json';
 import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
-import { NotLoggedInError } from '../registry';
-import type { ConnectorEvent, InputPage, Order, PageHandle } from '../types';
+import { NotLoggedInError, SourceUnavailableError } from '../registry';
+import type { ClosablePage, ConnectorEvent, InputPage, Order, PageHandle } from '../types';
 import { runConnectorContract } from '../contract';
+import type { OrderCards } from './order-page';
 import { ShopeeConnector } from './shopee-connector';
 import { DRAIN_SCRIPT, INSTALL_SCRIPT, type TapDrain } from './tap-script';
 
@@ -440,6 +442,75 @@ describe('ShopeeConnector', () => {
     expect(h.scripts.some((s) => s.includes('get_order_list_meta_v2') && s.includes('1000001'))).toBe(true);
     expect(h.scripts.some((s) => s.includes('search_order_list_index'))).toBe(false);
     expect(h.logs.map((l) => l[0])).toContain('shopee orders present; details are not readable yet');
+  });
+
+  describe('orders read by ShopDesk itself', () => {
+    const DETAIL = '/api/v3/order/get_one_order';
+    const ok = (json: unknown) => ({ status: 200, redirected: false, finalUrl: '', json });
+    /** Seller Center's order page: one order on the first tab, the others empty. */
+    function ordersPage(over: Partial<OrderCards> = {}) {
+      const st = { opened: 0, closed: 0, loads: [] as string[], open: 0, most: 0 };
+      const openOrders = (): ClosablePage => {
+        st.opened += 1;
+        st.most = Math.max(st.most, ++st.open);
+        let url = '';
+        return {
+          url: () => url,
+          loadURL: async (u) => void st.loads.push((url = u)),
+          onDomReady: () => () => {},
+          executeJavaScript: async <T,>() => {
+            const first = url.endsWith('/order');
+            return { cards: first ? 1 : 0, ids: first ? ['200000000000001'] : [], unreadable: 0, empty: !first, verification: false, ...over } as T;
+          },
+          close: () => void ((st.closed += 1), (st.open -= 1)),
+        };
+      };
+      return { st, openOrders };
+    }
+
+    test('order numbers come from its own hidden page, details from the shop page; the hidden page is closed', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok(detail);
+      const o = ordersPage();
+      await h.connector.attach({ ...h.ctx, openOrders: o.openOrders });
+      expect(h.connector.ordersUnreadable).toBeUndefined();
+      const onTruncated = vi.fn();
+      const list = await h.connector.listOrders({ since: new Date('2026-12-01'), onTruncated });
+      expect(list.map((x) => [x.platformOrderId, x.buyerId, x.status])).toEqual([['261225TEST0001', '3000001', 'shipping']]);
+      expect(onTruncated).not.toHaveBeenCalled();
+      expect(o.st).toMatchObject({ opened: 1, closed: 1 });
+      expect(h.loads.some((u) => u.includes('/portal/sale/order'))).toBe(false); // the chat page stays where it is
+    });
+
+    test('two reads at once take turns', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok(detail);
+      const o = ordersPage();
+      await h.connector.attach({ ...h.ctx, openOrders: o.openOrders });
+      await Promise.all([h.connector.listOrders({}), h.connector.listOrders({})]);
+      expect(o.st).toMatchObject({ opened: 2, closed: 2, most: 1 });
+    });
+
+    test('after a captcha ShopDesk stops opening the page', async () => {
+      const h = harness();
+      const o = ordersPage({ verification: true });
+      await h.connector.attach({ ...h.ctx, openOrders: o.openOrders });
+      await expect(h.connector.listOrders({})).rejects.toThrow(/verification/);
+      await expect(h.connector.listOrders({})).rejects.toBeInstanceOf(SourceUnavailableError);
+      expect(o.st).toMatchObject({ opened: 1, closed: 1 });
+    });
+
+    test('an order in an unknown format is reported once, by field name', async () => {
+      const h = harness();
+      h.api[DETAIL] = ok({ code: 0, data: { ...detail.data, total_price: 'abc' } });
+      await h.connector.attach({ ...h.ctx, openOrders: ordersPage().openOrders });
+      await expect(h.connector.listOrders({})).rejects.toThrow();
+      await expect(h.connector.listOrders({})).rejects.toThrow();
+      const errors = h.events.filter((e) => e.type === 'connector.error');
+      expect(errors).toHaveLength(1);
+      expect(JSON.stringify(errors)).toContain('data.total_price');
+      expect(JSON.stringify(errors)).not.toContain('abc');
+    });
   });
 
   test('orders come from the helper source when there is one, even before the login check', async () => {

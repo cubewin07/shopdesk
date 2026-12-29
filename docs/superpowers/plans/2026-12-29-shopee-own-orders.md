@@ -26,33 +26,33 @@
 
 `src/connectors/shopee/orders.ts`, `test/fixtures/shopee/order-detail.json`, `src/core/orders/orders-store.ts`
 
-- [ ] `orderDetailRequest(orderId): PageRequest` → `GET /api/v3/order/get_one_order?order_id=…`
-- [ ] `toShopeeOrder(json, readAt): Order`: id = `order_sn` (the code Shop Manager uses too), buyer = `buyer_user.user_id` (the id chats use), `total_price`, items, `create_time`; `updatedAt` = `readAt`
-- [ ] Status from `list_type`, by Shopee's own names: 9 unpaid; 7, 10, 11 to ship; 8 shipping, or delivered when `logistics_status` is 5; 3 completed; 4 cancelled; 12 return; anything else `other`
-- [ ] `OrdersStore.upsert` keeps a known tracking number when the new read has none
+- [x] `orderDetailRequest(orderId): PageRequest` → `GET /api/v3/order/get_one_order?order_id=…`
+- [x] `toShopeeOrder(json, readAt): Order`: id = `order_sn` (the code Shop Manager uses too), buyer = `buyer_user.user_id` (the id chats use), `total_price`, items, `create_time`; `updatedAt` = `readAt`
+- [x] Status from `list_type`, by Shopee's own names: 9 unpaid; 7, 10, 11 to ship; 8 shipping, or delivered when `logistics_status` is 5; 3 completed; 4 cancelled; 12 return; anything else `other`
+- [x] `OrdersStore.upsert` keeps a known tracking number when the new read has none
 
 ## Task 2: Order numbers from the order page
 
 `src/connectors/shopee/order-page.ts`
 
-- [ ] `readOrderIds(page, tab, deps): Promise<{ ids: string[]; more: boolean }>` for `all`, `unpaid`, `toship`, `shipping`; `more` when the page is full (40)
-- [ ] Waits until the number of cards holds still; an empty shop is recognised by Shopee's empty state only
-- [ ] Throws `OrderPageError('verification' | 'signed_out' | 'layout')`
+- [x] `readOrderIds(page, tab, deps): Promise<{ ids: string[]; more: boolean }>` for `all`, `unpaid`, `toship`, `shipping`; `more` when the page is full (40)
+- [x] Waits until the number of cards holds still; an empty shop is recognised by Shopee's empty state only
+- [x] Throws `OrderPageError('verification' | 'signed_out' | 'layout')`
 
 ## Task 3: Reading the list
 
 `src/connectors/shopee/order-reader.ts`; `onTruncated(completeFrom?)` in `src/connectors/types.ts`; `connector-host.ts`
 
-- [ ] First read: all four tabs. Later reads: the `all` tab, plus every known order that is not finished: unpaid and to-ship each time, the rest hourly
-- [ ] Finished orders are never asked for again
+- [x] First read: all four tabs. Later reads: the `all` tab, plus every known order that is not finished: unpaid and to-ship each time, the rest hourly
+- [x] Finished orders are never asked for again
 
 ## Task 4: Hidden page and wiring
 
 `electron-view-host.ts`, `view-host.ts`, `connector-host.ts`, `shopee-connector.ts`
 
-- [ ] `ordersPage(shopId): ClosablePage`: like the sender page, but its own window and closed after each read, so it never disturbs a reply being typed
-- [ ] `ShopeeConnector.listOrders` uses it when Shop Manager isn't the source; `ordersUnreadable` only where there is no such page
-- [ ] After a captcha: no more reading until ShopDesk restarts
+- [x] `ordersPage(shopId): ClosablePage`: like the sender page, but its own window and closed after each read, so it never disturbs a reply being typed
+- [x] `ShopeeConnector.listOrders` uses it when Shop Manager isn't the source; `ordersUnreadable` only where there is no such page
+- [x] After a captcha: no more reading until ShopDesk restarts
 
 ## Task 5: Live check (needs the owner)
 
