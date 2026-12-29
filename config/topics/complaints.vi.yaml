@@ -43,6 +43,8 @@ quality:
   - hỏng rồi
   - bong tróc
   - bị bong
+  - đã bong
+  - bong lớp
   - bị tróc
   - tróc
   - hết chống dính
@@ -64,6 +66,7 @@ quality:
   - quá mỏng
   - hơi mỏng
   - mỏng quá
+  - mỏng hơn
   - mỏng dính
   - mùi hôi
   - mùi khét

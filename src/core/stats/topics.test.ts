@@ -27,3 +27,9 @@ test.each([
   ['Có xuất hóa đơn không shop', ['invoice']],
   ['Dạ cảm ơn shop', []],
 ])('question: %s', (text, topics) => expect(questionsIn(text)).toEqual(topics));
+
+test('a coating that came off and a pot thinner than expected are about quality', () => {
+  expect(complaintsIn('Dùng 2 tuần đã bong lớp chống dính.')).toEqual(['quality']);
+  expect(complaintsIn('Nồi mỏng hơn mình nghĩ.')).toEqual(['quality']);
+  expect(complaintsIn('Chảo không bong lớp nào cả')).toEqual([]);
+});
