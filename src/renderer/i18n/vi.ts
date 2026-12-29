@@ -5,7 +5,9 @@ import type { Bucket, PeriodSpec } from '../../core/stats/period';
 import type { ProductRanking } from '../../core/stats/product-ranks';
 import type { ComplaintKind, QuestionTopic } from '../../core/stats/topic-names';
 import type { DisplayStatus } from '../components/shop-display';
-import type { CostKind, FeePart } from '../../core/finance/types';
+import type { CostKind, FeePart, MoneySource } from '../../core/finance/types';
+import type { OrderSort } from '../../core/orders/orders-store';
+import type { ExportKind } from '../../shared/exports';
 import type { Payment } from '../../core/store-sales/types';
 import type { MoneySection } from '../components/money/MoneyView';
 import type { GuardReason } from '../../core/policy/guard';
@@ -914,6 +916,139 @@ export const vi = {
     close: 'Đóng',
   },
   orderStatus,
+  /** Files the owner takes out (#30): the report and the lists, in Excel or PDF. */
+  exports: {
+    report: 'Lưu những số liệu đang xem',
+    pdf: 'Xuất PDF',
+    pdfHint: 'Lưu những số liệu đang xem thành file PDF, để đọc và in',
+    excel: 'Xuất Excel',
+    excelReportHint: 'Lưu những số liệu đang xem thành file Excel, để tính tiếp',
+    excelHint: 'Lưu danh sách này thành file Excel, đủ mọi dòng khớp bộ lọc',
+    saving: 'Đang tạo file…',
+    done: (file: string) => `Đã lưu ${file}`,
+    rows: (n: string) => `${n} dòng`,
+    show: 'Mở thư mục',
+    failed: 'Chưa tạo được file. Thử lại giúp nhé.',
+    log: (what: string, covers: string, file: string, rows: string | null) => [what, covers, rows && `${rows} dòng`, file].filter(Boolean).join(' · '),
+    kinds: { report: 'Báo cáo bán hàng', orders: 'Đơn hàng', costs: 'Chi phí', reconcile: 'Đối soát', reviews: 'Đánh giá' } satisfies Record<ExportKind, string>,
+    fileNames: { report: 'bao-cao', orders: 'don-hang', costs: 'chi-phi', reconcile: 'doi-soat', reviews: 'danh-gia' } satisfies Record<ExportKind, string>,
+    /** The first sheet: what the file holds and what to know before using it. */
+    cover: {
+      sheet: 'Về file này',
+      what: 'Nội dung',
+      period: 'Khoảng thời gian',
+      from: 'Từ',
+      until: 'Đến hết',
+      scope: 'Sàn và shop',
+      everything: 'Tất cả sàn và shop',
+      rows: 'Số dòng',
+      madeAt: 'Lưu lúc',
+      comparedWith: 'Kỳ trước',
+      note: 'Cần biết',
+      status: 'Trạng thái',
+      unusual: 'Chỉ đơn bất thường',
+      search: 'Tìm',
+      sort: 'Sắp xếp',
+      sorts: {
+        date: { asc: 'Đơn cũ trước', desc: 'Đơn mới trước' },
+        total: { asc: 'Tiền ít trước', desc: 'Tiền nhiều trước' },
+        status: { asc: 'Theo trạng thái', desc: 'Theo trạng thái, ngược lại' },
+      } satisfies Record<OrderSort['by'], Record<OrderSort['dir'], string>>,
+      stars: 'Số sao',
+      answered: 'Đã trả lời',
+      about: 'Chê về',
+      product: 'Sản phẩm',
+      anyDay: 'Mọi ngày',
+      times: 'Ngày giờ trong file là giờ Việt Nam.',
+      emptyCells: 'Ô trống nghĩa là chưa biết, không phải bằng 0.',
+      moreInPart: 'Mỗi bảng sản phẩm chỉ có 10 dòng đầu, như trên Tổng quan.',
+      stopped: (shop: string, when: string) => `${shop}: đơn ngừng cập nhật từ ${when}, nên có thể thiếu.`,
+      neverRead: (shops: string) => `Chưa đọc được đơn của ${shops}.`,
+      ratingsSince: (shop: string, when: string) => `${shop}: chỉ có đánh giá từ ${when}.`,
+      ratingsFrom: (when: string) => `Có thể còn thiếu đánh giá cũ hơn ${when}.`,
+      ratingsNever: (shops: string) => `Chưa đọc được đánh giá của ${shops}.`,
+      noPayoutFile: (shops: string) => `Chưa nhập file tiền sàn trả của ${shops}.`,
+      noStatement: 'Chưa nhập sao kê ngân hàng, nên chưa biết tiền đã về hay chưa.',
+      tolerance: (vnd: string) => `Lệch không quá ${vnd} được coi là khớp.`,
+      sharedCosts: (vnd: string) => `Chưa gồm ${vnd} chi phí chung, vì không thuộc riêng sàn nào.`,
+    },
+    figures: {
+      sheet: 'Số liệu chính',
+      columns: { item: 'Mục', now: 'Kỳ này', before: 'Kỳ trước', note: 'Ghi chú' },
+      revenue: 'Doanh thu',
+      covered: 'Doanh thu đủ số liệu để tính lãi',
+      received: 'Sàn đã trả',
+      estimated: (n: string) => `Có ước tính cho ${n} đơn sàn chưa trả tiền`,
+      unknown: 'Chưa biết',
+      noBefore: 'Chưa có đủ đơn của kỳ trước để so.',
+    },
+    series: {
+      sheet: { hour: 'Theo giờ', day: 'Theo ngày', week: 'Theo tuần', month: 'Theo tháng' } satisfies Record<Bucket, string>,
+      columns: { from: 'Từ', revenue: 'Doanh thu', orders: 'Đơn', before: 'Doanh thu kỳ trước', note: 'Ghi chú' },
+    },
+    compare: {
+      sheets: { platforms: 'Từng sàn', shops: 'Từng shop' },
+      columns: {
+        platform: 'Sàn', shop: 'Shop', revenue: 'Doanh thu', before: 'Doanh thu kỳ trước', orders: 'Đơn', units: 'Sản phẩm bán ra', cancelled: 'Đơn hủy', returned: 'Đơn trả hàng',
+        covered: 'Doanh thu đủ số liệu', goods: 'Giá vốn', fees: 'Phí sàn', estimated: 'Đơn ước tính phí', returns: 'Hoàn, trả hàng', ads: 'Quảng cáo', operating: 'Vận hành và khác', net: 'Lãi ròng',
+        asked: 'Lượt khách hỏi', answered: 'Đã trả lời', wait: 'Khách thường chờ (phút)', ratings: 'Số đánh giá', average: 'Điểm trung bình', note: 'Ghi chú',
+      },
+    },
+    products: {
+      sheet: 'Sản phẩm',
+      columns: { rank: 'Xếp theo', place: 'Hạng', name: 'Sản phẩm', units: 'Bán ra', before: 'Bán ra kỳ trước', revenue: 'Doanh thu', profit: 'Lãi', returned: 'Bị trả' },
+    },
+    stock: { sheet: 'Sắp hết hàng', columns: { shop: 'Shop', platform: 'Sàn', name: 'Sản phẩm', variant: 'Phân loại', left: 'Còn lại' } },
+    service: {
+      sheet: 'Chăm sóc khách',
+      columns: { item: 'Mục', value: 'Số liệu', note: 'Ghi chú' },
+      asked: 'Lượt khách hỏi',
+      answered: 'Đã trả lời',
+      median: 'Khách thường chờ (phút)',
+      average: 'Chờ trung bình (phút)',
+      claude: 'Claude trả lời',
+      claudeMedian: 'Claude, khách thường chờ (phút)',
+      people: 'Người trả lời',
+      peopleMedian: 'Người, khách thường chờ (phút)',
+      ratings: 'Số đánh giá',
+      score: 'Điểm trung bình',
+      star: (n: number) => `${n} sao`,
+    },
+    orders: {
+      sheet: 'Đơn hàng',
+      items: 'Từng món',
+      columns: { shop: 'Shop', platform: 'Sàn', id: 'Mã đơn', buyer: 'Khách', items: 'Sản phẩm', units: 'Số lượng', total: 'Tổng tiền', status: 'Trạng thái', flags: 'Bất thường', tracking: 'Mã vận đơn', placedAt: 'Ngày đặt', currency: 'Loại tiền' },
+      item: { name: 'Sản phẩm', variant: 'Phân loại', sku: 'SKU', quantity: 'Số lượng', price: 'Giá một cái' },
+      noTotal: 'Ô “Tổng tiền” trống khi nơi lấy đơn không cho biết số tiền.',
+    },
+    costs: {
+      sheet: 'Chi phí',
+      columns: { day: 'Ngày', month: 'Cả tháng', kind: 'Loại', amount: 'Số tiền', share: 'Tính vào khoảng này', owner: 'Của', note: 'Ghi chú', source: 'Từ đâu' },
+      sources: { manual: 'Nhập tay', file: 'Từ file' } satisfies Record<MoneySource, string>,
+    },
+    reconcile: {
+      sheets: { orders: 'Đơn hàng', fees: 'Phí khác thường', payouts: 'Sàn trả', adjustments: 'Khoản ngoài đơn', bank: 'Tiền vào chưa ghép' },
+      columns: {
+        shop: 'Shop', platform: 'Sàn', id: 'Mã đơn', result: 'Kết quả', why: 'Vì sao', placedAt: 'Ngày đặt', settledAt: 'Ngày sàn trả', sales: 'Tiền hàng', expected: 'Đáng ra nhận', paid: 'Sàn đã trả', difference: 'Lệch',
+        fee: 'Loại phí', usual: 'Thường là', charged: 'Bị trừ', ref: 'Mã đợt', amount: 'Số tiền', state: 'Trong ngân hàng', bankAt: 'Ngày vào ngân hàng', bankText: 'Nội dung chuyển khoản', orders: 'Số đơn', lines: 'Cộng các đơn', description: 'Nội dung', bookedAt: 'Ngày',
+      },
+    },
+    reviews: {
+      sheet: 'Đánh giá',
+      columns: { at: 'Ngày', shop: 'Shop', platform: 'Sàn', stars: 'Số sao', product: 'Sản phẩm', comment: 'Khách viết', answered: 'Đã trả lời', order: 'Mã đơn' },
+      yes: 'Rồi',
+      no: 'Chưa',
+    },
+    printed: {
+      title: 'Báo cáo bán hàng',
+      asOf: (when: string) => `Số liệu lúc ${when}`,
+      page: 'Trang',
+      sales: { hour: 'Doanh thu từng giờ', day: 'Doanh thu từng ngày', week: 'Doanh thu từng tuần', month: 'Doanh thu từng tháng' } satisfies Record<Bucket, string>,
+      now: 'Kỳ này',
+      before: 'Kỳ trước',
+      notes: 'Cần biết khi đọc báo cáo này',
+    },
+  },
   /** Sales over the counter (#37). */
   store: {
     record: 'Ghi đơn tại cửa hàng',
@@ -1408,6 +1543,7 @@ export const vi = {
       'order.unusual_dismissed': 'Bỏ qua cảnh báo đơn bất thường',
       'order.unusual_restored': 'Hiện lại cảnh báo đơn bất thường',
       'import.done': 'Nhập file',
+      'export.saved': 'Xuất file',
       'app.start': 'Mở ShopDesk',
       'autopilot.enabled': 'Bật Claude tự động',
       'autopilot.disabled': 'Tắt Claude tự động',

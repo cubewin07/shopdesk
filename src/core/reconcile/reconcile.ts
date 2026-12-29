@@ -148,7 +148,8 @@ export class Reconcile {
     this.d.settlements.setAutoMatches(certainMatches(payouts, this.d.bank.moneyIn().map((e) => ({ id: e.id, bookedAt: day(e.bookedAt), amount: e.amount }))));
   }
 
-  report(q: ReconcileQuery): ReconcileReport {
+  /** `limit`: how many of each list; a file wants them all. */
+  report(q: ReconcileQuery, limit = LIST_LIMIT): ReconcileReport {
     const now = this.now();
     const w = periodWindow(q.period, now);
     const within = (iso: string | null) => iso !== null && day(iso) >= w.from && day(iso) < w.to;
@@ -183,7 +184,7 @@ export class Reconcile {
       noFile: withoutFile.length === shops.length,
       hasStatement: statement.length > 0,
       counts: Object.fromEntries(ORDER_RESULTS.map((r) => [r, lists[r].length])) as Record<OrderResult, number>,
-      orders: Object.fromEntries(ORDER_RESULTS.map((r) => [r, lists[r].slice(0, LIST_LIMIT)])) as Record<OrderResult, ReconciledOrder[]>,
+      orders: Object.fromEntries(ORDER_RESULTS.map((r) => [r, lists[r].slice(0, limit)])) as Record<OrderResult, ReconciledOrder[]>,
       totals: {
         short: sum(lists.differs.map((o) => Math.max(0, -o.difference!))),
         over: sum(lists.differs.map((o) => Math.max(0, o.difference!))),
@@ -195,10 +196,10 @@ export class Reconcile {
         .flatMap((c) => c.fees)
         .filter((f) => showing.has(f.order))
         .toSorted((a, b) => b.charged - b.usual - (a.charged - a.usual))
-        .slice(0, LIST_LIMIT),
+        .slice(0, limit),
       payouts: payouts.toSorted((a, b) => Number(needsLook(b)) - Number(needsLook(a))),
       adjustments: all.flatMap((c) => c.lines).filter((l) => l.platformOrderId === null && within(l.settledAt)).toSorted((a, b) => b.settledAt.localeCompare(a.settledAt)),
-      moneyIn: { entries: unmatched.slice(0, LIST_LIMIT), count: unmatched.length, total: sum(unmatched.map((e) => e.amount)) },
+      moneyIn: { entries: unmatched.slice(0, limit), count: unmatched.length, total: sum(unmatched.map((e) => e.amount)) },
       history: this.history(platformOf, all.flatMap((c) => c.lines).filter((l) => within(l.settledAt)), mine, inBank),
     };
   }
