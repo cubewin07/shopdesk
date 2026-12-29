@@ -42,10 +42,49 @@ function SenderIcon({ sender }: { sender: Sender }) {
       </svg>
     );
   }
+  return null;
+}
+
+const isNotice = (m: StoredMessage) => m.sender === 'platform_bot' || m.sender === 'system';
+
+/** The notices that follow each other from `start`, from one sender on one day. */
+function noticeRun(messages: StoredMessage[], start: number): StoredMessage[] {
+  const first = messages[start]!;
+  const end = messages.findIndex((m, i) => i > start && (m.sender !== first.sender || dayKey(m.sentAt) !== dayKey(first.sentAt)));
+  return messages.slice(start, end === -1 ? undefined : end);
+}
+
+/** What the platform wrote by itself: one quiet line with the newest, the rest on request. The buyer's words stand out. */
+function Notices({ run }: { run: StoredMessage[] }) {
+  const [open, setOpen] = useState(false);
+  const last = run.at(-1)!;
+  const sender = last.sender === 'system' ? 'system' : 'platform_bot';
   return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-3.5 w-3.5 shrink-0">
-      <path strokeLinejoin="round" d="M2.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H6l-3.5 2.5v-2.5a2 2 0 0 1 0-7Z" />
-    </svg>
+    <div data-testid="notices" data-sender={sender} className="flex w-full max-w-[82%] flex-col self-center text-[13px] text-muted">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-8 w-full min-w-0 items-center justify-center gap-1.5 rounded-full px-3 transition-colors duration-[var(--dur-fast)] hover:bg-paper"
+      >
+        <SenderIcon sender={sender} />
+        <span className="shrink-0 font-semibold">{vi.inbox.thread.notices[sender](run.length)}</span>
+        {!open && <span className="min-w-0 truncate">{messageBody(last.kind, last.text)}</span>}
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${open ? 'rotate-180' : ''}`}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <ul className="mt-1 flex flex-col gap-2 rounded-[16px] bg-paper px-4 py-3">
+          {run.map((m) => (
+            <li key={m.id} className="flex gap-3">
+              <span className="shrink-0 tabular-nums">{time(m.sentAt)}</span>
+              <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{messageBody(m.kind, m.text)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -114,11 +153,12 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
         {messages.map((m, i) => {
           const prev = i > 0 ? messages[i - 1]! : null;
           const showDay = !prev || dayKey(prev.sentAt) !== dayKey(m.sentAt);
-          const isNotice = m.sender === 'platform_bot' || m.sender === 'system';
-          const prevNotice = prev ? prev.sender === 'platform_bot' || prev.sender === 'system' : false;
+          const notice = isNotice(m);
+          // Part of the line above it.
+          if (notice && prev && !showDay && prev.sender === m.sender) return null;
           const deltaMs = prev ? new Date(m.sentAt).getTime() - new Date(prev.sentAt).getTime() : Number.POSITIVE_INFINITY;
-          const grouped = Boolean(prev && !showDay && !isNotice && !prevNotice && prev.sender === m.sender && deltaMs >= 0 && deltaMs <= GROUP_WINDOW_MS);
-          const topMargin = showDay ? 'mt-0' : grouped ? 'mt-1' : prev ? 'mt-3' : 'mt-0';
+          const grouped = Boolean(prev && !showDay && !notice && prev.sender === m.sender && deltaMs >= 0 && deltaMs <= GROUP_WINDOW_MS);
+          const topMargin = showDay ? 'mt-0' : grouped ? 'mt-1' : prev ? 'mt-5' : 'mt-0';
           const body = messageBody(m.kind, m.text);
 
           const mine = m.sender !== 'buyer';
@@ -127,7 +167,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
             ? ai
               ? 'rounded-[20px_20px_6px_20px] bg-jade-tint'
               : 'rounded-[20px_20px_6px_20px] bg-cobalt text-white'
-            : 'rounded-[20px_20px_20px_6px] border-2 border-line bg-white';
+            : 'rounded-[20px_20px_20px_6px] bg-line-soft';
 
           return (
             <div key={m.id} className="flex flex-col">
@@ -138,18 +178,9 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
                   <span className="h-px flex-1 bg-line-soft" />
                 </div>
               )}
-              {isNotice ? (
-                <div
-                  data-sender={m.sender}
-                  data-grouped="false"
-                  className={`${topMargin} max-w-[70%] self-center rounded-lg border border-dashed border-control px-3 py-1.5 text-center text-[13px] text-muted`}
-                >
-                  <div className="mb-0.5 inline-flex items-center gap-1 font-semibold">
-                    <SenderIcon sender={m.sender} />
-                    <span>{vi.inbox.sender[m.sender]}</span>
-                    <span className="font-normal tabular-nums">· {time(m.sentAt)}</span>
-                  </div>
-                  <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{body}</div>
+              {notice ? (
+                <div className={`${topMargin} flex flex-col`}>
+                  <Notices run={noticeRun(messages, i)} />
                 </div>
               ) : (
                 <div
@@ -160,8 +191,9 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
                   {!grouped && (
                     <span data-testid="sender-label" className={`inline-flex items-center gap-1 text-xs font-semibold ${ai ? 'text-jade' : 'text-muted'}`}>
                       <SenderIcon sender={m.sender} />
-                      <span>{m.sender === 'buyer' ? buyerName : vi.inbox.sender[m.sender]}</span>
-                      <span className="font-normal tabular-nums">· {time(m.sentAt)}</span>
+                      {/* Whose chat it is stands above it: on screen, the buyer's side needs only the time. */}
+                      <span className={m.sender === 'buyer' ? 'sr-only' : undefined}>{m.sender === 'buyer' ? buyerName : vi.inbox.sender[m.sender]}</span>
+                      <span className="font-normal tabular-nums">{time(m.sentAt)}</span>
                     </span>
                   )}
                   <div title={time(m.sentAt)} className={`max-w-full px-4 py-2.5 leading-normal whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>

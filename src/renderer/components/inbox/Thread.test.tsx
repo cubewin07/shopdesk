@@ -88,18 +88,18 @@ test('groups consecutive messages from the same sender within 3 minutes and spli
   expect(bubbles.map((b) => b.getAttribute('data-grouped'))).toEqual(['false', 'false', 'true', 'false', 'false']);
 });
 
-test('shows sender icons and words for Claude, Bạn, Sàn, and buyer name', () => {
+test('Claude and Bạn are named with an icon; the buyer, named above the chat, gets only the time on screen', () => {
   const messages = [
     msg(1, { sender: 'buyer', sentAt: localIso(2026, 11, 12, 10, 0), text: 'khách hỏi' }),
     msg(2, { sender: 'seller_ai', sentAt: localIso(2026, 11, 12, 10, 1), text: 'claude đáp' }),
     msg(3, { sender: 'seller_human', sentAt: localIso(2026, 11, 12, 10, 2), text: 'chủ shop đáp' }),
-    msg(4, { sender: 'platform_bot', sentAt: localIso(2026, 11, 12, 10, 3), text: 'tin sàn' }),
   ];
   render(<Thread messages={messages} buyerName="Khách Hà" now={NOW} />);
 
   const labels = screen.getAllByTestId('sender-label');
-  expect(labels[0]!.textContent).toContain('Khách Hà');
-  expect(labels[0]!.querySelector('svg')).toBeTruthy();
+  expect(labels[0]!.querySelector('.sr-only')!.textContent).toBe('Khách Hà');
+  expect(labels[0]!.textContent).toContain('10:00');
+  expect(labels[0]!.querySelector('svg')).toBeNull();
 
   expect(labels[1]!.textContent).toContain('Claude');
   expect(labels[1]!.className).toContain('text-jade');
@@ -107,10 +107,6 @@ test('shows sender icons and words for Claude, Bạn, Sàn, and buyer name', () 
 
   expect(labels[2]!.textContent).toContain('Bạn');
   expect(labels[2]!.querySelector('svg')).toBeTruthy();
-
-  const bot = screen.getByTestId('thread').querySelector('[data-sender="platform_bot"]')!;
-  expect(bot.textContent).toContain('Sàn');
-  expect(bot.querySelector('svg')).toBeTruthy();
 });
 
 test('shows Tin mới ↓ pill instead of auto-scrolling when scrolled up, and scrolls on click', () => {
@@ -164,4 +160,34 @@ test('photos, stickers and cards show what they are in Vietnamese, not raw codes
   expect(text).toContain('Nhãn dán');
   expect(text).toContain('Thẻ đơn hàng: Đơn #2790');
   expect(text).not.toContain('[image]');
+});
+
+test('platform notices in a row are one line with the newest of them, and open on click', () => {
+  const bot = (n: number, text: string) => msg(n, { sender: 'platform_bot', kind: 'other', text });
+  render(<Thread messages={[msg(1), bot(2, 'Đã đặt đơn'), bot(3, 'Đã đóng gói'), bot(4, 'Đang giao'), msg(5), bot(6, 'Đã giao')]} buyerName="Khách Hà" now={NOW} />);
+  const [run, single] = screen.getAllByTestId('notices');
+  expect(run!.textContent).toContain('3 thông báo từ sàn');
+  expect(run!.textContent).toContain('Đang giao');
+  expect(run!.textContent).not.toContain('Đã đóng gói');
+  expect(single!.textContent).toContain('Thông báo từ sàn');
+  const button = run!.querySelector('button')!;
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(button);
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  for (const text of ['Đã đặt đơn', 'Đã đóng gói', 'Đang giao']) expect(run!.textContent).toContain(text);
+});
+
+test('notices of different days stay under their own day', () => {
+  const bot = (day: number) => msg(day, { sender: 'platform_bot', text: `ngày ${day}`, sentAt: localIso(2026, 11, day, 9, 0) });
+  render(<Thread messages={[bot(10), bot(12)]} buyerName="Khách Hà" now={NOW} />);
+  expect(screen.getAllByTestId('notices')).toHaveLength(2);
+  expect(screen.getAllByTestId('day-separator')).toHaveLength(2);
+});
+
+test('an opened line of notices stays open when another one arrives', () => {
+  const bot = (n: number) => msg(n, { sender: 'platform_bot', text: `báo ${n}` });
+  const { rerender } = render(<Thread messages={[bot(1), bot(2)]} buyerName="Khách Hà" now={NOW} />);
+  fireEvent.click(screen.getByTestId('notices').querySelector('button')!);
+  rerender(<Thread messages={[bot(1), bot(2), bot(3)]} buyerName="Khách Hà" now={NOW} />);
+  expect(screen.getByTestId('notices').textContent).toContain('báo 1');
 });

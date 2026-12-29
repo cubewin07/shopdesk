@@ -226,6 +226,10 @@ export const vi = {
       today: 'Hôm nay',
       yesterday: 'Hôm qua',
       newMessages: 'Tin mới ↓',
+      notices: {
+        platform_bot: (n: number) => (n === 1 ? 'Thông báo từ sàn' : `${n} thông báo từ sàn`),
+        system: (n: number) => (n === 1 ? 'Thông báo hệ thống' : `${n} thông báo hệ thống`),
+      },
     },
     /** Replies ShopDesk hasn't delivered yet (decision 2026-12-21: they never vanish). */
     unsent: {
