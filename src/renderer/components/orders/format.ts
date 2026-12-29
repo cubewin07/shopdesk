@@ -36,6 +36,7 @@ export const itemLabel = (i: OrderItem): string => i.unnamed ? i.name : `${i.nam
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
   unpaid: 'bg-turmeric-tint text-turmeric',
+  to_confirm: 'bg-turmeric-tint text-turmeric',
   to_ship: 'bg-line-soft text-ink-soft',
   shipping: 'bg-cobalt-tint text-cobalt',
   delivered: 'bg-line-soft text-quiet',
@@ -46,5 +47,5 @@ const STATUS_CLASS: Record<OrderStatus, string> = {
   other: 'bg-paper text-muted',
 };
 
-/** Pill colours: lacquer for what the owner must look at, jade for on the way, turmeric for waiting on the buyer. */
+/** Pill colours: lacquer for what the owner must look at, jade for on the way, turmeric for what has yet to be paid or confirmed. */
 export const statusClass = (s: OrderStatus): string => STATUS_CLASS[s];

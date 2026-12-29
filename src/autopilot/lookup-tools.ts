@@ -13,7 +13,7 @@ export interface LookupTool {
   run(input: unknown): string;
 }
 
-const ORDER_STATUSES = ['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const satisfies readonly OrderStatus[];
+const ORDER_STATUSES = ['unpaid', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const satisfies readonly OrderStatus[];
 const Id = z.string().min(1).max(200);
 const json = (data: unknown) => JSON.stringify(data);
 const fail = (error: string) => json({ error });

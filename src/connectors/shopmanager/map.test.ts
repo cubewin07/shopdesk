@@ -35,7 +35,8 @@ describe('ShopManager mapping', () => {
 
   test('order status map covers both platforms and the misspelled WAITING_APRROVAL', () => {
     expect(orderStatusOf('shopee', 'ORDER_STATUS_WAITING_APRROVAL')).toBe('unpaid');
-    expect(orderStatusOf('tiktok', 'ORDER_STATUS_WAITING_APRROVAL')).toBe('to_ship');
+    expect(orderStatusOf('tiktok', 'ORDER_STATUS_WAITING_APRROVAL')).toBe('to_confirm');
+    expect(orderStatusOf('tiktok', 'ORDER_STATUS_WAITING_APRROVAL', 'Chờ gửi hàng')).toBe('to_ship');
     expect(orderStatusOf('shopee', 'ORDER_STATUS_PENDING')).toBe('to_ship');
     expect(orderStatusOf('tiktok', 'ORDER_STATUS_APPROVAL')).toBe('to_ship');
     expect(orderStatusOf('shopee', 'ORDER_STATUS_SHIPPING')).toBe('shipping');

@@ -95,7 +95,7 @@ export class OrdersStore {
   closeOthers(shopId: string, open: readonly string[], before: string): number {
     const keep = new Set(open);
     const rows = this.db
-      .prepare("SELECT platform_order_id AS id FROM orders WHERE shop_id = ? AND status IN ('to_ship', 'shipping') AND COALESCE(updated_at, '') < ?")
+      .prepare("SELECT platform_order_id AS id FROM orders WHERE shop_id = ? AND status IN ('to_confirm', 'to_ship', 'shipping') AND COALESCE(updated_at, '') < ?")
       .all(shopId, before) as { id: string }[];
     const gone = rows.filter((r) => !keep.has(r.id));
     const close = this.db.prepare("UPDATE orders SET status = 'other', platform_status = NULL, updated_at = ? WHERE shop_id = ? AND platform_order_id = ?");

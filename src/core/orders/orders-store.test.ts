@@ -112,13 +112,14 @@ describe('OrdersStore.forConversation', () => {
     const at = '2026-12-29T00:00:00.000Z';
     store.upsert(a, order({ platformOrderId: 'gone', status: 'shipping' }));
     store.upsert(a, order({ platformOrderId: 'open', status: 'to_ship' }));
+    store.upsert(a, order({ platformOrderId: 'confirm', status: 'to_confirm' }));
     store.upsert(a, order({ platformOrderId: 'done', status: 'completed' }));
     store.upsert(a, order({ platformOrderId: 'unpaid', status: 'unpaid' }));
     store.upsert(a, order({ platformOrderId: 'new', status: 'to_ship', updatedAt: '2026-12-29T00:01:00.000Z' }));
     store.upsert(b, order({ platformOrderId: 'other-shop', status: 'shipping' }));
-    expect(store.closeOthers(a, ['open'], at)).toBe(1);
+    expect(store.closeOthers(a, ['open'], at)).toBe(2);
     const status = (shop: string, id: string) => store.get(shop, id)!.status;
-    expect(['gone', 'open', 'done', 'unpaid', 'new'].map((id) => status(a, id))).toEqual(['other', 'to_ship', 'completed', 'unpaid', 'to_ship']);
+    expect(['gone', 'confirm', 'open', 'done', 'unpaid', 'new'].map((id) => status(a, id))).toEqual(['other', 'other', 'to_ship', 'completed', 'unpaid', 'to_ship']);
     expect(status(b, 'other-shop')).toBe('shipping');
   });
 });

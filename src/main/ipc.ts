@@ -53,7 +53,7 @@ function parseNav(raw: unknown): NavCommand {
   return { kind: 'go', url };
 }
 
-const OrderStatusSchema = z.enum(['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other']);
+const OrderStatusSchema = z.enum(['unpaid', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other']);
 const DateBound = z.string().regex(/^\d{4}-\d{2}-\d{2}/).refine((v) => !Number.isNaN(Date.parse(v)));
 const OrderFilterSchema = z.object({
   shopId: Id.optional(),
