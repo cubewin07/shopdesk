@@ -30,6 +30,7 @@ export const CHANNELS = {
   layoutBounds: 'layout:content-bounds',
   inboxList: 'inbox:list',
   inboxCounts: 'inbox:counts',
+  inboxCountsByShop: 'inbox:countsByShop',
   inboxMessages: 'inbox:messages',
   inboxMarkRead: 'inbox:markRead',
   inboxSend: 'inbox:send',
@@ -195,6 +196,8 @@ export interface ShopDeskApi {
   inbox: {
     list(filter: InboxFilter): Promise<InboxItem[]>;
     counts(shopId?: string): Promise<Record<InboxView, number>>;
+    /** Counts by shop id; a shop without conversations is missing. */
+    countsByShop(): Promise<Record<string, Record<InboxView, number>>>;
     messages(conversationId: string): Promise<StoredMessage[]>;
     markRead(conversationId: string): Promise<void>;
     /** Always sent as a human reply (origin `human_app`), through the outbox. */

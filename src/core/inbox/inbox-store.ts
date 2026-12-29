@@ -210,6 +210,12 @@ export class InboxStore {
     };
   }
 
+  /** The same counts for each shop that has conversations, by shop id. */
+  countsByShop(): Record<string, Record<InboxView, number>> {
+    const ids = this.db.prepare('SELECT DISTINCT c.shop_id AS id FROM conversations c JOIN shops s ON s.id = c.shop_id AND s.deleted_at IS NULL').all() as { id: string }[];
+    return Object.fromEntries(ids.map(({ id }) => [id, this.counts(id)]));
+  }
+
   messages(conversationId: string, limit = 200): StoredMessage[] {
     const rows = this.db
       .prepare(

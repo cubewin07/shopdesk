@@ -14,6 +14,7 @@ const api: ShopDeskApi = {
   inbox: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.inboxList, filter),
     counts: (shopId) => ipcRenderer.invoke(CHANNELS.inboxCounts, shopId),
+    countsByShop: () => ipcRenderer.invoke(CHANNELS.inboxCountsByShop),
     messages: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxMessages, conversationId),
     markRead: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxMarkRead, conversationId),
     send: (req) => ipcRenderer.invoke(CHANNELS.inboxSend, req),

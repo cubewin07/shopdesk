@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { useState, type ComponentProps } from 'react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { InboxItem } from '../../../core/inbox/inbox-store';
 import { ConversationList } from './ConversationList';
+import { listLayout, type InboxScope } from './shop-groups';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  listLayout.scope = 'all';
+  listLayout.folded = new Set();
+});
 
 const NOW = Date.parse('2026-12-12T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -243,4 +248,92 @@ test('keyboard navigation with arrows and j/k moves selection, scrolls into view
   } finally {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   }
+});
+
+describe('by platform and shop', () => {
+  const real = { source: 'native', status: 'active', shopManagerId: null, sapoPageId: null };
+  const shopee1 = { ...real, id: 'a', displayName: 'Bếp A', platform: 'shopee' } as Shop;
+  const shopee2 = { ...real, id: 'b', displayName: 'Bếp B', platform: 'shopee' } as Shop;
+  const tiktok = { ...real, id: 't', displayName: 'Kho T', platform: 'tiktok', shopManagerId: 'x' } as Shop;
+  const lazada = { ...real, id: 'l', displayName: 'Laz L', platform: 'lazada' } as Shop;
+  const all = [tiktok, shopee1, shopee2, lazada];
+  const chat = (id: string, shopId: string, over: Partial<InboxItem> = {}): InboxItem => ({ ...item, id, shopId, buyerName: `Khách ${id}`, unreadCount: 0, needsReply: false, lastMessageFrom: 'seller_human', ...over });
+
+  function Harness({ items, shops = all, ...rest }: { items: InboxItem[]; shops?: Shop[] } & Partial<ComponentProps<typeof ConversationList>>) {
+    const [scope, setScope] = useState<InboxScope>('all');
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    return <ConversationList items={items} shops={shops} view="all" onFilter={() => {}} scope={scope} onScope={setScope} selectedId={selectedId} onSelect={setSelectedId} now={NOW} {...rest} />;
+  }
+  const order = () => [...screen.getByTestId('inbox-list').querySelectorAll('[data-testid^="inbox-platform-"], [data-testid^="inbox-shop-"]:not([data-testid*="note"]), [data-testid^="conversation-"]')].map((el) => el.getAttribute('data-testid'));
+
+  test('platforms, their shops, then the chats of each, newest first', () => {
+    render(<Harness items={[chat('1', 't'), chat('2', 'b'), chat('3', 'a'), chat('4', 'b')]} />);
+    expect(order()).toEqual([
+      'inbox-platform-shopee', 'inbox-shop-Bếp A', 'conversation-Khách 3', 'inbox-shop-Bếp B', 'conversation-Khách 2', 'conversation-Khách 4',
+      'inbox-platform-tiktok', 'inbox-shop-Kho T', 'conversation-Khách 1',
+      'inbox-platform-lazada', 'inbox-shop-Laz L',
+    ]);
+  });
+
+  test('a heading counts who waits, folds its chats, and stays folded after another page', () => {
+    const items = [chat('1', 'a', { needsReply: true }), chat('2', 'a', { state: 'waiting_owner' }), chat('3', 'a')];
+    const { unmount } = render(<Harness items={items} />);
+    const heading = screen.getByTestId('inbox-shop-Bếp A');
+    expect(heading.textContent).toContain('2 chờ');
+    expect(heading.textContent).toContain('3');
+    fireEvent.click(heading);
+    expect(heading.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('conversation-Khách 1')).toBeNull();
+    unmount();
+    render(<Harness items={items} />);
+    expect(screen.queryByTestId('conversation-Khách 1')).toBeNull();
+    // Searching looks in folded shops too.
+    fireEvent.change(screen.getByTestId('inbox-search'), { target: { value: 'khach 1' } });
+    expect(screen.getByTestId('conversation-Khách 1')).toBeTruthy();
+  });
+
+  test('a chat opened from elsewhere unfolds its shop, and shows even far down the list', () => {
+    listLayout.folded = new Set(['a']);
+    const items = Array.from({ length: 10 }, (_, i) => chat(String(i), 'a'));
+    render(<ConversationList items={items} shops={all} view="all" onFilter={() => {}} selectedId="8" onSelect={() => {}} now={NOW} />);
+    expect(screen.getByTestId('conversation-Khách 8').getAttribute('aria-current')).toBe('true');
+  });
+
+  test('a busy shop shows its first chats and the rest on request; a single chosen shop shows them all', () => {
+    render(<Harness items={Array.from({ length: 10 }, (_, i) => chat(String(i), 'a'))} />);
+    expect(screen.getAllByTestId(/^conversation-/)).toHaveLength(6);
+    fireEvent.click(screen.getByTestId('inbox-more-Bếp A'));
+    expect(screen.getAllByTestId(/^conversation-/)).toHaveLength(10);
+    expect(screen.queryByTestId('inbox-more-Bếp A')).toBeNull();
+    cleanup();
+    render(<Harness items={Array.from({ length: 10 }, (_, i) => chat(String(i), 'a'))} scope="shop:a" />);
+    expect(screen.getAllByTestId(/^conversation-/)).toHaveLength(10);
+  });
+
+  test('picking a platform or a shop narrows the list and the counts', () => {
+    render(<Harness items={[chat('1', 't', { needsReply: true }), chat('2', 'b'), chat('3', 'a')]} />);
+    fireEvent.change(screen.getByTestId('inbox-scope'), { target: { value: 'platform:shopee' } });
+    expect(order()).toEqual(['inbox-platform-shopee', 'inbox-shop-Bếp A', 'conversation-Khách 3', 'inbox-shop-Bếp B', 'conversation-Khách 2']);
+    expect(screen.getByTestId('inbox-filter-all').textContent).toContain('2');
+    expect(screen.getByTestId('inbox-filter-needs_reply').textContent).toContain('0');
+    fireEvent.change(screen.getByTestId('inbox-scope'), { target: { value: 'shop:t' } });
+    expect(order()).toEqual(['inbox-platform-tiktok', 'inbox-shop-Kho T', 'conversation-Khách 1']);
+  });
+
+  test('a shop ShopDesk cannot read, or that is logged out, says so; a filter leaves out shops without a match', () => {
+    const { rerender } = render(<Harness items={[chat('1', 'a', { needsReply: true })]} shops={[shopee1, { ...shopee2, status: 'needs_login' }, lazada]} />);
+    expect(screen.getByTestId('inbox-shop-note-Laz L').textContent).toContain('chưa đọc được tin nhắn');
+    expect(screen.getByTestId('inbox-shop-note-Bếp B').textContent).toContain('Cần đăng nhập');
+    rerender(<Harness items={[chat('1', 'a', { needsReply: true })]} view="needs_reply" />);
+    expect(order()).toEqual(['inbox-platform-shopee', 'inbox-shop-Bếp A', 'conversation-Khách 1']);
+  });
+
+  test('the keyboard follows what is on screen: the next shop comes after the last chat of this one', () => {
+    render(<Harness items={[chat('1', 't'), chat('2', 'a')]} />);
+    const list = screen.getByTestId('inbox-list');
+    fireEvent.keyDown(list, { key: 'j' });
+    expect(screen.getByTestId('conversation-Khách 2').getAttribute('aria-current')).toBe('true');
+    fireEvent.keyDown(list, { key: 'j' });
+    expect(screen.getByTestId('conversation-Khách 1').getAttribute('aria-current')).toBe('true');
+  });
 });

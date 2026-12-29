@@ -1,6 +1,7 @@
 import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { OverviewPeriod, ProductRanking } from '../../core/stats/overview';
+import type { DisplayStatus } from '../components/shop-display';
 import type { GuardReason } from '../../core/policy/guard';
 
 import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
@@ -172,6 +173,23 @@ export const vi = {
     clearSearch: 'Xóa tìm kiếm',
     noSearchResults: 'Không tìm thấy cuộc trò chuyện nào',
     empty: 'Chưa có tin nhắn nào',
+    /** The list by platform and shop. */
+    shops: {
+      pick: 'Chọn sàn hoặc shop',
+      all: 'Tất cả sàn và shop',
+      wholePlatform: (platform: string, n: number) => `Cả ${n} shop ${platform}`,
+      waiting: (n: number) => `${n} chờ`,
+      total: (n: number) => `${n} cuộc trò chuyện`,
+      more: (n: number) => `Xem thêm ${n} khách`,
+      none: 'Chưa có tin nhắn nào',
+      openShop: 'Mở trang shop',
+      note: {
+        web_only: 'ShopDesk chưa đọc được tin nhắn của shop này.',
+        needs_login: 'Cần đăng nhập để nhận tin mới.',
+        degraded: 'Đang lỗi, tin nhắn có thể chưa đủ.',
+        paused: 'Shop đang tạm dừng.',
+      } satisfies Record<Exclude<DisplayStatus, 'active'>, string>,
+    },
     /** No conversation open: who to answer next. */
     nextUp: {
       title: (n: number) => `${n} khách đang chờ bạn`,

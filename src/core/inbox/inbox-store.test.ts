@@ -140,7 +140,10 @@ describe('InboxStore queries', () => {
     expect(inbox.counts(shopId)).toEqual({ all: 2, unread: 0, needs_reply: 1, waiting_owner: 0 });
     expect(inbox.counts(other)).toEqual({ all: 1, unread: 1, needs_reply: 0, waiting_owner: 1 });
 
+    expect(inbox.countsByShop()).toEqual({ [shopId]: inbox.counts(shopId), [other]: inbox.counts(other) });
+
     repo.remove(other);
+    expect(Object.keys(inbox.countsByShop())).toEqual([shopId]);
     expect(inbox.counts()).toEqual({ all: 2, unread: 0, needs_reply: 1, waiting_owner: 0 });
 
     db.transaction(() => {

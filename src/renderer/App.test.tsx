@@ -57,6 +57,7 @@ beforeEach(() => {
     },
     inbox: {
       list: vi.fn(async () => []),
+      countsByShop: vi.fn(async () => ({})),
       counts: vi.fn(async () => ({ all: 0, unread: 0, needs_reply: 0, waiting_owner: 0 })),
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
