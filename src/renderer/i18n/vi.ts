@@ -1,6 +1,7 @@
 import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
-import type { OverviewPeriod, ProductRanking } from '../../core/stats/overview';
+import type { Bucket, PeriodSpec } from '../../core/stats/period';
+import type { ProductRanking } from '../../core/stats/product-ranks';
 import type { DisplayStatus } from '../components/shop-display';
 import type { GuardReason } from '../../core/policy/guard';
 
@@ -101,7 +102,7 @@ export const vi = {
   overview: {
     updated: (time: string) => `cập nhật lúc ${time}`,
     periodLabel: 'Khoảng thời gian',
-    periods: { today: 'Hôm nay', yesterday: 'Hôm qua', '7d': '7 ngày', '30d': '30 ngày' } satisfies Record<OverviewPeriod, string>,
+    periods: { today: 'Hôm nay', yesterday: 'Hôm qua', '7d': '7 ngày', '30d': '30 ngày', month: 'Tháng này', week: 'Tuần này', last_month: 'Tháng trước', quarter: 'Quý này', year: 'Năm nay', custom: 'Chọn ngày…' } satisfies Record<PeriodSpec['kind'], string>,
     failed: 'Không đọc được số liệu mới. Tắt ShopDesk rồi mở lại; nếu vẫn vậy, xem trang Nhật ký.',
     todo: {
       label: 'Việc đang chờ',
@@ -117,7 +118,18 @@ export const vi = {
     },
     /** Sales said in words: a headline, then what is behind it. */
     sales: {
-      noOrders: { today: 'Chưa có đơn hôm nay', yesterday: 'Hôm qua không có đơn', '7d': '7 ngày qua không có đơn', '30d': '30 ngày qua không có đơn' } satisfies Record<OverviewPeriod, string>,
+      noOrders: {
+        today: 'Chưa có đơn hôm nay',
+        yesterday: 'Hôm qua không có đơn',
+        '7d': '7 ngày qua không có đơn',
+        '30d': '30 ngày qua không có đơn',
+        week: 'Tuần này chưa có đơn',
+        month: 'Tháng này chưa có đơn',
+        last_month: 'Tháng trước không có đơn',
+        quarter: 'Quý này chưa có đơn',
+        year: 'Năm nay chưa có đơn',
+        custom: 'Những ngày này không có đơn',
+      } satisfies Record<PeriodSpec['kind'], string>,
       noOrdersAt: (shop: string) => `${shop} chưa có đơn hôm nay`,
       ordersToday: (n: string) => `${n} đơn hôm nay`,
       noFigures: 'Chưa có số liệu',
@@ -128,19 +140,37 @@ export const vi = {
       figures: { orders: 'Đơn hàng', units: 'Sản phẩm bán ra', average: 'Trung bình một đơn', cancelled: 'Đơn hủy', returned: 'Đơn trả hàng' },
       share: (pct: string) => `${pct} số đơn đặt`,
       visitors: (n: string) => `${n} khách ghé hôm nay.`,
-      before: { today: 'cùng giờ hôm qua', yesterday: 'hôm kia', '7d': '7 ngày trước đó', '30d': '30 ngày trước đó' } satisfies Record<OverviewPeriod, string>,
+      /** What it is compared with; the other periods say which days. */
+      before: { today: 'cùng giờ hôm qua', yesterday: 'hôm kia', '7d': '7 ngày trước đó', '30d': '30 ngày trước đó' } as Partial<Record<PeriodSpec['kind'], string>>,
       missing: (names: string) => `Chưa đọc được doanh thu của ${names}.`,
+      incomplete: (names: string, date: string) => `ShopDesk mới có đơn của ${names} từ ${date}, nên doanh thu ở đây chưa đủ.`,
+      incompleteMany: (names: string) => `ShopDesk chưa có đủ đơn của ${names} trong khoảng này, nên doanh thu ở đây chưa đủ.`,
       missingAll: 'Chưa đọc được doanh thu của shop nào, nên chưa có số tiền ở đây.',
       rule: 'Tính theo ngày khách đặt, giờ Việt Nam. Không tính đơn chờ thanh toán, đã hủy và trả hàng.',
     },
     board: {
-      label: { hour: 'Từng giờ của các shop', day: 'Từng ngày của các shop' },
+      label: { hour: 'Từng giờ của các shop', day: 'Từng ngày của các shop', week: 'Từng tuần của các shop', month: 'Từng tháng của các shop' } satisfies Record<Bucket, string>,
+      bucketLabel: 'Mỗi cột là',
+      buckets: { hour: 'Giờ', day: 'Ngày', week: 'Tuần', month: 'Tháng' } satisfies Record<Bucket, string>,
+      month: (m: number) => `Tháng ${m}`,
+      monthShort: (m: number) => `T${m}`,
       keys: 'Dùng phím mũi tên để xem từng cột.',
       total: 'Tất cả shop',
       totalNote: 'Doanh thu',
       columns: { shop: 'Shop', revenue: 'Doanh thu', orders: 'Đơn', toShip: 'Chờ lấy hàng', needsReply: 'Khách chờ' },
       legend: { orders: 'Đơn hàng', messages: 'Tin khách nhắn', previous: (when: string) => `Doanh thu ${when.charAt(0).toLowerCase()}${when.slice(1)}` },
-      previous: { today: 'Hôm qua', yesterday: 'Hôm kia', '7d': '7 ngày trước', '30d': '30 ngày trước' } satisfies Record<OverviewPeriod, string>,
+      previous: {
+        today: 'Hôm qua',
+        yesterday: 'Hôm kia',
+        '7d': '7 ngày trước',
+        '30d': '30 ngày trước',
+        week: 'Tuần trước',
+        month: 'Tháng trước',
+        last_month: 'Tháng trước đó',
+        quarter: 'Quý trước',
+        year: 'Năm ngoái',
+        custom: 'Kỳ trước',
+      } satisfies Record<PeriodSpec['kind'], string>,
       hours: (h: number) => `${h}h đến ${h + 1}h`,
       ordersIn: (n: number) => `${n} đơn`,
       messagesIn: (n: number) => `${n} tin khách nhắn`,
@@ -151,14 +181,23 @@ export const vi = {
       visitors: (n: string) => `${n} khách ghé`,
       since: (date: string) => `Có đơn từ ${date}`,
       stale: (when: string) => `Đơn ngừng cập nhật từ ${when}`,
-      best: { hour: (when: string, sold: string) => `Bán tốt nhất từ ${when}: ${sold}`, day: (when: string, sold: string) => `Bán tốt nhất ngày ${when}: ${sold}` },
+      best: { hour: (when: string, sold: string) => `Bán tốt nhất từ ${when}: ${sold}`, day: (when: string, sold: string) => `Bán tốt nhất ngày ${when}: ${sold}`, week: (when: string, sold: string) => `Bán tốt nhất tuần ${when}: ${sold}`, month: (when: string, sold: string) => `Bán tốt nhất ${when.toLowerCase()}: ${sold}` } satisfies Record<Bucket, (when: string, sold: string) => string>,
     },
     products: {
       title: 'Sản phẩm',
       rankLabel: 'Xếp sản phẩm theo',
-      ranks: { units: 'Bán chạy', revenue: 'Doanh thu', returned: 'Bị trả' } satisfies Record<ProductRanking, string>,
-      empty: { units: 'Chưa bán được sản phẩm nào trong khoảng này.', revenue: 'Chưa bán được sản phẩm nào trong khoảng này.', returned: 'Không có sản phẩm nào bị trả trong khoảng này.' } satisfies Record<ProductRanking, string>,
+      ranks: { units: 'Bán chạy', revenue: 'Doanh thu', profit: 'Lãi', returned: 'Bị trả', falling: 'Đang giảm' } satisfies Record<ProductRanking, string>,
+      empty: {
+        units: 'Chưa bán được sản phẩm nào trong khoảng này.',
+        revenue: 'Chưa bán được sản phẩm nào trong khoảng này.',
+        profit: 'Chưa tính được lãi của sản phẩm nào, vì chưa có giá vốn.',
+        returned: 'Không có sản phẩm nào bị trả trong khoảng này.',
+        falling: 'Không có sản phẩm nào bán giảm từ 20% trở lên.',
+      } satisfies Record<ProductRanking, string>,
       unread: 'Hiện khi ShopDesk đọc được đơn hàng của shop.',
+      fallingUnknown: 'Chưa so được, vì ShopDesk chưa có đủ đơn của cả hai khoảng.',
+      profitUnknown: (n: string) => `${n} sản phẩm đã bán chưa có giá vốn nên chưa tính lãi.`,
+      before: (now: string, before: string) => `${now} cái, trước đó ${before}`,
       pieces: (n: string) => `${n} cái`,
       sold: (n: string) => `bán ${n} cái`,
       revenueUnknown: (n: string) => `${n} sản phẩm chưa rõ doanh thu, vì đơn nhiều món không ghi giá từng món.`,

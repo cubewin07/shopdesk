@@ -4,7 +4,7 @@ import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/inbox/inbox-store';
 import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
 import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
-import type { OverviewPeriod, OverviewReport } from '../core/stats/overview';
+import type { OverviewQuery, OverviewReport } from '../core/stats/overview';
 import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
 import type { OrderRead } from '../core/stats/shop-sync-store';
 import type { StoredProduct } from '../core/orders/products-store';
@@ -215,8 +215,8 @@ export interface ShopDeskApi {
     simulateBuyerMessage(shopId: string, text: string, conversationId?: string): Promise<void>;
     simulateOrderUpdate(shopId: string, platformOrderId: string, status: OrderStatus): Promise<void>;
   };
-  /** Tổng quan: figures over every shop. */
-  overview: { get(period: OverviewPeriod): Promise<OverviewReport> };
+  /** Tổng quan: figures over every shop, one platform or one shop. */
+  overview: { get(query: OverviewQuery): Promise<OverviewReport> };
   /** Read-only orders and products (G4, G5). */
   orders: {
     list(filter: OrderFilter): Promise<StoredOrder[]>;

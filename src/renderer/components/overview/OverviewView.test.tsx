@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { AppEvent } from '../../../core/events';
-import type { OverviewPeriod, OverviewReport, OverviewShop } from '../../../core/stats/overview';
+import type { OverviewQuery, OverviewReport, OverviewShop } from '../../../core/stats/overview';
 import type { ShopDeskApi } from '../../../shared/ipc';
 import { OverviewView } from './OverviewView';
 import { emptyReport } from './test-helpers';
@@ -18,7 +18,7 @@ const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => 
 
 function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bếp Xinh')]) {
   let emit: (e: AppEvent) => void = () => {};
-  const get = vi.fn(async (p: OverviewPeriod) => emptyReport(p, report));
+  const get = vi.fn(async (q: OverviewQuery) => emptyReport(q, report));
   window.shopdesk = { overview: { get }, onEvent: (fn: typeof emit) => ((emit = fn), () => {}) } as unknown as ShopDeskApi;
   const on = { onOpenTab: vi.fn(), onOpenOrders: vi.fn(), onOpenShop: vi.fn(), onOpenMoney: vi.fn() };
   render(<OverviewView shops={shops} {...on} />);
@@ -101,7 +101,7 @@ test('only what is waiting is listed, and each opens the page where it is done',
 
 test('orders to ship that ShopDesk can only count open the shop they are in, not an empty list', async () => {
   const counts = (id: string, toShip: number) => row(id, { source: 'counts', revenue: null, toShip });
-  const s = setup({ shops: [counts('k', 1), counts('m', 2)], todo: { ...emptyReport().todo, toShip: 3, toShipOnPlatform: 3 } }, [shop('k', 'Kimcook', { platform: 'shopee' }), shop('m', 'Bếp Xinh', { platform: 'shopee' })]);
+  const s = setup({ shops: [counts('k', 1), counts('m', 2)], todo: { ...emptyReport().todo, toShip: 3, toShipOnPlatform: 3, toShipAt: 'm' } }, [shop('k', 'Kimcook', { platform: 'shopee' }), shop('m', 'Bếp Xinh', { platform: 'shopee' })]);
   fireEvent.click(await screen.findByTestId('todo-toShip'));
   expect(s.onOpenShop.mock.calls).toEqual([['m']]);
   expect(s.onOpenOrders).not.toHaveBeenCalled();
@@ -125,7 +125,7 @@ test('changing the period loads it; a burst of events refreshes once', async () 
   const s = setup({});
   await screen.findByTestId('todo-none');
   fireEvent.click(screen.getByRole('radio', { name: '30 ngày' }));
-  await waitFor(() => expect(s.get).toHaveBeenLastCalledWith('30d'));
+  await waitFor(() => expect(s.get).toHaveBeenLastCalledWith({ period: { kind: '30d' } }));
   const before = s.get.mock.calls.length;
   for (let i = 0; i < 20; i++) s.emit({ type: 'orders.synced', shopId: 'a' });
   await act(async () => new Promise((r) => setTimeout(r, 500)));
@@ -138,7 +138,7 @@ test('the board: orders up, messages down on one scale, read with the arrow keys
   setup({
     shops: [row('a', { revenue: 250_000, orders: 8, activity })],
     totals: { ...totals, revenue: 250_000 },
-    series: { unit: 'hour', points: [0, 1, 2].map((h) => ({ at: at(h), revenue: h === 2 ? null : h * 250_000, orders: h === 2 ? null : h * 8, previousRevenue: 100_000 })) },
+    series: { unit: 'hour', buckets: ['hour'], points: [0, 1, 2].map((h) => ({ at: at(h), until: at(h + 1), revenue: h === 2 ? null : h * 250_000, orders: h === 2 ? null : h * 8, previousRevenue: 100_000 })) },
   });
   const board = await screen.findByTestId('day-board');
   expect(text('board-readout')).toBe('Bán tốt nhất từ 1h đến 2h: 250.000 ₫');
@@ -163,7 +163,7 @@ test("each shop's own change stands under its revenue, when it is known", async 
 test('products can be ranked by units, revenue or returns', async () => {
   const p = (name: string, units: number, revenue: number | null, returned = 0) => ({ name, units, revenue, returned, shopIds: ['a'] });
   const [pan, pot] = [p('CHẢO', 12, null, 1), p('NỒI', 4, 1_250_000)];
-  setup({ shops: [row('a')], topProducts: { units: [pan, pot], revenue: [pot, pan], returned: [pan], revenueUnknown: 1 } });
+  setup({ shops: [row('a')], topProducts: { ...emptyReport().topProducts, units: [pan, pot], revenue: [pot, pan], returned: [pan], revenueUnknown: 1 } });
   const rows = () => screen.getAllByTestId('top-product').map((r) => r.textContent);
   await screen.findByTestId('product-rank');
   expect(rows()).toEqual(['CHẢO12 cái–', 'NỒI4 cái1,3 tr ₫']);

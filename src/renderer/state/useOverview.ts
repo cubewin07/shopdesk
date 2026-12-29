@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppEvent } from '../../core/events';
-import type { OverviewPeriod, OverviewReport } from '../../core/stats/overview';
+import type { OverviewQuery, OverviewReport } from '../../core/stats/overview';
 
-const REFRESH_ON = new Set<AppEvent['type']>(['orders.synced', 'order.updated', 'inbox.updated', 'escalation.changed', 'shop.added', 'shop.removed', 'shop.updated']);
+const REFRESH_ON = new Set<AppEvent['type']>(['orders.synced', 'order.updated', 'inbox.updated', 'escalation.changed', 'reviews.synced', 'shop.added', 'shop.removed', 'shop.updated']);
 /** A sync announces many chats at once: one refresh covers them all. */
 export const OVERVIEW_COALESCE_MS = 400;
 /** The hour moves on even when nothing happens. */
 const TICK_MS = 60_000;
 
-/** Tổng quan for a period. While another period loads, the last report stays, so nothing jumps. `failed`: the last read did not work. */
-export function useOverview(period: OverviewPeriod): { report: OverviewReport | null; loading: boolean; failed: boolean } {
-  const [report, setReport] = useState<OverviewReport | null>(null);
+/** Tổng quan for a period and scope. While another loads, the last report stays, so nothing jumps. `failed`: the last read did not work. */
+export function useOverview(query: OverviewQuery): { report: OverviewReport | null; loading: boolean; failed: boolean } {
+  // Compared by what it asks, so the caller may build it anew on every render.
+  const key = JSON.stringify(query);
+  const [read, setRead] = useState<{ key: string; report: OverviewReport } | null>(null);
   const [failed, setFailed] = useState(false);
   const seq = useRef(0);
   useEffect(() => {
@@ -18,10 +20,10 @@ export function useOverview(period: OverviewPeriod): { report: OverviewReport | 
     const refresh = () => {
       timer = null;
       const n = ++seq.current;
-      window.shopdesk.overview.get(period).then(
-        (r) => {
+      window.shopdesk.overview.get(JSON.parse(key) as OverviewQuery).then(
+        (report) => {
           if (n !== seq.current) return;
-          setReport(r);
+          setRead({ key, report });
           setFailed(false);
         },
         () => {
@@ -40,6 +42,6 @@ export function useOverview(period: OverviewPeriod): { report: OverviewReport | 
       if (timer) clearTimeout(timer);
       seq.current++;
     };
-  }, [period]);
-  return { report, loading: report?.period !== period, failed };
+  }, [key]);
+  return { report: read?.report ?? null, loading: read?.key !== key, failed };
 }

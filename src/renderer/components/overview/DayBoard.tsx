@@ -7,7 +7,7 @@ import { formatWhen } from '../orders/format';
 import { displayStatus } from '../shop-display';
 import { TONE } from './tone';
 import { changeNote } from './sales';
-import { axisTop, formatCount, formatShort, formatVnd, vnDate, vnHour } from './format';
+import { axisTop, formatCount, formatShort, formatVnd, vnDate, vnHour, vnMonth, vnRange } from './format';
 
 const t = vi.overview.board;
 /** Room for the highest column above and below a shop's line, in px. */
@@ -26,7 +26,11 @@ interface Spot {
 }
 
 type Unit = OverviewReport['series']['unit'];
-const slotName = (unit: Unit, at: string) => (unit === 'hour' ? t.hours(vnHour(at)) : vnDate(at));
+function slotName(unit: Unit, p: OverviewPoint): string {
+  if (unit === 'hour') return t.hours(vnHour(p.at));
+  if (unit === 'week') return vnRange(p.at, p.until, p.at);
+  return unit === 'month' ? t.month(vnMonth(p.at)) : vnDate(p.at);
+}
 
 /**
  * The period of every shop, one line each: orders stand up from it, buyers' messages hang down, on one
@@ -91,7 +95,7 @@ export function DayBoard({ report, shops, onOpenShop }: { report: OverviewReport
           {points.some((p) => p.previousRevenue !== null) && (
             <span className="flex items-center gap-2">
               <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-muted" />
-              {t.legend.previous(t.previous[report.period])}
+              {t.legend.previous(t.previous[report.period.kind])}
             </span>
           )}
         </span>
@@ -198,10 +202,10 @@ function laneLabel({ row, shop }: Row): string {
 function readout({ slot, line }: Spot, points: OverviewPoint[], unit: Unit, rows: Row[], report: OverviewReport): string {
   const p = points[slot];
   if (!p) return '';
-  const when = slotName(unit, p.at);
+  const when = slotName(unit, p);
   if (line < 0) {
     const now = p.revenue === null ? t.later : `${formatVnd(p.revenue)}, ${t.ordersIn(p.orders ?? 0)}`;
-    return `${when}: ${now}${p.previousRevenue === null ? '' : `. ${t.previous[report.period]}: ${formatVnd(p.previousRevenue)}`}`;
+    return `${when}: ${now}${p.previousRevenue === null ? '' : `. ${t.previous[report.period.kind]}: ${formatVnd(p.previousRevenue)}`}`;
   }
   const x = rows[line]!;
   const a = x.row.activity[slot];
@@ -212,7 +216,7 @@ function readout({ slot, line }: Spot, points: OverviewPoint[], unit: Unit, rows
 /** What the line above the board says while no column is pointed at. */
 function best(points: OverviewPoint[], unit: Unit): string {
   const top = points.reduce<OverviewPoint | null>((a, p) => ((p.revenue ?? 0) > (a?.revenue ?? 0) ? p : a), null);
-  return top ? t.best[unit](slotName(unit, top.at), formatVnd(top.revenue!)) : '';
+  return top ? t.best[unit](slotName(unit, top), formatVnd(top.revenue!)) : '';
 }
 
 function Axis({ points, unit }: { points: OverviewPoint[]; unit: Unit }) {

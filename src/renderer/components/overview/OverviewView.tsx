@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { OrderStatus } from '../../../connectors/types';
 import type { Shop } from '../../../core/domain';
-import { OVERVIEW_PERIODS, type OverviewPeriod, type OverviewReport } from '../../../core/stats/overview';
+import type { OverviewReport } from '../../../core/stats/overview';
+import type { PeriodKind } from '../../../core/stats/period';
 import { vi } from '../../i18n/vi';
 import { useOverview } from '../../state/useOverview';
 import type { MoneySection } from '../money/MoneyView';
@@ -17,7 +18,7 @@ import { formatCount, vnLongDate, vnTime } from './format';
 import { readsOrders, salesOf } from './sales';
 
 const t = vi.overview;
-const PERIOD_OPTIONS = OVERVIEW_PERIODS.map((value) => ({ value, label: t.periods[value] }));
+const PERIOD_OPTIONS = (['today', 'yesterday', '7d', '30d'] as const).map((value) => ({ value, label: t.periods[value] }));
 
 interface Props {
   shops: Shop[];
@@ -29,8 +30,8 @@ interface Props {
 
 /** Every shop at once: what was sold, what is waiting, how the day went, what is running out (spec §6.8). */
 export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop }: Props) {
-  const [period, setPeriod] = useState<OverviewPeriod>('today');
-  const { report, loading, failed } = useOverview(period);
+  const [period, setPeriod] = useState<PeriodKind>('today');
+  const { report, loading, failed } = useOverview({ period: { kind: period } });
   return (
     <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col px-10 pt-7 pb-12 max-xl:px-7">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -115,8 +116,7 @@ function Todo({ report, onOpenTab, onOpenOrders, onOpenShop }: { report: Overvie
   const { todo } = report;
   // Đơn hàng lists only orders ShopDesk holds. When it can just count them, they are on the shop's own page.
   const openToShip = () => {
-    const [most] = report.shops.filter((s) => s.source === 'counts').toSorted((a, b) => (b.toShip ?? 0) - (a.toShip ?? 0));
-    if (most && todo.toShipOnPlatform === todo.toShip) onOpenShop(most.shopId);
+    if (todo.toShipAt && todo.toShipOnPlatform === todo.toShip) onOpenShop(todo.toShipAt);
     else onOpenOrders('to_ship');
   };
   return (

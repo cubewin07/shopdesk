@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { PRODUCT_RANKINGS, type OverviewReport, type ProductRanking, type ProductSales } from '../../../core/stats/overview';
+import type { OverviewReport } from '../../../core/stats/overview';
+import type { ProductSales } from '../../../core/stats/product-ranks';
 import { vi } from '../../i18n/vi';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { formatCount, formatShort } from './format';
@@ -7,7 +8,8 @@ import { List, ShareBar } from './List';
 import { readsOrders } from './sales';
 
 const t = vi.overview.products;
-const RANK_OPTIONS = PRODUCT_RANKINGS.map((value) => ({ value, label: t.ranks[value] }));
+type ProductRanking = 'units' | 'revenue' | 'returned';
+const RANK_OPTIONS = (['units', 'revenue', 'returned'] as const).map((value) => ({ value, label: t.ranks[value] }));
 
 const money = (p: ProductSales) => (p.revenue === null ? '–' : `${formatShort(p.revenue)} ₫`);
 const pieces = (p: ProductSales) => t.pieces(formatCount(p.units));

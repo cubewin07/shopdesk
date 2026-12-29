@@ -26,7 +26,7 @@ const api: ShopDeskApi = {
     simulateOrderUpdate: (shopId, platformOrderId, status) => ipcRenderer.invoke(CHANNELS.devSimulateOrderUpdate, shopId, platformOrderId, status),
   },
   overview: {
-    get: (period) => ipcRenderer.invoke(CHANNELS.overviewGet, period),
+    get: (query) => ipcRenderer.invoke(CHANNELS.overviewGet, query),
   },
   orders: {
     list: (filter) => ipcRenderer.invoke(CHANNELS.ordersList, filter),
