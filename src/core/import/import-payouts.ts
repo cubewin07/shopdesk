@@ -3,20 +3,21 @@ import { SettlementsStore } from '../finance/settlements-store';
 import { vnDate, vnDateStart } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
 import { daysCovered, SAMPLES, type ImportJob, type Outcome } from './outcome';
-import { addUp, readPayouts, type FeeLine, type FileSettlement } from './read-payouts';
+import { addUp, readPayouts, ROUNDING, type FeeLine, type FileSettlement } from './read-payouts';
 import type { ImportNote } from './types';
 
-/** Differences up to this are rounding. */
-const ROUNDING = 1000;
 /** Fewer orders than this say nothing about what a column means. */
 const ENOUGH_ORDERS = 3;
 
 const VALUES = ['gross', 'refund', ...FEE_PARTS, 'net'] as const;
 type Values = Partial<Record<(typeof VALUES)[number], number | null>>;
-const SELECT = 'id, natural_key AS naturalKey, gross, refund, commission, payment_fee AS paymentFee, shipping_fee AS shippingFee, affiliate, return_cost AS returnCost, tax, other_fee AS otherFee, net, (SELECT file_at FROM imports i WHERE i.id = import_id) AS fileAt';
+const SELECT = 'id, natural_key AS naturalKey, platform_order_id AS platformOrderId, payout_ref AS payoutRef, gross, refund, commission, payment_fee AS paymentFee, shipping_fee AS shippingFee, affiliate, return_cost AS returnCost, tax, other_fee AS otherFee, net, import_id AS importId, (SELECT file_at FROM imports i WHERE i.id = import_id) AS fileAt';
 interface Stored extends Required<Values> {
   id: string;
   naturalKey: string;
+  platformOrderId: string | null;
+  payoutRef: string | null;
+  importId: string | null;
   fileAt: string | null;
 }
 
@@ -38,6 +39,9 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
   const byMoney = db.prepare(`SELECT ${SELECT} FROM settlements WHERE shop_id = ? AND platform_order_id = ? AND net = ? AND settled_at >= ? AND settled_at < ?`);
   const remove = db.prepare('DELETE FROM settlements WHERE id = ?');
 
+  // Two equal amounts in one file are two amounts, never one told twice.
+  const inFile = new Set(read.settlements.map((s) => s.naturalKey));
+  const matched = new Set<string>();
   const grossHolds = salesAreOrderTotals(db, shopId, read.settlements);
   if (grossHolds === false) notes.push({ code: 'gross_differs', count: read.settlements.filter((s) => s.gross !== undefined).length });
   for (const f of read.settlements) {
@@ -53,18 +57,21 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
     // What this file leaves out stays as it was; what it says otherwise counts only when it is newer. Lines always add up.
     const merged: Values = Object.fromEntries(VALUES.map((v) => [v, s[v] ?? there[v]]));
     const contradicts = VALUES.some((v) => there[v] !== null && merged[v] !== there[v]);
-    const changed = VALUES.some((v) => merged[v] !== there[v]);
+    const names = { platformOrderId: s.platformOrderId ?? there.platformOrderId ?? undefined, payoutRef: s.payoutRef ?? there.payoutRef ?? undefined };
+    const changed = VALUES.some((v) => merged[v] !== there[v]) || (there.payoutRef === null && names.payoutRef !== undefined);
     if (!changed || (contradicts && !f.lines && (there.fileAt ?? '') >= fileAt)) continue;
     remove.run(there.id);
     const values = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== null)) as Partial<SettlementInput>;
-    store.add(shopId, [{ ...s, ...values, naturalKey: there.naturalKey } as SettlementInput], importId);
+    store.add(shopId, [{ ...s, ...names, ...values, naturalKey: there.naturalKey } as SettlementInput], importId);
     n.updated += 1;
   }
   function sameMoney(s: SettlementInput): Stored | undefined {
     if (!s.platformOrderId) return undefined;
     const day = vnDateStart(vnDate(Date.parse(s.settledAt)));
     const rows = byMoney.all(shopId, s.platformOrderId, s.net, new Date(day).toISOString(), new Date(day + DAY_MS).toISOString()) as Stored[];
-    return rows.length === 1 ? rows[0] : undefined;
+    const other = rows.find((r) => r.importId !== importId && !inFile.has(r.naturalKey) && !matched.has(r.id));
+    if (other) matched.add(other.id);
+    return other;
   }
 
   const totals = options.wholePayouts ? wholePayouts(read.settlements, read.broken) : [];

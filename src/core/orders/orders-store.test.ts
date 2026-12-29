@@ -47,6 +47,23 @@ describe('OrdersStore.upsert', () => {
     expect(store.get(a, '2781')).toMatchObject({ status: 'delivered', trackingNo: 'SPX1' });
   });
 
+  test('a read that names fewer products, or no prices, never replaces the products already known', () => {
+    const known = [{ name: 'Chảo 26', sku: 'C26', quantity: 1, price: 300000 }, { name: 'Nồi 20', sku: 'N20', quantity: 1, price: 200000 }];
+    store.upsert(a, order({ items: known, total: 500000 }));
+    const poor = [{ name: 'Chảo 26', quantity: 1, price: 0 }, { name: '+1 món khác', quantity: 1, price: 0, unnamed: true as const }];
+    store.upsert(a, order({ items: poor, total: 500000, status: 'completed' }));
+    expect(store.get(a, '2781')).toMatchObject({ status: 'completed', items: known });
+    expect(store.list({ search: 'noi 20' })).toHaveLength(1);
+    store.upsert(a, order({ items: [{ name: 'Chảo 26', quantity: 2, price: 0 }], total: 500000 }));
+    expect(store.get(a, '2781')!.items).toEqual(known);
+
+    // Prices that are really 0, and other products with prices, are news.
+    store.upsert(a, order({ items: [{ name: 'Vung', quantity: 1, price: 90000 }], total: 90000 }));
+    expect(store.get(a, '2781')!.items).toEqual([{ name: 'Vung', quantity: 1, price: 90000 }]);
+    store.upsert(a, order({ items: [{ name: 'Vung', quantity: 1, price: 0 }], total: 0 }));
+    expect(store.get(a, '2781')!.items).toEqual([{ name: 'Vung', quantity: 1, price: 0 }]);
+  });
+
   test('the same order id in two shops is two orders', () => {
     store.upsert(a, order());
     store.upsert(b, order({ status: 'cancelled' }));

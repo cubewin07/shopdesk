@@ -92,7 +92,10 @@ const kindOf = (text: string): CostKind => KIND_WORDS.find(([, words]) => words.
 function dayOf(t: Table, r: SheetRow, month: string | undefined): Pick<CostInput, 'onDay' | 'spread'> {
   if (!t.has('day')) return { onDay: `${month}-01`, spread: 'month' };
   const whole = monthOf(t.cell(r, 'day'));
-  return whole ? { onDay: whole, spread: 'month' } : { onDay: t.date(r, 'day').day, spread: 'day' };
+  if (whole) return { onDay: whole, spread: 'month' };
+  const { day } = t.date(r, 'day');
+  // Excel turns a typed 11/2026 into 01/11/2026. Under "Tháng" that is the month, not one day of it.
+  return { onDay: day, spread: day.endsWith('-01') && /^(thang|month)/.test(headerKey(t.header('day'))) ? 'month' : 'day' };
 }
 
 /** What a file may call a shop or a platform. A name two shops share says nothing. */

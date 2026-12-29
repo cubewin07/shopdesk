@@ -21,7 +21,7 @@ const PREVIEW: ImportPreview = {
   directionUnknown: false,
   counts: { added: 120, known: 30, updated: 5, skipped: 1 },
   skipped: [{ line: 14, reason: 'bad_date', value: '32/12/2026' }],
-  notes: [{ code: 'unknown_status', values: [{ text: 'Đang bay', count: 2 }] }],
+  notes: [{ code: 'unknown_status', values: [{ text: 'Đang bay', count: 2 }] }, { code: 'dates_unsure', text: '05/12/2026 08:30', day: '2026-12-05' }],
   samples: [{ at: '2026-12-05T01:30:00.000Z', title: 'A1', detail: 'Chảo vân đá ×1', amount: 199000, status: 'completed' }],
   days: { from: '2026-12-05', to: '2026-12-07' },
   complete: true,
@@ -80,6 +80,7 @@ test('choose a file, pick the shop, see what it brings, import it', async () => 
   expect(api.preview).toHaveBeenLastCalledWith('f1', { kind: 'orders', shopId: 's2' });
   expect(screen.getByTestId('import-skipped').textContent).toBe('Dòng 14không đọc được ngày: 32/12/2026');
   expect(screen.getByTestId('import-notes').textContent).toContain('Đang bay (2)');
+  expect(screen.getByTestId('import-notes').textContent).toContain('ShopDesk đọc “05/12/2026 08:30” là ngày 5 tháng 12.');
   expect(screen.getByText('Sau khi nhập, ShopDesk có đủ đơn của shop từ 05/12/2026 đến 29/12/2026.')).toBeTruthy();
 
   fireEvent.click(screen.getByTestId('import-run'));

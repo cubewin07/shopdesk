@@ -30,6 +30,22 @@ describe('one row per order', () => {
     expect(rows()[0]).toMatchObject({ commission: 16000, pay: 5000, ship: 12000, tax: 3000 });
   });
 
+  test('without commission, payment or tax, the sums or the other fees say which way the signs go; else nothing is guessed', () => {
+    const read = (head: string, line: string) => {
+      f = importFixture('tiktok');
+      const p = f.preview(`Order ID,Order settled time,Total settlement amount,${head}\nA1,2026/12/10,480000,${line}\n`, P);
+      if (!p.directionUnknown) f.run(`Order ID,Order settled time,Total settlement amount,${head}\nA1,2026/12/10,480000,${line}\n`, P);
+      return p.directionUnknown ? 'unknown' : f.db.prepare('SELECT shipping_fee, affiliate FROM settlements').raw().get();
+    };
+    expect(read('Affiliate commission', '20000')).toEqual([null, 20000]);
+    expect(read('Affiliate commission', '-20000')).toEqual([null, 20000]);
+    expect(read('Net sales,Seller shipping fee', '500000,20000')).toEqual([20000, null]);
+    expect(read('Net sales,Seller shipping fee', '460000,20000')).toEqual([-20000, null]);
+    expect(read('Seller shipping fee', '20000')).toBe('unknown');
+    expect(read('Net sales,Seller shipping fee', '900000,20000')).toBe('unknown');
+    expect(read('Seller shipping fee', '0')).toEqual([0, null]);
+  });
+
   test('a deduction the file doesn’t have stays unknown, and is not 0', () => {
     f.run('Mã đơn hàng;Ngày thanh toán;Phí cố định;Thực nhận\nA1;10/12/2026;0;164.000\nA2;10/12/2026;;164.000\n', P);
     expect(rows()).toMatchObject([{ commission: 0, tax: null, gross: null }, { commission: null }]);
@@ -82,6 +98,33 @@ describe('TikTok Shop', () => {
       { id: '580000000000000001', ref: 'PAY1', at: '2026-12-10T20:00:00.000Z', pay: 5000, commission: 8000, other: 2000, net: 150000 },
       { id: '580000000000000001', ref: 'PAY1', net: -7000 },
     ]);
+  });
+
+  test('two equal adjustments of one order on one day are two, also when the file comes again', () => {
+    const csv = `${HEAD}A1,Order,/,2026/12/10,PAY1,500000,-1,-1,0\nJ1,Logistics reimbursement,A1,2026/12/10,PAY1,-10000,0,0,0\nJ2,Logistics reimbursement,A1,2026/12/10,PAY1,-10000,0,0,0\n`;
+    expect(f.run(csv, P).counts).toEqual({ added: 3, known: 0, updated: 0, skipped: 0 });
+    expect(rows().map((r) => (r as { net: number }).net)).toEqual([500000, -10000, -10000]);
+    expect(f.run(csv, P).counts).toEqual({ added: 0, known: 3, updated: 0, skipped: 0 });
+  });
+
+  test('the same money told by another report stays one row, and keeps the payout only one of them names', () => {
+    const named = 'Order ID,Payout ID,Order settled time,Total settlement amount\nA1,PAY1,2026/12/10,500000\n';
+    const fees = 'Order ID,Order settled time,Total settlement amount,TikTok Shop commission fee\nA1,2026/12/10,500000,-20000\n';
+    f.run(named, P, '2026-12-11T00:00:00Z');
+    expect(f.run(fees, P, '2026-12-12T00:00:00Z').counts).toEqual({ added: 0, known: 1, updated: 1, skipped: 0 });
+    expect(rows()).toMatchObject([{ id: 'A1', ref: 'PAY1', net: 500000, commission: 20000 }]);
+
+    // Two equal amounts in both reports: each is matched once.
+    f = importFixture('tiktok');
+    const twice = (ref: string) => `Order/adjustment ID,Type,Related order ID,${ref && 'Payment ID,'}Order settled time,Total settlement amount\nJ1,Reimbursement,A1,${ref}2026/12/10,-10000\nJ2,Reimbursement,A1,${ref}2026/12/10,-10000\n`;
+    f.run(twice(''), P);
+    expect(f.run(twice('PAY1,'), P).counts).toEqual({ added: 0, known: 2, updated: 2, skipped: 0 });
+    expect(f.run(twice(''), P).counts).toEqual({ added: 0, known: 2, updated: 0, skipped: 0 });
+
+    f = importFixture('tiktok');
+    f.run(fees, P, '2026-12-12T00:00:00Z');
+    expect(f.run(named, P, '2026-12-11T00:00:00Z').counts).toEqual({ added: 0, known: 1, updated: 1, skipped: 0 });
+    expect(rows()).toMatchObject([{ id: 'A1', ref: 'PAY1', net: 500000, commission: 20000 }]);
   });
 
   test('payouts are added up only when the owner says the file has all of each, and never with a line missing', () => {
@@ -139,5 +182,12 @@ describe('one row per fee (Lazada)', () => {
     expect(f.preview(csv, P)).toMatchObject({ directionUnknown: true, counts: { added: 0 } });
     expect(() => f.run(csv, P)).toThrow('import_not_ready');
     expect(f.importer.history()).toEqual([]);
+  });
+
+  test('nor can fees whose names say nothing about the direction, when no amount has a minus', () => {
+    const lines = (sign: string) => HEAD + line('Item Price Credit', '500000') + line('Shipping Fee Paid by Seller', `${sign}30000`) + line('Phí sàn mới', `${sign}50000`);
+    expect(f.preview(lines(''), P)).toMatchObject({ directionUnknown: true, counts: { added: 0 } });
+    f.run(lines('-'), P);
+    expect(rows()).toMatchObject([{ ship: 30000, other: 50000, net: 420000 }]);
   });
 });

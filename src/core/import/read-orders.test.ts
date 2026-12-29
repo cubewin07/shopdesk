@@ -10,7 +10,7 @@ const NOW = Date.parse('2026-12-29T03:00:00Z');
 const read = (csv: string, platform: Platform | null = 'shopee') => {
   const [sheet] = readSheets(new TextEncoder().encode(csv));
   const h = findHeader('orders', sheet!, platform)!;
-  const r = readOrders(new Table(sheet!.rows.slice(h.at + 1), matchColumns('orders', h.headers, platform, new Map())), NOW);
+  const r = readOrders(new Table(sheet!.rows.slice(h.at + 1), matchColumns('orders', h.headers, platform, new Map())), NOW, platform);
   return { ...r, skipped: r.skips.lines };
 };
 

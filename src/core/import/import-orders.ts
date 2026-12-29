@@ -1,5 +1,6 @@
 import type { Order, OrderStatus } from '../../connectors/types';
 import { OrdersStore } from '../orders/orders-store';
+import { saysLess } from '../orders/richer-items';
 import { ShopSyncStore } from '../stats/shop-sync-store';
 import { vnDate, vnDateStart, type VnDate } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
@@ -12,7 +13,7 @@ const ENDED: ReadonlySet<OrderStatus> = new Set(['completed', 'cancelled', 'retu
 const MAX_EXTRA_DAYS = 100;
 
 export function importOrders({ db, table, options, shop, fileAt, now }: ImportJob): Outcome {
-  const { orders, skips, notes, broken } = readOrders(table, now);
+  const { orders, skips, notes, broken } = readOrders(table, now, shop!.platform);
   const shopId = shop!.id;
   const store = new OrdersStore(db);
   const readRaw = db.prepare('SELECT raw_json FROM orders WHERE shop_id = ? AND platform_order_id = ?').pluck();
@@ -63,12 +64,14 @@ function newer(before: Order, o: FileOrder, fileAt: string, sync: string | undef
   const known = [before.readAt ?? sync ?? '', before.updatedAt].toSorted().at(-1)!;
   // What only the file says is worth having whatever its age.
   const extra = { ...pick(o, ['buyerName', 'deliveredAt']), ...pick(before, ['buyerName', 'deliveredAt']) };
-  if (known > fileAt && (ENDED.has(before.status) || !ENDED.has(o.status))) return { ...before, ...extra };
+  if (known > fileAt && (ENDED.has(before.status) || !ENDED.has(o.status))) return { ...before, ...extra, items: saysLess(before, o) ? o.items : before.items };
   return {
     ...before,
-    ...pick(o, ['status', 'platformStatus', 'buyerName', 'deliveredAt', 'trackingNo']),
+    ...pick(o, ['buyerName', 'deliveredAt', 'trackingNo']),
+    // A status nobody knows says nothing: a cancelled order would become a sale.
+    ...(o.status !== 'other' && pick(o, ['status', 'platformStatus'])),
     total: o.total || before.total,
-    items: o.items.length > 0 ? o.items : before.items,
+    items: saysLess(o, before) ? before.items : o.items,
     readAt: fileAt,
   };
 }

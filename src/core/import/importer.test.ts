@@ -67,3 +67,35 @@ test('what a file is, is guessed from its headers, and only when one kind fits b
   expect(guess('Ngày;Số tiền')).toBeNull();
   expect(guess('Một;Hai;Ba')).toBeNull();
 });
+
+test('a unit in a money header is never dropped: unless it is đồng, the owner is asked', () => {
+  const f = importFixture();
+  const missing = (header: string) => f.preview(`${header}\n05/12/2026;A;12.50\n`, { kind: 'costs' }).missing;
+  expect(missing('Ngày;Loại;Số tiền (USD)')).toEqual([['amount']]);
+  expect(missing('Ngày;Loại;Số tiền (nghìn đồng)')).toEqual([['amount']]);
+  expect(missing('Ngày;Loại;Số tiền (VND) (triệu)')).toEqual([['amount']]);
+  for (const unit of ['VND', 'VNĐ', 'đ', '₫', 'đồng', 'ĐVT: đồng']) expect(missing(`Ngày;Loại;Số tiền (${unit})`), unit).toEqual([]);
+  // Brackets of a column without money say nothing about an amount.
+  expect(missing('Ngày (dd/mm/yyyy);Loại;Số tiền')).toEqual([]);
+});
+
+test('of two columns with one name, the one the owner chose is remembered', () => {
+  const f = importFixture();
+  const csv = (day: string) => `Ngày;Loại;Số tiền;Ghi chú;Số tiền\n${day}/12/2026;Khác;1;a;900.000\n`;
+  f.run(csv('25'), { kind: 'costs', columns: { 4: 'amount' } });
+  const p = f.preview(csv('26'), { kind: 'costs' });
+  expect(p.samples).toMatchObject([{ amount: 900000 }]);
+  expect(p.columns.filter((c) => c.header === 'Số tiền')).toMatchObject([{ index: 2, field: null }, { index: 4, field: 'amount', by: 'remembered' }]);
+});
+
+test('day or month first is decided by every date of the file; when none decides, the owner is asked to look', () => {
+  const f = importFixture('tiktok');
+  const read = (created: string, delivered: string) => {
+    const p = f.preview(`Order ID,Order Status,Created Time,Delivered Time,Order Amount\n1,Completed,${created},${delivered},100000\n2,Canceled,${created},,100000\n`, O);
+    return [p.samples[0]!.at!.slice(0, 10), p.notes];
+  };
+  expect(read('12/05/2026 10:00:00', '12/14/2026 09:00:00')).toEqual(['2026-12-05', []]);
+  expect(read('05/12/2026 10:00:00', '14/12/2026 09:00:00')).toEqual(['2026-12-05', []]);
+  expect(read('05/12/2026 10:00:00', '06/12/2026 09:00:00')).toEqual(['2026-12-05', [{ code: 'dates_unsure', text: '05/12/2026 10:00:00', day: '2026-12-05' }]]);
+  expect(read('2026-12-05 10:00:00', '')).toEqual(['2026-12-05', []]);
+});

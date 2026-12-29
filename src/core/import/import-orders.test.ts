@@ -4,6 +4,7 @@ import { OrdersStore } from '../orders/orders-store';
 import { orderStatusOf } from './order-status';
 import { Overview } from '../stats/overview';
 import { ShopSyncStore } from '../stats/shop-sync-store';
+import { writeXlsx } from '../sheet/write-xlsx';
 import { importFixture } from './test-helpers';
 
 const HEAD = 'Mã đơn hàng;Ngày đặt hàng;Trạng Thái Đơn Hàng;Tên sản phẩm;Số lượng;Tổng giá trị đơn hàng (VND);Người Mua\n';
@@ -51,6 +52,27 @@ test('of two files the newer one wins, in whatever order they come in', () => {
   expect(orders.get(f.shop.id, 'A1')!.status).toBe('completed');
 });
 
+test('a status ShopDesk doesn’t know never replaces one it knows: a cancelled order doesn’t become a sale', () => {
+  f.run(HEAD + row('A1', '15', 'Đã hủy') + row('A2', '15'), O, '2026-12-16T00:00:00Z');
+  const p = f.run(HEAD + row('A1', '15', 'Giao không thành công') + row('A2', '15') + row('A3', '15', 'Giao không thành công'), O, '2026-12-18T00:00:00Z');
+  expect(p.notes).toEqual([{ code: 'unknown_status', values: [{ text: 'Giao không thành công', count: 2 }] }]);
+  expect(['A1', 'A2', 'A3'].map((id) => orders.get(f.shop.id, id)!.status)).toEqual(['cancelled', 'completed', 'other']);
+  expect(orders.get(f.shop.id, 'A1')!.platformStatus).toBe('Đã hủy');
+});
+
+test('a status that happens to be a word of the programming language is only an unknown one', () => {
+  expect(f.run(HEAD + row('A1', '15', 'constructor'), O).notes).toEqual([{ code: 'unknown_status', values: [{ text: 'constructor', count: 1 }] }]);
+  expect(orders.get(f.shop.id, 'A1')!.status).toBe('other');
+});
+
+test('pieces whose own codes Excel rounded to the same number are still two pieces', () => {
+  f = importFixture('lazada');
+  const headers = ['orderNumber', 'orderItemId', 'status', 'createTime', 'paidPrice', 'itemName'].map((header) => ({ header }));
+  const piece = [372812345678901, 4123456789012340, 'delivered', '15 Dec 2026 10:00', 200000, 'Chảo'];
+  const file = f.importer.open(writeXlsx([{ name: 'o', columns: headers, rows: [piece, piece] }]), 'o.xlsx', Date.parse('2026-12-28T00:00:00Z')) as { id: string };
+  expect(f.importer.preview(file.id, { ...O, shopId: f.shop.id }).samples).toMatchObject([{ amount: 400000, detail: 'Chảo ×2' }]);
+});
+
 describe('an order a connector reads too', () => {
   test('stays one order, and keeps what only the connector knows', () => {
     orders.upsert(f.shop.id, fromConnector({}));
@@ -82,6 +104,26 @@ describe('an order a connector reads too', () => {
   });
 });
 
+describe('products of an order whose source names only the first, without prices', () => {
+  const poor = fromConnector({ items: [{ name: 'Chảo vân đá', quantity: 1, price: 0 }, { name: '+1 món khác', quantity: 1, price: 0, unnamed: true }], total: 500000, status: 'completed', sourceId: undefined });
+  const ROWS = 'Mã đơn hàng;Ngày đặt hàng;Trạng Thái Đơn Hàng;Tên sản phẩm;SKU phân loại hàng;Số lượng;Tổng giá bán (sản phẩm);Tổng giá trị đơn hàng (VND)\nA1;05/12/2026 09:00;Đang giao;Chảo vân đá;CVD;1;300.000;500.000\nA1;05/12/2026 09:00;Đang giao;Nồi inox;NOI;1;200.000;500.000\n';
+  const full = [{ name: 'Chảo vân đá', sku: 'CVD', quantity: 1, price: 300000 }, { name: 'Nồi inox', sku: 'NOI', quantity: 1, price: 200000 }];
+
+  test('come from the file, also when the order was read after the file was made; its status does not', () => {
+    orders.upsert(f.shop.id, poor);
+    sync.recordOrders(f.shop.id, '2026-12-01T00:00:00.000Z', '2026-12-29T02:50:00.000Z');
+    expect(f.run(ROWS, O, '2026-12-29T02:45:00Z').counts).toMatchObject({ known: 1, updated: 1 });
+    expect(orders.get(f.shop.id, 'A1')).toMatchObject({ status: 'completed', items: full });
+  });
+
+  test('stay after the next read', () => {
+    orders.upsert(f.shop.id, poor);
+    f.run(ROWS, O, '2026-12-29T02:45:00Z');
+    orders.upsert(f.shop.id, poor);
+    expect(orders.get(f.shop.id, 'A1')).toMatchObject({ status: 'completed', items: full });
+  });
+});
+
 describe('the days a file covers', () => {
   test('are complete from its first to its last order', () => {
     const p = f.run(HEAD + row('A1', '05') + row('A2', '07', 'Đã hủy'), O);
@@ -108,14 +150,20 @@ describe('the days a file covers', () => {
   });
 
   test('a file with one status only claims no days unless the owner says so', () => {
-    const csv = HEAD + row('A1', '05') + row('A2', '07');
+    const csv = HEAD + row('A1', '15') + row('A2', '17');
     expect(f.preview(csv, O)).toMatchObject({ complete: false, covers: [], notes: [{ code: 'one_status', status: 'completed' }] });
     expect(f.preview(csv, { ...O, complete: true }).covers).toHaveLength(1);
   });
 });
 
 test('an order waits to be confirmed only when the platform says exactly that', () => {
-  expect(['Chờ xác nhận', 'Pending', 'On hold', 'Tạm giữ', 'Chờ lấy hàng'].map(orderStatusOf)).toEqual(['to_confirm', 'to_ship', 'to_ship', 'to_ship', 'to_ship']);
+  expect(['Chờ xác nhận', 'Pending', 'On hold', 'Tạm giữ', 'Chờ lấy hàng'].map((s) => orderStatusOf(s, 'tiktok'))).toEqual(['to_confirm', 'to_ship', 'to_ship', 'to_ship', 'to_ship']);
+});
+
+test('on Shopee, "Chờ xác nhận" is also where unpaid orders are: they never count as sales', () => {
+  f.run(HEAD + row('A1', '05', 'Chờ xác nhận') + row('A2', '05'), O);
+  expect(orders.get(f.shop.id, 'A1')!.status).toBe('unpaid');
+  expect(['lazada', 'tiktok', null].map((p) => orderStatusOf('Chờ xác nhận', p as 'lazada' | null))).toEqual(['to_confirm', 'to_confirm', 'to_confirm']);
 });
 
 test('a shop only files are read for has figures in Tổng quan, its cancelled orders included', () => {

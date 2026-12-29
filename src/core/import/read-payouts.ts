@@ -2,7 +2,7 @@ import { FEE_PARTS, type PayoutInput, type SettlementInput } from '../finance/ty
 import type { SheetRow } from '../sheet/types';
 import { DAY_MS } from '../stats/vn-time';
 import { linePartOf, type LinePart } from './fee-names';
-import { isTotalRow, Skips, Tally, Unreadable, type Table } from './table';
+import { Skips, startsLikeTotal, Tally, Unreadable, type Table } from './table';
 import { BAD } from './values';
 
 /** One line of a file that gives every fee its own line. `amount` as in the file: what was taken off is negative. */
@@ -30,6 +30,8 @@ export interface PayoutsRead {
 
 /** An order row carries the order's own number; an adjustment carries one of its own. */
 const ORDER_ROW = /^(order|don hang|refund|hoan tien)/;
+/** Differences up to this are rounding. */
+export const ROUNDING = 1000;
 const NOT_PAID = /^(not paid|unpaid|chua thanh toan|no|chua)$/;
 
 interface Row {
@@ -54,7 +56,7 @@ export function readPayouts(t: Table, now: number): PayoutsRead {
     if (/^(sku|product|san pham)/.test(t.plain(r, 'level'))) return;
     const when = t.when(r, 'settledAt');
     if (i === 0 && when === BAD && /\s/.test(t.text(r, 'settledAt')) && t.money(r, byFee ? 'amount' : 'net') === BAD) return; // explains the columns
-    if ((when === null || when === BAD) && isTotalRow(r)) return skips.add(r, 'total_row');
+    if ((when === null || when === BAD) && startsLikeTotal(r)) return skips.add(r, 'total_row');
     const before = skips.lines.length;
     const row = skips.read(r, (): Row => {
       if (NOT_PAID.test(t.plain(r, 'paid'))) throw new Unreadable('not_paid', t.cell(r, 'paid'));
@@ -79,10 +81,8 @@ export function readPayouts(t: Table, now: number): PayoutsRead {
     }
   });
 
-  const signs = byFee ? feeLineSigns(t) : columnSigns(t);
-  if (byFee && signs.positive > signs.negative) return { ...out, directionUnknown: true };
-  // Files write a fee as −12.000 or as 12.000. Whichever this one does, it does throughout.
-  const flip = signs.positive > signs.negative ? 1 : -1;
+  const flip = byFee ? -1 : flipOf(t);
+  if (flip === null || (byFee && !linesHaveSigns(t))) return { ...out, directionUnknown: true };
 
   for (const [key, rows] of groups) {
     const spoil = (reason?: Unreadable) => {
@@ -115,23 +115,41 @@ const isAdjustment = (t: Table, r: SheetRow): boolean => t.has('relatedOrderId')
 /** One settlement: an order in a payout, or on a day when the file doesn't name the payout. */
 const keyOf = (t: Table, { r, orderId, payoutRef, day }: Row): string => `${isAdjustment(t, r) ? 'adj:' : ''}${orderId ?? ''}|${payoutRef ?? day}`;
 
-/** Which way round this file writes what is taken off, judged by the parts that are always taken off. */
-function columnSigns(t: Table): { positive: number; negative: number } {
-  const n = { positive: 0, negative: 0 };
-  for (const r of t.rows)
-    for (const f of ['commission', 'paymentFee', 'tax'])
-      for (const v of t.amounts(r, f)) if (typeof v === 'number' && v !== 0) n[v > 0 ? 'positive' : 'negative'] += 1;
-  return n;
+/** Files write a fee as −12.000 (then −1) or as 12.000 (1). Whichever this one does, it does throughout. Null: nothing in it says which. */
+function flipOf(t: Table): 1 | -1 | null {
+  const signs = (fields: readonly string[]): number => t.rows.reduce((n, r) => n + fields.reduce((m, f) => m + t.amounts(r, f).reduce((k: number, v) => k + (typeof v === 'number' ? Math.sign(v) : 0), 0), 0), 0);
+  // First the parts that are always taken off, then whether sales less fees come to what was paid, then the other fees.
+  for (const n of [signs(['commission', 'paymentFee', 'tax']), sumsSay(t), signs(['affiliate', 'returnCost', 'otherFee'])]) if (n !== 0) return n > 0 ? 1 : -1;
+  const anyFee = t.rows.some((r) => FEE_PARTS.some((f) => t.amounts(r, f).some((v) => typeof v === 'number' && v !== 0)));
+  return anyFee ? null : 1;
 }
-function feeLineSigns(t: Table): { positive: number; negative: number } {
-  const n = { positive: 0, negative: 0 };
+
+/** Above 0: more rows add up when their fees are read as written above zero; below 0: as written below zero. */
+function sumsSay(t: Table): number {
+  const sum = (r: SheetRow, fields: readonly string[]): number => fields.flatMap((f) => t.amounts(r, f)).reduce((n: number, v) => n + (typeof v === 'number' ? v : 0), 0);
+  return t.rows.reduce((n, r) => {
+    const [gross, net, fees] = [sum(r, ['gross']), t.money(r, t.has('net') ? 'net' : 'amount'), sum(r, FEE_PARTS)];
+    if (gross === 0 || typeof net !== 'number' || Math.abs(fees) <= ROUNDING) return n;
+    const left = gross - Math.abs(sum(r, ['refund'])) - net;
+    return n + Number(Math.abs(left - fees) <= ROUNDING) - Number(Math.abs(left + fees) <= ROUNDING);
+  }, 0);
+}
+
+/** One row per fee: whether what was taken off is written with a minus. */
+function linesHaveSigns(t: Table): boolean {
+  let [sure, minus, others] = [0, false, false];
   for (const r of t.rows) {
-    const name = t.plain(r, 'feeName');
     const v = t.money(r, 'amount');
-    if (!['commission', 'paymentFee', 'tax'].includes(linePartOf(name) ?? '') || name.startsWith('reversal') || typeof v !== 'number' || v === 0) continue;
-    n[v > 0 ? 'positive' : 'negative'] += 1;
+    if (typeof v !== 'number' || v === 0) continue;
+    const name = t.plain(r, 'feeName');
+    const part = linePartOf(name);
+    if (['commission', 'paymentFee', 'tax'].includes(part ?? '') && !name.startsWith('reversal')) sure += Math.sign(v);
+    if (v < 0) minus = true;
+    if (part !== 'gross') others = true;
   }
-  return n;
+  if (sure !== 0) return sure < 0;
+  // Only sales, or a minus somewhere: nothing to mistake.
+  return minus || !others;
 }
 
 const common = (t: Table, key: string, rows: readonly Row[]) => {

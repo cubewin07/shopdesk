@@ -25,6 +25,8 @@ export type SkipReason =
   | 'negative'
   | 'no_name'
   | 'no_price_or_stock'
+  /** The shop was read after the file was made, and doesn't sell it any more. */
+  | 'not_sold_now'
   | 'total_row'
   | 'not_paid'
   | 'both_ways'
@@ -47,6 +49,8 @@ export type ImportNote =
   | { code: 'gross_differs'; count: number }
   /** Settlements whose parts don't add up to what was paid: a deduction sits in a column nobody matched. */
   | { code: 'unexplained'; count: number }
+  /** Every date works as day/month and as month/day; `text` was read as `day`. */
+  | { code: 'dates_unsure'; text: string; day: VnDate }
   /** Every order has the same status, so the file was probably filtered. */
   | { code: 'one_status'; status: OrderStatus }
   /** Days that already have ad costs from elsewhere, which this file would count on top. */

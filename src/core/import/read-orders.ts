@@ -1,10 +1,11 @@
 import type { Order, OrderItem, OrderStatus } from '../../connectors/types';
+import type { Platform } from '../domain';
 import type { SheetRow } from '../sheet/types';
 import { NOT_SOLD } from '../orders/sold';
 import { vnDate, vnDateStart, type VnDate } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
 import { orderStatusOf, returnOf, slowest } from './order-status';
-import { isTotalRow, Skips, Tally, Unreadable, type Table } from './table';
+import { Skips, startsLikeTotal, Tally, Unreadable, type Table } from './table';
 import type { ImportNote, Span } from './types';
 import { BAD, numberOf, type When } from './values';
 
@@ -30,7 +31,7 @@ interface Line {
 const MAX_QUANTITY = 100_000;
 
 /** One order may take several rows. An order with one row that can't be read is left out as a whole: half an order is wrong. */
-export function readOrders(t: Table, now: number): OrdersRead {
+export function readOrders(t: Table, now: number, platform: Platform | null): OrdersRead {
   const skips = new Skips();
   const unknown = new Tally();
   const broken: (VnDate | null)[] = [];
@@ -40,7 +41,7 @@ export function readOrders(t: Table, now: number): OrdersRead {
     const when = t.when(r, 'createdAt');
     // TikTok Shop explains its columns in the row under the header.
     if (i === 0 && when === BAD && typeof id === 'string' && /\s/.test(id)) return;
-    if ((when === null || when === BAD) && isTotalRow(r)) return skips.add(r, 'total_row');
+    if ((when === null || when === BAD) && startsLikeTotal(r)) return skips.add(r, 'total_row');
     if (id === BAD || id === null) {
       skips.add(r, id === BAD ? 'rounded_id' : 'no_id', t.cell(r, 'orderId'));
       // A line with neither code nor day is a remark, not an order that is missing.
@@ -61,7 +62,7 @@ export function readOrders(t: Table, now: number): OrdersRead {
         if (seen.has(lineId)) continue;
         seen.add(lineId);
       }
-      const line = skips.read(r, () => readLine(t, r, now, unknown));
+      const line = skips.read(r, () => readLine(t, r, now, platform, unknown));
       if (line) lines.push(line);
     }
     const order = skips.lines.length === before ? skips.read(rows[0]!, () => toOrder(id, lines, t, rows[0]!)) : null;
@@ -82,14 +83,14 @@ export function readOrders(t: Table, now: number): OrdersRead {
   return { orders, skips, notes, broken };
 }
 
-function readLine(t: Table, r: SheetRow, now: number, unknown: Tally): Line {
+function readLine(t: Table, r: SheetRow, now: number, platform: Platform | null, unknown: Tally): Line {
   const when = t.date(r, 'createdAt');
   if (Date.parse(when.iso) > now + DAY_MS) throw new Unreadable('future_date', t.cell(r, 'createdAt'));
   t.onlyVnd(r);
 
   const platformStatus = t.text(r, 'status');
   // A finer status may be one ShopDesk knows.
-  let status = orderStatusOf(platformStatus) ?? orderStatusOf(t.text(r, 'substatus'));
+  let status = orderStatusOf(platformStatus, platform) ?? orderStatusOf(t.text(r, 'substatus'), platform);
   const back = returnOf(t.text(r, 'returnStatus'));
   if (back === 'returned' && status !== 'cancelled') status = 'return_refund';
 

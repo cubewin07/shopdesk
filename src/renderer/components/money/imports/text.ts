@@ -36,6 +36,10 @@ export function noteText(n: ImportNote): string {
       return t.notes.unexplained(formatCount(n.count));
     case 'gross_differs':
       return t.notes.grossDiffers;
+    case 'dates_unsure': {
+      const [, month, day] = n.day.split('-').map(Number);
+      return t.notes.datesUnsure(n.text, String(day), String(month));
+    }
     case 'one_status':
       return t.notes.oneStatus(vi.orderStatus[n.status]);
     case 'ads_overlap':

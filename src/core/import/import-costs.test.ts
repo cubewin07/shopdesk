@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { CostsStore } from '../finance/costs-store';
+import { writeXlsx } from '../sheet/write-xlsx';
 import { importFixture } from './test-helpers';
 
 let f: ReturnType<typeof importFixture>;
@@ -9,16 +10,16 @@ const costs = () => f.db.prepare('SELECT kind, amount, spread, on_day, platform,
 describe('ad spend', () => {
   const HEAD = 'Ngày;Tên chiến dịch;Chi phí\n';
   test('is a cost of the shop for each day; the same file twice adds nothing, a newer one corrects', () => {
-    const csv = (a: string) => `${HEAD}05/12/2026;Tìm kiếm;${a}\n06/12/2026;Tìm kiếm;0\n05/12/2026;Khám phá;50.000\nTổng;;999\n`;
-    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z').counts).toEqual({ added: 3, known: 0, updated: 0, skipped: 1 });
+    const csv = (a: string) => `${HEAD}15/12/2026;Tìm kiếm;${a}\n16/12/2026;Tìm kiếm;0\n15/12/2026;Khám phá;50.000\nTổng;;999\n`;
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-17T00:00:00Z').counts).toEqual({ added: 3, known: 0, updated: 0, skipped: 1 });
     expect(costs()).toEqual([
-      ['ads', 200000, 'day', '2026-12-05', null, f.shop.id, 'Tìm kiếm'],
-      ['ads', 50000, 'day', '2026-12-05', null, f.shop.id, 'Khám phá'],
-      ['ads', 0, 'day', '2026-12-06', null, f.shop.id, 'Tìm kiếm'],
+      ['ads', 200000, 'day', '2026-12-15', null, f.shop.id, 'Tìm kiếm'],
+      ['ads', 50000, 'day', '2026-12-15', null, f.shop.id, 'Khám phá'],
+      ['ads', 0, 'day', '2026-12-16', null, f.shop.id, 'Tìm kiếm'],
     ]);
-    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z')).toMatchObject({ counts: { added: 0, known: 3, updated: 0 }, notes: [] });
-    expect(f.run(csv('210.000'), { kind: 'ads' }, '2026-12-08T00:00:00Z').counts).toMatchObject({ added: 0, known: 3, updated: 1 });
-    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-07T00:00:00Z').counts).toMatchObject({ known: 3, updated: 0 });
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-17T00:00:00Z')).toMatchObject({ counts: { added: 0, known: 3, updated: 0 }, notes: [] });
+    expect(f.run(csv('210.000'), { kind: 'ads' }, '2026-12-18T00:00:00Z').counts).toMatchObject({ added: 0, known: 3, updated: 1 });
+    expect(f.run(csv('200.000'), { kind: 'ads' }, '2026-12-17T00:00:00Z').counts).toMatchObject({ known: 3, updated: 0 });
   });
 
   test('ad costs already there for those days are pointed out, since both would count', () => {
@@ -52,6 +53,26 @@ Tháng 12/2026;Thuê kho;Gò Vấp;7.000.000;
     ['other', 150000, 'day', '2026-12-06', null, f.shop.id, 'Sửa máy in'],
   ]);
   expect(p.skipped).toEqual([{ line: 6, reason: 'unknown_owner', value: 'Shop lạ' }, { line: 7, reason: 'negative', value: '-5' }, { line: 8, reason: 'no_amount' }]);
+});
+
+test('only a row that is nothing but a total is left out as one', () => {
+  const csv = 'Khoản chi;Ngày;Số tiền\nCông nhân đóng gói;05/12/2026;5.000.000\nTổng vệ sinh kho;06/12/2026;300.000\nCông tháng 12;07/12/2026;1\nTổng cộng;;5.300.000\nCộng:;;5.300.000\nTổng chi phí tháng 12/2026;;5.300.000\n';
+  const p = f.preview(csv, { kind: 'costs' });
+  expect(p.counts).toMatchObject({ added: 3, skipped: 3 });
+  expect(p.skipped.map((s) => [s.line, s.reason])).toEqual([[5, 'total_row'], [6, 'total_row'], [7, 'total_row']]);
+  expect(f.preview('Tên sản phẩm;Giá vốn\nCông tắc bếp từ;50.000\nTổng;50.000\n', { kind: 'products' }).counts).toMatchObject({ added: 1, skipped: 1 });
+});
+
+test('Excel turns a typed 11/2026 into the first of the month: under "Tháng" that is still the month', () => {
+  const run = (header: string, days: string[]) => {
+    f = importFixture();
+    const bytes = writeXlsx([{ name: 'Chi', columns: [{ header, format: 'date' }, { header: 'Khoản mục' }, { header: 'Số tiền', format: 'money' }], rows: days.map((d) => [d, 'Tiền nhà', 10_000_000]) }]);
+    const file = f.importer.open(bytes, 'chi.xlsx', Date.parse('2026-12-28T00:00:00Z')) as { id: string };
+    f.importer.run(file.id, { kind: 'costs' });
+    return costs().map((c) => (c as unknown[]).slice(2, 4));
+  };
+  expect(run('Tháng', ['2026-11-01', '2026-12-05'])).toEqual([['month', '2026-11-01'], ['day', '2026-12-05']]);
+  expect(run('Ngày', ['2026-11-01'])).toEqual([['day', '2026-11-01']]);
 });
 
 test('a row the owner corrected by hand is never changed back by a file', () => {
