@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
@@ -16,6 +16,7 @@ import { TemplateResponder } from '../core/templates/template-responder';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
 import { EventBus } from '../core/events';
+import { Importer } from '../core/import/importer';
 import { InboxStore } from '../core/inbox/inbox-store';
 import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
@@ -28,6 +29,7 @@ import { ShopsRepo } from '../core/store/shops-repo';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerClaudeIpc } from './claude-ipc';
 import { dataFolder } from './data-folder';
+import { registerImportIpc } from './import-ipc';
 import { registerIpc } from './ipc';
 import { openKeychain } from './keychain';
 import { DownloadRegistry } from './browser/downloads';
@@ -274,6 +276,13 @@ app.whenReady().then(async () => {
   }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db), sync, reviews });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
+  registerImportIpc(ipcMain, {
+    importer: new Importer({ db, bus, audit }),
+    choosePath: async () => {
+      const r = await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'Excel, CSV', extensions: ['xlsx', 'csv', 'txt'] }] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+  });
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;

@@ -53,6 +53,14 @@ const api: ShopDeskApi = {
     proposals: () => ipcRenderer.invoke(CHANNELS.handbooksProposals),
     decide: (id, accept) => ipcRenderer.invoke(CHANNELS.handbooksDecide, id, accept),
   },
+  imports: {
+    choose: () => ipcRenderer.invoke(CHANNELS.importsChoose),
+    open: (file) => ipcRenderer.invoke(CHANNELS.importsOpen, file),
+    preview: (id, options) => ipcRenderer.invoke(CHANNELS.importsPreview, id, options),
+    run: (id, options) => ipcRenderer.invoke(CHANNELS.importsRun, id, options),
+    close: (id) => ipcRenderer.invoke(CHANNELS.importsClose, id),
+    history: () => ipcRenderer.invoke(CHANNELS.importsHistory),
+  },
   audit: {
     recent: (limit) => ipcRenderer.invoke(CHANNELS.auditRecent, limit),
   },

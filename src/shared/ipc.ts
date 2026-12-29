@@ -9,6 +9,7 @@ import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/
 import type { OrderRead } from '../core/stats/shop-sync-store';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { OrderStatus } from '../connectors/types';
+import type { ImportOptions, ImportPreview, ImportRecord, OpenedFile } from '../core/import/types';
 import type { AuditEntry } from '../core/audit';
 import type { Escalation } from '../core/escalations/escalations-store';
 import type { Handbook, HandbookProposal, HandbookScope } from '../core/handbooks/handbook-store';
@@ -57,6 +58,12 @@ export const CHANNELS = {
   handbooksProposals: 'handbooks:proposals',
   handbooksDecide: 'handbooks:decide',
   auditRecent: 'audit:recent',
+  importsChoose: 'imports:choose',
+  importsOpen: 'imports:open',
+  importsPreview: 'imports:preview',
+  importsRun: 'imports:run',
+  importsClose: 'imports:close',
+  importsHistory: 'imports:history',
   claudePaused: 'claude:paused',
   answersList: 'answers:list',
   answersCorrect: 'answers:correct',
@@ -230,6 +237,18 @@ export interface ShopDeskApi {
     summary(): Promise<ReviewSummary>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
+  /** Thu chi → Nhập file. A file is named by the id `choose` or `open` gives, never by a path. */
+  imports: {
+    /** Asks for a file with the system's dialog. Null: none was chosen. */
+    choose(): Promise<OpenedFile | null>;
+    /** A file dropped on the page. */
+    open(file: { name: string; modifiedAt: number; bytes: Uint8Array }): Promise<OpenedFile>;
+    /** What importing would do. Changes nothing. */
+    preview(id: string, options: ImportOptions): Promise<ImportPreview>;
+    run(id: string, options: ImportOptions): Promise<ImportPreview>;
+    close(id: string): Promise<void>;
+    history(): Promise<ImportRecord[]>;
+  };
   policy: { limits(platform: Platform): Promise<{ maxLength: number }> };
   /** Escalations waiting for the operator (Cần duyệt). */
   escalations: {
