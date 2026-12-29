@@ -98,9 +98,9 @@ export function Composer({ latestMessageId, send, maxLength, onShowDraft, autoFo
   const alerts = overLimit && limit !== null ? [vi.inbox.overLimit(limit)] : error;
 
   return (
-    <div className="flex flex-col gap-1.5 bg-sheet chat-column pt-2 pb-5">
+    <div className="flex flex-col gap-1.5 bg-sheet chat-column pt-3 pb-6">
       {onShowDraft && (
-        <p className="text-[13px] text-muted">
+        <p className="px-1 text-sm text-muted">
           {vi.inbox.inlineDraft.waiting}{' '}
           <button type="button" data-testid="composer-show-draft" onClick={onShowDraft} className="font-semibold text-cobalt hover:underline">
             {vi.inbox.inlineDraft.show}
@@ -130,14 +130,14 @@ export function Composer({ latestMessageId, send, maxLength, onShowDraft, autoFo
             }
           }}
           rows={rows}
-          className="field max-h-[156px] min-w-0 flex-1 resize-none overflow-y-auto py-2.5 leading-normal transition-colors duration-[var(--dur-fast)]"
+          className="field max-h-[156px] min-w-0 flex-1 resize-none overflow-y-auto rounded-[24px] py-3 text-base leading-[26px] transition-colors duration-[var(--dur-fast)]"
         />
         <button
           type="button"
           data-testid="composer-send"
           onClick={() => void submit()}
           disabled={busy || !text.trim() || overLimit}
-          className="btn-primary min-h-[46px] px-5"
+          className="btn-primary min-h-[54px] px-6"
         >
           {busy ? vi.inbox.sending : vi.inbox.send}
         </button>

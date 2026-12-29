@@ -58,7 +58,7 @@ export function HoldingCountdown({ item, compact = false }: { item: EscalationVi
   if (!active) {
     const label = item.holdingSent ? t.holdingSent : t.holdingNone;
     return (
-      <span data-testid="holding-chip" className={compact ? 'shrink-0 text-[12.5px] text-muted' : 'pill bg-white/80 text-lacquer-deep ring-1 ring-lacquer-line/70'}>
+      <span data-testid="holding-chip" className={compact ? 'shrink-0 text-[13px] text-muted' : 'pill bg-white/80 text-lacquer-deep ring-1 ring-lacquer-line/70'}>
         {label}
       </span>
     );
@@ -66,7 +66,7 @@ export function HoldingCountdown({ item, compact = false }: { item: EscalationVi
 
   if (compact) {
     return (
-      <span data-testid="holding-chip" className={`shrink-0 text-[12.5px] ${active.urgent ? 'font-semibold text-lacquer' : 'text-muted'}`}>
+      <span data-testid="holding-chip" className={`shrink-0 text-[13px] ${active.urgent ? 'font-semibold text-lacquer' : 'text-muted'}`}>
         {active.text}
       </span>
     );
@@ -136,7 +136,7 @@ export function EscalationDraftControls({
   const canRevert = edited && Boolean(item.draftText);
   const canSend = edited ? trimmed.length > 0 : Boolean(original);
   const controlsDisabled = busy || disabled;
-  const btnMinH = compact ? 'min-h-9 px-3 text-[13.5px]' : 'min-h-11';
+  const btnMinH = compact ? 'min-h-10 px-4 text-sm' : 'min-h-11';
 
   const triggerPrimary = () => {
     if (controlsDisabled || !canSend) return;
@@ -175,8 +175,8 @@ export function EscalationDraftControls({
           }
         }}
         rows={compact ? 2 : 3}
-        className={`resize-y rounded-[18px] border-2 border-transparent bg-jade-tint leading-normal transition-[border-color,background-color] duration-150 focus:border-cobalt focus:bg-white disabled:opacity-60 motion-reduce:transition-none ${
-          compact ? 'field-sizing-content max-h-48 min-h-[62px] px-3.5 py-2 text-[15px]' : 'px-3.5 py-2.5'
+        className={`rounded-[18px] border-2 border-transparent transition-[border-color,background-color] duration-150 focus:border-cobalt focus:bg-white disabled:opacity-60 motion-reduce:transition-none ${
+          compact ? 'field-sizing-content resize-none max-h-48 min-h-[76px] bg-white px-4 py-2.5 text-base leading-[26px]' : 'resize-y bg-jade-tint px-3.5 py-2.5 leading-normal'
         }`}
       />
       {error && (

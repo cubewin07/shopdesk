@@ -72,9 +72,9 @@ test('a row opens on click', () => {
   expect(onSelect).toHaveBeenCalledWith('c1');
 });
 
-test('a row is two lines: who, which shop and how long ago; then the message', () => {
+test('a row is two lines: who, to which shop and how long ago; then the message alone', () => {
   render(<List items={[item]} />);
-  expect([...row().querySelectorAll('[data-line]')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^Khách Hà.*Shop thử.*2 phút$/), item.lastText]);
+  expect([...row().querySelectorAll('[data-line]')].map((el) => el.textContent)).toEqual(['Khách HàShop thử, Thử nghiệm2 phút', item.lastText]);
 });
 
 test('the time turns red when a buyer has waited 15 minutes, and only then; a draft is said before the message', () => {
@@ -92,7 +92,7 @@ test('the time turns red when a buyer has waited 15 minutes, and only then; a dr
   expect(time({ counterpart: 'non_buyer', lastMessageAt: ago(90) })).toEqual(['1 giờ', false]);
   expect(row().textContent).not.toContain('Cần duyệt');
   time({ state: 'waiting_owner', needsReply: false });
-  expect(row().textContent).toContain(`Cần duyệt · ${item.lastText}`);
+  expect(row().textContent).toContain(`Cần duyệt ${item.lastText}`);
 });
 
 test("the last message says who wrote it when it wasn't the buyer; a photo reads as one", () => {

@@ -54,7 +54,7 @@ export function BuyerOrders({
     <section className="flex flex-col gap-2">
       <h3 className="label-sm">{t.orders}</h3>
       {orders.length === 0 && (
-        <p className="text-[13.5px] text-muted">{t.noOrders}</p>
+        <p className="text-sm text-muted">{t.noOrders}</p>
       )}
       <ul className="flex flex-col gap-2">
         {orders.map((o) => (
@@ -63,10 +63,10 @@ export function BuyerOrders({
               type="button"
               data-testid={`buyer-order-${o.platformOrderId}`}
               onClick={() => onOpen?.(o)}
-              className="flex w-full flex-col gap-1 rounded-[18px] border-2 border-line bg-sheet px-3 py-2.5 text-left text-[13.5px] transition-[border-color,box-shadow] duration-[var(--dur-fast)] hover:border-control hover:shadow-raise active:scale-[0.99] motion-reduce:transition-none"
+              className="flex w-full flex-col gap-1 rounded-[18px] border-2 border-transparent bg-white px-4 py-3 text-left text-sm transition-[border-color,box-shadow] duration-[var(--dur-fast)] hover:border-control hover:shadow-raise active:scale-[0.99] motion-reduce:transition-none"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="font-mono text-[12.5px]">
+                <span className="font-mono text-[13px]">
                   #{o.platformOrderId}
                 </span>
                 <span className={`pill ${statusClass(o.status)}`}>

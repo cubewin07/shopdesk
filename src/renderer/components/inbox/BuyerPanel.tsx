@@ -35,7 +35,7 @@ export function BuyerPanel({
     <aside
       id="buyer-panel"
       aria-label={vi.inbox.buyerPanel.label}
-      className={`w-[290px] shrink-0 flex-col gap-[22px] overflow-y-auto border-l border-line bg-paper px-[18px] py-[18px] max-xl:absolute max-xl:top-[66px] max-xl:right-0 max-xl:bottom-0 max-xl:z-20 max-xl:shadow-pop ${open ? 'flex' : 'hidden'}`}
+      className={`w-[290px] shrink-0 flex-col gap-[22px] overflow-y-auto border-l border-line-soft bg-paper px-[18px] py-[18px] max-xl:absolute max-xl:top-[76px] max-xl:right-0 max-xl:bottom-0 max-xl:z-20 max-xl:shadow-pop ${open ? 'flex' : 'hidden'}`}
     >
       <BuyerOrders
         // A new buyer starts empty: the last one's orders must not show while theirs load.

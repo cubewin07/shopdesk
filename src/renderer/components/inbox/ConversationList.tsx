@@ -27,7 +27,7 @@ interface Props {
 /** Answered chats shown at first, and how many more each time. */
 const PAGE = 30;
 
-const LINK = 'min-h-9 px-3 text-left text-[13px] font-semibold text-cobalt hover:underline';
+const LINK = 'min-h-10 px-3 text-left text-sm text-cobalt hover:underline';
 
 /** One list of every shop's chats, with the buyers who wait on top. */
 export function ConversationList({ items, shops, counts, scope, onScope, selectedId, onSelect, onOpenShop, now }: Props) {
@@ -84,7 +84,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
   const section = (title: ReactNode, chats: InboxItem[], after?: ReactNode) =>
     (chats.length > 0 || after) && (
       <section>
-        {title && <h2 className="sticky top-0 z-10 flex items-baseline gap-1.5 bg-sheet px-2.5 pt-3 pb-1.5 text-[13px] font-bold text-quiet">{title}</h2>}
+        {title && <h2 className="sticky top-0 z-10 flex items-baseline gap-2 bg-sheet px-3 pt-4 pb-2 text-sm font-semibold text-ink">{title}</h2>}
         <ul className="flex flex-col">
           {chats.map((it) => (
             <li key={it.id}>
@@ -107,8 +107,8 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
     );
 
   return (
-    <div className="flex w-[348px] shrink-0 flex-col border-r border-line">
-      <div className="flex h-[66px] shrink-0 items-center gap-2 border-b border-line-soft px-3">
+    <div className="flex w-[384px] shrink-0 flex-col max-xl:w-[340px] border-r border-line">
+      <div className="flex h-[76px] shrink-0 items-center gap-2 px-4">
         <div className="relative flex min-w-0 flex-1 items-center">
           <input
             type="text"
@@ -122,7 +122,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
               e.preventDefault();
               setQuery('');
             }}
-            className="field min-h-10 w-full py-1.5 pr-9 pl-3.5 text-sm"
+            className="field-soft min-h-10 w-full py-1.5 pr-9 pl-4 text-sm"
           />
           {query.length > 0 && (
             <button
@@ -138,7 +138,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
         </div>
         {shops.length > 1 && (
           <div ref={pickerRef} className="flex w-[148px] shrink-0">
-            <ScopeSelect testId="inbox-scope" shops={shops} scope={scope} onScope={onScope} allLabel={t.allShops} wrapperClassName="w-full" className={`min-h-10 truncate py-1.5 pl-3.5 text-sm ${scope === 'all' ? '' : 'border-cobalt font-semibold text-cobalt'}`} />
+            <ScopeSelect testId="inbox-scope" shops={shops} scope={scope} onScope={onScope} allLabel={t.allShops} wrapperClassName="w-full" className={`border-transparent bg-paper min-h-10 truncate py-1.5 pl-4 text-sm ${scope === 'all' ? '' : 'bg-cobalt-tint font-semibold text-cobalt'}`} />
           </div>
         )}
       </div>
@@ -157,7 +157,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
         {section(
           <>
             {t.sections.waiting}
-            <span data-testid="inbox-waiting-count" className="text-lacquer tabular-nums">
+            <span data-testid="inbox-waiting-count" className="font-normal text-muted tabular-nums">
               {q ? waiting.length : waitingCount}
             </span>
           </>,
@@ -178,8 +178,8 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
           </button>
         )}
         {others.length > 0 && (
-          <section className="mt-3 border-t border-line-soft pt-2">
-            <button type="button" data-testid="inbox-others" aria-expanded={showOthers} onClick={() => setOthersOpen((v) => !v)} className="flex min-h-9 w-full items-center gap-2 rounded-full px-3 text-left text-[13px] font-semibold text-muted hover:bg-paper">
+          <section className="mt-4">
+            <button type="button" data-testid="inbox-others" aria-expanded={showOthers} onClick={() => setOthersOpen((v) => !v)} className="flex min-h-9 w-full items-center gap-2 rounded-full px-3 text-left text-sm text-muted hover:bg-paper">
               <span className="flex-1">{t.sections.others(others.length)}</span>
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={showOthers ? '' : '-rotate-90'}>
                 <path d="m6 9 6 6 6-6" />

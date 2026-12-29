@@ -30,18 +30,14 @@ export function InlineDraft({
   };
 
   return (
-    <div className="chat-column bg-sheet pt-2 pb-5">
-      <section data-testid="inline-draft" aria-label={vi.inbox.inlineDraft.title} className="rounded-[20px] border-2 border-line bg-sheet p-3">
-        {/* In a narrow window the headline keeps a line of its own; only the reason is ever cut short. */}
-        <div className="mb-2 flex flex-wrap items-baseline gap-x-3 px-1">
-          <p className="max-w-full text-sm">
-            <span className="font-bold text-jade">{vi.inbox.inlineDraft.by}</span>
-            <span className="font-semibold"> · {headline}</span>
-          </p>
-          <p className="min-w-0 flex-1 basis-32 truncate text-[12.5px] text-muted" title={secondaryReason}>
-            {secondaryReason}
-          </p>
+    <div className="chat-column bg-sheet pt-3 pb-6">
+      <section data-testid="inline-draft" aria-label={vi.inbox.inlineDraft.title} className="rounded-[24px] bg-jade-tint p-4">
+        <div className="mb-3 flex flex-wrap items-baseline gap-x-4 px-1" title={secondaryReason}>
+          <p className="text-sm font-semibold text-jade-deep">{vi.inbox.inlineDraft.by}</p>
+          <p className="flex-1 text-sm whitespace-nowrap">{headline}</p>
           <HoldingCountdown item={item} compact />
+          {/* Why Claude asked, in full on Cần duyệt; here it is one hover away. */}
+          <span className="sr-only">{secondaryReason}</span>
         </div>
         <EscalationDraftControls
           item={item}
@@ -54,7 +50,7 @@ export function InlineDraft({
               data-testid="inline-draft-write-own"
               disabled={disabled}
               onClick={onWriteOwn}
-              className={`btn ml-auto min-h-9 px-3 text-[13.5px] text-cobalt hover:bg-paper ${PRESS_TRANSITION}`}
+              className={`btn ml-auto min-h-9 px-4 text-sm text-cobalt hover:bg-white/70 ${PRESS_TRANSITION}`}
             >
               {vi.inbox.inlineDraft.writeOwn}
             </button>

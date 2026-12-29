@@ -210,6 +210,10 @@
 @utility field {
   @apply min-h-10 rounded-[20px] border-2 border-line bg-white px-4 text-[0.95rem] text-ink transition-colors placeholder:text-muted hover:border-control focus:border-cobalt focus:outline-none disabled:opacity-50;
 }
+/* A field beside many others: a soft fill in place of an outline. */
+@utility field-soft {
+  @apply field border-transparent bg-paper hover:border-line focus:bg-white;
+}
 @utility btn {
   @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-5 text-[0.95rem] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45;
 }

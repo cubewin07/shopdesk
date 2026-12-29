@@ -4,7 +4,6 @@ import type { UnsentMessage } from '../../../core/outbox/outbox';
 import type { Platform, Shop } from '../../../core/domain';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
-import { Kbd } from '../ui/Kbd';
 import { useOverlayStore } from '../ui/overlay';
 import { inShadowWeek } from '../shop-display';
 import { inScope, type ShopScope } from '../shop-scope';
@@ -135,14 +134,15 @@ export function InboxView({
       {selected ? (
         <div className="relative flex min-w-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col bg-sheet">
-            <div className="flex h-[66px] shrink-0 items-center gap-3 border-b border-line px-6">
+            <div className="flex h-[76px] shrink-0 items-center gap-2 border-b border-line-soft px-6">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <h1 className="truncate font-display text-[22px] leading-tight font-bold text-cobalt">{selected.buyerName}</h1>
+                <h1 className="truncate text-xl leading-7 font-semibold tracking-[-0.01em]">{selected.buyerName}</h1>
                 {shop && (
                   <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
                     <PlatformBadge platform={shop.platform} size="xs" />
-                    <span className="truncate">
-                      {vi.platform[shop.platform]} · {shop.displayName}
+                    <span className="relative truncate">
+                      {shop.displayName}
+                      <span className="sr-only">, {vi.platform[shop.platform]}</span>
                     </span>
                   </span>
                 )}
@@ -153,14 +153,13 @@ export function InboxView({
                 aria-expanded={panelOpen}
                 aria-controls="buyer-panel"
                 onClick={() => setPanelOpen((v) => !v)}
-                className={`btn-secondary min-h-9 px-3 text-sm ${panelOpen ? 'bg-cobalt-tint' : ''}`}
+                className={`btn px-4 text-sm text-cobalt ${panelOpen ? 'bg-cobalt-tint' : 'bg-paper hover:bg-cobalt-tint'}`}
               >
                 {orderCount > 0 ? vi.inbox.buyerPanel.count(orderCount) : vi.inbox.buyerPanel.show}
               </button>
               {next && (
-                <button type="button" data-testid="next-buyer" title={next.buyerName} onClick={() => setPicked(next)} className="btn-secondary min-h-9 px-3 text-sm">
+                <button type="button" data-testid="next-buyer" title={`${next.buyerName} (⌘J)`} aria-keyshortcuts="Meta+J" onClick={() => setPicked(next)} className="btn bg-paper px-4 text-sm text-cobalt hover:bg-cobalt-tint">
                   {vi.inbox.nextUp.next}
-                  <Kbd>⌘J</Kbd>
                 </button>
               )}
             </div>

@@ -68,7 +68,7 @@ function Notices({ run }: { run: StoredMessage[] }) {
         className="flex min-h-8 w-full min-w-0 items-center justify-center gap-1.5 rounded-full px-3 transition-colors duration-[var(--dur-fast)] hover:bg-paper"
       >
         <SenderIcon sender={sender} />
-        <span className="shrink-0 font-semibold">{vi.inbox.thread.notices[sender](run.length)}</span>
+        <span className="shrink-0">{vi.inbox.thread.notices[sender](run.length)}</span>
         {!open && <span className="min-w-0 truncate">{messageBody(last.kind, last.text)}</span>}
         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${open ? 'rotate-180' : ''}`}>
           <path d="m6 9 6 6 6-6" />
@@ -149,7 +149,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-sheet">
-      <div ref={scrollRef} data-testid="thread" onScroll={handleScroll} className="relative flex flex-1 flex-col overflow-y-auto chat-column py-5">
+      <div ref={scrollRef} data-testid="thread" onScroll={handleScroll} className="relative flex flex-1 flex-col overflow-y-auto chat-column py-6">
         {messages.map((m, i) => {
           const prev = i > 0 ? messages[i - 1]! : null;
           const showDay = !prev || dayKey(prev.sentAt) !== dayKey(m.sentAt);
@@ -158,7 +158,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           if (notice && prev && !showDay && prev.sender === m.sender) return null;
           const deltaMs = prev ? new Date(m.sentAt).getTime() - new Date(prev.sentAt).getTime() : Number.POSITIVE_INFINITY;
           const grouped = Boolean(prev && !showDay && !notice && prev.sender === m.sender && deltaMs >= 0 && deltaMs <= GROUP_WINDOW_MS);
-          const topMargin = showDay ? 'mt-0' : grouped ? 'mt-1' : prev ? 'mt-5' : 'mt-0';
+          const topMargin = showDay ? 'mt-0' : grouped ? 'mt-1.5' : prev ? 'mt-6' : 'mt-0';
           const body = messageBody(m.kind, m.text);
 
           const mine = m.sender !== 'buyer';
@@ -172,7 +172,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           return (
             <div key={m.id} className="flex flex-col">
               {showDay && (
-                <div data-testid="day-separator" className={`self-center text-[12px] text-muted ${prev ? 'mt-5 mb-3' : 'mb-3'}`}>
+                <div data-testid="day-separator" className={`self-center text-[13px] text-muted ${prev ? 'mt-8 mb-5' : 'mb-5'}`}>
                   {dayLabel(m.sentAt, effectiveNow)}
                 </div>
               )}
@@ -184,17 +184,17 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
                 <div
                   data-sender={m.sender}
                   data-grouped={grouped ? 'true' : 'false'}
-                  className={`${topMargin} flex max-w-[68%] min-w-0 flex-col gap-1 ${mine ? 'items-end self-end' : 'items-start self-start'}`}
+                  className={`${topMargin} flex max-w-[min(520px,86%)] min-w-0 flex-col gap-1.5 ${mine ? 'items-end self-end' : 'items-start self-start'}`}
                 >
                   {!grouped && (
-                    <span data-testid="sender-label" className={`inline-flex items-center gap-1 text-xs font-semibold ${ai ? 'text-jade' : 'text-muted'}`}>
+                    <span data-testid="sender-label" className={`inline-flex items-center gap-1.5 text-[13px] ${ai ? 'text-jade' : 'text-muted'}`}>
                       <SenderIcon sender={m.sender} />
                       {/* Whose chat it is stands above it: on screen, the buyer's side needs only the time. */}
                       <span className={m.sender === 'buyer' ? 'sr-only' : undefined}>{m.sender === 'buyer' ? buyerName : vi.inbox.sender[m.sender]}</span>
-                      <span className="font-normal tabular-nums">{time(m.sentAt)}</span>
+                      <span className="text-muted tabular-nums">{time(m.sentAt)}</span>
                     </span>
                   )}
-                  <div title={time(m.sentAt)} className={`max-w-full px-4 py-2.5 leading-normal whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>
+                  <div title={time(m.sentAt)} className={`max-w-full px-4 py-3 text-base leading-[26px] text-pretty whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${bubble}`}>
                     {body}
                   </div>
                 </div>
