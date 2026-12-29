@@ -34,6 +34,15 @@ beforeEach(() => {
 });
 
 describe('OrdersStore.upsert', () => {
+  test('the day an order was delivered, known from a file, outlives a read that doesn’t say it', () => {
+    const delivered = () => db.prepare("SELECT json_extract(raw_json, '$.deliveredAt') FROM orders").pluck().get();
+    store.upsert(a, order({ deliveredAt: '2026-12-12T03:00:00.000Z' }));
+    store.upsert(a, order({ status: 'completed', updatedAt: '2026-12-14T08:00:00.000Z' }));
+    expect(delivered()).toBe('2026-12-12T03:00:00.000Z');
+    store.upsert(a, order({ deliveredAt: '2026-12-13T03:00:00.000Z', updatedAt: '2026-12-15T08:00:00.000Z' }));
+    expect(delivered()).toBe('2026-12-13T03:00:00.000Z');
+  });
+
   test('inserts, updates with newer data, ignores older data', () => {
     expect(store.upsert(a, order())).toBe('inserted');
     expect(store.upsert(a, order({ status: 'delivered', updatedAt: '2026-12-05T08:00:00.000Z' }))).toBe('updated');
