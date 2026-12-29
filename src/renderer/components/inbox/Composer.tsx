@@ -9,6 +9,7 @@ const MAX_TEXTAREA_PX = 156;
 
 export interface ComposerHandle {
   insert(line: string): void;
+  focus(): void;
 }
 
 interface Props {
@@ -57,6 +58,7 @@ export function Composer({ latestMessageId, send, maxLength, placeholder, onShow
   useEffect(() => setError(null), [latestMessageId]);
 
   useImperativeHandle(ref, () => ({
+    focus: () => textareaRef.current?.focus(),
     insert(line: string) {
       setText((prev) => {
         if (!prev) return line;

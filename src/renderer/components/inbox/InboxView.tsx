@@ -21,6 +21,7 @@ import { listLayout, sumCounts } from './list-state';
 import { refusalLines } from './send-result';
 import { Thread } from './Thread';
 import { keepTypedReply, typedReply } from './typed-replies';
+import { unreadMessages } from './unread';
 import { UnsentMessages, type RetryResult } from './UnsentMessages';
 
 /** The most the list loads at once (the IPC maximum). */
@@ -87,6 +88,7 @@ export function InboxView({
     if (!item) return;
     openedFor.current = openConversationId;
     setPicked(item);
+    setWriteTo(item.id);
   }, [openConversationId, items]);
   const { messages } = useConversation(selectedId);
   const { unsent, refresh: refreshUnsent } = useUnsent(selectedId);
@@ -105,6 +107,8 @@ export function InboxView({
   // Fresh data while it is listed; the last known copy once it drops out of the filter
   // (e.g. replied to under "Chưa trả lời"), so the open thread never vanishes.
   const selected = items.find((i) => i.id === selectedId) ?? picked;
+  // Once this buyer needs nothing more, going on is the main thing to do.
+  const waitsHere = queue.some((it) => it.id === selectedId);
   const shop = selected ? shops.find((s) => s.id === selected.shopId) : undefined;
   const shadow = shop ? inShadowWeek(shop, shopManagerDryRun) : false;
   const pendingEscalation = selected ? (escalations.items.find((e) => e.conversationId === selected.id) ?? null) : null;
@@ -141,7 +145,7 @@ export function InboxView({
         onScope={setScope}
         onOpenShop={onOpenShop}
         selectedId={selectedId}
-        onSelect={(id) => setPicked(items.find((i) => i.id === id) ?? null)}
+        onSelect={(id, browsing) => open(items.find((i) => i.id === id), browsing)}
       />
       {selected ? (
         <div className="flex min-w-0 flex-1 flex-col bg-sheet">
@@ -157,6 +161,26 @@ export function InboxView({
                 </p>
               )}
             </div>
+            {selected.lastMessageFrom !== 'seller_ai' && selected.lastMessageFrom !== 'seller_human' && (
+              <button
+                type="button"
+                data-testid="mark-unread"
+                aria-label={vi.inbox.unread.mark}
+                title={vi.inbox.unread.mark}
+                onClick={() => {
+                  // Closed first: an open chat is a read one.
+                  setPicked(null);
+                  void api.inbox.markUnread(selected.id);
+                }}
+                className="btn w-10 px-0 text-muted hover:bg-paper hover:text-ink"
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M13.5 5H5.5A2.5 2.5 0 0 0 3 7.5v9A2.5 2.5 0 0 0 5.5 19h13a2.5 2.5 0 0 0 2.5-2.5V11" />
+                  <path d="m3.5 7.5 8.5 6 4-2.8" />
+                  <circle cx="19" cy="6" r="2.6" fill="currentColor" stroke="none" />
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               data-testid="toggle-buyer-panel"
@@ -168,7 +192,7 @@ export function InboxView({
               {orderCount > 0 ? vi.inbox.buyerPanel.count(orderCount) : vi.inbox.buyerPanel.show}
             </button>
             {next && (
-              <button type="button" data-testid="next-buyer" title={`${next.buyerName} (⌘J)`} aria-keyshortcuts="Meta+J" onClick={() => setPicked(next)} className="btn bg-paper px-4 text-sm text-cobalt hover:bg-cobalt-tint">
+              <button type="button" data-testid="next-buyer" title={`${next.buyerName} (⌘J)`} aria-keyshortcuts="Meta+J" onClick={() => open(next)} className={waitsHere ? 'btn bg-paper px-4 text-sm text-cobalt hover:bg-cobalt-tint' : 'btn-primary text-sm'}>
                 {vi.inbox.nextUp.next}
               </button>
             )}
@@ -181,6 +205,7 @@ export function InboxView({
                 key={`thread-${selected.id}`}
                 messages={messages}
                 buyerName={selected.buyerName}
+                unread={picked ? unreadMessages(picked) : 0}
                 footer={
                   <UnsentMessages
                     items={unsent}
@@ -205,7 +230,7 @@ export function InboxView({
               {!showDraft && <Composer
                 key={`composer-${selected.id}`}
                 ref={composerRef}
-                autoFocus={reply.focus}
+                autoFocus={reply.focus || writeTo === selected.id}
                 latestMessageId={latestMessageId}
                 initialText={typedReply(selected.id)}
                 onTextChange={(text) => keepTypedReply(selected.id, text)}
@@ -244,7 +269,7 @@ export function InboxView({
         </div>
       ) : (
         loaded && toApprove.loaded && toAnswer.loaded && (
-          <NextUp queue={queue} hasConversations={items.length > 0 || sumCounts(counts, shops).all > 0} onOpen={setPicked} />
+          <NextUp queue={queue} hasConversations={items.length > 0 || sumCounts(counts, shops).all > 0} onOpen={open} />
         )
       )}
     </div>

@@ -370,6 +370,71 @@ test("opening the buyer's orders leaves the bar above the chat as it is: the pan
 const lan: InboxItem = { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan', lastMessageAt: minuteAgo(30) };
 const title = async (name: string) => screen.findByRole('heading', { level: 1, name });
 
+test('opening a chat, or going to the next buyer, puts the cursor in the reply box; arrow keys keep it in the list', async () => {
+  listed = [{ ...item, lastMessageAt: minuteAgo(2) }, lan];
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Chị Lan'));
+  await title('Chị Lan');
+  expect(document.activeElement).toBe(box());
+  fireEvent.keyDown(document, { key: 'j', metaKey: true });
+  await title('Khách Hà');
+  expect(document.activeElement).toBe(box());
+
+  fireEvent.keyDown(screen.getByTestId('inbox-list'), { key: 'ArrowUp' });
+  await title('Chị Lan');
+  const row = screen.getByTestId('conversation-Chị Lan');
+  expect(document.activeElement).toBe(row);
+  // Enter on the row that the arrows opened goes on to writing.
+  fireEvent.click(row);
+  expect(document.activeElement).toBe(box());
+});
+
+test("Khách tiếp theo is the main button once this buyer needs nothing more", async () => {
+  listed = [{ ...item, needsReply: false, lastMessageFrom: 'seller_human', unreadCount: 0 }, lan];
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  expect((await screen.findByTestId('next-buyer')).className).toContain('btn-primary');
+  fireEvent.click(screen.getByTestId('conversation-Chị Lan'));
+  await title('Chị Lan');
+  expect(screen.queryByTestId('next-buyer')).toBeNull();
+});
+
+test('Đánh dấu chưa đọc puts the chat back and closes it; an answered chat has no such button', async () => {
+  window.shopdesk.inbox.markUnread = vi.fn(async () => {});
+  listed = [item, { ...lan, needsReply: false, lastMessageFrom: 'seller_human' }];
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Chị Lan'));
+  await title('Chị Lan');
+  expect(screen.queryByTestId('mark-unread')).toBeNull();
+  fireEvent.click(screen.getByTestId('conversation-Khách Hà'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Đánh dấu chưa đọc' }));
+  expect(window.shopdesk.inbox.markUnread).toHaveBeenCalledWith('c1');
+  expect(await screen.findByTestId('next-up')).toBeTruthy();
+});
+
+test('a message that comes while the owner is in another app stays unread until they are back', async () => {
+  const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  const { markRead } = window.shopdesk.inbox;
+  await waitFor(() => expect(markRead).toHaveBeenCalledTimes(1));
+  focused.mockReturnValue(false);
+  act(() => emit({ type: 'inbox.updated', shopId: 's1', conversationId: 'c1', live: true }));
+  expect(markRead).toHaveBeenCalledTimes(1);
+  focused.mockReturnValue(true);
+  fireEvent.focus(window);
+  expect(markRead).toHaveBeenCalledTimes(2);
+  focused.mockRestore();
+});
+
+test('a chat read here is asked for again, so its row stops looking unread at once', async () => {
+  renderInbox();
+  await screen.findByTestId('unread-c1');
+  listed = [{ ...item, unreadCount: 0 }];
+  act(() => emit({ type: 'inbox.read', shopId: 's1', conversationId: 'c1' }));
+  await waitFor(() => expect(screen.queryByTestId('unread-c1')).toBeNull());
+});
+
 test('a chat opened from an order does not pull the owner back once they go to another buyer', async () => {
   listed = [item, lan];
   render(
