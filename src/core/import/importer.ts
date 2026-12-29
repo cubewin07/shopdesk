@@ -9,12 +9,13 @@ import { ShopsRepo } from '../store/shops-repo';
 import { findHeader, headerKey, matchColumns, otherPlatform, type Header } from './columns';
 import { missingFields } from './fields';
 import { importOrders } from './import-orders';
+import { importPayouts } from './import-payouts';
 import type { ImportJob, Outcome } from './outcome';
 import { Table } from './table';
 import { IMPORT_KINDS, needsShop, SKIPPED_SHOWN, type ColumnMatch, type ImportKind, type ImportOptions, type ImportPreview, type ImportRecord, type OpenedFile } from './types';
 import { textOf } from './values';
 
-const IMPORTERS: Partial<Record<ImportKind, (job: ImportJob) => Outcome>> = { orders: importOrders };
+const IMPORTERS: Partial<Record<ImportKind, (job: ImportJob) => Outcome>> = { orders: importOrders, payouts: importPayouts };
 
 /** Files kept open at once. The page has one; a second one covers a slow click. */
 const MAX_OPEN = 2;

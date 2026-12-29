@@ -19,3 +19,15 @@ CREATE TABLE order_spans (
   to_at   TEXT NOT NULL,
   PRIMARY KEY (shop_id, from_at)
 );
+
+-- Some payout files give every fee its own line, and the lines of one order may be spread over two files.
+-- `settlement_key` is the settlement (settlements.natural_key) the lines add up to; amounts as in the file.
+CREATE TABLE settlement_lines (
+  shop_id        TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  settlement_key TEXT NOT NULL,
+  line_key       TEXT NOT NULL,
+  part           TEXT NOT NULL,
+  amount         INTEGER NOT NULL,
+  settled_at     TEXT NOT NULL,
+  PRIMARY KEY (shop_id, settlement_key, line_key)
+);

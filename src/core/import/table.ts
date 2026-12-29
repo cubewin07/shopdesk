@@ -41,6 +41,10 @@ export class Table {
   money(r: SheetRow, field: string): Parsed<number> {
     return moneyOf(this.cell(r, field));
   }
+  /** Every column of a field that adds up. */
+  amounts(r: SheetRow, field: string): Parsed<number>[] {
+    return this.cells(r, field).map(moneyOf);
+  }
   when(r: SheetRow, field: string): Parsed<When> {
     const d = this.dates.get(field);
     if (!d) return null;
