@@ -75,3 +75,33 @@ test('a short read keeps the older start when it joins the last one, and not ove
   store.record(a, [], read({ from: '2027-02-01T00:00:00.000Z', at: '2027-02-10T00:00:00.000Z', full: false }));
   expect(reads()!.completeFrom).toBe('2027-02-01T00:00:00.000Z');
 });
+
+const scope = (from: string, to: string, shopIds = [a, b]) => ({ from: Date.parse(`${from}T00:00:00.000Z`), to: Date.parse(`${to}T00:00:00.000Z`), shopIds, everything: true });
+
+test('the average and the stars of a period, older than 90 days too', () => {
+  store.record(a, [review(1, { rating: 5 }), review(2, { rating: 4 }), review(3, { rating: 1 }), review(9, { rating: 2, createdAt: '2026-08-05T00:00:00.000Z' })], read({ from: '2026-08-01T00:00:00.000Z' }));
+  store.record(b, [review(2, { rating: 4 })], read());
+  expect(store.ratings(scope('2026-12-11', '2026-12-13'))).toEqual({ count: 3, average: 13 / 3, stars: [0, 0, 0, 2, 1], completeFrom: null, unread: [] });
+  expect(store.ratings(scope('2026-08-01', '2026-09-01', [a]))).toMatchObject({ count: 1, average: 2, completeFrom: null });
+  expect(store.ratings(scope('2026-12-20', '2026-12-21'))).toMatchObject({ count: 0, average: null });
+  expect(store.list({ from: '2026-08-01T00:00:00.000Z', to: '2026-09-01T00:00:00.000Z' })).toHaveLength(1);
+  expect(store.summary({ from: '2026-08-01T00:00:00.000Z', to: '2026-09-01T00:00:00.000Z' }).counts).toEqual([{ shopId: a, rating: 2, total: 1, unanswered: 0 }]);
+});
+
+test('ratings that are missing are said: from when, and which shop', () => {
+  expect(store.ratings(scope('2026-12-01', '2026-12-31'))).toBeNull();
+  store.record(a, [review(1)], read({ from: '2026-12-10T00:00:00.000Z' }));
+  expect(store.ratings(scope('2026-12-01', '2026-12-31'))).toMatchObject({ count: 1, completeFrom: '2026-12-10T00:00:00.000Z', unread: [b] });
+  expect(store.ratings(scope('2026-12-15', '2026-12-31', [a]))).toMatchObject({ completeFrom: null, unread: [] });
+  expect(store.ratings(scope('2026-12-01', '2026-12-31', [b]))).toBeNull();
+});
+
+test('a product’s ratings are found by its name, and only the last days make it badly rated', () => {
+  const bad = (n: number, over: Partial<Review> = {}) => review(n, { rating: 1, productName: 'NỒI INOX', ...over });
+  store.record(a, [bad(1), bad(2), review(4)], read());
+  store.record(b, [bad(3, { productName: 'Nồi inox' })], read());
+  const limits = { lowRatings: 3, lowShare: 20, ratingDays: 30 };
+  expect(store.badlyRated(limits)).toMatchObject([{ low: 3, total: 3, shopIds: expect.arrayContaining([a, b]) }]);
+  expect(store.list({ product: store.badlyRated(limits)[0]!.key })).toHaveLength(3);
+  expect(store.badlyRated({ ...limits, ratingDays: 17 })).toEqual([]);
+});
