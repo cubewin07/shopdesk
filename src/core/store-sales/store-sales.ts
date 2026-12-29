@@ -207,7 +207,7 @@ export class StoreSales {
 
   /** ShopDesk holds every sale of the store from the day of its earliest one: nothing else records them. */
   private countFrom(shopId: string, at: number): void {
-    new ShopSyncStore(this.d.db).recordOrders(shopId, new Date(vnDayStart(at)).toISOString(), this.now().toISOString());
+    new ShopSyncStore(this.d.db).recordTypedIn(shopId, new Date(vnDayStart(at)).toISOString(), this.now().toISOString());
   }
 
   /** The store's last sales, item by item, the newest price first. */

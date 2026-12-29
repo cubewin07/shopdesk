@@ -177,6 +177,32 @@ describe('on Tổng quan', () => {
     expect(row()).toMatchObject({ revenue: 600_000, completeFrom: '2026-12-18T17:00:00.000Z' });
   });
 
+  test('its first day stays its first day, however many days it sells on', () => {
+    online();
+    const first = '2026-12-21T17:00:00.000Z';
+    store.record(sale());
+    now += DAY;
+    store.record(sale());
+    now += 5 * DAY;
+    store.record(sale());
+    expect(report({ platform: 'store' }).completeFrom).toBe(first);
+    now += 10 * DAY;
+    store.record(sale());
+    expect(report({ platform: 'store', period: { kind: '7d' } })).toMatchObject({ completeFrom: null, previous: { revenue: 300_000 } });
+  });
+
+  test('a store that was cut into days before heals at its next sale', () => {
+    store.record(sale());
+    const at = (days: number) => new Date(now + days * DAY).toISOString();
+    db.prepare('UPDATE order_sync SET complete_from = ?, synced_at = ?').run(at(3), at(3.2));
+    for (const d of [0, 1, 2]) db.prepare('INSERT INTO order_spans (shop_id, from_at, to_at) VALUES (?, ?, ?)').run(shopId(), at(d), at(d + 0.2));
+    const first = at(0);
+    now += 4 * DAY;
+    store.record(sale());
+    expect(db.prepare('SELECT complete_from, synced_at FROM order_sync').raw().all()).toEqual([[first, new Date(now).toISOString()]]);
+    expect(db.prepare('SELECT COUNT(*) FROM order_spans').pluck().get()).toBe(0);
+  });
+
   test('a store that just opened hides neither the comparison nor the profit of the rest', () => {
     online();
     const before = report();
