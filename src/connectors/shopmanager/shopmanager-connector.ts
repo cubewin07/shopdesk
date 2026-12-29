@@ -363,7 +363,8 @@ export class ShopManagerConnector implements PlatformConnector {
 
   /**
    * Emits messages not seen before. For a conversation ShopDesk has never read, only the buyer
-   * messages after the shop's last reply count as new; older history is recorded silently.
+   * messages after the shop's last reply count as new; older history is recorded silently, except
+   * where every chat is shown (`allChats`): there it would leave a chat without messages.
    */
   private async emitNew(localId: string, read?: Message[]): Promise<void> {
     const firstContact = !this.known.has(localId);
@@ -375,7 +376,7 @@ export class ShopManagerConnector implements PlatformConnector {
     msgs.forEach((m, i) => {
       if (this.seen.has(m.platformMessageId)) return;
       this.seen.add(m.platformMessageId);
-      if (firstContact && i <= lastShop) return;
+      if (firstContact && i <= lastShop && !this.o.allChats) return;
       this.emit({ type: m.sender === 'buyer' ? 'message.received' : 'message.sent', message: m });
     });
   }

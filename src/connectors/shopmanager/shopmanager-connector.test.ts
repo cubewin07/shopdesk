@@ -98,6 +98,25 @@ describe('ShopManagerConnector', () => {
     });
   });
 
+  test('a new chat that was answered elsewhere before ShopDesk saw it arrives with its messages', async () => {
+    const run = async (allChats: boolean) => {
+      const c = fakeClient({ messages: { 'loc-conv-1': [] } });
+      const events: ConnectorEvent[] = [];
+      const connector = new ShopManagerConnector(c as unknown as Pick<ShopManagerClient, 'call' | 'health'>, SHOPEE, { dryRun: true, allChats, every: () => () => {} });
+      const base = c.call.getMockImplementation()!;
+      let listed = false;
+      c.call.mockImplementation(async (tool, args, schema) => (tool.endsWith('_chat_search') && !listed ? schema.parse({ items: [], total: 0 }) : base(tool, args, schema)));
+      await connector.attach({ shopId: 's', worker: {} as ShopContext['worker'], emit: (e: ConnectorEvent) => events.push(e) } as ShopContext);
+      await connector.refresh();
+      listed = true;
+      c.state.messages['loc-conv-1'] = [buyer('q', '2026-12-13T00:00:00Z'), shop('a', '2026-12-13T00:01:00Z')];
+      await connector.refresh();
+      return events.flatMap((e) => (e.type === 'message.received' || e.type === 'message.sent' ? [`${e.type}:${e.message.platformMessageId}`] : []));
+    };
+    expect(await run(true)).toEqual(['message.received:q', 'message.sent:a']);
+    expect(await run(false)).toEqual([]); // the chat agent only wants what waits for an answer
+  });
+
   test('getMessages reads the newest page for shopee', async () => {
     const msgs = Array.from({ length: 25 }, (_, i) => buyer(`m${i}`, `2026-12-13T00:00:${String(i).padStart(2, '0')}.000Z`));
     const c = fakeClient({ messages: { 'loc-conv-1': msgs } });
