@@ -126,13 +126,17 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
             <li key={`${item.name}-${idx}`} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-ink [overflow-wrap:anywhere]">{item.name}</p>
-                <p className="mt-0.5 text-xs text-muted">
-                  {item.variant ? `${item.variant} × ${item.quantity}` : `× ${item.quantity}`} · {formatMoney(item.price, order.currency)}
-                </p>
+                {!item.unnamed && (
+                  <p className="mt-0.5 text-xs text-muted">
+                    {item.variant ? `${item.variant} × ${item.quantity}` : `× ${item.quantity}`}
+                    {item.price > 0 && ` · ${formatMoney(item.price, order.currency)}`}
+                  </p>
+                )}
               </div>
-              <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">
-                {formatMoney(item.price * item.quantity, order.currency)}
-              </span>
+              {/* ShopManager's order list has no price per product: 0 means not known, never free. */}
+              {item.price > 0 && (
+                <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">{formatMoney(item.price * item.quantity, order.currency)}</span>
+              )}
             </li>
           ))}
         </ul>

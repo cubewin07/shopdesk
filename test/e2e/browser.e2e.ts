@@ -1,9 +1,7 @@
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-const root = path.resolve(__dirname, '../..');
+import { expect, root, test, type ElectronApplication, type Launch, type Page } from './launch';
 
 async function findPage(app: ElectronApplication, testId: string): Promise<Page> {
   await expect.poll(async () => {
@@ -14,12 +12,9 @@ async function findPage(app: ElectronApplication, testId: string): Promise<Page>
   throw new Error(`no page with ${testId}`);
 }
 
-async function launchWithFakeShop() {
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
+async function launchWithFakeShop(launch: Launch) {
   const downloads = mkdtempSync(path.join(tmpdir(), 'shopdesk-dl-'));
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_DOWNLOAD_DIR: downloads } });
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
+  const { app, page } = await launch({ SHOPDESK_DOWNLOAD_DIR: downloads });
   await page.getByTestId('add-shop').click();
   await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');
@@ -29,8 +24,8 @@ async function launchWithFakeShop() {
   return { app, page, shopPage, downloads };
 }
 
-test('pop-ups and new-tab links open in shop windows and close with the shop', async () => {
-  const { app, page, shopPage } = await launchWithFakeShop();
+test('pop-ups and new-tab links open in shop windows and close with the shop', async ({ launch }) => {
+  const { app, page, shopPage } = await launchWithFakeShop(launch);
 
   // target=_blank: a new window on the same session; the workspace keeps its page
   await shopPage.getByTestId('link-order-newtab').click();
@@ -59,8 +54,8 @@ test('pop-ups and new-tab links open in shop windows and close with the shop', a
   await app.close();
 });
 
-test('downloads go to the downloads folder without overwriting, with a notice', async () => {
-  const { app, page, shopPage, downloads } = await launchWithFakeShop();
+test('downloads go to the downloads folder without overwriting, with a notice', async ({ launch }) => {
+  const { app, page, shopPage, downloads } = await launchWithFakeShop(launch);
   await shopPage.getByTestId('link-export').click();
   await expect(page.getByTestId('download-toast')).toContainText('Đã tải xuống “export.csv”');
   await shopPage.getByTestId('link-export').click();
@@ -72,8 +67,8 @@ test('downloads go to the downloads folder without overwriting, with a notice', 
   await app.close();
 });
 
-test('the Trang menu goes back on the shop page (⌘[)', async () => {
-  const { app, page, shopPage } = await launchWithFakeShop();
+test('the Trang menu goes back on the shop page (⌘[)', async ({ launch }) => {
+  const { app, page, shopPage } = await launchWithFakeShop(launch);
   await shopPage.getByTestId('link-orders').click();
   await expect(shopPage.getByTestId('fake-orders')).toBeVisible();
   await page.bringToFront();

@@ -19,6 +19,7 @@ export type AppEvent =
   | { type: 'browser.state'; state: NavState }
   | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }
   | { type: 'orders.synced'; shopId: string }
+  | { type: 'reviews.synced'; shopId: string }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | {
       type: 'outbox.failed';

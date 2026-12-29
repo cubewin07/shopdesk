@@ -50,8 +50,8 @@ export function wireUpdate(d: UpdateWiringDeps): { flow: UpdateFlow; start(): vo
       if (!current.commit) throw new Error('this build does not know its commit');
       return newerOnMain(current.commit);
     },
-    build: async (onStep) => {
-      build = runBuild(path.join(d.resourcesDir, 'app-build.sh'), logFile, onStep);
+    build: async (commit, onStep) => {
+      build = runBuild(path.join(d.resourcesDir, 'app-build.sh'), logFile, commit, onStep);
       try {
         return await build.done;
       } finally {
@@ -65,12 +65,12 @@ export function wireUpdate(d: UpdateWiringDeps): { flow: UpdateFlow; start(): vo
   };
   const fake: typeof real = {
     check: async () => (d.fake === FAKE_NEXT ? null : { commit: FAKE_NEXT, changes: ['feat: bản thử'] }),
-    build: async (onStep) => {
+    build: async (commit, onStep) => {
       for (const step of ['fetch', 'install', 'package', 'check'] as const) {
         onStep(step);
         await new Promise((r) => setTimeout(r, 150));
       }
-      return { commit: FAKE_NEXT, appPath: '/fake/ShopDesk.app' };
+      return { commit, appPath: '/fake/ShopDesk.app' };
     },
     restart: async () => d.quit(),
   };

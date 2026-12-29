@@ -4,6 +4,18 @@
   "ignorePatterns": ["spikes/**", ".vite/**", "out/**"],
   "overrides": [
     {
+      "files": ["test/e2e/*.e2e.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [{ "name": "@playwright/test", "message": "Import test, expect and root from './launch': its launch() keeps the test off the real ShopManager and real shops." }],
+            "patterns": [{ "group": ["playwright", "playwright-core", "electron"], "message": "Start the app with launch() from './launch' only." }]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/core/**", "src/mcp/**", "src/telegram/**", "src/autopilot/**"],
       "rules": {
         "no-restricted-imports": [

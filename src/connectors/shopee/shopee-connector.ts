@@ -1,10 +1,12 @@
-import { NotImplementedError, NotLoggedInError } from '../registry';
-import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext, ShopToday } from '../types';
+import { NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../registry';
+import type { ClosablePage, Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext, ShopReads, ShopToday } from '../types';
 import { chatFetch, type ChatRequest, type ChatResponse } from './chat-api';
 import { sendViaChatBox } from './chat-box';
 import { mapConversationList, mapHistory } from './history';
 import { decodePush } from './map';
-import { listShopeeOrders } from './orders';
+import { OrderPageError, readOrderIds, within, type OrderSort, type OrderTab } from './order-page';
+import { OrderDetailError, ShopeeOrderReader } from './order-reader';
+import { listShopeeOrders, shopeeOrderCounts } from './orders';
 import { MetricsRefusedError, shopeeKeyMetrics, shopeeOpenOrders } from './today';
 import { pageFetch, type PageRequest, type PageResponse } from './page-api';
 import { listShopeeProducts } from './products';
@@ -41,6 +43,8 @@ export interface ShopeeConnectorOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Poll step for the chat-box sender (tests use 0). */
   stepMs?: number;
+  /** Reads the orders and ratings instead of ShopDesk itself (the ShopManager bridge). */
+  reads?: ShopReads;
 }
 
 interface OwnWaiter {
@@ -62,7 +66,9 @@ const defaultEvery = (fn: () => void, ms: number) => {
 export class ShopeeConnector implements PlatformConnector {
   readonly platform = 'shopee' as const;
   readonly urls = { login: HOME, home: HOME, chat: HOME };
-  readonly ordersUnreadable = true as const;
+  ordersUnreadable?: true;
+  /** Only with a helper source: ShopDesk doesn't read Shopee's rating pages itself yet. */
+  readonly listReviews?: PlatformConnector['listReviews'];
 
   private ctx: ShopContext | null = null;
   private stops: (() => void)[] = [];
@@ -94,7 +100,17 @@ export class ShopeeConnector implements PlatformConnector {
   private sendChain: Promise<unknown> = Promise.resolve();
   private readonly ownWaiters = new Set<OwnWaiter>();
 
+  private readonly reads: ShopReads | undefined;
+  /** One order read at a time. */
+  private orderChain: Promise<unknown> = Promise.resolve();
+  private orderReader: ShopeeOrderReader | null = null;
+  /** Shopee asked for verification on the order page: opening it again and again would look like a bot. Until the next login. */
+  private ordersRefused = false;
+
   constructor(opts: ShopeeConnectorOptions = {}) {
+    this.reads = opts.reads;
+    if (!opts.reads) this.ordersUnreadable = true;
+    if (opts.reads?.listReviews) this.listReviews = (o) => opts.reads!.listReviews!(o);
     this.every = opts.every ?? defaultEvery;
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? (() => {});
@@ -104,6 +120,7 @@ export class ShopeeConnector implements PlatformConnector {
 
   async attach(ctx: ShopContext): Promise<void> {
     this.ctx = ctx;
+    if (ctx.openOrders) delete this.ordersUnreadable;
     this.stops.push(ctx.worker.onDomReady(() => void this.onPage()));
     await this.load();
     await this.onPage();
@@ -154,6 +171,11 @@ export class ShopeeConnector implements PlatformConnector {
     }
     const all = [...this.seenConversations.values()].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
     return opts.limit ? all.slice(0, opts.limit) : all;
+  }
+
+  /** Shopee's ids are numbers; ShopManager's (chats imported before ShopDesk read Shopee itself) are UUIDs. */
+  ownsConversation(platformConversationId: string): boolean {
+    return /^\d+$/.test(platformConversationId);
   }
 
   /** One page of history (up to 20, oldest first) merged with pushed messages. Never marks anything read. */
@@ -209,11 +231,11 @@ export class ShopeeConnector implements PlatformConnector {
       waiter.resolve(id);
     };
 
-    const r = await sendViaChatBox(page, conv.buyerName, text, { sleep: this.sleep, stepMs: this.stepMs }).catch(() => ({ stage: 'not_sent' as const, error: 'layout_changed' as const }));
+    const r = await sendViaChatBox(page, conv.buyerName, text, { sleep: this.sleep, stepMs: this.stepMs }).catch(() => ({ stage: 'not_sent' as const, error: 'layout_changed' as const, step: 'script' as const }));
     if (r.stage === 'not_sent') {
       settle(null);
       if (r.error === 'verification_required') this.noteVerification();
-      else this.log('shopee send not attempted', { error: r.error });
+      else this.log('shopee send not attempted', { error: r.error, ...(r.step && { step: r.step }) });
       return { ok: false, error: r.error };
     }
     const timer = this.sleep(CONFIRM_MS).then(() => settle(null));
@@ -234,8 +256,15 @@ export class ShopeeConnector implements PlatformConnector {
     this.emit({ type: 'session.changed', state: 'verification_required' });
   }
 
-  async listOrders(): Promise<Order[]> {
+  async listOrders(opts: Parameters<ShopReads['listOrders']>[0] = {}): Promise<Order[]> {
+    if (this.reads) return this.reads.listOrders(opts);
     const shopId = this.requireLoggedIn('listOrders');
+    const open = this.ctx?.openOrders;
+    if (open) {
+      const read = this.orderChain.then(() => this.readOrders(open, opts));
+      this.orderChain = read.catch(() => undefined);
+      return read;
+    }
     return listShopeeOrders(
       (req) => this.fetch(req),
       shopId,
@@ -245,6 +274,54 @@ export class ShopeeConnector implements PlatformConnector {
         this.log(msg, details);
       },
     );
+  }
+
+  private async readOrders(open: () => ClosablePage, opts: Parameters<ShopReads['listOrders']>[0]): Promise<Order[]> {
+    if (this.ordersRefused) throw new SourceUnavailableError('shopee order page asked for verification earlier');
+    this.orderReader ??= new ShopeeOrderReader({
+      ids: (tab, sort) => this.orderIds(open, tab, sort),
+      fetch: async (req) => (await within(this.fetch(req), 30_000)) ?? { status: 0, redirected: false, error: 'network', finalUrl: '', json: null },
+      sleep: this.sleep,
+      now: this.now,
+      log: this.log,
+    });
+    const unreadable = (fields: string[]) => fields.length > 0 && opts.onUnreadable?.(`shopee order: ${fields.join(', ')}`);
+    try {
+      const { orders, completeFrom, unreadable: fields, open: unfinished } = await this.orderReader.read(opts.since ?? new Date(0), opts.stored);
+      unreadable(fields);
+      if (unfinished && opts.onOpen && (await this.countsAgree(unfinished.length))) opts.onOpen(unfinished);
+      const limit = opts.limit ?? orders.length;
+      if (completeFrom || orders.length > limit) opts.onTruncated?.(completeFrom ?? undefined);
+      return orders.slice(0, limit);
+    } catch (e) {
+      if (e instanceof OrderDetailError) unreadable(e.fields);
+      if (!(e instanceof OrderPageError)) throw e;
+      this.log('shopee order page not read', { reason: e.reason });
+      if (e.reason === 'signed_out') throw new NotLoggedInError('shopee.listOrders');
+      if (e.reason === 'verification') this.ordersRefused = true;
+      throw e;
+    }
+  }
+
+  /** Others are closed on the strength of this list, so Shopee's own count must not know of more. */
+  private async countsAgree(unfinished: number): Promise<boolean> {
+    try {
+      const c = await shopeeOrderCounts((req) => this.fetch(req), this.requireLoggedIn('listOrders'));
+      return c.unpaid + c.toShip + c.shipping <= unfinished;
+    } catch (e) {
+      this.log('shopee order counts not read', { error: String(e) });
+      return false;
+    }
+  }
+
+  /** A new page for every tab: one that is slow to load never shows the tab before it. */
+  private async orderIds(open: () => ClosablePage, tab: OrderTab, sort?: OrderSort): Promise<{ ids: string[]; more: boolean }> {
+    const page = open();
+    try {
+      return await readOrderIds(page, tab, { sleep: this.sleep, stepMs: this.stepMs }, sort);
+    } finally {
+      page.close();
+    }
   }
 
   async getShopToday(): Promise<ShopToday> {
@@ -261,7 +338,8 @@ export class ShopeeConnector implements PlatformConnector {
     }
   }
 
-  async getOrder(): Promise<Order> {
+  async getOrder(platformOrderId: string): Promise<Order> {
+    if (this.reads) return this.reads.getOrder(platformOrderId);
     throw new NotImplementedError('shopee.getOrder');
   }
 
@@ -449,6 +527,7 @@ export class ShopeeConnector implements PlatformConnector {
       return;
     }
     if (state === this.lastState && !(state === 'ok' && this.ctx?.syncFailed?.())) return;
+    if (state === 'ok' && this.lastState !== 'ok') this.ordersRefused = false; // the owner logged in, so any verification is done
     this.lastState = state;
     this.emit({ type: 'session.changed', state });
   }

@@ -57,6 +57,7 @@ beforeEach(() => {
     },
     inbox: {
       list: vi.fn(async () => []),
+      countsByShop: vi.fn(async () => ({})),
       counts: vi.fn(async () => ({ all: 0, unread: 0, needs_reply: 0, waiting_owner: 0 })),
       messages: vi.fn(async () => []),
       markRead: vi.fn(async () => {}),
@@ -66,7 +67,8 @@ beforeEach(() => {
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     overview: { get: vi.fn(async (period) => emptyReport(period)) },
-    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []) },
+    reviews: { list: vi.fn(async () => []), summary: vi.fn(async () => ({ counts: [], reads: [] })) },
+    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
     browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
@@ -88,7 +90,7 @@ beforeEach(() => {
       start: vi.fn(async () => {}),
       takeNotice: vi.fn(async () => null),
     },
-    shopManager: { status: vi.fn(async () => ({ enabled: true, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 })) },
+    shopManager: { status: vi.fn(async () => ({ enabled: true, readOnly: false, hasToken: false, dryRun: true, connected: false, shops: 0, autoShops: 0 })) },
     mcp: {
       info: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't' })),
       rotateToken: vi.fn(async () => ({ running: true, port: 47321, url: 'http://127.0.0.1:47321/mcp', error: null, token: 't2' })),

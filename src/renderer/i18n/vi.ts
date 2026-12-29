@@ -1,6 +1,7 @@
 import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
 import type { OverviewPeriod, ProductRanking } from '../../core/stats/overview';
+import type { DisplayStatus } from '../components/shop-display';
 import type { GuardReason } from '../../core/policy/guard';
 
 import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
@@ -9,11 +10,11 @@ import { escalationCategories, escalationReasons, orderStatus, platformBadge, pl
 export const vi = {
   appName: 'ShopDesk',
   tabsLabel: 'Các mục',
-  moreTabsLabel: 'Các mục khác',
   tabs: {
     overview: 'Tổng quan',
     inbox: 'Hộp thư',
     orders: 'Đơn hàng',
+    reviews: 'Đánh giá',
     approvals: 'Cần duyệt',
     history: 'Lịch sử trả lời',
     handbooks: 'Sổ tay',
@@ -49,6 +50,10 @@ export const vi = {
     label: 'Danh sách shop',
     shops: (n: number) => (n > 0 ? `${n} shop` : 'Shop'),
     unread: (n: number) => `${n} tin chưa đọc`,
+    needLogin: (n: number) => `${n} cần đăng nhập`,
+    broken: (n: number) => `${n} có lỗi`,
+    needCheck: (n: number) => `${n} cần xem`,
+    more: 'Mục khác',
   },
   addShop: {
     open: '+ Thêm shop',
@@ -139,6 +144,7 @@ export const vi = {
       open: (name: string) => `Mở trang bán hàng của ${name}`,
       visitors: (n: string) => `${n} khách ghé`,
       since: (date: string) => `Có đơn từ ${date}`,
+      stale: (when: string) => `Đơn ngừng cập nhật từ ${when}`,
       best: { hour: (when: string, sold: string) => `Bán tốt nhất từ ${when}: ${sold}`, day: (when: string, sold: string) => `Bán tốt nhất ngày ${when}: ${sold}` },
     },
     products: {
@@ -163,12 +169,33 @@ export const vi = {
       outTotal: (n: string) => `Cả kho có ${n} phân loại hết hàng.`,
     },
   },
+  /** Picks all shops, one platform or one shop. */
+  shopScope: {
+    pick: 'Chọn sàn hoặc shop',
+    all: 'Tất cả sàn và shop',
+    wholePlatform: (platform: string, n: number) => `Cả ${n} shop ${platform}`,
+  },
   inbox: {
     filters: { all: 'Tất cả', unread: 'Chưa đọc', needs_reply: 'Chưa trả lời', waiting_owner: 'Cần duyệt' } satisfies Record<InboxView, string>,
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
     clearSearch: 'Xóa tìm kiếm',
     noSearchResults: 'Không tìm thấy cuộc trò chuyện nào',
     empty: 'Chưa có tin nhắn nào',
+    /** The list by platform and shop. */
+    shops: {
+      waiting: (n: number) => `${n} chờ`,
+      total: (n: number) => `${n} cuộc trò chuyện`,
+      more: (n: number) => `Xem thêm ${n} khách`,
+      none: 'Chưa có tin nhắn nào',
+      older: 'Xem tin nhắn cũ hơn của shop này',
+      openShop: 'Mở trang shop',
+      note: {
+        web_only: 'ShopDesk chưa đọc được tin nhắn của shop này.',
+        needs_login: 'Cần đăng nhập để nhận tin mới.',
+        degraded: 'Đang lỗi, tin nhắn có thể chưa đủ.',
+        paused: 'Shop đang tạm dừng.',
+      } satisfies Record<Exclude<DisplayStatus, 'active'>, string>,
+    },
     /** No conversation open: who to answer next. */
     nextUp: {
       title: (n: number) => `${n} khách đang chờ bạn`,
@@ -311,6 +338,11 @@ export const vi = {
     emptyFiltered: 'Không tìm thấy đơn hàng khớp bộ lọc',
     moreItems: (n: number) => `+${n} sản phẩm`,
     truncated: (n: number) => `Đang hiện ${n} đơn mới nhất. Dùng bộ lọc để xem đơn cũ hơn.`,
+    freshness: {
+      updated: (when: string) => `Cập nhật lúc ${when}`,
+      stale: (shop: string, when: string) => `${shop}: ngừng cập nhật từ ${when}`,
+      never: (shops: string) => `Chưa đọc được đơn của: ${shops}`,
+    },
     filterShop: 'Lọc theo shop',
     filterStatus: 'Lọc theo trạng thái',
     platformStatus: {
@@ -334,6 +366,27 @@ export const vi = {
       openOnPlatform: 'Mở trên sàn',
       noConversation: 'Chưa có cuộc trò chuyện với khách này',
     },
+  },
+  reviews: {
+    total: (n: number) => `${n.toLocaleString('vi-VN')} đánh giá trong 90 ngày`,
+    stars: (n: number) => `${n.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} trên 5 sao`,
+    starCount: (star: number, n: number) => `${star} sao: ${n} đánh giá`,
+    filterStars: 'Lọc theo số sao',
+    filterAnswered: 'Lọc theo trả lời',
+    answered: { all: 'Tất cả', no: 'Chưa trả lời', yes: 'Đã trả lời' },
+    byShop: 'Theo shop',
+    count: (n: number) => `${n.toLocaleString('vi-VN')} lượt`,
+    unanswered: (n: number) => `${n} chưa trả lời`,
+    low: (n: number) => `${n} đánh giá 1–3 sao chưa trả lời`,
+    readOnly: 'Trang này chỉ để xem. Trả lời đánh giá trên trang của shop.',
+    replied: 'Đã trả lời',
+    notReplied: 'Chưa trả lời',
+    noComment: 'Khách chỉ chấm sao, không viết nhận xét.',
+    openShop: 'Mở trang shop',
+    empty: 'Chưa có đánh giá nào',
+    emptyFiltered: 'Không có đánh giá nào khớp bộ lọc',
+    truncated: (n: number) => `Đang hiện ${n} đánh giá mới nhất. Chọn shop hoặc số sao để xem tiếp.`,
+    never: (shops: string) => `Chưa đọc được đánh giá của: ${shops}`,
   },
   history: {
     empty: 'Chưa có câu trả lời nào',
@@ -557,17 +610,21 @@ export const vi = {
       'sapo.frame_rejected': 'Bỏ qua dữ liệu Sapo không đọc được',
       'shopmanager.no_token': 'ShopManager chưa có mã kết nối',
       'shopmanager.token_imported': 'Lấy mã kết nối ShopManager',
+      'shopmanager.token_refreshed': 'Lấy lại mã kết nối ShopManager (mã cũ đã đổi)',
     } as Record<string, string>,
   },
   shopManager: {
-    title: 'AutoShopee ShopManager (chat Shopee, TikTok)',
+    title: 'AutoShopee ShopManager',
     off: 'Đang tắt trong shopmanager.local.json',
     noToken: 'Chưa có mã kết nối ShopManager — chưa đọc được chat Shopee/TikTok',
     unreachable: 'Không kết nối được ShopManager — mở ứng dụng Shop Manager trên máy này',
+    readOnly: 'Chỉ đọc — lấy đơn hàng, đánh giá và chat TikTok, không gửi gì cho khách',
     dryRun: 'Chạy thử — chỉ ghi lại, không gửi cho khách',
     approveAll: 'Duyệt hết — chỉ gửi khi bạn bấm Gửi hoặc tự trả lời',
     live: (auto: number) => `Đang gửi thật — ${auto} shop Tự động`,
     shops: (n: number) => `${n} shop đọc chat qua ShopManager`,
+    readOnlyShops: (n: number) => `${n} shop lấy dữ liệu qua ShopManager`,
+    readOnlyHelp: 'Mở ứng dụng Shop Manager trên máy này để dữ liệu luôn mới. Chat Shopee do ShopDesk tự đọc; chat TikTok chỉ xem, trả lời trong app TikTok.',
     help: 'Chạy thử được bật hoặc tắt trong tệp shopmanager.local.json (thư mục dữ liệu ShopDesk). Khi tắt chạy thử, mọi shop ShopManager trở về Duyệt hết.',
   },
   sapo: {
@@ -713,12 +770,12 @@ export const vi = {
     version: (commit: string, date: string) => `Đang dùng bản ${commit}, ngày ${date}.`,
     versionNoDate: (commit: string) => `Đang dùng bản ${commit}.`,
     unknownVersion: 'Không rõ đang dùng bản nào.',
-    upToDate: (at: string) => `Bạn đang dùng bản mới nhất. Kiểm tra lúc ${at}.`,
+    upToDate: (at: string) => `Bạn đang dùng bản mới nhất đã qua kiểm thử. Kiểm tra lúc ${at}.`,
     available: (commit: string) => `Có bản mới: ${commit}`,
     check: 'Kiểm tra cập nhật',
     checking: 'Đang kiểm tra…',
     start: 'Cập nhật và mở lại',
-    restartHint: 'ShopDesk vẫn chạy trong lúc tạo bản mới, rồi đóng và tự mở lại. Các shop vẫn đăng nhập. Tin đang soạn dở sẽ mất, hãy gửi hoặc chép lại trước.',
+    restartHint: 'ShopDesk vẫn chạy trong lúc tạo bản mới, rồi đóng và tự mở lại. Các shop vẫn đăng nhập. Tin đang soạn dở sẽ mất, hãy gửi hoặc chép lại trước. Khi mở lại, macOS có thể hỏi mật khẩu máy Mac: nhập rồi bấm Luôn cho phép (Always Allow). Trả lời xong thì cửa sổ ShopDesk mới hiện.',
     steps: {
       fetch: 'Đang tải mã mới…',
       install: 'Đang tải thư viện…',

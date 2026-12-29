@@ -106,6 +106,15 @@ describe('what is known', () => {
     expect(overview.report('today').previous).not.toBeNull();
   });
 
+  test('a shop whose orders stopped being read says since when: no sales is not the same as no news', () => {
+    const row = () => overview.report('today').shops.find((s) => s.shopId === a)!;
+    expect(row().staleSince).toBeNull();
+    db.prepare('UPDATE order_sync SET synced_at = ? WHERE shop_id = ?').run(ago(29 * 60_000), a);
+    expect(row().staleSince).toBeNull();
+    db.prepare('UPDATE order_sync SET synced_at = ? WHERE shop_id = ?').run(ago(31 * 60_000), a);
+    expect(row().staleSince).toBe(ago(31 * 60_000));
+  });
+
   test('a shop whose orders start inside the period says from when', () => {
     db.prepare('UPDATE order_sync SET complete_from = ? WHERE shop_id = ?').run(ago(3 * DAY), a);
     const row = (p: 'today' | '7d') => overview.report(p).shops.find((s) => s.shopId === a)!;
@@ -249,6 +258,12 @@ describe('products', () => {
       { name: 'CHẢO VÂN ĐÁ', units: 3, revenue: 590_000, returned: 0, shopIds: [a, b] },
       { name: 'NỒI INOX', units: 1, revenue: 300_000, returned: 0, shopIds: [b] },
     ]);
+  });
+
+  test("\"+2 món khác\" counts as units sold but is no product", () => {
+    put(a, { total: 500_000, items: [{ name: 'NỒI INOX', quantity: 1, price: 0 }, { name: '+2 món khác', quantity: 2, price: 0, unnamed: true }] });
+    const r = overview.report('today');
+    expect(r.topProducts.units.map((p) => [p.name, p.revenue])).toEqual([['NỒI INOX', null]]);
   });
 
   test('ranked by revenue, a product whose revenue is not known comes last and is counted', () => {

@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { NavCommand, NavState } from '../../core/browser';
 import type { Shop } from '../../core/domain';
-import type { InputPage, PageHandle } from '../../connectors/types';
+import type { ClosablePage, InputPage, PageHandle } from '../../connectors/types';
 import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
 import { uniqueDownloadPath, type DownloadRegistry } from '../browser/downloads';
 import { popupAction, type PopupSource } from '../browser/popup-policy';
@@ -22,13 +22,15 @@ interface ShopViews {
   worker: WebContentsView;
   /** Hidden page for sends that must go through the platform's own page (Shopee); made on first use. */
   sender?: BrowserWindow;
+  /** Hidden page that reads the order list, while it is open. */
+  orders?: BrowserWindow;
   session: Session;
   shop: Shop;
   popups: Set<BrowserWindow>;
 }
 
 const SAFE_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
-const SENDER_SIZE = { width: 1280, height: 800 };
+const HIDDEN_SIZE = { width: 1280, height: 800 };
 
 /**
  * Two WebContentsViews per shop on the shop's own persistent partition (spec §6.1):
@@ -211,7 +213,7 @@ export class ElectronViewHost implements ViewHost {
     if (!v) return;
     if (this.visible === shopId) this.show(null);
     for (const win of v.popups) win.destroy();
-    if (v.sender && !v.sender.isDestroyed()) v.sender.destroy();
+    for (const win of [v.sender, v.orders]) if (win && !win.isDestroyed()) win.destroy();
     for (const view of [v.workspace, v.worker]) {
       this.partitionByWebContents.delete(view.webContents.id);
       view.webContents.close();
@@ -223,7 +225,7 @@ export class ElectronViewHost implements ViewHost {
   closeExtraWindows(): void {
     for (const v of this.views.values()) {
       for (const win of v.popups) win.destroy();
-      if (v.sender && !v.sender.isDestroyed()) v.sender.destroy();
+      for (const win of [v.sender, v.orders]) if (win && !win.isDestroyed()) win.destroy();
     }
   }
 
@@ -247,22 +249,7 @@ export class ElectronViewHost implements ViewHost {
     // A crashed page never answers again; start over with a fresh one instead of failing every send.
     if (v.sender && !v.sender.isDestroyed() && v.sender.webContents.isCrashed()) v.sender.destroy();
     if (!v.sender || v.sender.isDestroyed()) {
-      // Shopee's Webchat only renders its chat list once the page paints frames, and Chromium paints
-      // nothing for a page that is hidden, detached or outside a window, while a view inside the window
-      // would cover ShopDesk. Offscreen rendering paints into memory instead: a laptop-sized page that
-      // is "visible" to itself and never shown. Input still goes through trusted sendInputEvent.
-      const win = new BrowserWindow({
-        show: false,
-        ...SENDER_SIZE,
-        webPreferences: { session: v.session, ...SAFE_PREFS, offscreen: true, backgroundThrottling: false },
-      });
-      win.webContents.setFrameRate(10);
-      const id = win.webContents.id;
-      this.partitionByWebContents.set(id, v.partition);
-      win.on('closed', () => this.partitionByWebContents.delete(id));
-      this.opts.onShopWebContents?.(v.shop, win.webContents, 'sender');
-      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-      v.sender = win;
+      v.sender = this.hiddenWindow(v, 'sender');
     }
     const wc = v.sender.webContents;
     const base = this.pageOf(wc);
@@ -286,6 +273,42 @@ export class ElectronViewHost implements ViewHost {
       },
       insertText: async (text) => wc.insertText(text),
     };
+  }
+
+  /** A window of its own, so reading orders never moves the chat page or a reply being typed. */
+  ordersPage(shopId: string): ClosablePage {
+    const v = this.views.get(shopId);
+    if (!v) throw new Error(`no views for shop ${shopId}`);
+    if (v.orders && !v.orders.isDestroyed()) v.orders.destroy();
+    const win = this.hiddenWindow(v, 'orders');
+    v.orders = win;
+    return {
+      ...this.pageOf(win.webContents),
+      close: () => {
+        if (!win.isDestroyed()) win.destroy();
+      },
+    };
+  }
+
+  /**
+   * Shopee's Webchat only renders its chat list once the page paints frames, and Chromium paints
+   * nothing for a page that is hidden, detached or outside a window, while a view inside the window
+   * would cover ShopDesk. Offscreen rendering paints into memory instead: a laptop-sized page that
+   * is "visible" to itself and never shown. Input still goes through trusted sendInputEvent.
+   */
+  private hiddenWindow(v: ShopViews, label: string): BrowserWindow {
+    const win = new BrowserWindow({
+      show: false,
+      ...HIDDEN_SIZE,
+      webPreferences: { session: v.session, ...SAFE_PREFS, offscreen: true, backgroundThrottling: false },
+    });
+    win.webContents.setFrameRate(10);
+    const id = win.webContents.id;
+    this.partitionByWebContents.set(id, v.partition);
+    win.on('closed', () => this.partitionByWebContents.delete(id));
+    this.opts.onShopWebContents?.(v.shop, win.webContents, label);
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    return win;
   }
 
   private pageOf(wc: Electron.WebContents): PageHandle {

@@ -5,10 +5,10 @@ const files = import.meta.glob('./migrations/*.sql', { query: '?raw', import: 'd
 const names = Object.keys(files).sort();
 const version = (n: string) => Number(/(\d+)_/.exec(n)![1]);
 
-test('017 keeps every row, its order, the indexes and the cascade, and allows the new statuses', () => {
+test('019 keeps every row, its order, the indexes and the cascade, and allows the new statuses', () => {
   const db = new BetterSqlite3(':memory:');
   db.pragma('foreign_keys = ON');
-  for (const n of names.filter((x) => version(x) < 17)) db.exec(files[n]!);
+  for (const n of names.filter((x) => version(x) < 19)) db.exec(files[n]!);
   db.exec(`INSERT INTO shops (id,platform,display_name,partition,color,created_at) VALUES ('s','fake','S','p','#000','t');
     INSERT INTO conversations (id,shop_id,platform_conversation_id) VALUES ('c','s','pc');
     INSERT INTO outbox (id,conversation_id,text,origin,status,guard_result_json,attempts,created_at,sent_at,based_on_message_id,platform_message_id,error,dismissed_at) VALUES
@@ -21,7 +21,7 @@ test('017 keeps every row, its order, the indexes and the cascade, and allows th
       (db.prepare(`SELECT rowid AS r, * FROM ${t} ORDER BY rowid`).all() as Record<string, unknown>[]).map((row) => Object.fromEntries(Object.entries(row).sort())),
     );
   const before = dump();
-  db.transaction(() => db.exec(files[names.find((n) => version(n) === 17)!]!))();
+  db.transaction(() => db.exec(files[names.find((n) => version(n) === 19)!]!))();
   expect(dump()).toEqual(before);
 
   const indexes = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[]).map((r) => r.name);
@@ -31,4 +31,8 @@ test('017 keeps every row, its order, the indexes and the cascade, and allows th
 
   db.exec("DELETE FROM shops WHERE id = 's'");
   expect(dump()).toEqual([[], []]);
+});
+
+test('every migration has its own number: a repeated one would be skipped on a Mac that has run the other', () => {
+  expect(new Set(names.map(version)).size).toBe(names.length);
 });

@@ -7,11 +7,12 @@ import type { Detection } from '../../connectors/sapo/detection';
 import { ShopManagerClient } from '../../connectors/shopmanager/client';
 import { SmSellersSchema } from '../../connectors/shopmanager/schema';
 import { ShopManagerConnector } from '../../connectors/shopmanager/shopmanager-connector';
-import type { PlatformConnector } from '../../connectors/types';
+import { shopManagerReads } from '../../connectors/shopmanager/reads';
+import type { PlatformConnector, ShopReads } from '../../connectors/types';
 import { tg } from '../../telegram/strings.vi';
 import { loadShopManagerConfig, type ShopManagerConfig } from './local-config';
 import { DetectionRouter, type RouteTarget } from './router';
-import { importTokenFromClaudeConfig } from './token';
+import { importTokenFromClaudeConfig, readShopManagerToken } from './token';
 
 type Client = Pick<ShopManagerClient, 'call' | 'health'>;
 
@@ -19,6 +20,8 @@ export interface ShopManagerWiring {
   config: ShopManagerConfig;
   /** The ShopManager connector for a ShopManager shop, or null for any other shop (or without a token). */
   connectorFor(shop: Shop): PlatformConnector | null;
+  /** Read-only mode: what ShopManager reads for a Shopee shop that keeps its own connector. Null otherwise. */
+  readsFor(shop: Shop): ShopReads | null;
   /** A Sapo detection: debounced, then read from ShopManager by the shop that owns it. */
   route(d: Detection): void;
   /** What the Settings page shows: is the engine on, dry run, and does ShopManager answer right now. */
@@ -29,6 +32,8 @@ export interface ShopManagerWiring {
 
 export interface ShopManagerStatus {
   enabled: boolean;
+  /** The engine is off, but ShopManager still fills in what ShopDesk can't read. Never sends. */
+  readOnly: boolean;
   hasToken: boolean;
   dryRun: boolean;
   connected: boolean;
@@ -58,16 +63,29 @@ export function wireShopManager(d: {
   adopt: (shop: Shop) => Promise<void>;
   alert: (text: string) => void;
   log: (msg: string, details?: unknown) => void;
-  makeClient?: (o: { url: string; token: string }) => Client;
+  makeClient?: (o: { url: string; token: string; reloadToken: () => string | null }) => Client;
   setTimer?: (fn: () => void, ms: number) => () => void;
 }): ShopManagerWiring {
   const { config, error } = loadShopManagerConfig(d.userDataDir);
   if (error) d.log(error);
-  if (config.enabled && importTokenFromClaudeConfig(d.homeDir, d.secrets)) {
+  const readOnly = !config.enabled && config.read;
+  const on = config.enabled || readOnly;
+  // Read-only never sends, whatever the file says.
+  const dryRun = readOnly || config.dryRun;
+  if (on && importTokenFromClaudeConfig(d.homeDir, d.secrets)) {
     d.audit.record({ actor: 'system', action: 'shopmanager.token_imported', details: { from: '~/.claude.json' } });
   }
-  const token = config.enabled ? d.secrets.get(secretKeys.shopManagerToken) : null;
-  const client: Client | null = token ? (d.makeClient ?? ((o) => new ShopManagerClient(o)))({ url: config.url, token }) : null;
+  /** AutoShopee makes a new key now and then (e.g. on re-login). The owner's Claude Code config has the current one. */
+  const reloadToken = (): string | null => {
+    const fresh = readShopManagerToken(d.homeDir);
+    if (fresh && fresh !== d.secrets.get(secretKeys.shopManagerToken)) {
+      d.secrets.set(secretKeys.shopManagerToken, fresh);
+      d.audit.record({ actor: 'system', action: 'shopmanager.token_refreshed', details: { from: '~/.claude.json' } });
+    }
+    return fresh;
+  };
+  const token = on ? d.secrets.get(secretKeys.shopManagerToken) : null;
+  const client: Client | null = token ? (d.makeClient ?? ((o) => new ShopManagerClient(o)))({ url: config.url, token, reloadToken }) : null;
   const live = new Map<string, { shop: Shop; connector: ShopManagerConnector }>();
 
   const targets = (): RouteTarget[] =>
@@ -102,23 +120,34 @@ export function wireShopManager(d: {
     d.alert(tg.alerts.shopManagerShadowEnded);
   };
 
+  const make = (shop: Shop): ShopManagerConnector | null => {
+    if (!client || !shop.shopManagerId || (shop.platform !== 'shopee' && shop.platform !== 'tiktok')) return null;
+    return new ShopManagerConnector(client, { platform: shop.platform, smShopId: shop.shopManagerId, sellerId: shop.platformShopId }, {
+      dryRun,
+      pollMs: config.pollMs,
+      allChats: true,
+      onDryRun: (c) => d.audit.record({ actor: 'system', action: 'shopmanager.dry_run_send', shopId: shop.id, details: { platform: shop.platform, conversation: c.conversationId, chars: c.chars } }),
+    });
+  };
+
   return {
     config,
     connectorFor(shop) {
-      if (!client || !shop.shopManagerId || (shop.platform !== 'shopee' && shop.platform !== 'tiktok')) return null;
-      const connector = new ShopManagerConnector(client, { platform: shop.platform, smShopId: shop.shopManagerId, sellerId: shop.platformShopId }, {
-        dryRun: config.dryRun,
-        pollMs: config.pollMs,
-        onDryRun: (c) => d.audit.record({ actor: 'system', action: 'shopmanager.dry_run_send', shopId: shop.id, details: { platform: shop.platform, conversation: c.conversationId, chars: c.chars } }),
-      });
+      if (readOnly && shop.platform === 'shopee') return null; // ShopDesk reads and answers Shopee itself
+      const connector = make(shop);
+      if (!connector) return null;
       live.set(shop.id, { shop, connector });
       return connector;
+    },
+    readsFor(shop) {
+      const connector = readOnly && shop.platform === 'shopee' ? make(shop) : null;
+      return connector && shopManagerReads(connector);
     },
     route: (det) => router.route(det),
     async status() {
       const connected = client ? await client.health().catch(() => false) : false;
       const shops = d.repo.list().filter((s) => s.shopManagerId !== null);
-      return { enabled: config.enabled, hasToken: client !== null, dryRun: config.dryRun, connected, shops: shops.length, autoShops: shops.filter((s) => s.mode === 'auto').length };
+      return { enabled: config.enabled, readOnly, hasToken: client !== null, dryRun, connected, shops: shops.length, autoShops: shops.filter((s) => s.mode === 'auto').length };
     },
     async start() {
       if (!config.enabled) return;

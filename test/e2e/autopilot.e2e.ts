@@ -1,17 +1,14 @@
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { decisionMessage, startFakeMessagesApi } from '../../src/autopilot/fake-messages-api';
+import { expect, root, test } from './launch';
 
-const root = path.resolve(__dirname, '../..');
 const shotsDir = path.join(root, 'test-results', 'screens');
 const PORT = '47399';
 const FAKE_KEY = 'sk-ant-e2e-fakefakefakefakefakefake0000';
 const QUESTION = 'áo đen còn size M không shop';
 const ANSWER = 'Dạ áo đen size M còn hàng ạ';
 
-test('the autopilot answers a buyer through the fake Messages API', async () => {
+test('the autopilot answers a buyer through the fake Messages API', async ({ launch }) => {
   const api = await startFakeMessagesApi();
   // Every run gets a reply decision; only the run that saw our question gets ANSWER.
   api.script((body: { messages: { content: unknown }[] }) => {
@@ -19,14 +16,7 @@ test('the autopilot answers a buyer through the fake Messages API', async () => 
     const text = turn.includes(QUESTION) ? ANSWER : 'Dạ shop chào mình ạ';
     return { json: decisionMessage({ action: 'reply', text, category: '', reason: 'e2e', confidence: 'high' }) };
   });
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
-  const app = await electron.launch({
-    args: [root],
-    cwd: root,
-    env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT, SHOPDESK_ANTHROPIC_BASE_URL: api.baseURL },
-  });
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
+  const { app, page } = await launch({ SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT, SHOPDESK_ANTHROPIC_BASE_URL: api.baseURL });
 
   // 1. a fake shop in auto mode
   await page.getByTestId('add-shop').click();

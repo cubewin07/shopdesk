@@ -150,6 +150,20 @@ export class InboxStore {
     return msgs.slice(lastSeller + 1).filter((m) => m.sender === 'buyer');
   }
 
+  /**
+   * Chats kept under ids the shop's connector doesn't use (imported earlier from another source) get no
+   * new messages and can't be answered here, so nobody waits in them. One with a draft is left to the owner.
+   */
+  retireUnreachable(shopId: string, reachable: (platformConversationId: string) => boolean): number {
+    const rows = this.db.prepare("SELECT id, platform_conversation_id AS pid FROM conversations WHERE shop_id = ? AND state = 'open'").all(shopId) as { id: string; pid: string }[];
+    const gone = rows.filter((r) => !reachable(r.pid));
+    for (const r of gone) {
+      this.setState(r.id, 'handled');
+      this.markRead(r.id);
+    }
+    return gone.length;
+  }
+
   markRead(conversationId: string): void {
     this.db.prepare('UPDATE conversations SET unread_count = 0 WHERE id = ?').run(conversationId);
   }
@@ -194,6 +208,12 @@ export class InboxStore {
       needs_reply: row.needs_reply_count,
       waiting_owner: row.waiting_owner_count,
     };
+  }
+
+  /** The same counts for each shop that has conversations, by shop id. */
+  countsByShop(): Record<string, Record<InboxView, number>> {
+    const ids = this.db.prepare('SELECT DISTINCT c.shop_id AS id FROM conversations c JOIN shops s ON s.id = c.shop_id AND s.deleted_at IS NULL').all() as { id: string }[];
+    return Object.fromEntries(ids.map(({ id }) => [id, this.counts(id)]));
   }
 
   messages(conversationId: string, limit = 200): StoredMessage[] {
@@ -253,9 +273,10 @@ export class InboxStore {
     this.db
       .prepare(
         `UPDATE conversations SET last_message_at = ?, last_message_from = ?,
+           unread_count = CASE WHEN ? IN ('seller_human', 'seller_ai') THEN 0 ELSE unread_count END,
            needs_reply = CASE WHEN state = 'open' AND counterpart = 'buyer' AND ? = 'buyer' THEN 1 ELSE 0 END
          WHERE id = ?`,
       )
-      .run(last?.sent_at ?? null, last?.sender ?? null, lastReal?.sender ?? null, conversationId);
+      .run(last?.sent_at ?? null, last?.sender ?? null, lastReal?.sender ?? null, lastReal?.sender ?? null, conversationId);
   }
 }

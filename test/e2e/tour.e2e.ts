@@ -1,23 +1,18 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { expect, root, test } from './launch';
 
 // Visual tour: screenshots every page with realistic fake data, for design review.
 // Run: pnpm exec playwright test test/e2e/tour.e2e.ts  → test-results/tour/*.png
-const root = path.resolve(__dirname, '../..');
 const shots = path.join(root, 'test-results', 'tour');
 const PORT = '47410';
 
 type Json = Record<string, unknown>;
 const data = (res: unknown): Json => JSON.parse((res as { content: { text: string }[] }).content[0]!.text) as Json;
 
-test('visual tour of every page', async () => {
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-tour-'));
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT } });
-  const page = await app.firstWindow();
+test('visual tour of every page', async ({ launch }) => {
+  const { app, page } = await launch({ SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForSelector('[data-testid="welcome"]');
   const shot = async (name: string) => {
@@ -81,6 +76,9 @@ test('visual tour of every page', async () => {
 
   await page.getByTestId('tab-approvals').click();
   await shot('08-approvals');
+  await page.getByTestId('tab-reviews').click();
+  await page.getByTestId('reviews-average').waitFor();
+  await shot('09c-reviews');
   await page.getByTestId('tab-orders').click();
   await shot('09-orders');
   await page.getByTestId('order-2781').click();
@@ -94,6 +92,7 @@ test('visual tour of every page', async () => {
   await page.getByTestId('esc-send').click();
   await expect(page.getByTestId('approvals-badge')).toHaveCount(0);
 
+  await page.getByTestId('rail-more').click();
   await page.getByTestId('tab-history').click();
   await expect(page.locator('[data-testid^="answer-"]').first()).toBeVisible();
   await shot('10-history');
@@ -128,10 +127,8 @@ test('visual tour of every page', async () => {
 });
 
 /** Tổng quan over three fake shops with 60 days of made-up orders. */
-test('visual tour of Tổng quan', async () => {
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-tour-'));
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_DEMO_ORDERS: '1', SHOPDESK_MCP_PORT: PORT } });
-  const page = await app.firstWindow();
+test('visual tour of Tổng quan', async ({ launch }) => {
+  const { app, page } = await launch({ SHOPDESK_DEMO_ORDERS: '1', SHOPDESK_MCP_PORT: PORT });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForSelector('[data-testid="welcome"]');
   const shot = async (name: string) => {
@@ -144,6 +141,12 @@ test('visual tour of Tổng quan', async () => {
     await page.getByRole('button', { name: 'Thêm shop', exact: true }).click();
     await expect(page.getByTestId(`shop-item-${name}`)).toBeVisible();
   }
+  await page.getByTestId('tab-inbox').click();
+  await expect(page.getByTestId('inbox-shop-Kho nồi chảo')).toBeVisible();
+  await shot('19-inbox-three-shops');
+  await page.getByTestId('tab-reviews').click();
+  await expect(page.getByTestId('reviews-shop-Kho nồi chảo')).toContainText('chưa trả lời');
+  await shot('19b-reviews-three-shops');
   await page.getByTestId('tab-overview').click();
   await expect(page.getByTestId('overview-revenue')).not.toBeEmpty(); // just after midnight in Vietnam, today has no orders yet
   await page.mouse.move(700, 899);

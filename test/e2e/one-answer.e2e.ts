@@ -1,21 +1,14 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { expect, test } from './launch';
 
-const root = path.resolve(__dirname, '../..');
 const PORT = '47419';
 
 type Json = Record<string, unknown>;
 const data = (res: unknown): Json => JSON.parse((res as { content: { text: string }[] }).content[0]!.text) as Json;
 
-test('one answer per question: Claude waits while a person types, and an answered chat loses its draft', async () => {
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData, SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT } });
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
+test('one answer per question: Claude waits while a person types, and an answered chat loses its draft', async ({ launch }) => {
+  const { app, page } = await launch({ SHOPDESK_FAST_PACING: '1', SHOPDESK_MCP_PORT: PORT });
 
   // a fake shop in auto mode, and Claude connected over MCP
   await page.getByTestId('add-shop').click();

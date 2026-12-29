@@ -13,6 +13,7 @@ import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
 import { MemorySecretStore } from '../core/secrets';
 import { Overview, type OverviewReport } from '../core/stats/overview';
+import { ReviewsStore } from '../core/reviews/reviews-store';
 import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
@@ -68,7 +69,7 @@ beforeEach(() => {
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
-  const host = new ConnectorHost({ repo, inbox, outbox, orders, products, sync: new ShopSyncStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
+  const host = new ConnectorHost({ repo, inbox, outbox, orders, products, reviews: new ReviewsStore(db), sync: new ShopSyncStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
   const settings = new Settings(db, bus);
   holds = new ChatHolds({ bus, inbox, outbox });
   const replies = new ReplyService({
@@ -101,7 +102,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, replies, holds, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db) });
+  }, { inbox, host, replies, holds, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db), sync: new ShopSyncStore(db), reviews: new ReviewsStore(db) });
 });
 
 describe('registerIpc', () => {
@@ -288,6 +289,18 @@ describe('orders and products ipc', () => {
   test('orders:list filters by status', async () => {
     await addFake();
     expect(((await ipc.invoke(CHANNELS.ordersList, { status: 'return_refund' })) as { platformOrderId: string }[]).map((o) => o.platformOrderId)).toEqual(['2790']);
+  });
+
+  test('reviews: listed and counted, and a bad filter is refused', async () => {
+    await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'F' });
+    await vi.waitFor(async () => expect(await ipc.invoke(CHANNELS.reviewsList, { ratings: [1, 2, 3], replied: false })).toHaveLength(2));
+    expect(((await ipc.invoke(CHANNELS.reviewsSummary)) as { counts: unknown[] }).counts).toHaveLength(5);
+    await expect(ipc.invoke(CHANNELS.reviewsList, { ratings: [9] })).rejects.toThrow();
+  });
+
+  test('orders:reads tells when each shop was read', async () => {
+    const res = (await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'F' })) as { shop: { id: string } };
+    await vi.waitFor(async () => expect(await ipc.invoke(CHANNELS.ordersReads)).toMatchObject([{ shopId: res.shop.id, syncedAt: expect.any(String) }]));
   });
 
   test('overview:get reports over every shop and refuses an unknown period', async () => {

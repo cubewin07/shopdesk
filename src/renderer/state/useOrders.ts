@@ -26,3 +26,24 @@ export function useOrders(filter: OrderFilter | null): StoredOrder[] {
   }, [key]);
   return orders;
 }
+
+/** When each shop's orders were last read, by shop id. Null until known. */
+export function useOrderReads(): Map<string, string> | null {
+  const [reads, setReads] = useState<Map<string, string> | null>(null);
+  useEffect(() => {
+    let live = true;
+    const refresh = () =>
+      void window.shopdesk.orders.reads().then((list) => {
+        if (live) setReads(new Map(list.map((r) => [r.shopId, r.syncedAt])));
+      });
+    refresh();
+    const off = window.shopdesk.onEvent((e) => {
+      if (e.type === 'orders.synced' || e.type === 'shop.removed') refresh();
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
+  return reads;
+}

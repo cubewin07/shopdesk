@@ -5,6 +5,8 @@ import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/i
 import type { UnsentMessage } from '../core/outbox/outbox';
 import type { OrderFilter, StoredOrder } from '../core/orders/orders-store';
 import type { OverviewPeriod, OverviewReport } from '../core/stats/overview';
+import type { ReviewFilter, ReviewSummary, StoredReview } from '../core/reviews/reviews-store';
+import type { OrderRead } from '../core/stats/shop-sync-store';
 import type { StoredProduct } from '../core/orders/products-store';
 import type { OrderStatus } from '../connectors/types';
 import type { AuditEntry } from '../core/audit';
@@ -29,6 +31,7 @@ export const CHANNELS = {
   layoutBounds: 'layout:content-bounds',
   inboxList: 'inbox:list',
   inboxCounts: 'inbox:counts',
+  inboxCountsByShop: 'inbox:countsByShop',
   inboxMessages: 'inbox:messages',
   inboxMarkRead: 'inbox:markRead',
   inboxSend: 'inbox:send',
@@ -42,6 +45,9 @@ export const CHANNELS = {
   overviewGet: 'overview:get',
   ordersList: 'orders:list',
   ordersForConversation: 'orders:forConversation',
+  ordersReads: 'orders:reads',
+  reviewsList: 'reviews:list',
+  reviewsSummary: 'reviews:summary',
   productsSearch: 'products:search',
   policyLimits: 'policy:limits',
   devSimulateOrderUpdate: 'dev:simulateOrderUpdate',
@@ -154,6 +160,8 @@ export interface SapoInfo {
 /** AutoShopee ShopManager, the engine for Shopee and TikTok chats. */
 export interface ShopManagerStatus {
   enabled: boolean;
+  /** The engine is off, but ShopManager still fills in what ShopDesk can't read (orders, TikTok chats, ratings). Never sends. */
+  readOnly: boolean;
   hasToken: boolean;
   /** true: approved replies are recorded, never sent to buyers (the shadow week). */
   dryRun: boolean;
@@ -192,6 +200,8 @@ export interface ShopDeskApi {
   inbox: {
     list(filter: InboxFilter): Promise<InboxItem[]>;
     counts(shopId?: string): Promise<Record<InboxView, number>>;
+    /** Counts by shop id; a shop without conversations is missing. */
+    countsByShop(): Promise<Record<string, Record<InboxView, number>>>;
     messages(conversationId: string): Promise<StoredMessage[]>;
     markRead(conversationId: string): Promise<void>;
     /** Always sent as a human reply (origin `human_app`), through the outbox. It beats Claude's reply and closes its draft. */
@@ -214,6 +224,13 @@ export interface ShopDeskApi {
   orders: {
     list(filter: OrderFilter): Promise<StoredOrder[]>;
     forConversation(conversationId: string): Promise<StoredOrder[]>;
+    /** When each shop's orders were last read; a shop that is missing was never read. */
+    reads(): Promise<OrderRead[]>;
+  };
+  /** The buyers' ratings, read-only. */
+  reviews: {
+    list(filter: ReviewFilter): Promise<StoredReview[]>;
+    summary(): Promise<ReviewSummary>;
   };
   products: { search(q: { shopId?: string; query: string }): Promise<StoredProduct[]> };
   policy: { limits(platform: Platform): Promise<{ maxLength: number }> };

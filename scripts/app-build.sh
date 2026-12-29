@@ -1,5 +1,7 @@
 #!/bin/zsh
-# Builds the newest ShopDesk from GitHub's main branch, away from any folder a person works in.
+# Builds ShopDesk from GitHub's main branch, away from any folder a person works in.
+#   app-build.sh [commit]
+# The newest main, or that commit of it: the button gives the one that passed CI.
 # Changes nothing that is installed. Used by `pnpm app:install` and by the button in Cài đặt.
 #
 # Prints "STEP fetch|install|package|check" as it goes and, at the end, "READY <commit> <app>".
@@ -9,6 +11,8 @@
 set -eu
 setopt pipefail
 
+wanted="${1:-}"
+[[ -z "$wanted" || "$wanted" =~ '^[0-9a-f]{40}$' ]] || { print -u2 "not a commit: $wanted"; exit 6; }
 home_dir="${SHOPDESK_HOME:-$HOME/.shopdesk}"
 url="${SHOPDESK_SOURCE_URL:-https://github.com/cubewin07/shopdesk.git}"
 source_dir="$home_dir/source"
@@ -53,6 +57,10 @@ else
   git clone --quiet --branch main --single-branch "$url" "$source_dir"
 fi
 cd "$source_dir"
+if [[ -n "$wanted" ]]; then
+  git merge-base --is-ancestor "$wanted" HEAD || { print -u2 "not in main: $wanted"; exit 6; }
+  git reset --quiet --hard "$wanted"
+fi
 commit="$(git rev-parse HEAD)"
 
 print "STEP install"
