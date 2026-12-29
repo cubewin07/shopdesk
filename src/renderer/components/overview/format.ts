@@ -17,6 +17,16 @@ export function formatShort(n: number): string {
   return int.format(n);
 }
 
+const MINUTE = 60_000;
+/** How long somebody waited: "dưới 1 phút", "6 phút", "1 giờ 20 phút", "2 ngày". */
+export function formatWait(ms: number): string {
+  const minutes = Math.round(ms / MINUTE);
+  if (minutes < 1) return 'dưới 1 phút';
+  if (minutes < 60) return `${minutes} phút`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} giờ${minutes % 60 ? ` ${minutes % 60} phút` : ''}`;
+  return `${oneDecimal.format(minutes / (24 * 60))} ngày`;
+}
+
 /** Statistics are in Vietnam time, whatever the computer's clock. */
 export const vnHour = (iso: string): number => (new Date(iso).getUTCHours() + 7) % 24;
 export const vnDate = (iso: string): string => {

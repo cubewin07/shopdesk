@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { axisTop, change, formatShort, formatVnd, vnDate, vnHour, vnRange } from './format';
+import { axisTop, change, formatShort, formatVnd, formatWait, vnDate, vnHour, vnRange } from './format';
 
 test('money in full and in short', () => {
   expect(formatVnd(18_420_000)).toBe('18.420.000 ₫');
@@ -30,4 +30,8 @@ test('a stretch of days, as short as it can be said', () => {
   expect(say('2026-11-05', '2026-11-06')).toBe('5/11');
   expect(say('2025-01-01', '2025-12-30')).toBe('1/1 đến 29/12/2025');
   expect(say('2025-12-30', '2026-01-02')).toBe('30/12/2025 đến 1/1/2026');
+});
+
+test('how long somebody waited', () => {
+  expect([20_000, 6 * 60_000, 80 * 60_000, 120 * 60_000, 60 * 3_600_000].map(formatWait)).toEqual(['dưới 1 phút', '6 phút', '1 giờ 20 phút', '2 giờ', '2,5 ngày']);
 });
