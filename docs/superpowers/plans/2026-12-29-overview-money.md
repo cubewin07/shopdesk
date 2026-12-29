@@ -1,0 +1,110 @@
+# Tổng quan for the whole business, and Thu chi
+
+> **For agentic workers:** each track is one session on its own branch. Tick only your own boxes. TDD, one commit per box or smaller.
+
+**Goal:** Tổng quan answers how much was sold, how much is left, and which platform, shop and product is worth it, for any period. Thu chi holds the money data behind it.
+
+**Spec:** `docs/superpowers/specs/2026-12-29-overview-money-design.md`. Picture: `docs/design/overview/mock.png`.
+
+**Issues:** #20, #22, #23, #24, #25, #26, #28, #29, #30, #34, #37.
+
+## Foundation (done, on `feat/overview-figures`)
+
+- [x] `src/core/stats/period.ts`: periods, what each is compared with, and the board's columns
+- [x] Migration 020 and `src/core/finance/`: `types.ts`, `SettlementsStore`, `CostsStore`, `CostPricesStore`, `BankStore`
+- [x] `src/core/stats/sources.ts`: what Tổng quan needs from the other parts. `UNKNOWN_SOURCES` stands in until they are wired
+- [x] `src/core/orders/sold.ts`: one rule for what counts as sold, `productKey`, `lineSales`
+- [x] The Thu chi page (`src/renderer/components/money/`), four empty parts
+
+## Rules for every track
+
+- **Own files.** Work in your track's files. In shared files (`src/shared/ipc.ts`, `src/preload/preload.ts`, `src/main/main.ts`, `src/main/ipc.ts`, `src/renderer/i18n/vi.ts`, `src/renderer/App.tsx`, `src/core/events.ts`) only add your own lines, grouped together, next to the most closely related ones. Don't reorder, reformat or rename anything there.
+- **IPC** of a new part goes in its own `src/main/<part>-ipc.ts` with `zod` on every argument, like `claude-ipc.ts`. `main.ts` only calls it.
+- **Migrations:** only the number given to your track. If you need none, leave it unused.
+- **Contracts** in `sources.ts`, `finance/types.ts` and `period.ts` are shared. Adding an optional field is fine; say so in your report. Changing or removing one is not: ask first.
+- **Never guess:** what isn't known is `null` and is said in words. Never 0, never a partial sum shown as whole.
+- **Look:** the enamel tokens in `src/renderer/index.css`, ruled lists (`overview/List.tsx`), `SegmentedControl`, `Dialog`, `Drawer`. No tiles, no card grids. Colour only where it means something, never alone. Read the mock first. Vietnamese strings in `vi.ts`, plain words, no jargon.
+- **Smallest window:** 1040 × 640 with no sideways scrolling. Everything works from the keyboard and has a name for screen readers.
+- **Test data is invented:** cookware, fake names and ids. No real shop, no real platform, nothing sent to a buyer.
+- **Nothing on `src/telegram/`.** Where an issue asks for Telegram, emit an `AppEvent` and show a Mac notification (spec §6).
+- **Checks before each commit:** `pnpm lint`, `pnpm typecheck` and `pnpm test`, side by side. Don't run the whole e2e suite: the orchestrator does that. You may run one e2e file of your own.
+- **Don't** push, open a pull request, comment on issues, merge other branches or touch other worktrees.
+
+## Track A: the page (#29), branch `overview-page`
+
+Files: `src/core/stats/overview.ts`, `src/renderer/components/overview/`, `src/renderer/state/useOverview.ts`. Migration: none.
+
+- [ ] `overview.get(query)` takes `{ period: PeriodSpec; bucket?; platform?; shopId? }`, and every figure follows it except the to-do list
+- [ ] The report carries `finance` (now and before), `service`, the three warnings, and `platforms`: the same figures per platform and per shop
+- [ ] Period picker with Khác and chosen dates; scope chips and shop picker
+- [ ] The money path, with its loss, missing and estimated states. Without enough known it is a sentence and a link into Thu chi, never an empty bar
+- [ ] So các sàn, by platform and by shop, replacing `Platforms.tsx`
+- [ ] Board by day, week or month
+- [ ] Top 10 with Lãi, and Đang giảm: at least 5 sold in the earlier period, down 20% or more, only when both periods are complete
+- [ ] Chăm sóc khách
+- [ ] `test/e2e/tour.e2e.ts` shows the new states
+
+## Track B: files in (#20), branch `file-import`
+
+Files: `src/core/sheet/` (reading and writing .xlsx and .csv), `src/core/import/`, `src/main/import-ipc.ts`, `money/ImportsPage.tsx`, `src/core/stats/shop-sync-store.ts`. Migration: 021.
+
+- [ ] `src/core/sheet/`: read .xlsx (ZIP with `node:zlib`, no new dependency) and .csv (UTF-8 with or without BOM, comma, semicolon or tab) into rows; write .xlsx with real numbers and dates, for track H. Limits: 30 MB file, 300 MB unpacked, 200.000 rows. Never runs formulas or follows links
+- [ ] Six kinds: orders, products with stock and cost price, payouts, ad spend and other costs, bank statement. Columns are found by name, ignoring case and accents; the owner can correct the match, and it is remembered per kind and platform
+- [ ] A preview before anything is written: rows that are new, already known and skipped, each skipped one with its line number and reason
+- [ ] Order files: one order over several rows becomes one order; the same order from a connector is the same row; newer data wins; a cancelled order with an empty amount still counts
+- [ ] What a file covers extends `order_sync`, also backwards, without ever claiming days it doesn't hold; `via = 'file'` when nothing keeps the shop up to date
+- [ ] Payout files, including those with one row per fee, become one settlement per order and payout
+- [ ] Each import is in Nhật ký and in the list on the page
+
+## Track C: costs and profit (#24, #25), branch `costs-profit`
+
+Files: `src/core/finance/` (except `settlements-store.ts` and `bank-store.ts`), `src/main/finance-ipc.ts`, `money/CostsPage.tsx`, `money/CostPricesPage.tsx`. Migration: 022.
+
+- [ ] Finding a line's cost price on the day of the order: by SKU, then shop with product and variant, then product and variant, then product alone when it has a single cost
+- [ ] `Finance implements FinanceSource`, exactly as spec §4: coverage, estimates, gaps, monthly costs per day, shared costs
+- [ ] Giá vốn: every product sold or stocked, those sold without a cost first, with the sales they hold back; one price for several variants; history per product
+- [ ] Chi phí: add, change, delete; filters by platform and period; totals per kind; ads as a share of sales and sales per 1 ₫ of ads; per-order fees by part, read-only; a kind that jumped against the period before
+- [ ] Every change is in Nhật ký with the old value
+
+## Track D: orders (#22, #23), branch `orders-flags`
+
+Files: `src/core/orders/`, `src/renderer/components/orders/`, `src/connectors/*/` where orders are mapped, `src/main/orders-ipc.ts`. Migration: 023.
+
+- [ ] `to_confirm` is an order status of its own everywhere statuses are listed, mapped only where the platform says so
+- [ ] Search in the store by order id, buyer, product and SKU without accents, over every order and not only the 500 loaded; counts for the six statuses of spec §6 from the store
+- [ ] The buyer's name on an order where the source gives it. When it doesn't, the order says so, and Đơn hàng của khách never looks as if the buyer has no orders. Never linked by display name alone
+- [ ] Platform filter; sorting by date, total and status
+- [ ] `unusualOrders()`: the rules of #23 with the figures behind each, thresholds in Cài đặt, a filter in Đơn hàng, dismissing, `AppEvent` and Mac notification once per order and reason
+
+## Track E: service (#28, #34), branch `service-stats`
+
+Files: `src/core/stats/replies.ts`, `src/core/reviews/`, `src/renderer/components/reviews/`, `src/main/service-ipc.ts`. Migration: 024.
+
+- [ ] `replies(scope)`: from the buyer's first unanswered message to the first real reply, Claude and people apart, by shop, day and hour
+- [ ] `waitingTooLong()` with the limit and quiet hours in Cài đặt; `AppEvent` and Mac notification once per wait
+- [ ] `ratings(scope)`; on Đánh giá the 5★ to 1★ split for a chosen period
+- [ ] What buyers complain about, by plain word lists in `config/`, each count opening its reviews
+- [ ] `badlyRatedProducts()`: at least 3 low ratings and 20% of the product's ratings in 30 days; adjustable; once per occurrence
+- [ ] The questions buyers ask most, by the same plain word lists
+
+## Track F: Đối soát (#26), branch `reconcile`
+
+Files: `src/core/reconcile/`, `src/core/finance/settlements-store.ts`, `bank-store.ts`, `src/main/reconcile-ipc.ts`, `money/ReconcilePage.tsx`. Migration: 026.
+
+- [ ] Every order is one of khớp, lệch, chờ sàn trả, quá hạn chưa trả. Defaults, adjustable: 1.000 ₫ and 14 days after delivery or, without that date, after the order
+- [ ] Differences, largest first, with their total and which part differs
+- [ ] A payout opens to its orders, and is matched to a bank entry by itself only when exactly one fits (amount, and up to 5 days later), else by hand; undoing a match
+- [ ] Bank entries in that match nothing; payouts per platform
+- [ ] Every match by hand is in Nhật ký
+
+## Second round (after A to F are merged)
+
+### Track G: in-store sales (#37), branch `store-sales`. Migration: 025
+### Track H: files out (#30), branch `export-reports`. Migration: none
+
+## Bringing it together (orchestrator)
+
+- [ ] Merge A to F, wire the sources in `main.ts`, full checks
+- [ ] G and H, merged the same way
+- [ ] Demo data that fills every part of the page; every page looked at in 1440 × 900 and 1040 × 640
+- [ ] Review of the whole branch, fixes, pull request
