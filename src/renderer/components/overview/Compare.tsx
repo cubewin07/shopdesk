@@ -111,7 +111,7 @@ function CompareRow({ row, most, wide }: { row: Row; most: number; wide: string 
         {totals ? formatVnd(totals.revenue) : <Quiet>{t.unread}</Quiet>}
         {change && <Under className={TONE[change.tone]}>{change.text}</Under>}
       </td>
-      <td className={`border-t border-line pl-5 ${wide}`}>{totals && <ShareBar share={most > 0 ? totals.revenue / most : 0} />}</td>
+      <td className={`border-t border-line pl-5 ${wide}`}>{totals && <span className="flex"><ShareBar share={most > 0 ? totals.revenue / most : 0} /></span>}</td>
       <td className={cell}>{totals ? formatCount(totals.orders) : <Unread />}</td>
       <td className={cell}>{totals ? (placed > 0 ? formatPct(lost / placed) : <Quiet>–</Quiet>) : <Unread />}</td>
       <td className={cell}>{finance ? <Fees f={finance} /> : <Unread />}</td>

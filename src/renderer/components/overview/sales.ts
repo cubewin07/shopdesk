@@ -38,8 +38,10 @@ function incomplete(counted: OverviewReport['shops'], name: (id: string) => stri
   const short = counted.filter((s) => s.completeFrom !== null);
   const [first] = short;
   if (!first) return false;
+  const together = short.every((s) => vnDate(s.completeFrom!) === vnDate(first.completeFrom!));
+  if (together && short.length === counted.length && short.length > 1) return t.incompleteAll(vnDate(first.completeFrom!));
   const who = names(short.map((s) => name(s.shopId)).filter(Boolean));
-  return short.every((s) => vnDate(s.completeFrom!) === vnDate(first.completeFrom!)) ? t.incomplete(who, vnDate(first.completeFrom!)) : t.incompleteMany(who);
+  return together ? t.incomplete(who, vnDate(first.completeFrom!)) : t.incompleteMany(who);
 }
 
 /** Sales in words, and only what is known: money from orders, else today's counts, else nothing. */

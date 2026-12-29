@@ -48,7 +48,7 @@ export function DayBoard({ report, shops, total, onOpenShop, onBucket }: { repor
   const money = report.shops.some((s) => s.source === 'orders');
   const first = money ? -1 : 0;
   const busiest = Math.max(SCALE_AT_LEAST, ...rows.flatMap((x) => x.row.activity.flatMap((a) => [a.orders ?? 0, a.messages ?? 0])));
-  const future = points.findIndex((p) => p.revenue === null);
+  const future = points.findIndex((p) => p.at > report.generatedAt);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
@@ -101,7 +101,7 @@ export function DayBoard({ report, shops, total, onOpenShop, onBucket }: { repor
             </span>
           )}
         </span>
-        <span className="flex items-center gap-4">
+        <span className="flex items-center justify-between gap-4 max-xl:w-full">
           <span role="status" data-testid="board-readout" className="font-semibold text-ink">
             {spot ? readout(spot, points, unit, rows, report) : money && best(points, unit)}
           </span>
@@ -208,13 +208,14 @@ function readout({ slot, line }: Spot, points: OverviewPoint[], unit: Unit, rows
   const p = points[slot];
   if (!p) return '';
   const when = slotName(unit, p);
+  const later = p.at > report.generatedAt;
   if (line < 0) {
-    const now = p.revenue === null ? t.later : `${formatVnd(p.revenue)}, ${t.ordersIn(p.orders ?? 0)}`;
+    const now = later ? t.later : p.revenue === null ? t.noOrders : `${formatVnd(p.revenue)}, ${t.ordersIn(p.orders ?? 0)}`;
     return `${when}: ${now}${p.previousRevenue === null ? '' : `. ${t.previous[report.period.kind]}: ${formatVnd(p.previousRevenue)}`}`;
   }
   const x = rows[line]!;
   const a = x.row.activity[slot];
-  const what = p.revenue === null ? t.later : [a?.orders != null ? t.ordersIn(a.orders) : t.noOrders, a?.messages != null && t.messagesIn(a.messages)].filter(Boolean).join(', ');
+  const what = later ? t.later : [a?.orders != null ? t.ordersIn(a.orders) : t.noOrders, a?.messages != null && t.messagesIn(a.messages)].filter(Boolean).join(', ');
   return `${x.shop.displayName}, ${when}: ${what}`;
 }
 
@@ -232,7 +233,10 @@ function Axis({ points, unit }: { points: OverviewPoint[]; unit: Unit }) {
   const marks =
     unit === 'hour'
       ? Array.from({ length: Math.floor(n / 3) + 1 }, (_, i) => ({ key: i, at: (i * 3) / n, text: `${i * 3}h`, minor: i % 2 === 1 }))
-      : points.map((p, i) => ({ key: i, at: (i + 0.5) / n, text: unit === 'month' ? t.monthShort(vnMonth(p.at)) : vnDate(p.at), minor: few && i % 2 === 1 })).filter((_, i) => few || (n - 1 - i) % every === 2);
+      : points.map((p, i) => ({ key: i, at: (i + 0.5) / n, text: unit === 'month' ? t.monthShort(vnMonth(p.at)) : vnDate(p.at), minor: few && i % 2 === 1 }))
+          .filter((_, i) => few || (n - 1 - i) % every === 2)
+          // In the narrow window only every other mark has room.
+          .map((m, i) => (few ? m : { ...m, minor: i % 2 === 1 }));
   return (
     <div className="relative h-5 text-[13px] font-medium text-muted tabular-nums">
       {marks.map((m) => (
@@ -246,6 +250,23 @@ function Axis({ points, unit }: { points: OverviewPoint[]; unit: Unit }) {
 
 const COLUMN = 'absolute left-1/2 w-[60%] max-w-[16px] -translate-x-1/2';
 
+/** The part of the period before a shop's orders are known, from 0 to 1. A shop with none at all has its own line. */
+function unknownColumns(values: (number | null)[]): number {
+  const first = values.findIndex((v) => v !== null);
+  return first < 0 ? 0 : first / values.length;
+}
+
+/** The line the columns stand on, dotted for as long as ShopDesk doesn't know the orders. */
+function Baseline({ unknown, className }: { unknown: number; className: string }) {
+  const split = `${unknown * 100}%`;
+  return (
+    <>
+      {unknown > 0 && <span data-testid="lane-unknown" className={`absolute left-0 border-t-2 border-dotted border-control/70 ${className}`} style={{ width: split }} />}
+      <span className={`absolute right-0 h-[2px] rounded-full bg-control/70 ${className}`} style={{ left: split }} />
+    </>
+  );
+}
+
 function ShopLane({ activity, busiest }: { activity: OverviewActivity[]; busiest: number }) {
   if (activity.every((a) => a.messages === null && a.orders === null)) {
     return <span className="absolute inset-x-0 top-1/2 border-t-2 border-dotted border-control/70" />;
@@ -253,7 +274,7 @@ function ShopLane({ activity, busiest }: { activity: OverviewActivity[]; busiest
   const px = (v: number | null) => (v ? Math.max(4, (v / busiest) * REACH) : 0);
   return (
     <>
-      <span className="absolute inset-x-0 top-1/2 -mt-px h-[2px] rounded-full bg-control/70" />
+      <Baseline className="top-1/2 -mt-px" unknown={unknownColumns(activity.map((a) => a.orders))} />
       {activity.map((a, i) => (
         <span key={i} className="relative flex-1">
           {px(a.orders) > 0 && <span data-testid="bar-orders" className={`${COLUMN} bottom-[calc(50%+3px)] rounded-t-[5px] bg-cobalt`} style={{ height: px(a.orders) }} />}
@@ -270,7 +291,7 @@ function RevenueLane({ points }: { points: OverviewPoint[] }) {
   const pct = (v: number | null) => (v && top ? (v / top) * 84 : 0);
   return (
     <div className="absolute inset-x-0 top-0 bottom-3 flex">
-      <span className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-control/70" />
+      <Baseline className="-bottom-0.5" unknown={unknownColumns(points.map((p) => p.revenue))} />
       {top > 0 && (
         <span aria-hidden="true" className="absolute inset-x-0 border-t border-line-soft" style={{ bottom: '84%' }}>
           <span className="absolute -top-2 left-0 bg-sheet pr-1.5 text-[11.5px] leading-4 text-muted">{formatShort(top)}</span>

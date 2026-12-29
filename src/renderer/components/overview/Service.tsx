@@ -24,7 +24,7 @@ function Line({ id, label, children }: { id: string; label: string; children: Re
   return (
     <li data-testid={`service-${id}`} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 border-b border-line py-2.5">
       <span>{label}</span>
-      <span className="flex flex-wrap items-baseline justify-end gap-x-2 text-right tabular-nums">{children}</span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-end gap-x-2 text-right tabular-nums">{children}</span>
     </li>
   );
 }
@@ -44,7 +44,8 @@ function Replies({ r }: { r: ReplyFigures | null }) {
       {r.medianMs !== null && (
         <Line id="wait" label={t.wait}>
           <strong>{formatWait(r.medianMs)}</strong>
-          <Aside>{[...by, ...(r.averageMs === null ? [] : [t.average(formatWait(r.averageMs))])].join(', ')}</Aside>
+          {r.averageMs !== null && <Aside>{t.average(formatWait(r.averageMs))}</Aside>}
+          {by.length > 0 && <span className="w-full text-[13.5px] text-muted">{by.join(', ')}</span>}
         </Line>
       )}
     </>

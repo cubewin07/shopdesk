@@ -96,11 +96,11 @@ function figuresOf(f: FinanceFigures, net: number, before: FinanceFigures | null
   ];
 }
 
-/** The largest parts of the fees. */
+/** The two largest parts of the fees. */
 function feeParts(f: FinanceFigures): string {
   const parts = FEE_PARTS.map((p) => ({ p, n: f.feeParts[p] ?? 0 })).filter((x) => x.n > 0);
   if (parts.length === 0) return '';
-  return ` (${parts.toSorted((a, b) => b.n - a.n).slice(0, 3).map((x) => `${t.feeParts[x.p]} ${formatShort(x.n)}`).join(', ')})`;
+  return ` (${parts.toSorted((a, b) => b.n - a.n).slice(0, 2).map((x) => `${t.feeParts[x.p]} ${formatShort(x.n)}`).join(', ')})`;
 }
 
 function notesOf(f: FinanceFigures, everything: boolean): MoneyNote[] {

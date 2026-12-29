@@ -78,7 +78,7 @@ test('the bar is read by pointing and with the arrow keys', () => {
   show(finance({ feeParts: { commission: 6_000_000, tax: 1_500_000, paymentFee: 2_500_000, otherFee: 100_000 } }));
   const path = screen.getByTestId('money-path');
   fireEvent.mouseEnter(screen.getByTestId('money-bar-fees'));
-  expect(text('money-readout')).toBe('Phí sàn: 11.000.000 ₫, 11% doanh thu (hoa hồng 6 tr, thanh toán 2,5 tr, thuế 1,5 tr)');
+  expect(text('money-readout')).toBe('Phí sàn: 11.000.000 ₫, 11% doanh thu (hoa hồng 6 tr, thanh toán 2,5 tr)');
   fireEvent.keyDown(path, { key: 'Escape' });
   expect(text('money-readout')).toBe('');
   fireEvent.keyDown(path, { key: 'ArrowRight' });

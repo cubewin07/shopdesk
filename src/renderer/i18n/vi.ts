@@ -171,6 +171,7 @@ export const vi = {
       before: { today: 'cùng giờ hôm qua', yesterday: 'hôm kia', '7d': '7 ngày trước đó', '30d': '30 ngày trước đó' } as Partial<Record<PeriodSpec['kind'], string>>,
       missing: (names: string) => `Chưa đọc được doanh thu của ${names}.`,
       incomplete: (names: string, date: string) => `ShopDesk mới có đơn của ${names} từ ${date}, nên doanh thu ở đây chưa đủ.`,
+      incompleteAll: (date: string) => `ShopDesk mới có đơn từ ${date}, nên doanh thu ở đây chưa đủ.`,
       incompleteMany: (names: string) => `ShopDesk chưa có đủ đơn của ${names} trong khoảng này, nên doanh thu ở đây chưa đủ.`,
       missingAll: 'Chưa đọc được doanh thu của shop nào, nên chưa có số tiền ở đây.',
       rule: 'Tính theo ngày khách đặt, giờ Việt Nam. Không tính đơn chờ thanh toán, đã hủy và trả hàng.',

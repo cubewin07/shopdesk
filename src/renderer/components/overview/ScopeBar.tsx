@@ -67,7 +67,7 @@ export function ScopeBar({ shops, scope, onScope, actions }: { shops: Shop[]; sc
             aria-label={t.shop}
             value={scope.startsWith('shop:') ? scope : 'any'}
             onChange={(e) => onScope(e.target.value === 'any' ? (chosen && platforms.length > 1 ? `platform:${chosen}` : 'all') : (e.target.value as ShopScope))}
-            className="max-w-[220px] cursor-pointer truncate border py-0 text-[13.5px] font-semibold min-h-9"
+            className="min-h-9 max-w-[240px] cursor-pointer truncate border py-0 text-[13.5px] font-semibold [field-sizing:content]"
           >
             <option value="any">{chosen && platforms.length > 1 ? t.anyShopOf(platformName[chosen]) : t.anyShop}</option>
             {platforms.map((p) => (

@@ -136,6 +136,7 @@ test('the board: orders up, messages down on one scale, read with the arrow keys
   const at = (h: number) => new Date(Date.parse('2026-12-21T17:00:00.000Z') + h * 3_600_000).toISOString();
   const activity = [{ orders: 0, messages: 0 }, { orders: 8, messages: 4 }, { orders: null, messages: null }];
   setup({
+    generatedAt: at(1.5),
     shops: [row('a', { revenue: 250_000, orders: 8, activity })],
     totals: { ...totals, revenue: 250_000 },
     series: { unit: 'hour', buckets: ['hour'], points: [0, 1, 2].map((h) => ({ at: at(h), until: at(h + 1), revenue: h === 2 ? null : h * 250_000, orders: h === 2 ? null : h * 8, previousRevenue: 100_000 })) },
@@ -286,10 +287,34 @@ test('a longer period is compared by its days, and drawn by week or month', asyn
   await waitFor(() => expect(s.get).toHaveBeenLastCalledWith({ period: { kind: 'yesterday' } }));
 });
 
+test('columns before the orders are known say so, instead of looking like a time without sales', async () => {
+  const day = (d: number) => new Date(Date.parse('2026-12-17T17:00:00.000Z') + d * 86_400_000).toISOString();
+  const sold = [null, 0, 250_000, null];
+  setup({
+    generatedAt: day(2.5),
+    shops: [row('a', { revenue: 250_000, activity: sold.map((v) => ({ orders: v && 1, messages: null })) })],
+    totals,
+    series: { unit: 'day', buckets: ['day'], points: sold.map((revenue, d) => ({ at: day(d), until: day(d + 1), revenue, orders: revenue && 1, previousRevenue: null })) },
+  });
+  const board = await screen.findByTestId('day-board');
+  expect(screen.getAllByTestId('lane-unknown').map((l) => l.style.width)).toEqual(['25%', '25%']);
+  fireEvent.keyDown(board, { key: 'ArrowRight' });
+  expect(text('board-readout')).toBe('18/12: chưa đọc được đơn');
+  fireEvent.keyDown(board, { key: 'ArrowRight' });
+  expect(text('board-readout')).toBe('19/12: 0 ₫, 0 đơn');
+  for (let i = 0; i < 2; i++) fireEvent.keyDown(board, { key: 'ArrowRight' });
+  expect(text('board-readout')).toBe('21/12: chưa tới');
+});
+
 test('sales of only part of the period say so', async () => {
   setup({ totals, shops: [row('a', { completeFrom: '2026-10-30T00:00:00.000Z' })] });
   await screen.findByTestId('overview-coverage');
   expect(text('overview-coverage')).toBe('ShopDesk mới có đơn của Bếp Xinh từ 30/10, nên doanh thu ở đây chưa đủ.');
+  cleanup();
+  const since = { completeFrom: '2026-10-30T00:00:00.000Z' };
+  setup({ totals, shops: [row('a', since), row('b', since)] }, [shop('a', 'Bếp Xinh'), shop('b', 'Kho Nồi')]);
+  await screen.findByTestId('overview-coverage');
+  expect(text('overview-coverage')).toBe('ShopDesk mới có đơn từ 30/10, nên doanh thu ở đây chưa đủ.');
 });
 
 test('warnings are in the to-do list only when there are any', async () => {
@@ -329,7 +354,7 @@ test('service: who answered, how long buyers waited, and the stars', async () =>
   });
   await screen.findByTestId('service');
   expect(text('service-replied')).toBe('Trả lời khách96%của 318 lượt hỏi');
-  expect(text('service-wait')).toBe('Khách chờ, thường là6 phútClaude 2 phút, người 24 phút, trung bình 19 phút');
+  expect(text('service-wait')).toBe('Khách chờ, thường là6 phúttrung bình 19 phútClaude 2 phút, người 24 phút');
   expect(text('service-rating')).toContain('4,7 ★từ 87 đánh giá. Có đánh giá từ 12/12.');
   expect(screen.getByRole('listitem', { name: '5 sao: 73 đánh giá' })).toBeTruthy();
   cleanup();

@@ -62,7 +62,8 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
         <h2 data-testid="money-title" className={`section-title ${p.loss ? 'text-lacquer' : ''}`}>
           {p.title}
         </h2>
-        <span role="status" data-testid="money-readout" className={`min-h-5 text-[14px] ${pointed ? 'font-semibold text-ink' : 'text-muted'}`}>
+        {/* Its own line where both do not fit: the bar must not move away from under the pointer. */}
+        <span role="status" data-testid="money-readout" className={`min-h-5 text-[14px] max-[1400px]:w-full ${pointed ? 'font-semibold text-ink' : 'text-muted'}`}>
           {pointed ? pointed.readout : p.received}
         </span>
       </div>
