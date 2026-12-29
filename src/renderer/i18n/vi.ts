@@ -715,7 +715,7 @@ export const vi = {
     check: 'Kiểm tra cập nhật',
     checking: 'Đang kiểm tra…',
     start: 'Cập nhật và mở lại',
-    restartHint: 'ShopDesk vẫn chạy trong lúc tạo bản mới, rồi đóng và tự mở lại. Các shop vẫn đăng nhập. Tin đang soạn dở sẽ mất, hãy gửi hoặc chép lại trước.',
+    restartHint: 'ShopDesk vẫn chạy trong lúc tạo bản mới, rồi đóng và tự mở lại. Các shop vẫn đăng nhập. Tin đang soạn dở sẽ mất, hãy gửi hoặc chép lại trước. Khi mở lại, macOS có thể hỏi mật khẩu máy Mac: nhập rồi bấm Luôn cho phép (Always Allow). Trả lời xong thì cửa sổ ShopDesk mới hiện.',
     steps: {
       fetch: 'Đang tải mã mới…',
       install: 'Đang tải thư viện…',
