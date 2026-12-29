@@ -122,3 +122,11 @@ The user found Hộp thư "too messy and dense, hard to navigate and tell". Meas
 - [x] Chat: a line where the unread messages start; a short chat stands on the reply box
 - [x] Opening a chat puts the cursor in the reply box; Khách tiếp theo leads once a buyer is answered; Đánh dấu chưa đọc
 - [x] Fix: a chat opened from an order no longer pulls the owner back from the next buyer
+
+### Task 12: Buyers' photos in the chat
+
+- [x] Shopee photo messages recorded in `docs/platforms/shopee.md`; links checked against the photo server
+- [x] `shopdesk-photo://` serves a message's photo from the main process; the screen never gets a link
+- [x] The chat shows the photo in its own shape, large on a click, with Thử lại when it does not load
+- [x] A TikTok `file_image` is named as a photo
+- [ ] TikTok photos: needs the owner's OK to read the link from ShopManager's database (`sm_db_query`)
