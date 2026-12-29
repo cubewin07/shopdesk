@@ -1,7 +1,7 @@
 # ShopDesk on the owner's iPhone: Design
 
 - **Date:** 2026-12-29
-- **Status:** Approved by the user on 2026-12-29. Nothing here is built yet.
+- **Status:** Approved by the user on 2026-12-29. Step A is built; its checks on a real shop are open. Steps B to F are not built. Brought up to date with `main` at `ceb498d`.
 - **Extends:** `2026-12-05-shopdesk-design.md` ("the main spec"). The changes it needs there are in §10.
 
 The owner gets a ShopDesk icon on his iPhone. It opens on what needs him, lets him answer any chat ShopDesk can send to, and shows the day's figures. **It replaces the Telegram bot.** It is a web app served by ShopDesk on the Mac, not an App Store app.
@@ -26,17 +26,17 @@ The owner gets a ShopDesk icon on his iPhone. It opens on what needs him, lets h
 
 **In**
 1. **Cần bố** (home): drafts to approve, then buyers waiting longest.
-2. **Tin nhắn:** every shop's chats in one list; read and reply.
+2. **Tin nhắn:** every shop's chats in one list, with the Mac's picker for one platform or shop; read and reply.
 3. **Tổng quan:** revenue, orders and waiting buyers, per shop and in total.
 4. **Notifications:** everything Telegram tells him today, plus buyers who wait too long.
 5. **Tạm dừng Claude**, "Bảo Claude", "Ghi nhớ".
 6. **Tùy chỉnh:** what this phone is told about, and when.
 
-**Out:** the Mac app's settings, handbook editing, adding shops, moving a shop between stages, shipping and printing, Seller Center pages, more than a few people, Android testing.
+**Out:** the Mac app's settings, handbook editing, adding shops, moving a shop between stages, shipping and printing, Seller Center pages, the ratings page (Đánh giá) *(pick)*, more than a few people, Android testing.
 
 **What the phone cannot fix**
 - It knows only what the Mac knows. TikTok is readable only through ShopManager, and Lazada is web-only.
-- Shopee shops that ShopDesk reads itself have order counts but no revenue.
+- Revenue is only as complete as the orders ShopDesk has read. It now reads Shopee's orders itself (not yet checked on a real shop), at most 80 from a long tab. The phone shows the same notes as the Mac when a shop's orders are incomplete or out of date, and a shop with only order counts says so.
 - A shop that needs a login or a verification still needs someone at the Mac.
 
 ## 3. One answer per question
@@ -84,7 +84,7 @@ Platforms label every shop message as a human's, ours too, sometimes before the 
 
 **If the owner's own reply then fails,** the chat needs a reply again, he is told, and Claude may answer once no hold is left. Nothing superseded is ever revived.
 
-**Remaining gap.** When the owner answers on Shopee itself, ShopDesk learns of it only when Shopee pushes the copy. A reply from Claude leaving in those seconds can't be stopped. Two things must be tested with our own buyer account before this reaches real shops: whether replies from the *Seller phone app* are pushed at all (`docs/platforms/shopee.md`, Q6), and whether a shop's automatic greeting arrives marked as the bot's. An unmarked greeting would look like a person's answer and silence Claude for that buyer.
+**Remaining gap.** When the owner answers on Shopee itself, ShopDesk learns of it only when Shopee pushes the copy. A reply from Claude leaving in those seconds can't be stopped. Two things must be tested with our own buyer account before this reaches real shops: whether replies from the *Seller phone app* are pushed at all (`docs/platforms/shopee.md`, Q6), and whether a shop's automatic greeting and Shopee's Chat AI assistant arrive marked as the bot's. Unmarked, they would look like a person's answer and silence Claude for that buyer.
 
 ### Data
 - `outbox`: new status `superseded` and new origin `owner_phone`. `escalations`: new status `answered`. Both tables have `CHECK` lists, so one migration in step A rebuilds them. R7's unique `client_request_id` column comes with step D.
@@ -114,7 +114,7 @@ Platforms label every shop message as a human's, ours too, sometimes before the 
 
 **Reused as is:** `nextUp()`, the overview report, Vietnamese labels, colours and fonts, message display, and `PairingCodes` (moved out of `src/telegram/`). Layouts are new, because the Mac's three-pane inbox doesn't fit a phone.
 
-**Every reply goes through the existing pipeline** (`ReplyService.act` or `ConnectorHost.send`). The phone server never touches a connector.
+**Every reply goes through the existing pipeline** (`ReplyService.answer` for his own replies, `ReplyService.act` for drafts). The phone server never touches a connector.
 
 ### Reaching the Mac *(pick: Tailscale)*
 - The phone server listens on `127.0.0.1` only. Tailscale Serve puts HTTPS in front of it, reachable only by the owner's own devices.
@@ -189,7 +189,7 @@ Everything Telegram does today, and where it goes. Telegram is not removed until
 
 **New, which Telegram never had:** a buyer has waited 15 minutes with no draft and no hold, in a shop that isn't Tắt.
 
-**What a notification says.** The shop and the reason, without the buyer's words: "Kim Cook: có nháp cần duyệt". One per chat, where a newer one replaces the older. The icon badge is the number of drafts.
+**What a notification says.** The shop and the reason, without the buyer's words: "Bếp Xinh: có nháp cần duyệt". One per chat, where a newer one replaces the older. The icon badge is the number of drafts.
 
 **Tùy chỉnh, saved per phone:**
 
@@ -245,7 +245,7 @@ A is worth shipping alone. Each step gets its own plan before any code.
 
 - **Core:** §3 as `vitest` cases with the real stores: a holding message already sent, the platform's copy arriving mid-send or after `unconfirmed`, replies of several lines, a hold that expires, the same `requestId` twice, the owner's reply refused by the guard.
 - **Phone server:** no token, a removed phone, a wrong `Host` or `Origin`, and that it listens on `127.0.0.1` only.
-- **Phone UI:** Playwright with WebKit at iPhone size, against fake shops.
+- **Phone UI:** Playwright with WebKit at iPhone size, against fake shops, with the app started through `launch()`.
 - **Owner alerts:** the existing notifier tests move with the code, so Telegram behaves the same until step E.
 - **By hand on a real iPhone:** installing, pairing, notifications, a tap with the app closed, mobile data, airplane mode in the middle of a send.
 - Never with real buyers. Real sends only between our buyer account and a shop.

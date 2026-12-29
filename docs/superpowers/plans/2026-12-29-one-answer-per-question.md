@@ -6,7 +6,18 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-iphone-web-app-design.md` §3 (rules R1–R7). R7 comes with step D.
 
-**Branch:** `feat/one-answer-per-question`.
+**Branch:** `feat/one-answer-per-question`, built on `a3ff807` and brought up to date with `main` at `ceb498d` (2026-12-29).
+
+## What changed when `main` was merged in
+
+| On `main` | Here |
+|---|---|
+| Migrations 017 (answered chats are read) and 018 (ratings) | Ours is now **019**. Under the same number, a Mac that had run `main`'s would have skipped ours. A test refuses a repeated number |
+| E2e tests start the app only through `launch()`, away from the real ShopManager | `one-answer.e2e.ts` does too |
+| Shopee's own Chat AI assistant can be serving a buyer when ShopDesk answers | A new check below: its messages must not count as a person's |
+| ShopDesk waits up to 8 s for Shopee's message box | Claude's reply stays in `sending` longer, so R3 is seen more often. See **Accepted limits** |
+| TikTok chats can be read through ShopManager, which never sends there | The TikTok greeting check no longer blocks the merge. It is due before ShopDesk sends on TikTok |
+| `main` takes only changes that pass CI | The pull request needs **CI passed**, and the owner's checks below, before it is merged |
 
 ## What is wrong today
 
@@ -35,11 +46,11 @@ In a throwaway clone:
 
 ## Task 1: new statuses
 
-- [x] `017_one_answer.sql` rebuilds `outbox` and `escalations`, because SQLite can't change a `CHECK`. Copy `rowid` too: queue order depends on it.
+- [x] `019_one_answer.sql` rebuilds `outbox` and `escalations`, because SQLite can't change a `CHECK`. Copy `rowid` too: queue order depends on it.
   - `outbox.status` gains `superseded`; `outbox.origin` gains `owner_phone` (used from step D).
   - `escalations.status` gains `answered`.
   - Recreate `outbox_status_created` and `escalations_by_status`; add `outbox_by_conversation (conversation_id, created_at)`.
-- [x] Test: fill both tables on the schema up to 016, run 017, compare every column and `rowid`. Then check the indexes, the new statuses, and that deleting a shop still deletes its rows.
+- [x] Test: fill both tables on the schema up to 018, run 019, compare every column and `rowid`. Then check the indexes, the new statuses, and that deleting a shop still deletes its rows.
 - [x] Types: `OutboxItem['status']`, `EscalationStatus`, and `STATE_AFTER.answered = 'open'`.
 - [x] Labels: `tg.outcome.answered` = "✅ Đã trả lời trực tiếp"; `vi.activity.actions['escalation.answered']` = "Đã trả lời khách trực tiếp", in the `ESCALATED` group of `activity-kind.ts`.
 - [x] Commit `feat(store): superseded replies and answered drafts`.
@@ -137,7 +148,7 @@ Separate from the rules above, found while testing them. It can only turn a send
 
 ## Task 10: finish
 
-- [x] `test/e2e/one-answer.e2e.ts`, on a fake shop with Claude over MCP:
+- [x] `test/e2e/one-answer.e2e.ts`, started through `launch()`, on a fake shop with Claude over MCP:
   - type in the chat, Claude's `send_reply` returns `held`; clear it, and Claude can reply
   - Claude escalates, a person answers in Hộp thư, and the draft leaves Cần duyệt
 - [x] Run e2e in a scratch clone, never in this folder while the app runs.
@@ -146,15 +157,16 @@ Separate from the rules above, found while testing them. It can only turn a send
 
 ## Before real shops
 
-With the owner, using our own buyer account, from `pnpm start`. Don't merge to `main` before the first check passes: **Cài đặt → Cập nhật** installs whatever is on `main`.
+With the owner, using our own buyer account, from `pnpm start`. Don't merge to `main` before the first two checks pass: **Cài đặt → Cập nhật** offers the newest `main` that passed CI, and CI can't see these.
 
-- [ ] **Automatic greeting.** Write to a shop that has one. It must arrive as `platform_bot`. If it arrives as a person's, it would silence Claude and close the draft for that buyer: record its marker in `docs/platforms/shopee.md` and map it first. Same check on TikTok.
+- [ ] **Automatic greeting.** Write to a shop that has one. It must arrive as `platform_bot`. If it arrives as a person's, it would silence Claude and close the draft for that buyer: record its marker in `docs/platforms/shopee.md` and map it first. On TikTok the same check is due before ShopDesk sends there.
+- [ ] **Shopee's Chat AI assistant.** In a shop where it is on, let it answer our buyer account: its messages must arrive as `platform_bot`. Then answer the same chat from ShopDesk while it is serving: that reply must arrive as the shop's, not the bot's, or Claude would answer again. Both rest on `is_chatbot_session`, which hasn't been seen in such a chat.
 - [ ] **Seller phone app (Q6).** Answer from it. ShopDesk should see the reply and Claude should stay quiet. If it isn't pushed, tell the owner to answer in ShopDesk instead.
 - [ ] **A real race.** Type in ShopDesk while Claude prepares a reply, on the test shop in Tự động. The buyer account must get one answer.
 
 ## Accepted limits
 
-- A reply typed on the platform in the same seconds as Claude's leaves can't be stopped.
+- A reply typed on the platform in the same seconds as Claude's leaves can't be stopped. On Shopee that can be up to 8 s more while ShopDesk waits for the message box.
 - Two people answering the same chat are not compared with each other.
 - Typing and then clearing the text drops Claude's queued reply. Claude is asked again, which costs one more run. If that reply followed a "Bảo Claude" instruction, the instruction is gone and a sensitive question comes back as a new draft.
 - The runner in `src/standalone/` doesn't use the outbox. It re-reads the chat before each send, and this plan leaves it as it is.
