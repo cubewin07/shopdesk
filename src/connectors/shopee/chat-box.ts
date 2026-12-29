@@ -10,6 +10,8 @@ export const WEBCHAT_URL = 'https://banhang.shopee.vn/new-webchat/conversations'
 
 const SEARCH = ['Tìm kiếm', 'Tìm theo tên khách hàng'];
 const INPUT = 'Nhập nội dung tin nhắn';
+/** Shown over an empty, placeholder-less message box while Shopee's Chat AI assistant serves the buyer. Replying takes the chat over from it. */
+const AI_SERVING = 'Trợ lý Chat AI đang hỗ trợ phản hồi Người mua';
 export const VERIFY_TEXT = ['Please Try Again Later', "Verification can't be completed", 'Xác minh không thành công'];
 
 const HELPERS = `
@@ -17,6 +19,14 @@ const HELPERS = `
   const own = (el) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
   const centre = (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
   const byPlaceholder = (tag, list) => Array.from(document.querySelectorAll(tag)).find((el) => list.includes(el.getAttribute('placeholder')) && visible(el)) || null;
+  // Without its placeholder the message box is only taken when Shopee's own notice explains why, and there is just one candidate.
+  const messageBox = () => {
+    const named = byPlaceholder('textarea', [${JSON.stringify(INPUT)}]);
+    if (named) return named;
+    const bare = Array.from(document.querySelectorAll('textarea')).filter((el) => !el.getAttribute('placeholder') && visible(el));
+    const notice = Array.from(document.querySelectorAll('body *')).some((el) => own(el).startsWith(${JSON.stringify(AI_SERVING)}) && visible(el));
+    return notice && bare.length === 1 ? bare[0] : null;
+  };
   // The conversation list: the virtualized list Seller Center used until 2026-12-21, else (grouped list,
   // 2026-12-22) the exact name in the search box's column, below it. The header check after the click
   // still decides whether it was the right chat.
@@ -43,7 +53,7 @@ export function findScript(target: Target, name = ''): string {
     const NAME = ${JSON.stringify(name)};
     let el = null;
     if (${JSON.stringify(target)} === 'search') el = byPlaceholder('input', ${JSON.stringify(SEARCH)});
-    if (${JSON.stringify(target)} === 'input') el = byPlaceholder('textarea', [${JSON.stringify(INPUT)}]);
+    if (${JSON.stringify(target)} === 'input') el = messageBox();
     if (${JSON.stringify(target)} === 'listItem') el = listItem(NAME);
     return el ? centre(el) : null;
   })()`;
@@ -62,7 +72,7 @@ export function stateScript(name: string): string {
   return `/*sd:state*/(() => {${HELPERS}
     const NAME = ${JSON.stringify(name)};
     const header = Array.from(document.querySelectorAll('.shopee-react-dropdown *')).some((e) => own(e) === NAME && visible(e));
-    const box = byPlaceholder('textarea', [${JSON.stringify(INPUT)}]);
+    const box = messageBox();
     const frames = Array.from(document.querySelectorAll('iframe')).some((f) => /captcha|verify/i.test(f.getAttribute('src') || ''));
     const prompt = Array.from(document.querySelectorAll('body *')).some((e) => ${JSON.stringify(VERIFY_TEXT)}.includes(own(e)) && visible(e));
     return { header, inputValue: box ? box.value : null, verification: frames || prompt };
@@ -70,7 +80,9 @@ export function stateScript(name: string): string {
 }
 
 export type NotSent = 'layout_changed' | 'chat_not_found' | 'wrong_chat' | 'text_mismatch' | 'verification_required';
-export type ChatBoxResult = { stage: 'not_sent'; error: NotSent } | { stage: 'submitted'; verification: boolean };
+/** Where a changed layout stopped the send; logged, so the next change is found without guessing. */
+export type LayoutStep = 'page' | 'search' | 'message_box' | 'message_box_value' | 'script';
+export type ChatBoxResult = { stage: 'not_sent'; error: NotSent; step?: LayoutStep } | { stage: 'submitted'; verification: boolean };
 
 export interface ChatBoxDeps {
   sleep: (ms: number) => Promise<void>;
@@ -100,6 +112,7 @@ export async function sendViaChatBox(page: InputPage, buyerName: string, text: s
     await page.pressKey('Backspace');
   };
   const notSent = (error: NotSent): ChatBoxResult => ({ stage: 'not_sent', error });
+  const changed = (step: LayoutStep): ChatBoxResult => ({ stage: 'not_sent', error: 'layout_changed', step });
 
   const load = () => page.loadURL(WEBCHAT_URL).catch(() => undefined);
   const layout = () => until(async () => (await find('input')) ?? (await find('search')), (p) => p !== null, 60, d);
@@ -113,12 +126,12 @@ export async function sendViaChatBox(page: InputPage, buyerName: string, text: s
   }
   let s = await state();
   if (s.verification) return notSent('verification_required');
-  if (!ready) return notSent('layout_changed');
+  if (!ready) return changed('page');
 
   // 1. Open the buyer's chat unless it is already open.
   if (!s.header) {
     const search = await find('search');
-    if (!search) return notSent('layout_changed');
+    if (!search) return changed('search');
     await page.click(search.x, search.y);
     await page.pressKey('SelectAll');
     await page.insertText(buyerName);
@@ -131,11 +144,12 @@ export async function sendViaChatBox(page: InputPage, buyerName: string, text: s
   }
 
   // 2. Type the reply into an empty message box and check it holds exactly the text.
-  const box = await find('input');
-  if (!box) return notSent('layout_changed');
+  // Webchat draws the header before the message box, so give the box a moment.
+  const box = await until(() => find('input'), (p) => p !== null, 16, d);
+  if (!box) return (await state()).verification ? notSent('verification_required') : changed('message_box');
   await page.click(box.x, box.y);
   s = await state();
-  if (s.inputValue === null) return notSent('layout_changed');
+  if (s.inputValue === null) return changed('message_box_value');
   if (s.inputValue !== '') {
     await clear();
     s = await state();
