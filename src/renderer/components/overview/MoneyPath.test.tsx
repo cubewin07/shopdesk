@@ -15,13 +15,17 @@ function show(f: FinanceFigures | null, over: Partial<OverviewReport> = {}, ever
   return onOpenMoney;
 }
 const text = (id: string) => screen.getByTestId(id).textContent;
-const segments = () => [...screen.getByTestId('money-bar').children].map((s) => s.getAttribute('data-testid')!.replace('money-bar-', ''));
+const segments = () => screen.getAllByTestId(/^money-bar-/).map((s) => s.getAttribute('data-testid')!.replace('money-bar-', ''));
 
 test('profit: the sentence, the bar from cost to profit, and figures that make the whole', () => {
   show(finance({ received: 71_300_000 }), { previousFinance: finance({ net: 20_000_000 }) });
   expect(text('money-title')).toBe('Cứ 100.000 ₫ bán ra, bạn giữ lại 25.000 ₫');
   expect(segments()).toEqual(['goods', 'fees', 'ads', 'operating', 'net']);
-  expect(screen.getByTestId('money-bar-goods').style.flexGrow).toBe('54000000');
+  const bar = (part: string) => screen.getByTestId(`money-bar-${part}`).style;
+  expect([bar('goods').marginLeft, bar('goods').width]).toEqual(['0%', '54%']);
+  // Each step starts where the one before it ends, so what is kept is what is left.
+  expect([bar('fees').marginLeft, bar('fees').width]).toEqual(['54%', '11%']);
+  expect([bar('net').marginLeft, bar('net').width]).toEqual(['75%', '25%']);
   expect(text('money-goods')).toBe('Giá vốn54.000.000 ₫54% doanh thu');
   expect(text('money-fees')).toBe('Phí sàn11.000.000 ₫11%');
   expect(text('money-net')).toBe('Lãi ròng25.000.000 ₫Tăng 25%');
