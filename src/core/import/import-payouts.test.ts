@@ -30,6 +30,22 @@ describe('one row per order', () => {
     expect(rows()[0]).toMatchObject({ commission: 16000, pay: 5000, ship: 12000, tax: 3000 });
   });
 
+  test('without commission, payment or tax, the sums or the other fees say which way the signs go; else nothing is guessed', () => {
+    const read = (head: string, line: string) => {
+      f = importFixture('tiktok');
+      const p = f.preview(`Order ID,Order settled time,Total settlement amount,${head}\nA1,2026/12/10,480000,${line}\n`, P);
+      if (!p.directionUnknown) f.run(`Order ID,Order settled time,Total settlement amount,${head}\nA1,2026/12/10,480000,${line}\n`, P);
+      return p.directionUnknown ? 'unknown' : f.db.prepare('SELECT shipping_fee, affiliate FROM settlements').raw().get();
+    };
+    expect(read('Affiliate commission', '20000')).toEqual([null, 20000]);
+    expect(read('Affiliate commission', '-20000')).toEqual([null, 20000]);
+    expect(read('Net sales,Seller shipping fee', '500000,20000')).toEqual([20000, null]);
+    expect(read('Net sales,Seller shipping fee', '460000,20000')).toEqual([-20000, null]);
+    expect(read('Seller shipping fee', '20000')).toBe('unknown');
+    expect(read('Net sales,Seller shipping fee', '900000,20000')).toBe('unknown');
+    expect(read('Seller shipping fee', '0')).toEqual([0, null]);
+  });
+
   test('a deduction the file doesn’t have stays unknown, and is not 0', () => {
     f.run('Mã đơn hàng;Ngày thanh toán;Phí cố định;Thực nhận\nA1;10/12/2026;0;164.000\nA2;10/12/2026;;164.000\n', P);
     expect(rows()).toMatchObject([{ commission: 0, tax: null, gross: null }, { commission: null }]);
@@ -166,5 +182,12 @@ describe('one row per fee (Lazada)', () => {
     expect(f.preview(csv, P)).toMatchObject({ directionUnknown: true, counts: { added: 0 } });
     expect(() => f.run(csv, P)).toThrow('import_not_ready');
     expect(f.importer.history()).toEqual([]);
+  });
+
+  test('nor can fees whose names say nothing about the direction, when no amount has a minus', () => {
+    const lines = (sign: string) => HEAD + line('Item Price Credit', '500000') + line('Shipping Fee Paid by Seller', `${sign}30000`) + line('Phí sàn mới', `${sign}50000`);
+    expect(f.preview(lines(''), P)).toMatchObject({ directionUnknown: true, counts: { added: 0 } });
+    f.run(lines('-'), P);
+    expect(rows()).toMatchObject([{ ship: 30000, other: 50000, net: 420000 }]);
   });
 });

@@ -3,11 +3,9 @@ import { SettlementsStore } from '../finance/settlements-store';
 import { vnDate, vnDateStart } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
 import { daysCovered, SAMPLES, type ImportJob, type Outcome } from './outcome';
-import { addUp, readPayouts, type FeeLine, type FileSettlement } from './read-payouts';
+import { addUp, readPayouts, ROUNDING, type FeeLine, type FileSettlement } from './read-payouts';
 import type { ImportNote } from './types';
 
-/** Differences up to this are rounding. */
-const ROUNDING = 1000;
 /** Fewer orders than this say nothing about what a column means. */
 const ENOUGH_ORDERS = 3;
 

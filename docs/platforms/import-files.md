@@ -28,6 +28,6 @@ A column is matched only by its whole name (capitals, accents and punctuation do
 ## Rules that don't depend on names
 
 - **Sales in a payout file** are kept only when they equal ShopDesk's own totals for more than half of at least 3 orders found in both. Platforms count sales before or after vouchers and shipping, and their files don't say which.
-- **Fees** may be written below or above zero. The sign most commission, payment and tax cells have decides for the whole file. In files with one row per fee, the amounts must have signs; without them nothing is imported.
+- **Fees** may be written below or above zero. The sign most commission, payment and tax cells have decides for the whole file; without such cells, whether sales less fees come to what was paid, then the sign of the other fees. In files with one row per fee, the amounts must have signs. When nothing settles it, nothing is imported.
 - **A long code Excel rounded** (5,8E+17) is skipped, never repaired.
 - **Payouts are added up** only when the owner says the file has every line of them.
