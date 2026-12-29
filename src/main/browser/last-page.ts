@@ -4,6 +4,9 @@ const LOGIN_PATH = /(^|[/_-])(log-?in|sign-?in|log-?out|sign-?out|sign-?up|regis
 /** Address parts that may hold a login key. Those are never stored. */
 const KEY = /token|ticket|secret|session|passw|otp|signature|auth|spc_|^(code|sign|state|key)$/i;
 
+/** Nothing to see: no page has arrived yet, or the page blanked itself. */
+export const isBlankPage = (url: string): boolean => url === '' || url === 'about:blank';
+
 /** banhang.shopee.vn → shopee.vn: the platform's other sites (ads, chat) count as the shop's pages too. */
 const siteOf = (host: string): string => (host.includes('.') ? host.slice(host.indexOf('.') + 1) : host);
 

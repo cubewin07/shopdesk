@@ -7,6 +7,7 @@ import type { Shop } from '../../core/domain';
 import type { ClosablePage, InputPage, PageHandle } from '../../connectors/types';
 import { FAKE_SELLER_SCHEME, fakeSiteResponse } from '../browser/fake-site';
 import { uniqueDownloadPath, type DownloadRegistry } from '../browser/downloads';
+import { isBlankPage } from '../browser/last-page';
 import { popupAction, type PopupSource } from '../browser/popup-policy';
 import type { AppEvent } from '../../core/events';
 import type { ViewHost } from './view-host';
@@ -27,6 +28,10 @@ interface ShopViews {
   session: Session;
   shop: Shop;
   popups: Set<BrowserWindow>;
+  /** Sent away from an empty page, and nothing has arrived since. */
+  rescued: boolean;
+  /** The address behind the "Không tải được trang" page. */
+  failedUrl: string | null;
 }
 
 const SAFE_PREFS = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
@@ -51,7 +56,7 @@ export class ElectronViewHost implements ViewHost {
     private readonly window: BaseWindow,
     private readonly opts: {
       onNavState?: (s: NavState) => void;
-      /** The shop's workspace went to about:blank. */
+      /** The shop's workspace has no page: it went to about:blank, or its first page never arrived. */
       onBlankPage?: (shopId: string) => void;
       downloads?: { dir: string; registry: DownloadRegistry; onDone: (e: Extract<AppEvent, { type: 'download.done' }>) => void };
       /** Every page a shop opens: its workspace, its worker and each pop-up (the dev-only recon recorder). */
@@ -94,6 +99,7 @@ export class ElectronViewHost implements ViewHost {
     const workspace = make();
     const worker = make();
     const popups = new Set<BrowserWindow>();
+    const views: ShopViews = { partition: shop.partition, workspace, worker, session: ses, shop, popups, rescued: false, failedUrl: null };
     this.partitionByWebContents.set(workspace.webContents.id, shop.partition);
     this.partitionByWebContents.set(worker.webContents.id, shop.partition);
     this.opts.onShopWebContents?.(shop, workspace.webContents, 'workspace');
@@ -101,10 +107,18 @@ export class ElectronViewHost implements ViewHost {
     this.handlePopups(shop, ses, workspace.webContents, 'workspace', popups);
     this.handlePopups(shop, ses, worker.webContents, 'worker', popups);
     workspace.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
-      if (isMainFrame && code !== -3 /* aborted */) void workspace.webContents.loadURL(errorPage(url, desc));
+      if (!isMainFrame || code === -3 /* aborted */) return;
+      views.failedUrl = url;
+      void workspace.webContents.loadURL(errorPage(url, desc));
     });
     workspace.webContents.on('did-navigate', (_e, url) => {
-      if (url === 'about:blank') this.opts.onBlankPage?.(shop.id);
+      if (isBlankPage(url)) return this.leaveBlank(views);
+      views.rescued = false;
+      if (!url.startsWith('data:')) views.failedUrl = null;
+    });
+    // A load that was cut off, or turned into a download, says nothing but this: the address is still empty.
+    workspace.webContents.on('did-stop-loading', () => {
+      if (!views.rescued) this.leaveBlankIfIdle(views);
     });
     const report = () => {
       const state = this.navState(shop.id);
@@ -113,7 +127,24 @@ export class ElectronViewHost implements ViewHost {
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading', 'page-title-updated'] as const) {
       workspace.webContents.on(ev as 'did-navigate', report);
     }
-    this.views.set(shop.id, { partition: shop.partition, workspace, worker, session: ses, shop, popups });
+    this.views.set(shop.id, views);
+    // The owner may have opened the shop before its page existed.
+    if (this.visible === shop.id) this.attach(views);
+  }
+
+  private leaveBlank(v: ShopViews): void {
+    v.rescued = true;
+    this.opts.onBlankPage?.(v.shop.id);
+  }
+
+  private leaveBlankIfIdle(v: ShopViews): void {
+    const wc = v.workspace.webContents;
+    if (!wc.isDestroyed() && !wc.isLoading() && !v.failedUrl && isBlankPage(wc.getURL())) this.leaveBlank(v);
+  }
+
+  private attach(v: ShopViews): void {
+    this.window.contentView.addChildView(v.workspace);
+    v.workspace.setBounds(this.bounds);
   }
 
   /** Downloads (order exports, labels) go straight to the Downloads folder, never overwriting. */
@@ -163,8 +194,9 @@ export class ElectronViewHost implements ViewHost {
   }
 
   navigate(shopId: string, cmd: NavCommand, homeUrl: string): void {
-    const wc = this.views.get(shopId)?.workspace.webContents;
-    if (!wc) throw new Error(`no views for shop ${shopId}`);
+    const v = this.views.get(shopId);
+    if (!v) throw new Error(`no views for shop ${shopId}`);
+    const wc = v.workspace.webContents;
     const history = wc.navigationHistory;
     switch (cmd.kind) {
       case 'back':
@@ -174,7 +206,10 @@ export class ElectronViewHost implements ViewHost {
         if (history.canGoForward()) history.goForward();
         return;
       case 'reload':
-        wc.reload();
+        // Loading an empty page or our own error page again would change nothing.
+        if (v.failedUrl) wc.loadURL(v.failedUrl).catch(() => undefined);
+        else if (isBlankPage(wc.getURL())) wc.loadURL(homeUrl).catch(() => undefined);
+        else wc.reload();
         return;
       case 'stop':
         wc.stop();
@@ -215,8 +250,8 @@ export class ElectronViewHost implements ViewHost {
     this.visible = shopId;
     const next = shopId ? this.views.get(shopId) : undefined;
     if (next) {
-      this.window.contentView.addChildView(next.workspace);
-      next.workspace.setBounds(this.bounds);
+      this.attach(next);
+      this.leaveBlankIfIdle(next);
     }
   }
 

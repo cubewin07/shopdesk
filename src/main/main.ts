@@ -432,7 +432,13 @@ app.whenReady().then(async () => {
             const wc = target();
             if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
           },
-          reloadShop: () => target()?.reload(),
+          reloadShop: () => {
+            const wc = target();
+            const shopId = manager?.visibleShopId();
+            // The shop's own page knows what to do when it is empty or failed to load.
+            if (shopId && wc && wc === viewHost?.workspaceContents(shopId)) manager?.navigate(shopId, { kind: 'reload' });
+            else wc?.reload();
+          },
           closePopup: () => {
             const focused = BrowserWindow.getFocusedWindow();
             if (focused && focused !== window) focused.close();
