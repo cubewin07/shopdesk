@@ -5,9 +5,13 @@ import type { SheetRow } from '../sheet/types';
 import { DAY_MS } from '../stats/vn-time';
 import { daysCovered, SAMPLES, type ImportJob, type Outcome } from './outcome';
 import { isTotalRow, Skips, Unreadable, type Table } from './table';
+import { textOf } from './values';
 
 const IN = /^(c|co|ghi co|cr|credit|\+|tien vao|nhan)$/;
 const OUT = /^(d|n|no|ghi no|dr|debit|-|tien ra|chuyen)$/;
+
+/** From the cell itself: anywhere else a lone "-" is an empty cell, here it is money out. */
+const wayOf = (t: Table, r: SheetRow): string => normalizeVi(textOf(t.cell(r, 'direction')));
 
 /** A bank statement. Money in is positive, and nothing is guessed about which is which. */
 export function importBank({ db, table: t, fileAt, now, importId }: ImportJob): Outcome {
@@ -49,7 +53,7 @@ export function importBank({ db, table: t, fileAt, now, importId }: ImportJob): 
 /** Separate columns say it, a direction column says it, or a single column does with a minus somewhere. */
 function directionKnown(t: Table): boolean {
   if (t.has('credit') || t.has('debit')) return t.has('credit') && t.has('debit');
-  if (t.has('direction')) return t.rows.some((r) => IN.test(t.plain(r, 'direction')) || OUT.test(t.plain(r, 'direction')));
+  if (t.has('direction')) return t.rows.some((r) => IN.test(wayOf(t, r)) || OUT.test(wayOf(t, r)));
   return t.rows.some((r) => {
     const v = t.money(r, 'amount');
     return typeof v === 'number' && v < 0;
@@ -67,7 +71,7 @@ function amountOf(t: Table, r: SheetRow): number {
   const amount = t.amount(r, 'amount');
   if (!amount) throw new Unreadable('no_amount');
   if (!t.has('direction')) return amount;
-  const way = t.plain(r, 'direction');
+  const way = wayOf(t, r);
   if (IN.test(way)) return Math.abs(amount);
   if (OUT.test(way)) return -Math.abs(amount);
   throw new Unreadable('bad_amount', t.cell(r, 'direction'));

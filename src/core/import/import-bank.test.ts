@@ -38,3 +38,10 @@ test('nothing says which way the money went: nothing is imported', () => {
   expect(f.preview('Ngày;Số tiền;Nội dung\n05/12/2026;1.000;A\n', B)).toMatchObject({ directionUnknown: true, counts: { added: 0 } });
   expect(f.preview('Ngày;Ghi có;Nội dung\n05/12/2026;1.000;A\n', B)).toMatchObject({ directionUnknown: true });
 });
+
+test('a column of + and - says which way, also when there is only money out', () => {
+  const csv = (rows: string) => `Ngày;Số tiền;Nợ/Có;Nội dung\n${rows}`;
+  expect(f.run(csv('05/12/2026;1.000;+;A\n05/12/2026;2.000;-;B\n05/12/2026;3.000;;C\n'), B).counts).toMatchObject({ added: 2, skipped: 1 });
+  expect(f.run(csv('06/12/2026;4.000;-;D\n'), B).directionUnknown).toBe(false);
+  expect(entries().map((e) => (e as unknown[])[1])).toEqual([1000, -2000, -4000]);
+});
