@@ -1,16 +1,10 @@
-import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { expect, root, test } from './launch';
 
-const root = path.resolve(__dirname, '../..');
 const shotsDir = path.join(root, 'test-results', 'screens');
 
-test('orders across shops, linked to the buyer chat, with product lookup', async () => {
-  const userData = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: userData } });
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
+test('orders across shops, linked to the buyer chat, with product lookup', async ({ launch }) => {
+  const { app, page } = await launch();
   await page.getByTestId('add-shop').click();
   await page.getByRole('radio', { name: 'Thử nghiệm' }).check();
   await page.getByLabel('Tên shop').fill('Shop thử');

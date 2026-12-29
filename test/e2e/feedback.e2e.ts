@@ -1,13 +1,12 @@
-import { _electron as electron, expect, test } from '@playwright/test';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { expect, root, test } from './launch';
 
-const root = path.resolve(__dirname, '../..');
 const shotsDir = path.join(root, 'test-results', 'screens');
 
-test('feedback goes to gh with its label; a failure or a phone number keeps the text', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'shopdesk-e2e-'));
+test('feedback goes to gh with its label; a failure or a phone number keeps the text', async ({ launch }) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'shopdesk-gh-'));
   // A stand-in for gh: keeps what it was given, and fails while the file "fail" says so. Never GitHub.
   const gh = path.join(dir, 'gh');
   const sent = path.join(dir, 'sent.json');
@@ -19,14 +18,13 @@ test('feedback goes to gh with its label; a failure or a phone number keeps the 
   chmodSync(gh, 0o755);
   writeFileSync(fail, 'no');
 
-  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, SHOPDESK_USER_DATA: path.join(dir, 'data'), SHOPDESK_GH: gh } });
+  const { app, page } = await launch({ SHOPDESK_GH: gh });
   // Safety: this test must be running the unpackaged app, or SHOPDESK_GH is ignored and the issue would be real.
   expect(await app.evaluate(({ app: a }) => a.isPackaged)).toBe(false);
-  const page = await app.firstWindow();
-  await page.waitForSelector('[data-testid="shop-rail"]');
   const dialog = page.getByTestId('feedback-dialog');
   const submit = dialog.getByRole('button', { name: 'Gửi' });
 
+  await page.getByTestId('rail-more').click();
   for (const [kind, label] of [['Báo lỗi', 'bug'], ['Muốn thay đổi', 'change'], ['Tính năng mới', 'enhancement']] as const) {
     await page.getByTestId('open-feedback').click();
     await dialog.getByRole('radio', { name: kind }).check();

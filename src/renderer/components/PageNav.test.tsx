@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { MAIN_TABS, MORE_TABS, PageNav, TAB_IDS } from './PageNav';
+import { MAIN_TABS, MORE_TABS, PageNav, SETTINGS_TABS, TAB_IDS } from './PageNav';
 
 afterEach(cleanup);
 
@@ -18,7 +18,11 @@ describe('PageNav', () => {
 
   test('every page is in exactly one group', () => {
     expect(new Set(TAB_IDS).size).toBe(8);
-    expect(TAB_IDS).toEqual([...MAIN_TABS, ...MORE_TABS]);
+    expect(TAB_IDS).toEqual([...MAIN_TABS, ...MORE_TABS, ...SETTINGS_TABS]);
+  });
+
+  test('the shortcuts keep their pages', () => {
+    expect(TAB_IDS).toEqual(['overview', 'inbox', 'approvals', 'orders', 'history', 'handbooks', 'activity', 'settings']);
   });
 
   test('pulses the approvals badge once when the count goes up, not when it goes down', () => {

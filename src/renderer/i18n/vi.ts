@@ -9,7 +9,6 @@ import { escalationCategories, escalationReasons, orderStatus, platformBadge, pl
 export const vi = {
   appName: 'ShopDesk',
   tabsLabel: 'Các mục',
-  moreTabsLabel: 'Các mục khác',
   tabs: {
     overview: 'Tổng quan',
     inbox: 'Hộp thư',
@@ -49,6 +48,10 @@ export const vi = {
     label: 'Danh sách shop',
     shops: (n: number) => (n > 0 ? `${n} shop` : 'Shop'),
     unread: (n: number) => `${n} tin chưa đọc`,
+    needLogin: (n: number) => `${n} cần đăng nhập`,
+    broken: (n: number) => `${n} có lỗi`,
+    needCheck: (n: number) => `${n} cần xem`,
+    more: 'Mục khác',
   },
   addShop: {
     open: '+ Thêm shop',
