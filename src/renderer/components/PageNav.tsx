@@ -5,12 +5,15 @@ import { Kbd } from './ui/Kbd';
 
 export type TabId = keyof typeof vi.tabs;
 /** Every day: what the owner opens many times. */
-export const MAIN_TABS: readonly TabId[] = ['overview', 'inbox', 'approvals', 'orders', 'reviews'];
+export const MAIN_TABS: readonly TabId[] = ['overview', 'inbox', 'approvals', 'orders', 'reviews', 'money'];
 /** Now and then: folded away under "Mục khác". */
 export const MORE_TABS: readonly TabId[] = ['history', 'handbooks', 'activity'];
 export const SETTINGS_TABS: readonly TabId[] = ['settings'];
-/** In ⌘1–⌘9 order. Đánh giá came later, so it has the last one: the others keep the keys the owner knows. */
-export const TAB_IDS: readonly TabId[] = [...[...MAIN_TABS, ...MORE_TABS, ...SETTINGS_TABS].filter((t) => t !== 'reviews'), 'reviews'];
+/** In ⌘1–⌘9, ⌘0 order. Đánh giá and Thu chi came later, so they have the last ones: the others keep the keys the owner knows. */
+const LATER: readonly TabId[] = ['reviews', 'money'];
+export const TAB_IDS: readonly TabId[] = [...[...MAIN_TABS, ...MORE_TABS, ...SETTINGS_TABS].filter((t) => !LATER.includes(t)), ...LATER];
+/** The digit that opens a page with ⌘. */
+export const tabKey = (id: TabId): string => String((TAB_IDS.indexOf(id) + 1) % 10);
 
 const ICONS: Record<TabId, string> = {
   overview: 'M4 20V11M10 20V4M16 20v-6M22 20H2',
@@ -18,6 +21,7 @@ const ICONS: Record<TabId, string> = {
   approvals: 'M9 11.5l2.3 2.3L16 9M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z',
   orders: 'M12 3l8 4.4v9.2L12 21l-8-4.4V7.4L12 3zM4 7.4l8 4.5 8-4.5M12 11.9V21',
   reviews: 'M12 3.4l2.7 5.4 6 .9-4.3 4.2 1 5.9L12 17l-5.4 2.8 1-5.9L3.3 9.7l6-.9z',
+  money: 'M4 7.5A1.5 1.5 0 0 1 5.5 6H18v3M4 7.5V18a1.5 1.5 0 0 0 1.5 1.5H20V9H5.5A1.5 1.5 0 0 1 4 7.5zM16.5 14.2h.01',
   history: 'M12 7.5V12l3 2M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4v4h4',
   handbooks: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3',
   activity: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
@@ -52,14 +56,14 @@ export function PageNav({ label, tabs, active, onSelect, badges = {} }: { label:
                 data-testid={`tab-${id}`}
                 onClick={() => onSelect(id)}
                 aria-current={on ? 'page' : undefined}
-                aria-keyshortcuts={`Meta+${TAB_IDS.indexOf(id) + 1}`}
+                aria-keyshortcuts={`Meta+${tabKey(id)}`}
                 className={`${RAIL_ROW} ${railRowTone(on)}`}
               >
                 <RailIcon path={ICONS[id]} />
                 <span className="min-w-0 flex-1 truncate">{vi.tabs[id]}</span>
                 {!on && (
                   <span aria-hidden="true" className="hidden group-hover:flex group-focus-visible:flex">
-                    <Kbd>{`⌘${TAB_IDS.indexOf(id) + 1}`}</Kbd>
+                    <Kbd>{`⌘${tabKey(id)}`}</Kbd>
                   </span>
                 )}
                 {count > 0 && (

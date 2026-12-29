@@ -4,6 +4,7 @@ import type { Shop } from '../../../core/domain';
 import { OVERVIEW_PERIODS, type OverviewPeriod, type OverviewReport } from '../../../core/stats/overview';
 import { vi } from '../../i18n/vi';
 import { useOverview } from '../../state/useOverview';
+import type { MoneySection } from '../money/MoneyView';
 import type { TabId } from '../PageNav';
 import { PlatformBadge } from '../PlatformBadge';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -23,6 +24,7 @@ interface Props {
   onOpenTab: (tab: TabId) => void;
   onOpenOrders: (status: OrderStatus) => void;
   onOpenShop: (shopId: string) => void;
+  onOpenMoney: (section: MoneySection) => void;
 }
 
 /** Every shop at once: what was sold, what is waiting, how the day went, what is running out (spec §6.8). */
@@ -109,7 +111,7 @@ function SalesWords({ report, shops }: { report: OverviewReport; shops: Shop[] }
   );
 }
 
-function Todo({ report, onOpenTab, onOpenOrders, onOpenShop }: { report: OverviewReport } & Omit<Props, 'shops'>) {
+function Todo({ report, onOpenTab, onOpenOrders, onOpenShop }: { report: OverviewReport } & Omit<Props, 'shops' | 'onOpenMoney'>) {
   const { todo } = report;
   // Đơn hàng lists only orders ShopDesk holds. When it can just count them, they are on the shop's own page.
   const openToShip = () => {

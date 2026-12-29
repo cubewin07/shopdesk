@@ -15,6 +15,7 @@ export const vi = {
     inbox: 'Hộp thư',
     orders: 'Đơn hàng',
     reviews: 'Đánh giá',
+    money: 'Thu chi',
     approvals: 'Cần duyệt',
     history: 'Lịch sử trả lời',
     handbooks: 'Sổ tay',
@@ -91,6 +92,11 @@ export const vi = {
     confirm: 'Xóa shop',
     confirmWithData: 'Xóa shop và dữ liệu',
     cancel: 'Hủy',
+  },
+  /** Thu chi: the shop's money, in four parts. */
+  money: {
+    sectionLabel: 'Phần của Thu chi',
+    sections: { costs: 'Chi phí', costPrices: 'Giá vốn', reconcile: 'Đối soát', imports: 'Nhập file' },
   },
   overview: {
     updated: (time: string) => `cập nhật lúc ${time}`,

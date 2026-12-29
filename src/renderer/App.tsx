@@ -19,7 +19,8 @@ import { Rail } from './components/Rail';
 import { ShopStatusBanner } from './components/ShopStatusBanner';
 import { UpdateToast } from './components/UpdateSettings';
 import { WelcomeView } from './components/WelcomeView';
-import { TAB_IDS, type TabId } from './components/PageNav';
+import { MoneyView, type MoneySection } from './components/money/MoneyView';
+import { TAB_IDS, tabKey, type TabId } from './components/PageNav';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { OverlayProvider, useOverlayOpen, useOverlayStore } from './components/ui/overlay';
 import { ToastProvider, ToastStrip } from './components/ui/Toast';
@@ -63,6 +64,8 @@ function AppShell() {
   }, [api]);
   /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
   const [ordersStart, setOrdersStart] = useState<{ status: OrderStatus | ''; seq: number }>({ status: '', seq: 0 });
+  /** The part Thu chi opens at, when a link asked for one. */
+  const [moneyStart, setMoneyStart] = useState<{ section: MoneySection; seq: number }>({ section: 'costs', seq: 0 });
   /** The section Cài đặt opens at, when a link asked for one. */
   const [settingsStart, setSettingsStart] = useState<{ section: string; seq: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -121,6 +124,10 @@ function AppShell() {
     openTab('orders');
     setOrdersStart((cur) => ({ status, seq: cur.seq + 1 }));
   };
+  const openMoney = (section: MoneySection) => {
+    openTab('money');
+    setMoneyStart((cur) => ({ section, seq: cur.seq + 1 }));
+  };
   const openConversationInInbox = (id: string) => {
     setOpenConversation((cur) => ({ id, seq: (cur?.seq ?? 0) + 1 }));
     openTab('inbox');
@@ -139,8 +146,8 @@ function AppShell() {
       setPaletteOpen((v) => !v);
     },
     ...Object.fromEntries(
-      TAB_IDS.map((tabId, idx) => [
-        `mod+${idx + 1}`,
+      TAB_IDS.map((tabId) => [
+        `mod+${tabKey(tabId)}`,
         (e: KeyboardEvent) => {
           if (overlayStore.isOpen()) return;
           e.preventDefault();
@@ -173,7 +180,7 @@ function AppShell() {
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} startAt={settingsStart} />}
           {firstRun && (tab === 'overview' || tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
-          {tab === 'overview' && loaded && !firstRun && <OverviewView shops={shops} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} />}
+          {tab === 'overview' && loaded && !firstRun && <OverviewView shops={shops} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} onOpenMoney={openMoney} />}
           {tab === 'inbox' && loaded && !firstRun && (
             <InboxView
               shopManagerDryRun={shopManagerDryRun}
@@ -186,6 +193,7 @@ function AppShell() {
           )}
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialStatus={ordersStart.status} shops={shops} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
           {tab === 'reviews' && loaded && <ReviewsView shops={shops} onOpenShop={openShop} />}
+          {tab === 'money' && loaded && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={shops} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}
