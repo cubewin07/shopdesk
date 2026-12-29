@@ -64,6 +64,8 @@ export interface OverviewShop {
   needsReply: number;
   /** Set when orders before this moment are missing from the period. */
   completeFrom: string | null;
+  /** Set when reading stopped at this moment, before the period's end: later orders are missing. */
+  readUntil: string | null;
   /** Set when reading its orders has stopped: the last time it worked. */
   staleSince: string | null;
   /** The period column by column, in step with `series`. */
@@ -85,6 +87,8 @@ export interface OverviewFigures {
   previous: OverviewTotals | null;
   /** Set when orders before this moment are missing from the period. */
   completeFrom: string | null;
+  /** Set when reading stopped at this moment, before the period's end: later orders are missing. */
+  readUntil: string | null;
   /** Null when none of its shops' orders are read. */
   finance: FinanceFigures | null;
   replies: ReplyFigures | null;
@@ -132,6 +136,8 @@ export interface OverviewReport {
   previous: OverviewTotals | null;
   /** Set when orders before this moment are missing from the period. */
   completeFrom: string | null;
+  /** Set when reading stopped at this moment, before the period's end: later orders are missing. */
+  readUntil: string | null;
   /** Set when in-store sales are only known from this moment on, so the earlier period has fewer or none of them. */
   storeSince: string | null;
   finance: FinanceFigures | null;
@@ -224,6 +230,12 @@ interface Reading {
   earlier: OrderRow[];
 }
 
+/** Orders placed from then until then are known. */
+interface Known {
+  from: number;
+  until: number;
+}
+
 /** Tổng quan: figures over every shop, one platform or one shop, from what ShopDesk has stored (overview-money design). Read-only. */
 export class Overview {
   constructor(
@@ -269,15 +281,16 @@ export class Overview {
       totals: f.totals ?? NO_SALES,
       previous: f.previous,
       completeFrom: f.completeFrom,
+      readUntil: f.readUntil,
       storeSince: f.previous && (scope.filter((s) => s.platform === 'store').map((s) => complete.get(s.id)!).find((from) => from > iso(w.previousFrom)) ?? null),
       finance: f.finance,
       previousFinance: f.previous && this.sources.finance.figures({ ...counted, from: w.previousFrom, to: w.previousTo }),
       service: { replies: f.replies, ratings: f.ratings },
-      series: { unit: w.bucket, buckets: w.buckets, points: this.points(all, w, now, f.previous !== null, counted.shopIds.map((id) => Date.parse(complete.get(id)!))) },
+      series: { unit: w.bucket, buckets: w.buckets, points: this.points(all, w, now, f.previous !== null, this.known(r, counted.shopIds)) },
       shops: this.shops(r, scope, open),
       compare: this.compare(r, scope),
       todo: this.todo(r, shown, open),
-      topProducts: topProducts(r.current, f.previous && this.allRead(r, scope) ? r.earlier : null, f.totals ? this.sources.finance.products(counted, TOP_PRODUCTS) : { top: [], unknown: 0 }),
+      topProducts: topProducts(r.current, f.previous ? r.earlier : null, f.totals ? this.sources.finance.products(counted, TOP_PRODUCTS) : { top: [], unknown: 0 }),
       stock: this.stock(between(now - SOLD_RECENTLY_DAYS * DAY_MS, now + 1), showing),
     };
   }
@@ -287,9 +300,16 @@ export class Overview {
     return { from: r.w.from, to: r.w.to, shopIds: shops.filter((s) => r.complete.has(s.id)).map((s) => s.id), everything };
   }
 
-  /** Whether reading kept up with the whole period: a shop that stopped being read has sales nobody knows of. */
-  private allRead(r: Reading, shops: readonly ShopRow[]): boolean {
-    return shops.every((s) => !r.complete.has(s.id) || Date.parse(r.syncedAt.get(s.id)!) >= Math.min(r.w.to, r.now - ORDERS_STALE_MS));
+  /** When reading a shop's orders stopped, if that is before the period's end: it has later sales nobody knows of. */
+  private readUntil(r: Reading, shopId: string): string | null {
+    const at = r.syncedAt.get(shopId);
+    return at !== undefined && Date.parse(at) < Math.min(r.w.to, r.now - ORDERS_STALE_MS) ? at : null;
+  }
+
+  /** The stretch in which at least one of these shops was read. */
+  private known(r: Reading, shopIds: readonly string[]): Known {
+    const until = shopIds.map((id) => this.readUntil(r, id));
+    return { from: Math.min(...shopIds.map((id) => Date.parse(r.complete.get(id)!)), r.now), until: until.length === 0 || until.includes(null) ? Infinity : Math.max(...until.map((u) => Date.parse(u!))) };
   }
 
   private figures(r: Reading, shops: readonly ShopRow[], everything: boolean): OverviewFigures {
@@ -298,7 +318,7 @@ export class Overview {
     const service: FigureScope = { from: w.from, to: w.to, shopIds: online.map((s) => s.id), everything };
     const spoken = { replies: this.sources.service.replies(service), ratings: this.sources.service.ratings(service) };
     const scope = this.countedScope(r, shops, everything);
-    if (scope.shopIds.length === 0) return { totals: null, previous: null, completeFrom: null, finance: null, ...spoken };
+    if (scope.shopIds.length === 0) return { totals: null, previous: null, completeFrom: null, readUntil: null, finance: null, ...spoken };
     const mine = new Set(scope.shopIds);
     const of = (rows: OrderRow[]) => totalsOf(rows.filter((o) => mine.has(o.shopId)));
     // The shop known for the shortest time decides. The store only does on its own: its first sale here
@@ -306,12 +326,16 @@ export class Overview {
     const deciding = online.filter((s) => mine.has(s.id));
     const from = (deciding.length > 0 ? deciding.map((s) => s.id) : scope.shopIds).map((id) => r.complete.get(id)!).reduce((a, b) => (b > a ? b : a));
     const completeFrom = from > iso(w.from) ? from : null;
+    // Less than a period's sales beside a whole earlier one would always look like a fall.
+    const readUntil = scope.shopIds.flatMap((id) => this.readUntil(r, id) ?? []).toSorted()[0] ?? null;
     const finance = this.sources.finance.figures(scope);
-    const tooLittle = completeFrom !== null && (w.to - Date.parse(completeFrom)) / (w.to - w.from) < PROFIT_NEEDS_PERIOD;
+    const known = (readUntil === null ? w.to : Date.parse(readUntil)) - (completeFrom === null ? w.from : Date.parse(completeFrom));
+    const tooLittle = known / (w.to - w.from) < PROFIT_NEEDS_PERIOD;
     return {
       totals: of(r.current),
-      previous: from <= iso(w.previousFrom) ? of(r.earlier) : null,
+      previous: from <= iso(w.previousFrom) && readUntil === null ? of(r.earlier) : null,
       completeFrom,
+      readUntil,
       finance: tooLittle ? { ...finance, gross: null, net: null } : finance,
       ...spoken,
     };
@@ -360,14 +384,12 @@ export class Overview {
     return rows.map((r) => ({ shopId: r.shop_id, status: r.status, total: r.total ?? 0, items: r.items_json ? (JSON.parse(r.items_json) as OrderItem[]) : [], at: Date.parse(r.created_at) }));
   }
 
-  private points(all: OrderRow[], w: PeriodWindow, now: number, comparable: boolean, knownFrom: number[]): OverviewPoint[] {
-    const earliest = Math.min(...knownFrom, now);
+  private points(all: OrderRow[], w: PeriodWindow, now: number, comparable: boolean, known: Known): OverviewPoint[] {
     const sums = (edges: number[]) => {
       const out = Array.from({ length: edges.length - 1 }, () => ({ revenue: 0, orders: 0 }));
       for (const o of all) {
         const i = columnOf(edges, o.at);
-        // The last earlier column also holds the days a longer month has more: one day is compared with one day.
-        if (i < 0 || !isSold(o) || (w.bucket === 'day' && o.at >= edges[i]! + DAY_MS)) continue;
+        if (i < 0 || !isSold(o)) continue;
         out[i]!.revenue += o.total;
         out[i]!.orders += 1;
       }
@@ -376,14 +398,14 @@ export class Overview {
     const prev = sums(w.previousEdges);
     return sums(w.edges).map((c, i) => {
       const at = w.edges[i]!;
-      // Nothing found in a column nobody's orders reach back to is not a column without sales.
-      const unknown = at > now || (c.orders === 0 && w.edges[i + 1]! <= earliest);
+      // Nothing found in a column nobody's orders reach is not a column without sales.
+      const unknown = at > now || (c.orders === 0 && (w.edges[i + 1]! <= known.from || at >= known.until));
       const hadColumn = w.previousEdges[i + 1]! > w.previousEdges[i]!;
       return { at: iso(at), until: iso(w.edges[i + 1]!), revenue: unknown ? null : c.revenue, orders: unknown ? null : c.orders, previousRevenue: comparable && hadColumn ? prev[i]!.revenue : null };
     });
   }
 
-  private activity(shop: ShopRow, orders: OrderRow[] | null, w: PeriodWindow, now: number, knownFrom = 0): OverviewActivity[] {
+  private activity(shop: ShopRow, orders: OrderRow[] | null, w: PeriodWindow, now: number, known: Known = { from: 0, until: Infinity }): OverviewActivity[] {
     const reads = hasDataConnector({ platform: shop.platform, source: shop.source, sapoPageId: shop.sapo_page_id, shopManagerId: shop.shopmanager_id });
     const out = w.edges.slice(0, -1).map((at): OverviewActivity => {
       const future = at > now;
@@ -396,9 +418,9 @@ export class Overview {
     for (const o of orders ?? []) if (isSold(o)) add(o.at, 'orders');
     const sent = this.db.prepare("SELECT sent_at FROM messages WHERE shop_id = ? AND sender = 'buyer' AND sent_at >= ? AND sent_at < ?").all(shop.id, iso(w.from), iso(w.to)) as { sent_at: string }[];
     for (const m of sent) add(Date.parse(m.sent_at), 'messages');
-    // As in `points`: before its orders are known, none found is not none placed.
+    // As in `points`: before and after its orders are known, none found is not none placed.
     out.forEach((p, i) => {
-      if (p.orders === 0 && w.edges[i + 1]! <= knownFrom) p.orders = null;
+      if (p.orders === 0 && (w.edges[i + 1]! <= known.from || w.edges[i]! >= known.until)) p.orders = null;
     });
     return out;
   }
@@ -422,22 +444,24 @@ export class Overview {
       if (from !== undefined) {
         const mine = x.current.filter((o) => o.shopId === shopId);
         const t = totalsOf(mine);
+        const readUntil = this.readUntil(x, shopId);
         return {
           shopId,
           source: 'orders',
           revenue: t.revenue,
-          previousRevenue: from <= iso(x.w.previousFrom) ? totalsOf(x.earlier.filter((o) => o.shopId === shopId)).revenue : null,
+          previousRevenue: from <= iso(x.w.previousFrom) && readUntil === null ? totalsOf(x.earlier.filter((o) => o.shopId === shopId)).revenue : null,
           orders: t.orders,
           lost: t.cancelled + t.returned,
           toShip: open.filter((o) => o.shopId === shopId && o.status === 'to_ship').length,
           visitors,
           needsReply,
           completeFrom: from > iso(x.w.from) ? from : null,
+          readUntil,
           staleSince: x.now - Date.parse(x.syncedAt.get(shopId)!) > ORDERS_STALE_MS ? x.syncedAt.get(shopId)! : null,
-          activity: this.activity(shop, mine, x.w, x.now, Date.parse(from)),
+          activity: this.activity(shop, mine, x.w, x.now, { from: Date.parse(from), until: readUntil === null ? Infinity : Date.parse(readUntil) }),
         };
       }
-      return { shopId, source: counts ? 'counts' : 'none', revenue: null, previousRevenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, staleSince: null, activity: this.activity(shop, null, x.w, x.now) };
+      return { shopId, source: counts ? 'counts' : 'none', revenue: null, previousRevenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, readUntil: null, staleSince: null, activity: this.activity(shop, null, x.w, x.now) };
     });
   }
 

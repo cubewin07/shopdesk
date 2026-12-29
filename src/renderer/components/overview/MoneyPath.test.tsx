@@ -85,6 +85,18 @@ test('under a filter, shared costs are left out and it says how much', () => {
   expect(text('money-notes')).toBe('Chưa trừ 7.000.000 ₫ chi phí dùng chung với sàn hoặc shop khác.');
 });
 
+test('with everything shown, costs of shops whose orders are not read are named too', () => {
+  show(finance({ sharedLeftOut: 7_000_000 }));
+  expect(text('money-notes')).toBe('Chưa trừ 7.000.000 ₫ chi phí của shop mà ShopDesk chưa đọc được đơn.');
+});
+
+test('no profit while orders are read only part of the way: it says until when', () => {
+  const open = show(finance({ net: null }), { readUntil: '2026-12-18T03:00:00.000Z' });
+  expect(text('money-unknown')).toContain('Chưa tính được lãi, vì ShopDesk mới đọc đơn đến 18/12.');
+  fireEvent.click(screen.getByRole('button', { name: 'Nhập file từ sàn' }));
+  expect(open.mock.calls).toEqual([['imports']]);
+});
+
 test('the bar is read by pointing and with the arrow keys', () => {
   show(finance({ feeParts: { commission: 6_000_000, tax: 1_500_000, paymentFee: 2_500_000, otherFee: 100_000 } }));
   const path = screen.getByTestId('money-path');

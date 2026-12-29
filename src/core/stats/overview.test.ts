@@ -118,6 +118,24 @@ describe('what is known', () => {
     expect(row().staleSince).toBe(ago(31 * 60_000));
   });
 
+  test('orders read only part of the way: no comparison, and no profit once too much is missing', () => {
+    wire(made());
+    put(a, { total: 1_000_000 });
+    const readUntil = (at: string) => db.prepare('UPDATE order_sync SET synced_at = ? WHERE shop_id = ?').run(at, a);
+    expect(report('30d')).toMatchObject({ readUntil: null, previous: {} });
+    readUntil(ago(2 * DAY));
+    expect(report('30d')).toMatchObject({ readUntil: ago(2 * DAY), previous: null, previousFinance: null });
+    expect(report('30d').finance!.net).not.toBeNull();
+    readUntil(ago(12 * DAY));
+    expect(report('30d')).toMatchObject({ readUntil: ago(12 * DAY), previous: null, finance: { gross: null, net: null, sales: 1_000_000 } });
+    // The other shop is read, and a period that ended before is whole.
+    const rows = Object.fromEntries(report('30d').compare.shops.map((s) => [s.shopId, s.readUntil]));
+    expect(rows).toEqual({ [a]: ago(12 * DAY), [b]: null });
+    readUntil('2026-12-02T00:00:00.000Z');
+    db.prepare('UPDATE order_sync SET complete_from = ?').run('2026-09-01T00:00:00.000Z');
+    expect(report('last_month')).toMatchObject({ readUntil: null, previous: {} });
+  });
+
   test('a shop whose orders start inside the period says from when', () => {
     db.prepare('UPDATE order_sync SET complete_from = ? WHERE shop_id = ?').run(ago(3 * DAY), a);
     const row = (p: 'today' | '7d') => report(p).shops.find((s) => s.shopId === a)!;
@@ -255,9 +273,9 @@ describe('to do', () => {
 
 describe('products', () => {
   test('best sellers add up the same product across shops', () => {
-    put(a, { items: [{ name: 'CHẢO VÂN ĐÁ', variant: '26cm', quantity: 2, price: 200_000 }] });
-    put(b, { items: [{ name: 'Chảo vân đá', quantity: 1, price: 190_000 }] });
-    put(b, { items: [{ name: 'NỒI INOX', quantity: 1, price: 300_000 }] });
+    put(a, { total: 400_000, items: [{ name: 'CHẢO VÂN ĐÁ', variant: '26cm', quantity: 2, price: 200_000 }] });
+    put(b, { total: 190_000, items: [{ name: 'Chảo vân đá', quantity: 1, price: 190_000 }] });
+    put(b, { total: 300_000, items: [{ name: 'NỒI INOX', quantity: 1, price: 300_000 }] });
     expect(report('today').topProducts.units).toEqual([
       { name: 'CHẢO VÂN ĐÁ', units: 3, revenue: 590_000, returned: 0, shopIds: [a, b] },
       { name: 'NỒI INOX', units: 1, revenue: 300_000, returned: 0, shopIds: [b] },
@@ -272,7 +290,7 @@ describe('products', () => {
 
   test('ranked by revenue, a product whose revenue is not known comes last and is counted', () => {
     put(a, { items: [{ name: 'VUNG', quantity: 5, price: 20_000 }] });
-    put(a, { items: [{ name: 'NỒI INOX', quantity: 1, price: 300_000 }] });
+    put(a, { total: 300_000, items: [{ name: 'NỒI INOX', quantity: 1, price: 300_000 }] });
     put(a, { total: 900_000, items: [{ name: 'CHẢO', quantity: 2, price: 0 }, { name: 'VUNG', quantity: 1, price: 20_000 }] });
     const { topProducts } = report('today');
     expect(topProducts.revenue.map((p) => [p.name, p.revenue])).toEqual([['NỒI INOX', 300_000], ['VUNG', 120_000], ['CHẢO', null]]);
@@ -288,6 +306,18 @@ describe('products', () => {
     const { topProducts } = report('today');
     expect(topProducts.returned.map((p) => [p.name, p.returned, p.units])).toEqual([['NỒI', 2, 0], ['CHẢO', 1, 4]]);
     expect(topProducts.units.map((p) => p.name)).toEqual(['CHẢO']);
+  });
+
+  test('shipping the buyer paid on top belongs to no product', () => {
+    put(a, { total: 230_000, items: [{ name: 'CHẢO', quantity: 1, price: 200_000 }] });
+    expect(report('today').topProducts.revenue[0]!.revenue).toBe(200_000);
+  });
+
+  test('a discount on the order comes off its products, so they add up to the headline', () => {
+    put(a, { total: 450_000, items: [{ name: 'CHẢO', quantity: 1, price: 200_000 }, { name: 'NỒI', quantity: 1, price: 300_000 }] });
+    const r = report('today');
+    expect(r.topProducts.revenue.map((p) => [p.name, p.revenue])).toEqual([['NỒI', 270_000], ['CHẢO', 180_000]]);
+    expect(r.totals.revenue).toBe(450_000);
   });
 
   test('without line prices the revenue is unknown, unless the order has one line', () => {

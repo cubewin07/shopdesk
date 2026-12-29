@@ -32,6 +32,7 @@ const row = (t: OverviewTotals | null, before: number | null, over: Partial<Over
   totals: t,
   previous: before === null ? null : totals(before, 100, 1, 1),
   completeFrom: null,
+  readUntil: null,
   finance: t && money(t.revenue, t.orders, 0.24, { operating: 0, sharedLeftOut: 7_000_000 }),
   replies: null,
   ratings: null,
@@ -53,7 +54,7 @@ export function fullReport(): OverviewReport {
   const wave = (i: number, n: number) => Math.round(n * (0.7 + 0.5 * Math.abs(Math.sin(i * 1.7))));
   const days = Array.from({ length: 31 }, (_, i) => i);
   const activity = (n: number): OverviewActivity[] => days.map((i) => (i > 28 ? { orders: null, messages: null } : { orders: wave(i, n), messages: wave(i + 3, n * 1.4) }));
-  const board = { source: 'orders' as const, lost: 3, visitors: null, completeFrom: null, staleSince: null };
+  const board = { source: 'orders' as const, lost: 3, visitors: null, completeFrom: null, readUntil: null, staleSince: null };
   return {
     period: { kind: 'month' },
     from: iso(FROM),
@@ -64,6 +65,7 @@ export function fullReport(): OverviewReport {
     totals: ALL,
     previous: totals(155_700_000, 371, 18, 12),
     completeFrom: null,
+    readUntil: null,
     storeSince: '2026-12-08T17:00:00.000Z',
     finance: money(ALL.revenue, 438, 0.251, { operating: 7_000_000, feesEstimated: 4_000_000, ordersEstimated: 96, refunds: 2_100_000, returnedFees: 900_000, ordersWithoutCost: 14, salesWithoutCost: 3_200_000 }),
     previousFinance: money(155_700_000, 371, 0.258, { operating: 7_000_000 }),

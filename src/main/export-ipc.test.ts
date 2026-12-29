@@ -127,7 +127,9 @@ describe('the report', () => {
   test('in Excel and as a printed page, for the same period and scope', async () => {
     const query = { period: { kind: 'month' as const }, platform: 'shopee' as const };
     expect(await save({ what: 'report', format: 'xlsx', query })).toEqual({ file: 'bao-cao-2026-12-01-den-2026-12-29.xlsx', rows: null });
-    expect(sheets()['Số liệu chính']).toContainEqual(['Doanh thu', 500_000, 0]);
+    // Its orders were last read hours ago, so there is nothing fair to compare with: empty, and said.
+    expect(table('Số liệu chính')[0]).toMatchObject({ Mục: 'Doanh thu', 'Kỳ này': 500_000, 'Kỳ trước': null });
+    expect(sheets()['Về file này']!.flat().join(' ')).toContain('Đơn của Gia Dụng Hà mới đọc đến 29/12, nên doanh thu ở đây chưa đủ.');
     expect(await save({ what: 'report', format: 'pdf', query })).toEqual({ file: 'bao-cao-2026-12-01-den-2026-12-29.pdf', rows: null });
     expect(pages).toHaveLength(1);
     expect(pages[0]).toContain('500.000 ₫');

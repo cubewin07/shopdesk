@@ -43,7 +43,7 @@ export const compareViews = (report: OverviewReport): CompareView[] => (report.c
 /** Best sales first. */
 export function compareRows(view: CompareView, report: OverviewReport, shops: Shop[]): CompareRow[] {
   const shop = (id: string) => shops.find((s) => s.id === id);
-  const since = (f: OverviewFigures) => (f.completeFrom ? t.since(vnDate(f.completeFrom)) : null);
+  const since = (f: OverviewFigures) => (f.readUntil ? t.until(vnDate(f.readUntil)) : f.completeFrom ? t.since(vnDate(f.completeFrom)) : null);
   const rows =
     view === 'platforms'
       ? report.compare.platforms.map((p): CompareRow => {

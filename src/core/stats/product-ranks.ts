@@ -1,5 +1,5 @@
 import type { OrderItem, OrderStatus } from '../../connectors/types';
-import { isSold, lineSales, productKey } from '../orders/sold';
+import { isSold, lineSales, productKey, salesPerLine } from '../orders/sold';
 import type { ProductProfit } from './sources';
 
 export interface OrderRow {
@@ -55,20 +55,22 @@ function salesByProduct(rows: readonly OrderRow[]): Map<string, ProductSales> {
   for (const o of rows) {
     const returned = o.status === 'return_refund';
     if (!returned && !isSold(o)) continue;
-    for (const i of o.items) {
-      if (i.unnamed) continue;
+    // A discount comes off the products. What the buyer paid beyond them, like shipping, is no product's.
+    const discounted = o.total > 0 && o.total < o.items.reduce((sum, i) => sum + i.price * i.quantity, 0) ? salesPerLine(o) : null;
+    o.items.forEach((i, n) => {
+      if (i.unnamed) return;
       const key = productKey(i.name);
       const cur = by.get(key) ?? { name: i.name, units: 0, revenue: 0, returned: 0, shopIds: new Set<string>() };
       by.set(key, cur);
       cur.shopIds.add(o.shopId);
       if (returned) {
         cur.returned += i.quantity;
-        continue;
+        return;
       }
-      const r = lineSales(o, i);
+      const r = discounted?.[n] ?? lineSales(o, i);
       cur.units += i.quantity;
       cur.revenue = cur.revenue === null || r === null ? null : cur.revenue + r;
-    }
+    });
   }
   return new Map([...by].map(([key, p]) => [key, { ...p, shopIds: [...p.shopIds] }]));
 }

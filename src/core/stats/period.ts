@@ -112,10 +112,15 @@ function edgesOf(from: number, end: number, bucket: Bucket): number[] {
   return [...out, end];
 }
 
-/** The earlier columns run beside the current ones, so there are exactly as many: cut short, or padded with empty ones. */
-function inStep(edges: number[], length: number): number[] {
-  const end = edges.at(-1)!;
-  return Array.from({ length }, (_, i) => (i === length - 1 ? end : (edges[i] ?? end)));
+/**
+ * The earlier columns run beside the current ones, so there are exactly as many. Days and weeks start as far into their
+ * period as the ones they stand beside: a calendar week of another month begins on another day. Months of a quarter or
+ * a year are calendar months in both. What a longer earlier period has more stands beside nothing, and an earlier
+ * column that is missing is empty.
+ */
+function earlierEdges(s: Span, edges: readonly number[], calendarMonths: boolean): number[] {
+  if (calendarMonths) return edgesOf(s.previousFrom, s.previousEnd, 'month').slice(0, edges.length);
+  return edges.map((e) => Math.min(s.previousFrom + (e - s.from), s.previousEnd));
 }
 
 /** From when to when, what to compare with, and the columns to draw. */
@@ -134,5 +139,5 @@ export function periodWindow(spec: PeriodSpec, now: number, wanted?: Bucket): Pe
   const usual: Bucket = days <= 1 ? 'hour' : days <= 62 ? 'day' : days <= 26 * 7 ? 'week' : 'month';
   const bucket = wanted && buckets.includes(wanted) ? wanted : usual;
   const edges = edgesOf(s.from, s.end, bucket);
-  return { from: s.from, to, previousFrom: s.previousFrom, previousTo, chartTo: s.end, bucket, buckets, edges, previousEdges: inStep(edgesOf(s.previousFrom, s.previousEnd, bucket), edges.length) };
+  return { from: s.from, to, previousFrom: s.previousFrom, previousTo, chartTo: s.end, bucket, buckets, edges, previousEdges: earlierEdges(s, edges, bucket === 'month' && spec.kind !== 'custom') };
 }

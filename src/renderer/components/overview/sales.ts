@@ -44,6 +44,15 @@ function incomplete(counted: OverviewReport['shops'], name: (id: string) => stri
   return together ? t.incomplete(who, vnDate(first.completeFrom!)) : t.incompleteMany(who);
 }
 
+/** Reading stopped before the period's end, so its last sales are missing. */
+function stopped(counted: OverviewReport['shops'], name: (id: string) => string): string | false {
+  const late = counted.filter((s) => s.readUntil !== null);
+  const [first] = late;
+  if (!first) return false;
+  const who = names(late.map((s) => name(s.shopId)).filter(Boolean));
+  return late.every((s) => vnDate(s.readUntil!) === vnDate(first.readUntil!)) ? t.readUntil(who, vnDate(first.readUntil!)) : t.readUntilMany(who);
+}
+
 /** Sales in words, and only what is known: money from orders, else today's counts, else nothing. */
 export function salesOf(r: OverviewReport, shops: Shop[]): Sales {
   const name = (id: string) => shops.find((s) => s.id === id)?.displayName ?? '';
@@ -64,7 +73,7 @@ export function salesOf(r: OverviewReport, shops: Shop[]): Sales {
       detail: sold ? null : seen,
       change: previous ? comparison(totals.revenue, previous.revenue, earlierName(r)) : null,
       figures: figuresOf(totals, previous),
-      missing: [others.length > 0 && t.missing(names(others)), incomplete(short, name), r.storeSince && t.storeSince(vnDate(r.storeSince))].filter(Boolean).join(' ') || null,
+      missing: [others.length > 0 && t.missing(names(others)), incomplete(short, name), stopped(counted, name), r.storeSince && t.storeSince(vnDate(r.storeSince))].filter(Boolean).join(' ') || null,
     };
   }
 

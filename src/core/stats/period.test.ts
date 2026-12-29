@@ -71,6 +71,11 @@ describe('the columns of the board', () => {
   test('an unsuitable choice falls back to the usual one', () => {
     expect(columns({ kind: 'today' }, 'month').bucket).toBe('hour');
   });
+  test('earlier weeks are as many days into their period as the weeks they stand beside', () => {
+    // 1 to 6 December beside 1 to 6 November, not beside its first Sunday; the last column never holds two weeks.
+    const w = columns({ kind: 'month' }, 'week');
+    expect(w.previousEdges.map(vn)).toEqual(['2026-11-01 00:00', '2026-11-07 00:00', '2026-11-14 00:00', '2026-11-21 00:00', '2026-11-28 00:00', '2026-12-01 00:00']);
+  });
   test('there are as many earlier columns as columns', () => {
     for (const kind of ['today', '7d', '30d', 'week', 'month', 'last_month', 'quarter', 'year'] as const) {
       const w = columns({ kind });

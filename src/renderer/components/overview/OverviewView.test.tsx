@@ -15,7 +15,7 @@ const shop = (id: string, displayName: string, over: Partial<Shop> = {}): Shop =
   id, displayName, platform: 'fake', partition: `persist:${id}`, proxy: null, mode: 'auto', dryRun: false, status: 'active', platformShopId: null, color: '#000',
   createdAt: '2026-12-05T00:00:00.000Z', source: 'native', sapoPageId: null, shopManagerId: null, ...over,
 });
-const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => ({ shopId, source: 'orders', revenue: 0, previousRevenue: null, orders: 0, lost: 0, toShip: 0, visitors: null, needsReply: 0, completeFrom: null, staleSince: null, activity: [], ...over });
+const row = (shopId: string, over: Partial<OverviewShop> = {}): OverviewShop => ({ shopId, source: 'orders', revenue: 0, previousRevenue: null, orders: 0, lost: 0, toShip: 0, visitors: null, needsReply: 0, completeFrom: null, readUntil: null, staleSince: null, activity: [], ...over });
 
 function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bếp Xinh')]) {
   let emit: (e: AppEvent) => void = () => {};
@@ -177,7 +177,7 @@ test('products can be ranked by units, revenue or returns', async () => {
   expect(rows()).toEqual(['CHẢO1 cáibán 12 cái']);
 });
 
-const figures = (over: Partial<OverviewFigures> = {}): OverviewFigures => ({ totals, previous: null, completeFrom: null, finance: null, replies: null, ratings: null, ...over });
+const figures = (over: Partial<OverviewFigures> = {}): OverviewFigures => ({ totals, previous: null, completeFrom: null, readUntil: null, finance: null, replies: null, ratings: null, ...over });
 const sold = (revenue: number) => ({ ...totals, revenue });
 
 test('platforms side by side, best sales first, and nothing unknown shown as 0', async () => {
@@ -329,6 +329,18 @@ test('sales of only part of the period say so', async () => {
   setup({ totals, shops: [row('a', since), row('b', since)] }, [shop('a', 'Bếp Xinh'), shop('b', 'Kho Nồi')]);
   await screen.findByTestId('overview-coverage');
   expect(text('overview-coverage')).toBe('ShopDesk mới có đơn từ 30/10, nên doanh thu ở đây chưa đủ.');
+});
+
+test('orders that stopped being read say until when, instead of looking like a fall', async () => {
+  const until = (day: string) => ({ readUntil: `2026-12-${day}T03:00:00.000Z` });
+  const two = [shop('a', 'Bếp Xinh'), shop('b', 'Kho Nồi')];
+  setup({ totals, shops: [row('a', until('18')), row('b')] }, two);
+  await screen.findByTestId('overview-coverage');
+  expect(text('overview-coverage')).toBe('Đơn của Bếp Xinh mới đọc đến 18/12, nên doanh thu ở đây chưa đủ.');
+  cleanup();
+  setup({ totals, shops: [row('a', until('18')), row('b', until('20'))] }, two);
+  await screen.findByTestId('overview-coverage');
+  expect(text('overview-coverage')).toBe('Đơn của Bếp Xinh và Kho Nồi đã ngừng cập nhật, nên doanh thu ở đây chưa đủ.');
 });
 
 test('warnings are in the to-do list only when there are any', async () => {

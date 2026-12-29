@@ -1,6 +1,6 @@
 import type { OrderItem, OrderStatus } from '../../connectors/types';
 import type { Platform } from '../domain';
-import { isSold, lineSales, productKey } from '../orders/sold';
+import { isSold, productKey, salesPerLine, split } from '../orders/sold';
 import { vnDate, type VnDate } from '../stats/period';
 import type { FigureScope, FinanceFigures, FinanceGap, FinanceSource, ProductProfit } from '../stats/sources';
 import { DAY_MS, HOUR_MS } from '../stats/vn-time';
@@ -81,30 +81,6 @@ const isSettled = (f: OrderFees | undefined, sales: number): f is OrderFees => f
  * (Lazada, one row per piece), while the platform pays for all of them first: that part is already left out.
  */
 const refundOf = (f: OrderFees | undefined, sales: number): number => (f && f.refund > 0 ? f.refund - Math.min(f.refund, Math.max(0, paidOn(f) - sales)) : 0);
-
-/** `amount` in parts as large as `weights`, in whole đồng that add up to it. */
-function split(amount: number, weights: readonly number[]): number[] {
-  const all = weights.reduce((n, w) => n + w, 0);
-  let seen = 0;
-  let given = 0;
-  return weights.map((w) => {
-    seen += w;
-    const upTo = Math.round((amount * seen) / all);
-    const part = upTo - given;
-    given = upTo;
-    return part;
-  });
-}
-
-/** Each line's part of an order's sales. Null when the source doesn't say what each line cost the buyer. */
-function salesPerLine(o: Pick<SoldOrder, 'total' | 'items'>): number[] | null {
-  if (o.items.length === 1) return [o.total];
-  const sales = o.items.map((i) => lineSales(o, i));
-  const sum = sales.reduce<number>((n, s) => n + (s ?? 0), 0);
-  // Lines without a price are gifts only when the others make up the whole order.
-  if (sum <= 0 || (sales.includes(null) && sum !== o.total)) return null;
-  return split(o.total, sales.map((s) => s ?? 0));
-}
 
 /** What the books hold, read once and again only after something was written. */
 class Books {

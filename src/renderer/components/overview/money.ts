@@ -67,6 +67,7 @@ function whyUnknown(r: OverviewReport): { text: string; fixes: MoneySection[] } 
   const fixes: MoneySection[] = [...(goods ? (['costPrices'] as const) : []), ...(fees ? (['imports'] as const) : [])];
   const why = goods && fees ? t.unknown.goodsAndFees : goods ? t.unknown.goods : fees ? t.unknown.fees : null;
   // Enough is known of each order, but too few of the period's orders are.
+  if (!why && r.readUntil && !r.completeFrom) return { text: t.unknown.readUntil(vnDate(r.readUntil)), fixes: ['imports'] };
   if (!why) return r.completeFrom ? { text: t.unknown.incomplete(vnDate(r.completeFrom)), fixes: ['imports'] } : { text: t.unknown.other, fixes: ['costPrices', 'imports'] };
   const covered = f.coveredSales > 0 && f.sales > 0 ? ` ${t.unknown.covered(formatPct(f.coveredSales / f.sales))}` : '';
   return { text: why + covered, fixes };

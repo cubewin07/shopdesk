@@ -11,8 +11,8 @@ const shop = (id: string, platform: Shop['platform'], displayName: string) => ({
 const SHOPS = [shop('sp', 'shopee', 'Gia Dụng Hà'), shop('tt', 'tiktok', 'Bếp <Hà>')];
 const ALL = { name: 'Tất cả sàn và shop', everything: true };
 const totals = (revenue: number, orders: number, over: Partial<OverviewTotals> = {}): OverviewTotals => ({ revenue, orders, averageOrder: revenue / orders, units: orders * 2, cancelled: 2, returned: 1, ...over });
-const row = (over: Partial<OverviewFigures> = {}): OverviewFigures => ({ totals: null, previous: null, completeFrom: null, finance: null, replies: null, ratings: null, ...over }) as OverviewFigures;
-const board = { previousRevenue: null, toShip: 0, needsReply: 0, lost: 0, visitors: null, completeFrom: null, staleSince: null, activity: [] };
+const row = (over: Partial<OverviewFigures> = {}): OverviewFigures => ({ totals: null, previous: null, completeFrom: null, readUntil: null, finance: null, replies: null, ratings: null, ...over }) as OverviewFigures;
+const board = { previousRevenue: null, toShip: 0, needsReply: 0, lost: 0, visitors: null, completeFrom: null, readUntil: null, staleSince: null, activity: [] };
 
 function report(over: Partial<OverviewReport> = {}): OverviewReport {
   return emptyReport(
