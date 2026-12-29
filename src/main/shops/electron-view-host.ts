@@ -50,6 +50,8 @@ export class ElectronViewHost implements ViewHost {
     private readonly window: BaseWindow,
     private readonly opts: {
       onNavState?: (s: NavState) => void;
+      /** The shop's workspace went to about:blank. */
+      onBlankPage?: (shopId: string) => void;
       downloads?: { dir: string; registry: DownloadRegistry; onDone: (e: Extract<AppEvent, { type: 'download.done' }>) => void };
       /** Every page a shop opens: its workspace, its worker and each pop-up (the dev-only recon recorder). */
       onShopWebContents?: (shop: Shop, wc: WebContents, label: string) => void;
@@ -93,6 +95,9 @@ export class ElectronViewHost implements ViewHost {
     this.handlePopups(shop, ses, worker.webContents, 'worker', popups);
     workspace.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
       if (isMainFrame && code !== -3 /* aborted */) void workspace.webContents.loadURL(errorPage(url, desc));
+    });
+    workspace.webContents.on('did-navigate', (_e, url) => {
+      if (url === 'about:blank') this.opts.onBlankPage?.(shop.id);
     });
     const report = () => {
       const state = this.navState(shop.id);
