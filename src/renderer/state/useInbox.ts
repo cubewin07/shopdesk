@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InboxItem, InboxView, StoredMessage } from '../../core/inbox/inbox-store';
 import type { UnsentMessage } from '../../core/outbox/outbox';
 
-const REFRESH_ON = new Set(['inbox.updated', 'outbox.sent', 'outbox.failed', 'outbox.dismissed', 'escalation.changed', 'shop.removed', 'shop.updated']);
+const REFRESH_ON = new Set(['inbox.updated', 'outbox.sent', 'outbox.failed', 'outbox.superseded', 'outbox.dismissed', 'escalation.changed', 'shop.removed', 'shop.updated']);
 
 /** Latest-wins loader: a slow older response never overwrites a newer one. */
 function useLatest<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {

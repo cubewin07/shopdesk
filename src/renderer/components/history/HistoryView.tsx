@@ -246,7 +246,7 @@ export function HistoryView({ shops, onOpenConversation }: { shops: Shop[]; onOp
   useEffect(
     () =>
       window.shopdesk.onEvent((e) => {
-        if (e.type === 'outbox.sent' || e.type === 'outbox.failed' || e.type === 'escalation.changed') void refresh();
+        if (e.type === 'outbox.sent' || e.type === 'outbox.failed' || e.type === 'outbox.superseded' || e.type === 'escalation.changed') void refresh();
       }),
     [refresh],
   );

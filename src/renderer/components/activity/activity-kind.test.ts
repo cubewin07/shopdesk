@@ -51,3 +51,7 @@ test('a shadow-week dry run reads as recorded, not sent', () => {
 test('an unconfirmed send tells the owner to look on the platform before resending', () => {
   expect(shortDetails({ cause: 'unconfirmed' })).toBe('chưa chắc đã gửi — xem trên sàn trước khi gửi lại');
 });
+
+test("a dropped reply of Claude's says why, not that the platform refused it", () => {
+  expect(shortDetails({ outboxId: 'x', why: 'person_replied' })).toBe('đã trả lời trên sàn');
+});

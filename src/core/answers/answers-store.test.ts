@@ -29,6 +29,8 @@ test('record and list newest first with derived status', () => {
   const [id] = answers.get(second)!.outboxIds;
   f.db.prepare("UPDATE outbox SET status = 'failed' WHERE id = ?").run(id);
   expect(answers.get(second)?.status).toBe('failed');
+  f.db.prepare("UPDATE outbox SET status = 'superseded' WHERE id = ?").run(id);
+  expect(answers.get(second)?.status).toBe('superseded');
 });
 
 test('filters by shop, kind and since', () => {

@@ -29,6 +29,9 @@ export type EnqueueResult =
   | { status: 'stale' }
   | { status: 'invalid'; error: string };
 
+/** Why Claude's reply was dropped: a person sent one here, replied on the platform, or is typing. */
+export type SupersedeCause = 'person_sent' | 'person_replied' | 'typing';
+
 export interface OutboxItem {
   id: string;
   shopId: string;
@@ -107,14 +110,17 @@ export class Outbox {
     if (!text || !parts.length) return { status: 'invalid', error: 'empty' };
 
     const stats = inbox.stats(input.conversationId);
-    const pending = this.pendingCount(input.conversationId);
+    const waiting = this.pendingRows(input.conversationId);
+    // A person's reply cancels Claude's queued ones (R1), so those don't count against it.
+    const beaten = isAi(input.origin) ? [] : waiting.filter((r) => r.status === 'queued' && isAi(r.origin));
+    const ahead = waiting.filter((r) => !beaten.includes(r));
     const reasons = new Set<GuardReason>();
     const matches: string[] = [];
     parts.forEach((part, i) => {
       const guard = checkContent({
         platform,
         text: part,
-        sellerMessagesSinceBuyer: stats.sellerMessagesSinceBuyer + pending + i,
+        sellerMessagesSinceBuyer: stats.sellerMessagesSinceBuyer + ahead.length + i,
         lastBuyerMessageAt: stats.lastBuyerMessageAt,
         now: this.now(),
       });
@@ -126,7 +132,7 @@ export class Outbox {
     const messages = inbox.messages(input.conversationId, 1000);
     // The buyer reads our messages in a row, so a phone number or link split over several lines or
     // sends must not slip past: also check our recent replies, the queue and this reply glued together.
-    const earlier = [...this.sentSinceBuyer(messages), ...this.pendingTexts(input.conversationId)];
+    const earlier = [...this.sentSinceBuyer(messages), ...ahead.map((r) => r.text)];
     if (earlier.length + parts.length > 1) {
       const glued = checkContent({ platform, text: [...earlier, ...parts].join(''), sellerMessagesSinceBuyer: 0, lastBuyerMessageAt: stats.lastBuyerMessageAt, now: this.now() });
       if (!glued.ok) {
@@ -141,12 +147,16 @@ export class Outbox {
       audit.record({ actor: ACTOR_OF[input.origin], action: 'outbox.blocked', ...base, details: { origin: input.origin, reasons: blocked.reasons } });
       return { status: 'blocked', reasons: blocked.reasons };
     }
-    const fresh = isAi(input.origin) ? isFreshForAi(messages, input.basedOnMessageId, pending) : isFresh(messages, input.basedOnMessageId);
+    const fresh = isAi(input.origin) ? isFreshForAi(messages, input.basedOnMessageId, ahead.length) : isFresh(messages, input.basedOnMessageId);
     if (!fresh) {
       audit.record({ actor: ACTOR_OF[input.origin], action: 'outbox.stale', ...base, details: { origin: input.origin } });
       return { status: 'stale' };
     }
-    const outboxIds = db.transaction(() => parts.map((part) => this.insert(input, part, 'queued', null)))();
+    const outboxIds = db.transaction(() => {
+      this.setSuperseded(beaten);
+      return parts.map((part) => this.insert(input, part, 'queued', null));
+    })();
+    this.announceSuperseded(beaten, 'person_sent', ACTOR_OF[input.origin], base);
     audit.record({ actor: ACTOR_OF[input.origin], action: 'outbox.enqueue', ...base, details: { origin: input.origin, outboxIds } });
     return { status: 'queued', outboxId: outboxIds[0]!, outboxIds };
   }
@@ -235,6 +245,23 @@ export class Outbox {
     this.deps.bus.emit({ type: 'outbox.failed', shopId: item.shopId, conversationId: item.conversationId, outboxId: id, reason, origin: item.origin });
   }
 
+  /** Drop one of Claude's replies because a person got there first. Not a failure: nobody has to act on it. */
+  supersede(id: string, cause: SupersedeCause): void {
+    const item = this.get(id);
+    if (!item) return;
+    this.setSuperseded([item]);
+    this.announceSuperseded([item], cause, 'system', { shopId: item.shopId, conversationId: item.conversationId });
+  }
+
+  /** Drop every reply of Claude's to this conversation that hasn't started to leave. */
+  supersedeQueued(conversationId: string, cause: SupersedeCause): void {
+    const owner = this.deps.inbox.shopOf(conversationId);
+    if (!owner) return;
+    const rows = this.pendingRows(conversationId).filter((r) => r.status === 'queued' && isAi(r.origin));
+    this.setSuperseded(rows);
+    this.announceSuperseded(rows, cause, 'operator', { shopId: owner.shopId, conversationId });
+  }
+
   /**
    * Startup: items caught mid-send by a quit or crash may or may not have reached the buyer, so
    * they are never resent automatically; the user sees them as failed instead.
@@ -278,9 +305,16 @@ export class Outbox {
       .all(conversationId) as { id: string; text: string; origin: OutboxOrigin; status: 'queued' | 'sending' }[];
   }
 
-  private pendingTexts(conversationId: string): string[] {
-    const rows = this.deps.db.prepare("SELECT text FROM outbox WHERE conversation_id = ? AND status IN ('queued','sending') ORDER BY created_at, rowid").all(conversationId) as { text: string }[];
-    return rows.map((r) => r.text);
+  private setSuperseded(rows: readonly { id: string }[]): void {
+    const stmt = this.deps.db.prepare("UPDATE outbox SET status = 'superseded', error = NULL WHERE id = ?");
+    for (const { id } of rows) stmt.run(id);
+  }
+
+  private announceSuperseded(rows: readonly { id: string }[], cause: SupersedeCause, actor: AuditActor, base: { shopId: string; conversationId: string }): void {
+    for (const { id } of rows) {
+      this.deps.audit.record({ actor, action: 'outbox.superseded', ...base, details: { outboxId: id, why: cause } });
+      this.deps.bus.emit({ type: 'outbox.superseded', ...base, outboxId: id });
+    }
   }
 
   private insert(input: EnqueueInput, text: string, status: 'queued' | 'blocked', guardJson: string | null): string {

@@ -33,6 +33,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   holder: vi.autopilot.holders,
   model: vi.autopilot.models,
   value: vi.approvalSettings.options,
+  why: vi.activity.superseded,
 };
 
 /** Codes in plain words; a key this app version doesn't know stays `key: value`, so nothing is lost. */
