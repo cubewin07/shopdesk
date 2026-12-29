@@ -578,3 +578,5 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-26 | Feedback is posted from the app as public GitHub issues with a type label (`bug`, `change`, `enhancement`), using each Mac's `gh` login instead of a key stored in ShopDesk | User |
 | 2026-12-29 | Rail: shops grouped by platform on one line each; a shop's stage moves to its tooltip. The first version was still "very dense and packed", so rows and gaps grew and the rarely used pages fold under Mục khác | User |
 | 2026-12-29 | `main` accepts only changes that pass CI, and the update button offers only versions that passed, after an update opened a blank window | User |
+| 2026-12-29 | Orders and chats must be complete and real, Hộp thư is grouped by shop and platform, and there is a page for ratings | User |
+| 2026-12-29 | ShopManager may be used as a read-only source (`"read": true`, off by default) for Shopee orders, TikTok chats and orders, and ratings, which ShopDesk cannot read itself yet. It never sends. Exception to the 2026-12-21 "no new work builds on ShopManager" | Claude, to be confirmed by the user |
