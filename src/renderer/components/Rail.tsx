@@ -1,7 +1,8 @@
 import type { Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
-import { MAIN_TABS, MORE_TABS, PageNav, type TabId } from './PageNav';
+import { APP_TABS, CLAUDE_TABS, MAIN_TABS, PageNav, type TabId } from './PageNav';
 import { PauseToggle } from './PauseToggle';
+import { RAIL_ROW, RailGroup, RailIcon, railRowTone } from './rail-row';
 import { ShopList } from './ShopList';
 import { Kbd } from './ui/Kbd';
 import { ToastSlot } from './ui/Toast';
@@ -22,6 +23,10 @@ interface Props {
   onOpenUpdate: () => void;
   onOpenFeedback: () => void;
 }
+
+// speech bubble with a plus; arrow down into a tray
+const FEEDBACK_ICON = 'M4 5h16v11H11l-5 4v-4H4zM12 8v5M9.5 10.5h5';
+const UPDATE_ICON = 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 19.5h16';
 
 /**
  * The one place to go anywhere: pages, shops, and the pause switch. A shop's native view never covers
@@ -51,8 +56,8 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
         <PageNav label={vi.tabsLabel} tabs={MAIN_TABS} active={activeTab} onSelect={onSelectTab} badges={badges} />
       </div>
 
-      <div className="mt-4 flex shrink-0 items-center justify-between pr-1 pl-3">
-        <h2 className="text-[13.5px] font-semibold text-muted">{vi.rail.shops(shops.length)}</h2>
+      <div className="mt-2 flex shrink-0 items-center justify-between border-t border-table-deep pt-1.5 pr-1 pl-3">
+        <h2 className="text-[12.5px] font-semibold text-muted">{vi.rail.shops(shops.length)}</h2>
         <button
           type="button"
           data-testid="add-shop"
@@ -63,36 +68,37 @@ export function Rail({ shops, activeTab, activeShopId, badges, unread, onSelectT
           {vi.addShop.openShort}
         </button>
       </div>
-      <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <ShopList shops={shops} activeShopId={activeShopId} onSelect={onSelectShop} unread={unread} />
       </div>
 
       <ToastSlot />
 
-      <div className="mt-2 shrink-0 border-t border-table-deep pt-2">
-        <PageNav label={vi.moreTabsLabel} tabs={MORE_TABS} active={activeTab} onSelect={onSelectTab} compact />
-      </div>
-      <button
-        type="button"
-        data-testid="open-feedback"
-        onClick={onOpenFeedback}
-        className="mt-1 min-h-8 shrink-0 self-start rounded-full px-3 text-[13.5px] font-semibold text-quiet transition-colors duration-[var(--dur-fast)] hover:bg-table-deep hover:text-cobalt"
-      >
-        {vi.feedback.open}
-      </button>
-      {updateReady && (
-        <button
-          type="button"
-          data-testid="rail-update"
-          onClick={onOpenUpdate}
-          className="mt-1 min-h-8 shrink-0 self-start rounded-full px-3 text-[13.5px] font-semibold text-cobalt transition-colors duration-[var(--dur-fast)] hover:bg-table-deep"
-        >
-          {vi.update.railLink}
+      <RailGroup label={vi.rail.claude}>
+        <PageNav label={vi.rail.claude} tabs={CLAUDE_TABS} active={activeTab} onSelect={onSelectTab} />
+        <div className="mt-1">
+          <PauseToggle />
+        </div>
+      </RailGroup>
+
+      <RailGroup label={vi.rail.app}>
+        <PageNav label={vi.rail.app} tabs={APP_TABS} active={activeTab} onSelect={onSelectTab} />
+        <button type="button" data-testid="open-feedback" onClick={onOpenFeedback} className={`mt-0.5 ${RAIL_ROW} ${railRowTone(false)}`}>
+          <RailIcon path={FEEDBACK_ICON} />
+          {vi.feedback.open}
         </button>
-      )}
-      <div className="mt-2 shrink-0">
-        <PauseToggle />
-      </div>
+        {updateReady && (
+          <button
+            type="button"
+            data-testid="rail-update"
+            onClick={onOpenUpdate}
+            className={`mt-0.5 ${RAIL_ROW} border-transparent font-semibold text-cobalt hover:bg-table-deep`}
+          >
+            <RailIcon path={UPDATE_ICON} />
+            {vi.update.railLink}
+          </button>
+        )}
+      </RailGroup>
     </div>
   );
 }

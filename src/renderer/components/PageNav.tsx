@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { vi } from '../i18n/vi';
+import { RAIL_ROW, RailIcon, railRowTone } from './rail-row';
 import { Kbd } from './ui/Kbd';
 
 export type TabId = keyof typeof vi.tabs;
 /** Every day: what the owner opens many times. */
 export const MAIN_TABS: readonly TabId[] = ['overview', 'inbox', 'approvals', 'orders'];
-/** Now and then: how Claude did, what it knows, and settings. */
-export const MORE_TABS: readonly TabId[] = ['history', 'handbooks', 'activity', 'settings'];
+/** How Claude did, and what it knows. */
+export const CLAUDE_TABS: readonly TabId[] = ['history', 'handbooks'];
+/** ShopDesk itself. */
+export const APP_TABS: readonly TabId[] = ['activity', 'settings'];
 /** In ⌘1–⌘8 order. */
-export const TAB_IDS: readonly TabId[] = [...MAIN_TABS, ...MORE_TABS];
+export const TAB_IDS: readonly TabId[] = [...MAIN_TABS, ...CLAUDE_TABS, ...APP_TABS];
 
 const ICONS: Record<TabId, string> = {
   overview: 'M4 20V11M10 20V4M16 20v-6M22 20H2',
@@ -25,7 +28,7 @@ const ICONS: Record<TabId, string> = {
 const URGENT: ReadonlySet<TabId> = new Set(['approvals']);
 
 /** A group of pages in the rail. The open one gets the tray's own rim. */
-export function PageNav({ label, tabs, active, onSelect, badges = {}, compact = false }: { label: string; tabs: readonly TabId[]; active: TabId | null; onSelect: (t: TabId) => void; badges?: Partial<Record<TabId, number>>; compact?: boolean }) {
+export function PageNav({ label, tabs, active, onSelect, badges = {} }: { label: string; tabs: readonly TabId[]; active: TabId | null; onSelect: (t: TabId) => void; badges?: Partial<Record<TabId, number>> }) {
   const approvals = badges.approvals ?? 0;
   const before = useRef(approvals);
   const [pulse, setPulse] = useState({ seq: 0, active: false });
@@ -50,13 +53,9 @@ export function PageNav({ label, tabs, active, onSelect, badges = {}, compact = 
                 onClick={() => onSelect(id)}
                 aria-current={on ? 'page' : undefined}
                 aria-keyshortcuts={`Meta+${TAB_IDS.indexOf(id) + 1}`}
-                className={`group relative flex w-full items-center gap-3 rounded-full border-2 pr-2.5 pl-3 text-left transition-colors duration-[var(--dur-fast)] ${compact ? 'min-h-9 text-[14px]' : 'min-h-[42px] text-[15px]'} ${
-                  on ? 'border-cobalt bg-sheet font-bold text-cobalt' : `border-transparent font-medium hover:bg-table-deep ${compact ? 'text-quiet' : 'text-ink'}`
-                }`}
+                className={`${RAIL_ROW} ${railRowTone(on)}`}
               >
-                <svg aria-hidden="true" width={compact ? 16 : 18} height={compact ? 16 : 18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-                  <path d={ICONS[id]} />
-                </svg>
+                <RailIcon path={ICONS[id]} />
                 <span className="min-w-0 flex-1 truncate">{vi.tabs[id]}</span>
                 {!on && (
                   <span aria-hidden="true" className="hidden group-hover:flex group-focus-visible:flex">
