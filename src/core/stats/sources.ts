@@ -46,6 +46,10 @@ export interface FinanceFigures {
   gaps: FinanceGap[];
   /** What the platforms have paid out for these orders so far. */
   received: number | null;
+  /** Kept by the platforms for orders of the period that were cancelled or returned. Not in `fees`, which are of sold orders. */
+  returnedFees?: number;
+  /** Given back to buyers on orders that still count as sold, so not taken off `sales`. */
+  refunds?: number;
 }
 
 /** Profit of one product: only of its lines whose cost is known. */
@@ -56,6 +60,8 @@ export interface ProductProfit {
   units: number;
   /** Sales − cost of goods − its share of the orders' fees. */
   profit: number;
+  /** Units sold besides `units`, whose cost or fees aren't known. */
+  unitsLeftOut?: number;
 }
 
 export interface FinanceSource {

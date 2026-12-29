@@ -48,7 +48,7 @@ function vnWeekStart(t: number): number {
   return day - ((new Date(day + VN_OFFSET).getUTCDay() + 6) % 7) * DAY_MS;
 }
 
-const VnDateSchema = z.string().refine((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00.000Z`)) && new Date(`${d}T00:00:00.000Z`).toISOString().startsWith(d), 'not a date');
+export const VnDateSchema = z.string().refine((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00.000Z`)) && new Date(`${d}T00:00:00.000Z`).toISOString().startsWith(d), 'not a date');
 export const PeriodSpecSchema = z.union([
   z.object({ kind: z.enum(PERIOD_KINDS) }),
   z
