@@ -70,7 +70,7 @@ export function RatingsPart({ shops, allShops, period, onPeriod, onOpenShop }: C
     <>
       <Freshness shops={shops} summary={summary} from={during.from} />
 
-      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-x-14 gap-y-8 max-xl:gap-x-8">
+      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-x-14 gap-y-8 max-xl:grid-cols-1">
         <section className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <div className="flex flex-col items-start gap-1">
             <span data-testid="reviews-average" className="font-display text-[60px] leading-none font-bold text-cobalt tabular-nums">

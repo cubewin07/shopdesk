@@ -420,7 +420,7 @@ export const vi = {
     during: { today: 'hôm nay', yesterday: 'hôm qua', '7d': 'trong 7 ngày', '30d': 'trong 30 ngày', '90d': 'trong 90 ngày', week: 'tuần này', month: 'tháng này', last_month: 'tháng trước', quarter: 'quý này', year: 'năm nay', custom: 'trong những ngày đã chọn' },
     unread: 'ShopDesk chưa đọc được tin nhắn của shop nào ở đây, nên chưa biết khách chờ bao lâu.',
     unreadShops: (shops: string) => `Chưa đọc được tin nhắn của: ${shops}`,
-    since: (date: string) => `Tin nhắn trước ${date} có thể còn thiếu.`,
+    since: (date: string) => `Có thể còn thiếu tin nhắn cũ hơn ${date.toLowerCase()}.`,
     noneAsked: 'Không có khách nào hỏi.',
     headline: (pct: string) => `Đã trả lời ${pct}`,
     ofAsked: (n: string) => `của ${n} lượt hỏi`,

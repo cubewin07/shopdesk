@@ -68,7 +68,7 @@ test('a shop whose chats are not read says so, and is not 0%', async () => {
   expect(row.textContent).toContain('Chưa đọc được');
   expect(row.textContent).not.toContain('0');
   expect(screen.getByText('Chưa đọc được tin nhắn của: Laz L')).toBeTruthy();
-  expect(screen.getByText(/có thể còn thiếu/)).toBeTruthy();
+  expect(screen.getByText(/^Có thể còn thiếu tin nhắn cũ hơn/)).toBeTruthy();
 });
 
 test('no chats read at all: words instead of figures', async () => {
