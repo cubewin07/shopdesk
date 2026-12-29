@@ -173,6 +173,7 @@ export function InboxView({
               latestMessageId={latestMessageId}
               initialText={typedReply(selected.id)}
               onTextChange={(text) => keepTypedReply(selected.id, text)}
+              onTyping={(active) => void api.inbox.typing(selected.id, active)}
               maxLength={maxLength}
               pendingDraftNote={pendingEscalation ? vi.inbox.inlineDraft.composerNote : null}
               send={async (text, basedOnMessageId) => {

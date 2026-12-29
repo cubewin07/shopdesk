@@ -9,6 +9,7 @@ import type { InboxStore } from '../core/inbox/inbox-store';
 import type { OrdersStore } from '../core/orders/orders-store';
 import { OVERVIEW_PERIODS, type Overview } from '../core/stats/overview';
 import type { ProductsStore } from '../core/orders/products-store';
+import type { ChatHolds } from '../core/replies/chat-holds';
 import type { AnswerResult, ReplyService } from '../core/replies/reply-service';
 import { FakeConnector } from '../connectors/fake/fake-connector';
 import type { ConnectorHost } from './connectors/connector-host';
@@ -67,6 +68,7 @@ export interface InboxIpcDeps {
   inbox: InboxStore;
   host: ConnectorHost;
   replies: Pick<ReplyService, 'answer'>;
+  holds: Pick<ChatHolds, 'hold' | 'release'>;
   downloads: DownloadRegistry;
   showItemInFolder: (filePath: string) => void;
   orders: OrdersStore;
@@ -74,7 +76,7 @@ export interface InboxIpcDeps {
   overview: Overview;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, replies, downloads, showItemInFolder, orders, products, overview }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, replies, holds, downloads, showItemInFolder, orders, products, overview }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -104,6 +106,11 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
   });
   ipc.handle(CHANNELS.inboxUnsent, (_e, id) => host.unsent(Id.parse(id)));
   ipc.handle(CHANNELS.inboxDismiss, (_e, id) => host.dismiss(Id.parse(id)));
+  ipc.handle(CHANNELS.inboxTyping, (_e, rawId, rawActive) => {
+    const id = Id.parse(rawId);
+    if (z.boolean().parse(rawActive)) holds.hold(id);
+    else holds.release(id);
+  });
   ipc.handle(CHANNELS.devSimulateBuyer, async (_e, shopId, text, conversationId) => {
     const connector = host.connectorOf(Id.parse(shopId));
     if (!(connector instanceof FakeConnector)) throw new Error('simulateBuyer only works for fake shops');

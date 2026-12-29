@@ -54,6 +54,7 @@ let sent: { channel: string; payload: unknown }[];
 let bounds: unknown[];
 let db: ReturnType<typeof openDb>;
 let downloads: DownloadRegistry;
+let holds: ChatHolds;
 let revealed: string[];
 
 beforeEach(() => {
@@ -69,6 +70,7 @@ beforeEach(() => {
   const products = new ProductsStore(db);
   const host = new ConnectorHost({ repo, inbox, outbox, orders, products, sync: new ShopSyncStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
   const settings = new Settings(db, bus);
+  holds = new ChatHolds({ bus, inbox, outbox });
   const replies = new ReplyService({
     inbox,
     escalations: new EscalationsStore(db, inbox),
@@ -81,7 +83,7 @@ beforeEach(() => {
     shopOf: (id) => repo.get(id),
     send: (req) => host.send(req),
     outbox,
-    holds: new ChatHolds({ bus, inbox, outbox }),
+    holds,
   });
   const manager = new ShopManager({
     repo,
@@ -99,7 +101,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, replies, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db) });
+  }, { inbox, host, replies, holds, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db) });
 });
 
 describe('registerIpc', () => {
@@ -187,6 +189,20 @@ describe('inbox and outbox ipc', () => {
       status: 'blocked',
       reasons: ['phone'],
     });
+  });
+
+  test('inbox:typing holds the chat, clearing releases it, and garbage is refused', async () => {
+    await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'S' });
+    const [item] = (await vi.waitFor(async () => {
+      const list = (await ipc.invoke(CHANNELS.inboxList, { view: 'all' })) as InboxItem[];
+      expect(list.length).toBeGreaterThan(0);
+      return list;
+    }))!;
+    await ipc.invoke(CHANNELS.inboxTyping, item!.id, true);
+    expect(holds.active(item!.id)).toBe(true);
+    await ipc.invoke(CHANNELS.inboxTyping, item!.id, false);
+    expect(holds.active(item!.id)).toBe(false);
+    await expect(ipc.invoke(CHANNELS.inboxTyping, item!.id, 'yes')).rejects.toThrow();
   });
 
   test('an invalid payload is invalid', async () => {

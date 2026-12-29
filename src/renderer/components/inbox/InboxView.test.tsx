@@ -47,7 +47,7 @@ beforeEach(() => {
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
       unsent: vi.fn(async () => []),
-      dismiss: vi.fn(async () => {}),
+      dismiss: vi.fn(async () => {}), typing: vi.fn(async () => {}),
     },
     escalations: {
       list: vi.fn(async () => [...escalationsList]),

@@ -62,7 +62,7 @@ beforeEach(() => {
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
       unsent: vi.fn(async () => []),
-      dismiss: vi.fn(async () => {}),
+      dismiss: vi.fn(async () => {}), typing: vi.fn(async () => {}),
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     overview: { get: vi.fn(async (period) => emptyReport(period)) },

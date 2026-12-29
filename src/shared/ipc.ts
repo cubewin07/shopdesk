@@ -34,6 +34,7 @@ export const CHANNELS = {
   inboxSend: 'inbox:send',
   inboxUnsent: 'inbox:unsent',
   inboxDismiss: 'inbox:dismiss',
+  inboxTyping: 'inbox:typing',
   devSimulateBuyer: 'dev:simulateBuyer',
   browserNavigate: 'browser:navigate',
   browserState: 'browser:state',
@@ -199,6 +200,8 @@ export interface ShopDeskApi {
     unsent(conversationId: string): Promise<UnsentMessage[]>;
     /** Put a failed reply aside. */
     dismiss(outboxId: string): Promise<void>;
+    /** The person typed in this chat (true), or cleared the text (false). Claude keeps out meanwhile. */
+    typing(conversationId: string, active: boolean): Promise<void>;
   };
   /** Fake shops only: lets a tester play the buyer. */
   dev: {

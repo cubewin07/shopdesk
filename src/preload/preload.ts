@@ -19,6 +19,7 @@ const api: ShopDeskApi = {
     send: (req) => ipcRenderer.invoke(CHANNELS.inboxSend, req),
     unsent: (conversationId) => ipcRenderer.invoke(CHANNELS.inboxUnsent, conversationId),
     dismiss: (outboxId) => ipcRenderer.invoke(CHANNELS.inboxDismiss, outboxId),
+    typing: (conversationId, active) => ipcRenderer.invoke(CHANNELS.inboxTyping, conversationId, active),
   },
   dev: {
     simulateBuyerMessage: (shopId, text, conversationId) => ipcRenderer.invoke(CHANNELS.devSimulateBuyer, shopId, text, conversationId),

@@ -20,10 +20,12 @@ interface Props {
   /** What was typed here before the owner left this chat. */
   initialText?: string;
   onTextChange?: (text: string) => void;
+  /** The person edited the text: true while there is some, false once cleared. Never for a restored text, nor on sending. */
+  onTyping?: (active: boolean) => void;
   ref?: Ref<ComposerHandle>;
 }
 
-export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, initialText = '', onTextChange, ref }: Props) {
+export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, initialText = '', onTextChange, onTyping, ref }: Props) {
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);
@@ -54,6 +56,7 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, i
 
   useImperativeHandle(ref, () => ({
     insert(line: string) {
+      onTyping?.(true);
       setText((prev) => {
         if (!prev) return line;
         return prev.endsWith('\n') ? `${prev}${line}` : `${prev}\n${line}`;
@@ -115,7 +118,10 @@ export function Composer({ latestMessageId, send, maxLength, pendingDraftNote, i
           data-testid="composer-input"
           value={text}
           placeholder={vi.inbox.placeholder}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            onTyping?.(e.target.value.trim() !== '');
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();

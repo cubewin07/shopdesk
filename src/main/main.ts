@@ -263,7 +263,7 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, replies, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db) });
+  }, { inbox, host: connectors, replies, holds, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db) });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });

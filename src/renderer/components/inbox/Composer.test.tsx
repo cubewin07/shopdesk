@@ -120,3 +120,18 @@ test('double-clicking send while pending fires send only once', async () => {
   resolve({ status: 'queued', outboxId: 'o1', outboxIds: ['o1'] });
   await waitFor(() => expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value).toBe(''));
 });
+
+test('says when the person types or clears, not when a saved text is restored or sent', async () => {
+  const onTyping = vi.fn();
+  const send = vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] }));
+  render(<Composer latestMessageId="m-1" send={send} initialText="đang gõ dở" onTyping={onTyping} />);
+  expect(onTyping).not.toHaveBeenCalled();
+  const input = screen.getByTestId('composer-input') as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: 'Dạ' } });
+  fireEvent.change(input, { target: { value: '' } });
+  fireEvent.change(input, { target: { value: 'Dạ còn ạ' } });
+  expect(onTyping.mock.calls).toEqual([[true], [false], [true]]);
+  fireEvent.click(screen.getByTestId('composer-send'));
+  await waitFor(() => expect(input.value).toBe(''));
+  expect(onTyping).toHaveBeenCalledTimes(3);
+});
