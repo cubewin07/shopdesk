@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import type { OrderStatus } from '../../../connectors/types';
 import type { Shop } from '../../../core/domain';
-import type { InboxItem } from '../../../core/inbox/inbox-store';
-import type { StoredOrder } from '../../../core/orders/orders-store';
+import type { AppEvent } from '../../../core/events';
+import type { ListedOrder, OrderFilter, OrdersPage } from '../../../core/orders/orders-store';
 import type { ShopDeskApi } from '../../../shared/ipc';
-import { ORDERS_PAGE_LIMIT, OrdersView } from './OrdersView';
+import { ToastProvider } from '../ui/Toast';
+import { ORDERS_PAGE_LIMIT, OrdersView, type OrdersStart } from './OrdersView';
 
 afterEach(cleanup);
 
-const shops = [{ id: 's1', displayName: 'Shop bếp', color: '#ee4d2d', platform: 'shopee' } as Shop];
+const shopeeShop = { id: 's1', displayName: 'Shop bếp', color: '#ee4d2d', platform: 'shopee' } as Shop;
+const tiktokShop = { id: 's2', displayName: 'Shop bếp', color: '#111111', platform: 'tiktok' } as Shop;
+const newest = { by: 'date', dir: 'desc' };
 
-const order = (i: number, over: Partial<StoredOrder> = {}): StoredOrder => ({
+const order = (i: number, over: Partial<ListedOrder> = {}): ListedOrder => ({
   shopId: 's1',
   platformOrderId: String(i),
   buyerId: `b${i}`,
@@ -22,146 +26,167 @@ const order = (i: number, over: Partial<StoredOrder> = {}): StoredOrder => ({
   items: [{ name: 'CHẢO CHỐNG DÍNH', quantity: 1, price: 100_000 }],
   createdAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-01T00:00:00.000Z',
+  conversationId: null,
+  flags: [],
   ...over,
 });
 
-function mountWithOrders(orderList: StoredOrder[], inboxItems: Partial<InboxItem>[] = []) {
-  const list = vi.fn(async () => orderList);
+let emit: (e: AppEvent) => void;
+
+/** `answer` stands in for the store, whose own tests cover searching, counting and sorting. */
+function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<OrdersPage>), props: { shops?: Shop[]; initialFilter?: OrdersStart; initialShopId?: string; onOpenShop?: (id: string) => void } = {}) {
+  const page = vi.fn(async (f: OrderFilter): Promise<OrdersPage> => ({ orders: [], counts: {}, unusual: 0, ...(typeof answer === 'function' ? answer(f) : answer) }));
+  const dismissUnusual = vi.fn(async () => true);
   window.shopdesk = {
-    orders: { list, forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
-    inbox: { list: vi.fn(async () => inboxItems) },
-    onEvent: () => () => {},
+    orders: { page, dismissUnusual, reads: vi.fn(async () => []) },
+    store: { goods: vi.fn(async () => []), sale: vi.fn(async () => null) },
+    onEvent: (cb: (e: AppEvent) => void) => {
+      emit = cb;
+      return () => {};
+    },
   } as unknown as ShopDeskApi;
-  const view = render(<OrdersView shops={shops} onOpenConversation={() => {}} />);
-  return { list, ...view };
+  render(
+    <ToastProvider>
+      <OrdersView shops={props.shops ?? [shopeeShop]} initialFilter={props.initialFilter} initialShopId={props.initialShopId} onOpenConversation={() => {}} onOpenShop={props.onOpenShop} />
+    </ToastProvider>,
+  );
+  return { page, dismissUnusual };
 }
 
-test('says so when the list is cut off at the limit', async () => {
-  const { list } = mountWithOrders(Array.from({ length: ORDERS_PAGE_LIMIT }, (_, i) => order(i)));
-  expect(await screen.findByText(`Đang hiện ${ORDERS_PAGE_LIMIT} đơn mới nhất. Dùng bộ lọc để xem đơn cũ hơn.`)).toBeTruthy();
-  expect(list).toHaveBeenCalledWith(expect.objectContaining({ limit: ORDERS_PAGE_LIMIT }));
+const chips = () => within(screen.getByRole('group', { name: 'Lọc theo trạng thái' })).getAllByRole('button').map((b) => b.textContent);
+
+test('the six groups always show with their counts, the rest only when there are some', async () => {
+  const counts: Partial<Record<OrderStatus, number>> = { to_confirm: 2, shipping: 1234, unpaid: 3 };
+  mount({ orders: [order(1)], counts });
+  await screen.findByTestId('order-1');
+  expect(chips()).toEqual(['Tất cả1.239', 'Chờ xác nhận2', expect.stringMatching(/^Chờ .*0$/), 'Đang giao1.234', 'Giao thành công0', 'Đã hủy0', 'Trả hàng/Hoàn tiền0', expect.stringMatching(/3$/)]);
 });
 
-test('no notice when everything fits', async () => {
-  mountWithOrders([order(0), order(1), order(2)]);
+test('a chip asks the store for that group, and pressing it again for every order', async () => {
+  const { page } = mount({ orders: [order(1)], counts: { shipping: 1, return_refund: 1 } });
+  await screen.findByTestId('order-1');
+  fireEvent.click(screen.getByTestId('status-chip-return_refund'));
+  expect(screen.getByTestId('status-chip-return_refund').getAttribute('aria-pressed')).toBe('true');
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, statuses: ['return_refund'] });
+  fireEvent.click(screen.getByTestId('status-chip-return_refund'));
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest });
+  await act(async () => {});
+});
+
+test('says how many are shown when the list is cut off, and nothing when everything fits', async () => {
+  mount({ orders: [order(1), order(2)], counts: { shipping: 2400 } });
+  expect(await screen.findByText('Đang hiện 2 trong 2.400 đơn. Tìm hoặc lọc để thấy các đơn khác.')).toBeTruthy();
+  cleanup();
+  mount({ orders: [order(1), order(2)], counts: { shipping: 2 } });
   await screen.findByTestId('order-2');
-  expect(screen.queryByText(/đơn mới nhất/)).toBeNull();
+  expect(screen.queryByText(/Đang hiện/)).toBeNull();
 });
 
-test('a chosen status also finds orders older than the newest ones loaded', async () => {
-  const newest = Array.from({ length: ORDERS_PAGE_LIMIT }, (_, i) => order(i));
-  const old = order(9999, { status: 'to_ship', createdAt: '2026-10-20T00:00:00.000Z' });
-  const list = vi.fn(async (f: { status?: string }) => (f.status === 'to_ship' ? [old] : newest));
-  window.shopdesk = { orders: { list, reads: vi.fn(async () => []) }, inbox: { list: vi.fn(async () => []) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
-  render(<OrdersView shops={shops} initialStatus="to_ship" onOpenConversation={() => {}} />);
-  expect(await screen.findByTestId('order-9999')).toBeTruthy();
-  expect(screen.getByTestId('status-chip-to_ship').textContent).toContain('1');
-  // Every order of this status is shown, so nothing is cut off.
-  expect(screen.queryByText(/đơn mới nhất/)).toBeNull();
+test('typing searches the store once, after a short wait', async () => {
+  const { page } = mount((f) => (f.search ? { counts: {} } : { orders: [order(1)], counts: { shipping: 1 } }));
+  await screen.findByTestId('order-1');
+  const search = screen.getByRole('searchbox');
+  for (const value of ['c', 'ch', 'chảo ']) fireEvent.change(search, { target: { value } });
+  expect(await screen.findByText('Không tìm thấy đơn hàng khớp bộ lọc')).toBeTruthy();
+  expect(page.mock.calls.map(([f]) => f.search)).toEqual([undefined, 'chảo']);
 });
 
-test('status chips show counts, replace status select, and filter orders', async () => {
-  mountWithOrders([
-    order(2781, { status: 'shipping' }),
-    order(2782, { status: 'shipping' }),
-    order(2790, { status: 'return_refund' }),
-  ]);
-
-  await screen.findByTestId('order-2781');
-  expect(screen.queryByRole('combobox', { name: 'Lọc theo trạng thái' })).toBeNull();
-
-  const allChip = screen.getByTestId('status-chip-all');
-  const shippingChip = screen.getByTestId('status-chip-shipping');
-  const returnChip = screen.getByTestId('status-chip-return_refund');
-
-  expect(allChip.textContent).toContain('Tất cả');
-  expect(allChip.textContent).toContain('3');
-  expect(allChip.getAttribute('aria-pressed')).toBe('true');
-  expect(shippingChip.textContent).toContain('Đang giao');
-  expect(shippingChip.textContent).toContain('2');
-  expect(returnChip.textContent).toContain('Trả hàng/Hoàn tiền');
-  expect(returnChip.textContent).toContain('1');
-
-  fireEvent.click(returnChip);
-  expect(returnChip.getAttribute('aria-pressed')).toBe('true');
-  expect(screen.getByTestId('order-2790')).toBeTruthy();
-  expect(screen.queryByTestId('order-2781')).toBeNull();
-
-  fireEvent.click(allChip);
-  expect(screen.getByTestId('order-2781')).toBeTruthy();
-  expect(screen.getByTestId('order-2790')).toBeTruthy();
+test('the platform filter narrows the shops beside it and lets go of a shop on another platform', async () => {
+  const { page } = mount({ orders: [order(1)], counts: { shipping: 1 } }, { shops: [shopeeShop, tiktokShop] });
+  await screen.findByTestId('order-1');
+  const platform = screen.getByRole('combobox', { name: 'Lọc theo sàn' });
+  const shop = screen.getByRole('combobox', { name: 'Lọc theo shop' }) as HTMLSelectElement;
+  fireEvent.change(shop, { target: { value: 's1' } });
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, shopId: 's1' });
+  fireEvent.change(platform, { target: { value: 'tiktok' } });
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, platform: 'tiktok' });
+  expect(shop.value).toBe('');
+  expect(within(shop).getAllByRole('option')).toHaveLength(2);
+  await act(async () => {});
 });
 
-test('search filters by order ID (with or without #) and buyer name ignoring diacritics', async () => {
-  mountWithOrders(
-    [
-      order(2781, { buyerId: 'b_ha' }),
-      order(2790, { buyerId: 'b_lan', status: 'return_refund' }),
-    ],
-    [
-      { id: 'c1', shopId: 's1', buyerId: 'b_ha', buyerName: 'Khách Hà' },
-      { id: 'c2', shopId: 's1', buyerId: 'b_lan', buyerName: 'Chị Lan' },
-    ],
-  );
-
-  await screen.findByTestId('order-2781');
-  const search = screen.getByTestId('orders-search');
-
-  fireEvent.change(search, { target: { value: 'khach ha' } });
-  expect(screen.getByTestId('order-2781')).toBeTruthy();
-  expect(screen.queryByTestId('order-2790')).toBeNull();
-
-  fireEvent.change(search, { target: { value: '#2790' } });
-  expect(screen.getByTestId('order-2790')).toBeTruthy();
-  expect(screen.queryByTestId('order-2781')).toBeNull();
-
-  fireEvent.change(search, { target: { value: 'khongtontai' } });
-  expect(screen.getByText('Không tìm thấy đơn hàng khớp bộ lọc')).toBeTruthy();
+test('a column header sorts every order, not just the ones loaded', async () => {
+  const { page } = mount({ orders: [order(1)], counts: { shipping: 1 } });
+  await screen.findByTestId('order-1');
+  fireEvent.click(screen.getByTestId('sort-total'));
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: { by: 'total', dir: 'desc' } });
+  await act(async () => {});
 });
 
-test('a period preset filters from local midnight, and Mọi ngày drops the filter', async () => {
-  const { list } = mountWithOrders([order(2781)]);
-  await screen.findByTestId('order-2781');
-  expect(screen.queryByLabelText('Từ ngày')).toBeNull();
-
+test('a period preset filters from local midnight, and Chọn ngày filters both ends', async () => {
+  const { page } = mount({ orders: [order(1)], counts: { shipping: 1 } });
+  await screen.findByTestId('order-1');
   const now = new Date();
   fireEvent.click(screen.getByRole('radio', { name: '7 ngày' }));
-  expect(list).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, from: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).toISOString() });
-
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, from: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).toISOString() });
   fireEvent.click(screen.getByRole('radio', { name: 'Mọi ngày' }));
-  expect(list).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT });
-});
-
-test('Chọn ngày shows a date range that filters both ends', async () => {
-  const { list } = mountWithOrders([order(2781)]);
-  await screen.findByTestId('order-2781');
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest });
   fireEvent.click(screen.getByRole('radio', { name: 'Chọn ngày' }));
   fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-12-01' } });
   fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-12-05' } });
-  expect(list).toHaveBeenLastCalledWith({
+  expect(page).toHaveBeenLastCalledWith({
     limit: ORDERS_PAGE_LIMIT,
+    sort: newest,
     from: new Date(2026, 11, 1).toISOString(),
     to: new Date(2026, 11, 5, 23, 59, 59, 999).toISOString(),
   });
+  await act(async () => {});
 });
 
-test('clicking an order row opens the detail drawer and Mở trên sàn triggers onOpenShop', async () => {
+test('opened on the unusual orders: each says why, can be dismissed, and brought back from the toast', async () => {
+  const flagged = order(7, { flags: [{ reason: 'low_price', detail: 'Chảo bán 90.000đ' }] });
+  const { page, dismissUnusual } = mount({ orders: [flagged], counts: { shipping: 40 }, unusual: 1 }, { initialFilter: 'unusual' });
+  expect((await screen.findByTestId('flag-7-low_price')).textContent).toContain('Chảo bán 90.000đ');
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, unusual: true });
+  expect(screen.getByTestId('status-chip-unusual').getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByText(/Đang hiện/)).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: /^Bỏ qua cảnh báo/ }));
+  expect(dismissUnusual).toHaveBeenLastCalledWith('s1', '7', 'low_price', true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Hoàn tác' }));
+  expect(dismissUnusual).toHaveBeenLastCalledWith('s1', '7', 'low_price', false);
+});
+
+test('new warnings refresh the page', async () => {
+  const { page } = mount({ orders: [order(1)], counts: { shipping: 1 } });
+  await screen.findByTestId('order-1');
+  expect(screen.queryByTestId('status-chip-unusual')).toBeNull();
+  page.mockResolvedValue({ orders: [order(1)], counts: { shipping: 1 }, unusual: 4 });
+  act(() => emit({ type: 'orders.unusual_changed' }));
+  await waitFor(() => expect(screen.getByTestId('status-chip-unusual').textContent).toBe('Đơn bất thường4'));
+});
+
+test('an order opens in the drawer with its warnings; Mở trên sàn opens the shop', async () => {
   const onOpenShop = vi.fn();
-  const list = vi.fn(async () => [order(2781, { buyerId: 'b_ha', trackingNo: 'GHN999' })]);
-  window.shopdesk = {
-    orders: { list, forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
-    inbox: { list: vi.fn(async () => [{ id: 'c1', shopId: 's1', buyerId: 'b_ha', buyerName: 'Khách Hà' }]) },
-    onEvent: () => () => {},
-  } as unknown as ShopDeskApi;
-
-  render(<OrdersView shops={shops} onOpenConversation={() => {}} onOpenShop={onOpenShop} />);
-  const row = await screen.findByTestId('order-2781');
-  fireEvent.click(row);
-
+  mount({ orders: [order(2781, { buyerId: '', trackingNo: 'GHN999', flags: [{ reason: 'late_to_ship', detail: 'Khách đặt đã 4 ngày' }] })], counts: { shipping: 1 }, unusual: 1 }, { onOpenShop });
+  fireEvent.click(await screen.findByTestId('order-2781'));
   const drawer = screen.getByTestId('order-drawer');
   expect(drawer.textContent).toContain('Đơn #2781');
   expect(drawer.textContent).toContain('GHN999');
-
+  expect(drawer.textContent).toContain('Chưa rõ người mua');
+  expect(within(drawer).getByTestId('order-flags').textContent).toContain('Khách đặt đã 4 ngày');
   fireEvent.click(screen.getByTestId('order-open-shop'));
   expect(onOpenShop).toHaveBeenCalledWith('s1');
+});
+
+const store = { id: 'st', displayName: 'Tại cửa hàng', color: '#0b6a74', platform: 'store' } as Shop;
+
+test('opened from the store it lists the store, whose orders open as sales that can be corrected', async () => {
+  const { page } = mount({ orders: [order(1, { shopId: 'st', platformOrderId: 'CH0001', buyerId: '', status: 'completed' })] }, { shops: [shopeeShop, store], initialShopId: 'st' });
+  const row = await screen.findByTestId('order-CH0001');
+  expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, shopId: 'st' });
+  expect(row.textContent).toContain('Khách lẻ');
+  fireEvent.click(row);
+  expect(await screen.findByTestId('sale-drawer')).toBeTruthy();
+  expect(window.shopdesk.store.sale).toHaveBeenCalledWith('CH0001');
+});
+
+test('a sale over the counter can be written down from here, with ⌘N too', async () => {
+  mount({ orders: [] });
+  fireEvent.click(screen.getByTestId('store-sale-open'));
+  expect(await screen.findByTestId('sale-dialog')).toBeTruthy();
+  fireEvent.click(within(screen.getByTestId('sale-dialog')).getByRole('button', { name: 'Đóng' }));
+  await waitFor(() => expect(screen.queryByTestId('sale-dialog')).toBeNull());
+  fireEvent.keyDown(document.body, { key: 'n', metaKey: true });
+  expect(await screen.findByTestId('sale-dialog')).toBeTruthy();
 });

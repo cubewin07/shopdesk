@@ -1,12 +1,13 @@
 import { describe, expect, test, vi } from 'vitest';
 import { AuditLog } from '../../core/audit';
-import type { Platform } from '../../core/domain';
+import type { OnlinePlatform } from '../../core/domain';
 import { EventBus, type AppEvent } from '../../core/events';
 import { InboxStore } from '../../core/inbox/inbox-store';
 import { OrdersStore } from '../../core/orders/orders-store';
 import { ProductsStore } from '../../core/orders/products-store';
 import { Outbox } from '../../core/outbox/outbox';
 import { ReviewsStore } from '../../core/reviews/reviews-store';
+import { ChatSyncStore } from '../../core/stats/chat-sync-store';
 import { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
@@ -17,7 +18,7 @@ import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
 const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {}, onDomReady: () => () => {} };
 
-function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = {}) {
+function setup(platform: OnlinePlatform = 'fake', extra: Partial<ConnectorHostDeps> = {}) {
   const db = openDb(':memory:');
   const repo = new ShopsRepo(db);
   const shop = repo.create({ platform, displayName: 'S' });
@@ -40,6 +41,7 @@ function setup(platform: Platform = 'fake', extra: Partial<ConnectorHostDeps> = 
     products,
     reviews,
     sync: new ShopSyncStore(db),
+    chats: new ChatSyncStore(db),
     bus,
     views: { workerPage: () => page },
     connectorFor: (s) => (s.platform === 'fake' ? fake : connectorFor(s.platform)),
@@ -71,6 +73,13 @@ describe('ConnectorHost', () => {
     expect(items.map((i) => i.buyerName).sort()).toEqual(['Anh Tuấn', 'Chị Lan', 'Gia Dụng Official Store', 'Khách Hà', 'Khách Minh', 'nguyenvan_k92']);
     expect(items.find((i) => i.buyerName === 'Gia Dụng Official Store')).toMatchObject({ counterpart: 'non_buyer', needsReply: false });
     expect(s.inbox.list({ view: 'needs_reply' })).toHaveLength(5);
+    expect(new ChatSyncStore(s.db).reads()).toMatchObject([{ shopId: s.shop.id }]);
+  });
+
+  test('a shop whose chats nobody can read is not counted as read', async () => {
+    const s = setup('lazada');
+    await s.host.attach(s.shop);
+    expect(new ChatSyncStore(s.db).reads()).toEqual([]);
   });
 
   test("chats under another source's ids stop waiting for a reply when the shop starts", async () => {

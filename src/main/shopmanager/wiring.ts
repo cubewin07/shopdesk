@@ -1,5 +1,5 @@
 import type { AuditLog } from '../../core/audit';
-import type { Shop } from '../../core/domain';
+import type { OnlineShop } from '../../core/domain';
 import type { Settings } from '../../core/settings';
 import { secretKeys, type SecretStore } from '../../core/secrets';
 import type { ShopsRepo } from '../../core/store/shops-repo';
@@ -19,9 +19,9 @@ type Client = Pick<ShopManagerClient, 'call' | 'health'>;
 export interface ShopManagerWiring {
   config: ShopManagerConfig;
   /** The ShopManager connector for a ShopManager shop, or null for any other shop (or without a token). */
-  connectorFor(shop: Shop): PlatformConnector | null;
+  connectorFor(shop: OnlineShop): PlatformConnector | null;
   /** Read-only mode: what ShopManager reads for a Shopee shop that keeps its own connector. Null otherwise. */
-  readsFor(shop: Shop): ShopReads | null;
+  readsFor(shop: OnlineShop): ShopReads | null;
   /** A Sapo detection: debounced, then read from ShopManager by the shop that owns it. */
   route(d: Detection): void;
   /** What the Settings page shows: is the engine on, dry run, and does ShopManager answer right now. */
@@ -60,7 +60,7 @@ export function wireShopManager(d: {
   settings: Pick<Settings, 'get' | 'set'>;
   repo: ShopsRepo;
   audit: AuditLog;
-  adopt: (shop: Shop) => Promise<void>;
+  adopt: (shop: OnlineShop) => Promise<void>;
   alert: (text: string) => void;
   log: (msg: string, details?: unknown) => void;
   makeClient?: (o: { url: string; token: string; reloadToken: () => string | null }) => Client;
@@ -86,7 +86,7 @@ export function wireShopManager(d: {
   };
   const token = on ? d.secrets.get(secretKeys.shopManagerToken) : null;
   const client: Client | null = token ? (d.makeClient ?? ((o) => new ShopManagerClient(o)))({ url: config.url, token, reloadToken }) : null;
-  const live = new Map<string, { shop: Shop; connector: ShopManagerConnector }>();
+  const live = new Map<string, { shop: OnlineShop; connector: ShopManagerConnector }>();
 
   const targets = (): RouteTarget[] =>
     [...live.values()]
@@ -120,7 +120,7 @@ export function wireShopManager(d: {
     d.alert(tg.alerts.shopManagerShadowEnded);
   };
 
-  const make = (shop: Shop): ShopManagerConnector | null => {
+  const make = (shop: OnlineShop): ShopManagerConnector | null => {
     if (!client || !shop.shopManagerId || (shop.platform !== 'shopee' && shop.platform !== 'tiktok')) return null;
     return new ShopManagerConnector(client, { platform: shop.platform, smShopId: shop.shopManagerId, sellerId: shop.platformShopId }, {
       dryRun,

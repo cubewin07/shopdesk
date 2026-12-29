@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
@@ -16,18 +16,37 @@ import { TemplateResponder } from '../core/templates/template-responder';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
 import { EventBus } from '../core/events';
+import { Importer } from '../core/import/importer';
 import { InboxStore } from '../core/inbox/inbox-store';
+import { ordersForClaude } from '../core/orders/orders-for-claude';
 import { OrdersStore } from '../core/orders/orders-store';
+import { UnusualOrders } from '../core/orders/unusual-orders';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
+import { Finance } from '../core/finance/finance';
 import { Overview } from '../core/stats/overview';
+import type { OverviewSources } from '../core/stats/sources';
+import { BankStore } from '../core/finance/bank-store';
+import { SettlementsStore } from '../core/finance/settlements-store';
+import { Reconcile } from '../core/reconcile/reconcile';
+import { reconcileRules } from '../core/reconcile/rules';
 import { ReviewsStore } from '../core/reviews/reviews-store';
+import { ChatSyncStore } from '../core/stats/chat-sync-store';
 import { ShopSyncStore } from '../core/stats/shop-sync-store';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
+import { StoreSales } from '../core/store-sales/store-sales';
 import { ConnectorHost } from './connectors/connector-host';
 import { registerClaudeIpc } from './claude-ipc';
+import { registerFinanceIpc } from './finance-ipc';
+import { registerStoreSalesIpc } from './store-sales-ipc';
+import { registerReconcileIpc } from './reconcile-ipc';
+import { registerOrdersIpc, watchUnusualOrders } from './orders-ipc';
+import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
+import { registerImportIpc } from './import-ipc';
+import { registerExportIpc } from './export-ipc';
+import { printPdf } from './export/print-pdf';
 import { registerIpc } from './ipc';
 import { openKeychain } from './keychain';
 import { DownloadRegistry } from './browser/downloads';
@@ -100,6 +119,7 @@ let viewHost: ElectronViewHost | null = null;
 let sapo: SapoWiring | null = null;
 let shopManagerEngine: ShopManagerWiring | null = null;
 let stopDigest: (() => void) | null = null;
+let service: ServiceWiring | null = null;
 let update: ReturnType<typeof wireUpdate> | null = null;
 
 const createWindow = () => {
@@ -184,7 +204,7 @@ app.whenReady().then(async () => {
     ),
   });
   const repo = new ShopsRepo(db);
-  const audit = new AuditLog(db, (shopId) => repo.get(shopId)?.platform ?? null);
+  const audit = new AuditLog(db, (shopId) => repo.platformOf(shopId));
   const inbox = new InboxStore(db);
   const photoHost = viewHost;
   protocol.handle(PHOTO_SCHEME, (req) => servePhoto(req.url, { messageMedia: (id) => inbox.messageMedia(id), fetchAs: (shopId, url) => photoHost.fetchAs(shopId, url) }));
@@ -222,6 +242,7 @@ app.whenReady().then(async () => {
   });
   const sapoWiring = sapo;
   const sync = new ShopSyncStore(db);
+  const chats = new ChatSyncStore(db);
   const connectors = new ConnectorHost({
     repo,
     connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
@@ -231,6 +252,7 @@ app.whenReady().then(async () => {
     products,
     reviews,
     sync,
+    chats,
     bus,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
@@ -247,7 +269,7 @@ app.whenReady().then(async () => {
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,
-    deps: { shops: repo, inbox, orders, products, handbooks, escalations, settings, replies, feed, duty: roster },
+    deps: { shops: repo, inbox, orders: ordersForClaude(orders), products, handbooks, escalations, settings, replies, feed, duty: roster },
     port: resolveMcpPort(process.env.SHOPDESK_MCP_PORT, settings.get('mcp.port')),
     log: (msg) => log.info(msg),
   });
@@ -274,15 +296,72 @@ app.whenReady().then(async () => {
     onShopReady: (shop) => connectors.attach(shop),
     onShopRemoved: (shopId) => connectors.detach(shopId),
   });
+  const finance = new Finance(db);
+  const unusual = new UnusualOrders({ db, settings, bus, audit });
+  // `service` is wired further down, before the window can ask for anything.
+  const overviewSources: OverviewSources = {
+    finance,
+    service: { replies: (scope) => service!.source.replies(scope), ratings: (scope) => service!.source.ratings(scope) },
+    unusualOrders: () => unusual.unusualCount(),
+    waitingTooLong: () => service!.waitingTooLong(),
+    badlyRatedProducts: () => service!.badlyRatedProducts(),
+  };
+  const overview = new Overview(db, undefined, overviewSources);
   registerIpc(ipcMain, manager, bus, {
     send: (channel, payload) => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview: new Overview(db), sync, reviews });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview, sync, reviews });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
+  registerFinanceIpc(ipcMain, { db, finance, audit });
+  registerStoreSalesIpc(ipcMain, new StoreSales({ db, repo, orders, products, audit, bus }));
+  registerOrdersIpc(ipcMain, { orders, unusual });
+  watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });
+  registerImportIpc(ipcMain, {
+    importer: new Importer({ db, bus, audit }),
+    choosePath: async () => {
+      const r = await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'Excel, CSV', extensions: ['xlsx', 'csv', 'txt'] }] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+  });
   registerClaudeIpc(ipcMain, { escalations, handbooks, replies, settings, audit, inbox, orders, shops: repo, answers, mcp });
+  const settlements = new SettlementsStore(db);
+  const bank = new BankStore(db);
+  const reconcile = new Reconcile({ db, settlements, bank, rules: () => reconcileRules(settings) });
+  registerReconcileIpc(ipcMain, { db, reconcile, settlements, bank, settings, audit });
+  registerExportIpc(ipcMain, {
+    db,
+    finance,
+    overview,
+    orders,
+    reviews,
+    reconcile,
+    sync,
+    audit,
+    shops: () => manager!.list(),
+    choosePath: async (suggested, format) => {
+      const r = await dialog.showSaveDialog(window, { defaultPath: path.join(app.getPath('documents'), suggested), filters: [{ name: format === 'pdf' ? 'PDF' : 'Excel', extensions: [format] }] });
+      return r.canceled || !r.filePath ? null : r.filePath;
+    },
+    printPdf,
+    showItemInFolder: (p) => shell.showItemInFolder(p),
+  });
+  service = wireService({
+    db,
+    ipc: ipcMain,
+    bus,
+    audit,
+    settings,
+    repo,
+    inbox,
+    reviews,
+    chats,
+    notify: (title, body) => {
+      if (Notification.isSupported()) new Notification({ title, body }).show();
+    },
+  });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
   alertOwner = (text) => void tg.notifier.alert(text);
@@ -353,7 +432,13 @@ app.whenReady().then(async () => {
             const wc = target();
             if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
           },
-          reloadShop: () => target()?.reload(),
+          reloadShop: () => {
+            const wc = target();
+            const shopId = manager?.visibleShopId();
+            // The shop's own page knows what to do when it is empty or failed to load.
+            if (shopId && wc && wc === viewHost?.workspaceContents(shopId)) manager?.navigate(shopId, { kind: 'reload' });
+            else wc?.reload();
+          },
           closePopup: () => {
             const focused = BrowserWindow.getFocusedWindow();
             if (focused && focused !== window) focused.close();
@@ -394,6 +479,7 @@ app.on('will-quit', () => {
   void sapo?.stop();
   void shopManagerEngine?.stop();
   stopDigest?.();
+  service?.stop();
   void telegram?.stop();
   autopilot?.stop();
 });

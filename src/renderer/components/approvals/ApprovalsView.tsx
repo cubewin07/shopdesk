@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EscalationView, OperatorAction } from '../../../shared/ipc';
 import { vi } from '../../i18n/vi';
 import { relativeTime } from '../inbox/time';
-import { formatMoney, statusClass } from '../orders/format';
+import { statusClass, totalText } from '../orders/format';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useToast } from '../ui/Toast';
 import { EmptyState } from '../ui/EmptyState';
@@ -102,7 +102,7 @@ function EscalationCard({
                     >
                       <span className="font-mono text-[12.5px]">#{o.platformOrderId}</span>
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o.items}</span>
-                      <span className="shrink-0 font-semibold tabular-nums">{formatMoney(o.total, 'VND')}</span>
+                      <span className="shrink-0 font-semibold tabular-nums">{totalText({ total: o.total, currency: 'VND' }, undefined)}</span>
                       <span className={`pill shrink-0 ${statusClass(o.status)}`}>{vi.orderStatus[o.status]}</span>
                     </div>
                   ))}

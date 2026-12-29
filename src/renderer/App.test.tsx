@@ -3,9 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../core/domain';
 import type { AppEvent } from '../core/events';
+import { DEFAULT_LIMITS } from '../core/orders/unusual';
+import { DEFAULT_SERVICE_SETTINGS } from '../core/stats/service-settings';
 import type { ShopDeskApi } from '../shared/ipc';
 import { App } from './App';
-import { emptyReport } from './components/overview/test-helpers';
+import { emptyReport, finance } from './components/overview/test-helpers';
 
 const shop: Shop = {
   id: 's1',
@@ -68,8 +70,38 @@ beforeEach(() => {
     },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     overview: { get: vi.fn(async (period) => emptyReport(period)) },
+    store: {
+      record: vi.fn(() => new Promise<never>(() => {})),
+      change: vi.fn(() => new Promise<never>(() => {})),
+      cancel: vi.fn(() => new Promise<never>(() => {})),
+      sale: vi.fn(async () => null),
+      goods: vi.fn(async () => []),
+      stock: vi.fn(async () => []),
+      count: vi.fn(async () => {}),
+    },
+    finance: {
+      costs: vi.fn(() => new Promise<never>(() => {})),
+      addCost: vi.fn(async () => {}),
+      changeCost: vi.fn(async () => {}),
+      removeCost: vi.fn(async () => {}),
+      costItems: vi.fn(() => new Promise<never>(() => {})),
+      setCostPrice: vi.fn(async () => {}),
+      correctCostPrice: vi.fn(async () => {}),
+      removeCostPrice: vi.fn(async () => {}),
+    },
+    reconcile: {} as ShopDeskApi['reconcile'],
     reviews: { list: vi.fn(async () => []), summary: vi.fn(async () => ({ counts: [], reads: [] })) },
-    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []) },
+    service: {
+      replies: vi.fn(async () => ({ bucket: 'day' as const, total: null, shops: [], columns: [], hours: [] })),
+      questions: vi.fn(async () => null),
+      askedChats: vi.fn(async () => []),
+      waiting: vi.fn(async () => []),
+      complaints: vi.fn(async () => []),
+      badlyRated: vi.fn(async () => []),
+      settings: vi.fn(async () => DEFAULT_SERVICE_SETTINGS),
+      setSettings: vi.fn(async () => {}),
+    },
+    orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []), page: vi.fn(async () => ({ orders: [], counts: {}, unusual: 0 })), buyerGap: vi.fn(async () => null), dismissUnusual: vi.fn(async () => true), unusualLimits: vi.fn(async () => DEFAULT_LIMITS), setUnusualLimits: vi.fn(async () => {}) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
     browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
@@ -80,6 +112,8 @@ beforeEach(() => {
       proposals: vi.fn(async () => []),
       decide: vi.fn(async () => {}),
     },
+    imports: { choose: vi.fn(async () => null), open: vi.fn(), preview: vi.fn(), run: vi.fn(), close: vi.fn(async () => {}), history: vi.fn(async () => []) },
+    exports: { save: vi.fn(async () => null), reveal: vi.fn(async () => {}) },
     audit: { recent: vi.fn(async () => []) },
     claude: { paused: vi.fn(async () => false), setPaused: vi.fn(async () => {}) },
     answers: { list: vi.fn(async () => []), correct: vi.fn(async () => {}) },
@@ -162,6 +196,18 @@ test('orders to ship open from Tổng quan already filtered; the rail opens them
   expect(screen.getByTestId('status-chip-to_ship').getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(screen.getByTestId('tab-orders'));
   expect(screen.getByTestId('status-chip-all').getAttribute('aria-pressed')).toBe('true');
+});
+
+test('a link from Tổng quan opens its part of Thu chi; the rail opens the first', async () => {
+  shops = [shop];
+  api.overview.get = vi.fn(async (period) => emptyReport(period, { totals: { ...emptyReport().totals, revenue: 1, orders: 1 }, finance: finance({ net: null, gaps: ['goods'] }) }));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Điền giá vốn' }));
+  const part = (name: string) => screen.getByRole('radio', { name }).getAttribute('aria-checked');
+  expect(part('Giá vốn')).toBe('true');
+  fireEvent.click(screen.getByTestId('tab-overview'));
+  fireEvent.click(screen.getByTestId('tab-money'));
+  expect(part('Chi phí')).toBe('true');
 });
 
 test('removing the only shop falls back to the welcome', async () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AuditLog } from '../../core/audit';
 import type { NavCommand } from '../../core/browser';
 import { shopStage, type Shop } from '../../core/domain';
@@ -155,6 +155,30 @@ describe('ShopManager.start', () => {
     await manager.start();
     expect(views.created).toHaveLength(2);
     expect(views.loaded.map((l) => l.url)).toContain('https://banhang.shopee.vn/');
+  });
+
+  test('every shop has its page before the first one has connected', async () => {
+    const shops = [repo.create({ platform: 'shopee', displayName: 'A' }), repo.create({ platform: 'tiktok', displayName: 'B' })];
+    const connecting: string[] = [];
+    const slow = new ShopManager({ repo, bus, audit, secrets, views, userAgent: 'UA', onShopReady: (shop) => (connecting.push(shop.id), new Promise(() => {})) });
+    void slow.start();
+    await vi.waitFor(() => expect(connecting).toHaveLength(1));
+    expect(views.loaded.map((l) => l.shopId).toSorted()).toEqual(shops.map((x) => x.id).toSorted());
+  });
+
+  test('a shop whose page cannot be made does not keep the others from opening', async () => {
+    const bad = repo.create({ platform: 'shopee', displayName: 'A' });
+    const good = repo.create({ platform: 'tiktok', displayName: 'B' });
+    const create = views.createShopViews.bind(views);
+    views.createShopViews = async (shop, opts) => {
+      if (shop.id === bad.id) throw new Error('no proxy');
+      return create(shop, opts);
+    };
+    const ready: string[] = [];
+    await new ShopManager({ repo, bus, audit, secrets, views, userAgent: 'UA', onShopReady: async (shop) => void ready.push(shop.id) }).start();
+    expect(views.loaded).toEqual([{ shopId: good.id, url: 'https://seller-vn.tiktok.com/' }]);
+    expect(ready).toEqual([good.id]);
+    expect(audit.recent(10).filter((e) => e.action === 'shop.ready_failed').map((e) => e.shopId)).toEqual([bad.id]);
   });
 });
 

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-export const PLATFORMS = ['shopee', 'tiktok', 'lazada', 'fake'] as const;
+/** Platforms with a website, a login and buyers who write. */
+export const ONLINE_PLATFORMS = ['shopee', 'tiktok', 'lazada', 'fake'] as const;
+export type OnlinePlatform = (typeof ONLINE_PLATFORMS)[number];
+/** `store`: sales over the counter (#37). It has orders and money, and none of the above. */
+export const PLATFORMS = [...ONLINE_PLATFORMS, 'store'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export type ShopMode = 'auto' | 'draft_only' | 'off';
 
@@ -87,6 +91,10 @@ export interface Shop {
 
 export type ShopSource = 'native' | 'sapo';
 
+/** What everything about websites, chats and Claude works with. Only sales, orders and money know the store. */
+export type OnlineShop = Shop & { platform: OnlinePlatform };
+export const isOnline = (shop: Shop): shop is OnlineShop => shop.platform !== 'store';
+
 export const ProxyConfigSchema = z.object({
   scheme: z.enum(['http', 'https', 'socks5']),
   host: z.string().trim().min(1).max(253),
@@ -96,7 +104,7 @@ export const ProxyConfigSchema = z.object({
 });
 
 export const NewShopInputSchema = z.object({
-  platform: z.enum(PLATFORMS),
+  platform: z.enum(ONLINE_PLATFORMS),
   displayName: z.string().trim().min(1).max(40),
   proxy: ProxyConfigSchema.optional(),
 });

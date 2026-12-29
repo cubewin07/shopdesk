@@ -5,9 +5,11 @@ import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
 import { McpSettings } from './McpSettings';
 import { SapoSettings } from './SapoSettings';
+import { ServiceSettings } from './ServiceSettings';
 import { ShopManagerSettings } from './ShopManagerSettings';
 import { PlatformBadge } from './PlatformBadge';
 import { displayStatus } from './shop-display';
+import { UnusualSettings } from './orders/UnusualSettings';
 import { TelegramSettings } from './TelegramSettings';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { UpdateSettings } from './UpdateSettings';
@@ -27,6 +29,8 @@ interface ViewProps extends Props {
 const SECTIONS = [
   { id: 'settings-shops', label: vi.settings.nav.shops },
   { id: 'settings-approvals', label: vi.settings.nav.approvals },
+  { id: 'settings-unusual', label: vi.settings.nav.unusual },
+  { id: 'settings-service', label: vi.settings.nav.care },
   { id: 'settings-autopilot', label: vi.settings.nav.autopilot },
   { id: 'settings-telegram', label: vi.settings.nav.telegram },
   { id: 'settings-mcp', label: vi.settings.nav.mcp },
@@ -200,6 +204,12 @@ export function SettingsView({ startAt = null, ...props }: ViewProps) {
         </div>
         <div id="settings-approvals" className="scroll-mt-6">
           <ApprovalSettings />
+        </div>
+        <div id="settings-unusual" className="scroll-mt-6">
+          <UnusualSettings />
+        </div>
+        <div id="settings-service" className="scroll-mt-6">
+          <ServiceSettings />
         </div>
         <div id="settings-autopilot" className="scroll-mt-6">
           <AutopilotSettings />

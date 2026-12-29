@@ -1,0 +1,137 @@
+# What buyers ask in chats (issue #34), so that Sổ tay and the quick replies can be improved.
+# Whole words, compared without accents and capitals. Write phrases that still mean one thing without accents:
+# "có mã" alone also finds "có mà", "tôi chảo" also "tôi chào", "hàng giả" also "hàng gia dụng".
+price:
+  - giá bao nhiêu
+  - bao nhiêu tiền
+  - bao nhiêu 1 cái
+  - bao nhiêu một cái
+  - giá sao
+  - giá thế nào
+  - xin giá
+  - báo giá
+discount:
+  - giảm giá
+  - mã giảm
+  - voucher
+  - có mã nào
+  - shop có mã không
+  - có mã gì
+  - xin mã
+  - áp mã
+  - bớt được
+  - bớt chút
+  - khuyến mãi
+  - khuyến mại
+  - giá sỉ
+  - freeship
+stock:
+  - còn hàng
+  - hết hàng
+  - còn không
+  - còn size
+  - còn màu
+  - có sẵn
+  - khi nào có hàng
+induction:
+  - bếp từ
+  - bếp điện từ
+  - bếp hồng ngoại
+  - bếp ga
+  - bếp gas
+size:
+  - size nào
+  - size bao nhiêu
+  - chọn size
+  - đường kính
+  - bao nhiêu cm
+  - bao nhiêu lít
+  - mấy lít
+  - mấy người ăn
+  - kích thước
+  - nặng bao nhiêu
+  - dày bao nhiêu
+material:
+  - chất liệu
+  - inox 304
+  - inox 430
+  - inox gì
+  - làm bằng gì
+  - 3 lớp
+  - liền khối
+  - có độc
+  - an toàn không
+  - có dính không
+  - rửa máy
+  - máy rửa bát
+  - máy rửa chén
+shipping_fee:
+  - phí ship
+  - tiền ship
+  - ship bao nhiêu
+  - phí vận chuyển
+  - phí giao hàng
+delivery_time:
+  - bao lâu nhận
+  - bao lâu thì nhận
+  - bao lâu có hàng
+  - bao lâu giao
+  - mấy ngày nhận
+  - mấy ngày có
+  - khi nào nhận
+  - khi nào giao
+  - bao giờ giao
+  - bao giờ nhận
+  - bao giờ có hàng
+order_status:
+  - chưa nhận được
+  - sao chưa giao
+  - chưa thấy giao
+  - chưa giao
+  - đơn của em
+  - đơn của chị
+  - đơn của anh
+  - đơn của mình
+  - đơn hàng của
+  - kiểm tra đơn
+  - hủy đơn
+  - đổi địa chỉ
+warranty:
+  - bảo hành
+returns:
+  - đổi trả
+  - trả hàng
+  - hoàn tiền
+  - hoàn hàng
+  - đổi size
+  - đổi hàng
+  - bị lỗi
+  - bị móp
+  - bị hỏng
+usage:
+  - cách dùng
+  - cách sử dụng
+  - lần đầu dùng
+  - dùng lần đầu
+  - cách tôi chảo
+  - cần tôi chảo
+  - tôi chảo gang
+  - tôi chảo trước
+  - tôi chảo như
+  - tôi chảo sao
+  - cách vệ sinh
+  - làm sạch
+  - chiên
+genuine:
+  - chính hãng
+  - hàng thật
+  - phải hàng giả
+  - sợ hàng giả
+  - hàng giả không
+  - hàng giả hay
+  - xuất xứ
+  - sản xuất ở đâu
+  - hãng nào
+invoice:
+  - hóa đơn
+  - xuất vat

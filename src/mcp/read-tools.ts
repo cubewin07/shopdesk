@@ -6,7 +6,7 @@ import type { InboxItem } from '../core/inbox/inbox-store';
 import type { FeedEvent } from '../core/replies/event-feed';
 import { fail, ok, UNTRUSTED, type McpDeps } from './deps';
 
-const ORDER_STATUSES = ['unpaid', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const satisfies readonly OrderStatus[];
+const ORDER_STATUSES = ['unpaid', 'to_confirm', 'to_ship', 'shipping', 'delivered', 'completed', 'cancelled', 'cancel_requested', 'return_refund', 'other'] as const satisfies readonly OrderStatus[];
 const Id = z.string().min(1).max(200);
 
 export function registerReadTools(server: McpServer, d: McpDeps): void {

@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { PLATFORMS, type NewShopInput, type Platform, type Shop } from '../../core/domain';
+import { ONLINE_PLATFORMS, type NewShopInput, type OnlinePlatform, type Shop } from '../../core/domain';
 import type { AddShopResult } from '../../shared/ipc';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
@@ -25,7 +25,7 @@ export function AddShopDialog({ add, onAdded, onClose }: Props) {
   const t = vi.addShop;
   const toast = useToast();
   const formId = useId();
-  const [platform, setPlatform] = useState<Platform>('shopee');
+  const [platform, setPlatform] = useState<OnlinePlatform>('shopee');
   const [name, setName] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [scheme, setScheme] = useState<Scheme>('http');
@@ -92,7 +92,7 @@ export function AddShopDialog({ add, onAdded, onClose }: Props) {
         <fieldset>
           <legend className={`${label} mb-2`}>{t.platform}</legend>
           <div className="grid grid-cols-2 gap-2.5">
-            {PLATFORMS.map((p) => (
+            {ONLINE_PLATFORMS.map((p) => (
               <RadioCard
                 key={p}
                 name="platform"

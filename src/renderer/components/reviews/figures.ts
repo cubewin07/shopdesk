@@ -1,8 +1,8 @@
+import { LOW_STARS } from '../../../core/reviews/bad-ratings';
 import type { RatingCount } from '../../../core/reviews/reviews-store';
 
 export const STARS = [5, 4, 3, 2, 1] as const;
-/** Up to this many stars, an unanswered review needs the owner. */
-export const LOW_STARS = 3;
+export { LOW_STARS };
 
 export interface RatingFigures {
   total: number;

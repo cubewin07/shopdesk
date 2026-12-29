@@ -1,4 +1,4 @@
-import { PLATFORMS, shopStage, type Platform, type Shop } from '../../core/domain';
+import { ONLINE_PLATFORMS, shopStage, type Platform, type Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
 import { RAIL_LIST, RAIL_ROW, railRowTone } from './rail-row';
@@ -44,7 +44,7 @@ const RAIL_TOOLTIP_MAX = 200;
 
 /** The shops by platform, one line each with its platform's mark. What is fine says nothing: a dot or a heading means something is needed. */
 export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) {
-  const groups = PLATFORMS.map((platform) => ({ platform, shops: shops.filter((s) => s.platform === platform) })).filter((g) => g.shops.length > 0);
+  const groups = ONLINE_PLATFORMS.map((platform) => ({ platform, shops: shops.filter((s) => s.platform === platform) })).filter((g) => g.shops.length > 0);
   return (
     <div role="group" aria-label={vi.rail.label} className="flex flex-col gap-1 [@media(max-height:760px)]:gap-0.5">
       {groups.map((g) => (

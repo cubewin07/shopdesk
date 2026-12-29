@@ -1,49 +1,57 @@
 import { useState } from 'react';
-import { PRODUCT_RANKINGS, type OverviewReport, type ProductRanking, type ProductSales } from '../../../core/stats/overview';
+import type { OverviewReport } from '../../../core/stats/overview';
+import { PRODUCT_RANKINGS, type ProductRanking } from '../../../core/stats/product-ranks';
 import { vi } from '../../i18n/vi';
+import type { MoneySection } from '../money/MoneyView';
 import { SegmentedControl } from '../ui/SegmentedControl';
-import { formatCount, formatShort } from './format';
+import { formatCount } from './format';
 import { List, ShareBar } from './List';
+import { productRows, profitGap } from './product-rows';
 import { readsOrders } from './sales';
+import { TONE } from './tone';
 
 const t = vi.overview.products;
 const RANK_OPTIONS = PRODUCT_RANKINGS.map((value) => ({ value, label: t.ranks[value] }));
 
-const money = (p: ProductSales) => (p.revenue === null ? '–' : `${formatShort(p.revenue)} ₫`);
-const pieces = (p: ProductSales) => t.pieces(formatCount(p.units));
-/** What a row says: the number it is ranked by, then the one that puts it in proportion. */
-const SAYS: Record<ProductRanking, (p: ProductSales) => [string, string]> = {
-  units: (p) => [pieces(p), money(p)],
-  revenue: (p) => [money(p), pieces(p)],
-  returned: (p) => [t.pieces(formatCount(p.returned)), t.sold(formatCount(p.units))],
-};
-
-/** The first products by units, by revenue or by units returned. */
-export function Products({ report }: { report: OverviewReport }) {
+/** The first ten products by units, sales, profit or returns, and those that sell less than before. */
+export function Products({ report, onOpenMoney }: { report: OverviewReport; onOpenMoney: (section: MoneySection) => void }) {
   const [rank, setRank] = useState<ProductRanking>('units');
-  const list = report.topProducts[rank];
-  const unknown = report.topProducts.revenueUnknown;
-  const top = list[0]?.[rank] ?? 0;
+  const p = report.topProducts;
+  const rows = productRows(rank, p);
+  const gap = profitGap(report);
+  const nothing = rank === 'profit' ? gap.empty : rank === 'falling' && p.falling === null ? t.fallingUnknown : t.empty[rank];
+  // With no list, the sentence in its place already says why.
+  const note = rows.length > 0 ? gap.note : null;
+  // "1.060/2.100 cái" needs more room, and the bars stay in line.
+  const beside = rank === 'profit' && p.profit.some((x) => x.unitsLeftOut) ? 'w-[112px]' : 'w-[84px]';
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex min-w-0 flex-col gap-2.5">
       <List
         title={t.title}
         aside={readsOrders(report) && <SegmentedControl testId="product-rank" ariaLabel={t.rankLabel} value={rank} options={RANK_OPTIONS} onChange={setRank} />}
-        empty={list.length > 0 ? null : readsOrders(report) ? t.empty[rank] : t.unread}
+        empty={rows.length > 0 ? null : readsOrders(report) ? nothing : t.unread}
       >
-        {list.map((p) => {
-          const [main, beside] = SAYS[rank](p);
-          return (
-            <li key={p.name} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line">
-              <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
-              <ShareBar share={top > 0 ? (p[rank] ?? 0) / top : 0} />
-              <span className="w-[84px] shrink-0 text-right font-bold whitespace-nowrap tabular-nums">{main}</span>
-              <span className="w-[84px] shrink-0 text-right text-[14px] whitespace-nowrap text-muted tabular-nums">{beside}</span>
-            </li>
-          );
-        })}
+        {rows.map((r) => (
+          <li key={r.key} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line">
+            <span className="min-w-0 flex-1 truncate" title={r.name}>{r.name}</span>
+            {r.share !== null && <ShareBar share={r.share} />}
+            {r.share === null && <span className="shrink-0 text-right text-sm whitespace-nowrap text-muted tabular-nums">{r.beside}</span>}
+            <span className={`w-[84px] shrink-0 text-right font-semibold whitespace-nowrap tabular-nums ${r.down ? TONE.down : ''}`}>{r.main}</span>
+            {r.share !== null && <span className={`${beside} shrink-0 text-right text-sm whitespace-nowrap text-muted tabular-nums`}>{r.beside}</span>}
+          </li>
+        ))}
       </List>
-      {rank === 'revenue' && unknown > 0 && <p className="text-[13.5px] text-muted">{t.revenueUnknown(formatCount(unknown))}</p>}
+      {rank === 'revenue' && p.revenueUnknown > 0 && <p className="text-note text-muted">{t.revenueUnknown(formatCount(p.revenueUnknown))}</p>}
+      {rank === 'profit' && readsOrders(report) && (note || gap.fixes.length > 0) && (
+        <p data-testid="profit-note" className="flex flex-wrap gap-x-4 gap-y-1 text-note text-muted">
+          {note}
+          {gap.fixes.map((section) => (
+            <button key={section} type="button" onClick={() => onOpenMoney(section)} className="rounded font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
+              {vi.overview.money.fix[section]}
+            </button>
+          ))}
+        </p>
+      )}
     </div>
   );
 }

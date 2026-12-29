@@ -30,6 +30,8 @@
   --color-cobalt-deep: #18297c;
   --color-cobalt-tint: #e8eefa;
   --color-sky: #6f8fd6;
+  /* The period before, behind this one's columns. */
+  --color-before: #cbd7ec;
   /* The table the tray stands on. */
   --color-table: #e3eaf4;
   --color-table-deep: #d5dfee;
@@ -61,6 +63,7 @@
   --color-tiktok: #16181d;
   --color-lazada: #b3197f;
   --color-test: #6b5a86;
+  --color-store: #0b6a74;
 
   /* Below text-sm (14): times, day marks, small labels. Hộp thư and the rail use only note, sm, base and xl (type-scale.test.ts). */
   --text-note: 13px;

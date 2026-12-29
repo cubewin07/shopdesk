@@ -29,7 +29,7 @@ const order: StoredOrder = {
 
 beforeEach(() => {
   window.shopdesk = {
-    orders: { forConversation: vi.fn(async () => [order]) },
+    orders: { forConversation: vi.fn(async () => [order]), buyerGap: vi.fn(async () => null) },
     products: { search: vi.fn(async () => []) },
     dev: { simulateBuyerMessage: vi.fn(async () => {}), simulateOrderUpdate: vi.fn(async () => {}) },
     onEvent: () => () => {},
@@ -54,6 +54,12 @@ test("order status uses the platform's own wording", async () => {
   expect((await screen.findByTestId('buyer-order-2781')).textContent).toContain('Chờ vận chuyển');
 });
 
+test('a total the platform does not give is said to be unknown', async () => {
+  window.shopdesk.orders.forConversation = vi.fn(async () => [{ ...order, total: 0 }]);
+  renderPanel(shopee);
+  expect((await screen.findByTestId('buyer-order-2781')).textContent).toMatch(/×1Chưa rõ/);
+});
+
 test('clicking an order card opens the order drawer', async () => {
   renderPanel(shopee);
   fireEvent.click(await screen.findByTestId('buyer-order-2781'));
@@ -71,4 +77,28 @@ test('test tools are tucked into a collapsed section, only for the fake platform
   renderPanel(shopee);
   await screen.findByTestId('buyer-order-2781');
   expect(screen.queryByTestId('dev-tools')).toBeNull();
+});
+
+test.each([
+  ['unnamed', 'không ghi ai mua'],
+  ['not_read', 'chưa đọc được đơn hàng'],
+  ['chat_unknown', 'không cho biết mã khách'],
+])('when orders are missing (%s) the panel says why instead of "no orders"', async (kind, words) => {
+  window.shopdesk.orders.forConversation = vi.fn(async () => []);
+  window.shopdesk.orders.buyerGap = vi.fn(async () => ({ kind }) as never);
+  renderPanel(shopee);
+  expect((await screen.findByTestId('buyer-gap')).textContent).toContain(words);
+  expect(screen.queryByText('Khách chưa có đơn hàng')).toBeNull();
+});
+
+test('a buyer known to have no orders is told so; some unnamed orders are mentioned beside the known ones', async () => {
+  window.shopdesk.orders.forConversation = vi.fn(async () => []);
+  renderPanel(shopee);
+  expect(await screen.findByText('Khách chưa có đơn hàng')).toBeTruthy();
+  cleanup();
+  window.shopdesk.orders.forConversation = vi.fn(async () => [order]);
+  window.shopdesk.orders.buyerGap = vi.fn(async () => ({ kind: 'partly' as const, n: 1200 }));
+  renderPanel(shopee);
+  expect((await screen.findByTestId('buyer-gap')).textContent).toContain('1.200 đơn');
+  expect(screen.getByTestId('buyer-order-2781')).toBeTruthy();
 });

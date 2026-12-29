@@ -16,6 +16,7 @@ export const PAGE_NAMES = {
   approvals: 'Cần duyệt',
   history: 'Lịch sử trả lời',
   reviews: 'Đánh giá',
+  money: 'Thu chi',
   handbooks: 'Sổ tay',
   activity: 'Nhật ký',
   settings: 'Cài đặt',

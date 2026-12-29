@@ -60,8 +60,8 @@ const DetailSchema = z.object({
     logistics_status: z.number(),
     status_info: z.object({ status: z.string() }),
     create_time: z.number().positive(),
-    order_items: z.array(z.object({ amount: z.number(), order_price: Vnd, product: z.object({ name: z.string() }), item_model: z.object({ name: z.string() }).nullish() })),
-    buyer_user: z.object({ user_id: z.union([z.number(), z.string()]) }),
+    order_items: z.array(z.object({ amount: z.number(), order_price: Vnd, product: z.object({ name: z.string() }), item_model: z.object({ name: z.string(), sku: z.string().nullish() }).nullish() })),
+    buyer_user: z.object({ user_id: z.union([z.number(), z.string()]), user_name: z.string().nullish() }),
   }),
 });
 
@@ -76,11 +76,12 @@ export function toShopeeOrder(json: unknown, readAt: string): Order {
   return {
     platformOrderId: d.order_sn,
     buyerId: String(d.buyer_user.user_id),
+    ...(d.buyer_user.user_name?.trim() && { buyerName: d.buyer_user.user_name.trim() }),
     status: listed === 'shipping' && d.logistics_status === DELIVERY_DONE ? 'delivered' : listed,
     platformStatus: d.status_info.status,
     total: d.total_price,
     currency: 'VND',
-    items: d.order_items.map((i) => ({ name: i.product.name, ...(i.item_model?.name && { variant: i.item_model.name }), quantity: i.amount, price: i.order_price })),
+    items: d.order_items.map((i) => ({ name: i.product.name, ...(i.item_model?.name && { variant: i.item_model.name }), ...(i.item_model?.sku?.trim() && { sku: i.item_model.sku.trim() }), quantity: i.amount, price: i.order_price })),
     createdAt: new Date(d.create_time * 1000).toISOString(),
     updatedAt: readAt,
   };

@@ -1,21 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Shop } from '../../../core/domain';
-import type { StoredOrder } from '../../../core/orders/orders-store';
+import type { OrderFlag, StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { Drawer } from '../ui/Drawer';
-import { formatDateTime, formatMoney, orderStatusLabel, statusClass } from './format';
+import { Flags } from './Flags';
+import { formatDateTime, formatMoney, orderStatusLabel, statusClass, totalText } from './format';
 
 const t = vi.orders.drawer;
 const COPY_RESET_MS = 1800;
 
+/** Warnings are known in Đơn hàng only: next to a chat an order comes without them. */
+type ShownOrder = StoredOrder & { flags?: OrderFlag[] };
+
 export interface OrderDetailProps {
-  order: StoredOrder;
+  order: ShownOrder;
   shop: Shop | undefined;
   buyerName: string | undefined;
   conversationId: string | undefined;
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
+  onDismiss?: (flag: OrderFlag) => void;
   /** When true, omits outer padding and action footer (supplied by the enclosing Drawer). */
   embedded?: boolean;
 }
@@ -57,7 +62,7 @@ function OrderActions({
 }
 
 /** Order detail body: items, variant × quantity, price, total, buyer, tracking copy, and quick navigation. */
-export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConversation, onOpenShop, embedded = false }: OrderDetailProps) {
+export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConversation, onOpenShop, onDismiss, embedded = false }: OrderDetailProps) {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -88,10 +93,26 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
         <span className={`pill ${statusClass(order.status)}`}>{statusText}</span>
       </div>
 
+      {onDismiss && order.flags && order.flags.length > 0 && (
+        <section data-testid="order-flags" className="space-y-2.5">
+          <h3 className="label-sm">{vi.orders.flags.title}</h3>
+          <div className="border-y border-lacquer-line py-3">
+            <Flags order={{ platformOrderId: order.platformOrderId, flags: order.flags }} onDismiss={onDismiss} />
+          </div>
+        </section>
+      )}
+
       <dl className="grid grid-cols-1 gap-3.5 rounded-[18px] border-2 border-line bg-white/60 p-4 text-sm">
         <div className="flex items-start justify-between gap-4">
           <dt className="shrink-0 text-muted">{t.buyer}</dt>
-          <dd className="min-w-0 text-right font-semibold text-ink [overflow-wrap:anywhere]">{buyerName ?? order.buyerId}</dd>
+          <dd className="min-w-0 text-right font-semibold text-ink [overflow-wrap:anywhere]">
+            {buyerName || order.buyerName || order.buyerId || (
+              <>
+                <span className="block text-muted">{vi.orders.unknownBuyer}</span>
+                <span className="block text-[12.5px] font-normal text-muted">{vi.orders.unknownBuyerWhy}</span>
+              </>
+            )}
+          </dd>
         </div>
         <div className="flex items-start justify-between gap-4">
           <dt className="shrink-0 text-muted">{t.date}</dt>
@@ -142,7 +163,7 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
         </ul>
         <div className="flex items-center justify-between rounded-[18px] border-2 border-line bg-paper/70 px-4 py-3">
           <span className="text-sm font-semibold text-muted">{t.total}</span>
-          <span className="text-base font-bold text-ink tabular-nums">{formatMoney(order.total, order.currency)}</span>
+          <span data-testid="order-total" className="text-base font-bold text-ink tabular-nums">{totalText(order, shop?.platform)}</span>
         </div>
       </section>
     </div>
@@ -166,18 +187,19 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
 }
 
 export interface OrderDrawerProps {
-  order: StoredOrder | null;
+  order: ShownOrder | null;
   shop: Shop | undefined;
   buyerName: string | undefined;
   conversationId: string | undefined;
   onClose: () => void;
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
+  onDismiss?: (flag: OrderFlag) => void;
 }
 
 /** Right-hand order detail sheet backed by the shared `ui/Drawer` shell. */
-export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, onOpenConversation, onOpenShop }: OrderDrawerProps) {
-  const lastOrderRef = useRef<StoredOrder | null>(order);
+export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, onOpenConversation, onOpenShop, onDismiss }: OrderDrawerProps) {
+  const lastOrderRef = useRef<ShownOrder | null>(order);
   if (order) lastOrderRef.current = order;
   const displayOrder = order ?? lastOrderRef.current;
 
@@ -217,6 +239,7 @@ export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, o
           conversationId={conversationId}
           onOpenConversation={onOpenConversation}
           onOpenShop={onOpenShop}
+          onDismiss={onDismiss}
           embedded
         />
       )}

@@ -140,7 +140,8 @@ function ToastItem({
       className={containerClass}
     >
       <ToneIcon tone={toast.tone} className={variant === 'floating' ? 'mt-0.5' : ''} />
-      <div className={variant === 'floating' ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>
+      {/* Room for a few words: what doesn't fit beside them, the action, goes under them. */}
+      <div className={variant === 'floating' ? 'min-w-0 grow basis-[120px]' : 'flex min-w-0 flex-1 items-center gap-2'}>
         <div
           className={
             variant === 'floating'

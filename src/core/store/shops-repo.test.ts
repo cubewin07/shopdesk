@@ -14,6 +14,17 @@ beforeEach(() => {
   repo = new ShopsRepo(db);
 });
 
+test('the store is met only by who asks for it', () => {
+  const online = repo.create({ platform: 'shopee', displayName: 'Bếp Hà' });
+  expect(repo.store()).toBeNull();
+  const store = repo.openStore('Tại cửa hàng');
+  expect(repo.openStore('Tên khác')).toEqual(store);
+  expect(store).toMatchObject({ platform: 'store', displayName: 'Tại cửa hàng', mode: 'off', dryRun: false });
+  expect(repo.list()).toEqual([online]);
+  expect(repo.get(store.id)).toBeNull();
+  expect([repo.platformOf(store.id), repo.platformOf(online.id), repo.platformOf('x')]).toEqual(['store', 'shopee', null]);
+});
+
 describe('ShopsRepo', () => {
   test('create returns a draft_only, active shop with its partition and a palette color', () => {
     const shop = repo.create({ platform: 'fake', displayName: 'Shop thử' });

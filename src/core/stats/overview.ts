@@ -1,12 +1,29 @@
+import { z } from 'zod';
 import type { OrderItem, OrderStatus, ProductVariant } from '../../connectors/types';
 import { ORDERS_STALE_MS } from './shop-sync-store';
-import { hasDataConnector, type Platform, type ShopSource } from '../domain';
+import { hasDataConnector, PLATFORMS, type Platform, type ShopSource } from '../domain';
+import { isSold } from '../orders/sold';
 import { normalizeVi } from '../policy/normalize';
 import type { Database } from '../store/db';
-import { DAY_MS, HOUR_MS, vnDayStart } from './vn-time';
+import { BUCKETS, PeriodSpecSchema, periodWindow, type Bucket, type PeriodSpec, type PeriodWindow } from './period';
+import { TOP_PRODUCTS, topProducts, type OrderRow, type TopProducts } from './product-ranks';
+import { UNKNOWN_SOURCES, type AttentionCounts, type FigureScope, type FinanceFigures, type OverviewSources, type RatingFigures, type ReplyFigures } from './sources';
+import { DAY_MS } from './vn-time';
 
-export const OVERVIEW_PERIODS = ['today', 'yesterday', '7d', '30d'] as const;
-export type OverviewPeriod = (typeof OVERVIEW_PERIODS)[number];
+/** What Tổng quan shows. Without `platform` and `shopId`: every shop. */
+export interface OverviewQuery {
+  period: PeriodSpec;
+  /** The board's columns; the usual ones when left out or unsuitable. */
+  bucket?: Bucket;
+  platform?: Platform;
+  shopId?: string;
+}
+export const OverviewQuerySchema: z.ZodType<OverviewQuery> = z.object({
+  period: PeriodSpecSchema,
+  bucket: z.enum(BUCKETS).optional(),
+  platform: z.enum(PLATFORMS).optional(),
+  shopId: z.string().min(1).max(100).optional(),
+});
 
 export interface OverviewTotals {
   revenue: number;
@@ -18,12 +35,14 @@ export interface OverviewTotals {
 }
 
 export interface OverviewPoint {
-  /** Start of the hour or day. */
+  /** Start of the hour, day, week or month. */
   at: string;
-  /** Null for time still to come. */
+  /** Its end, exclusive. */
+  until: string;
+  /** Null for time still to come, and for columns before any shop's orders are known. */
   revenue: number | null;
   orders: number | null;
-  /** The same hour or day one period earlier; null when that period isn't complete. */
+  /** The same column one period earlier; null when that period isn't complete or had no such column. */
   previousRevenue: number | null;
 }
 
@@ -45,9 +64,11 @@ export interface OverviewShop {
   needsReply: number;
   /** Set when orders before this moment are missing from the period. */
   completeFrom: string | null;
+  /** Set when reading stopped at this moment, before the period's end: later orders are missing. */
+  readUntil: string | null;
   /** Set when reading its orders has stopped: the last time it worked. */
   staleSince: string | null;
-  /** The period hour by hour or day by day, in step with `series`. */
+  /** The period column by column, in step with `series`. */
   activity: OverviewActivity[];
 }
 
@@ -58,45 +79,76 @@ export interface OverviewActivity {
   messages: number | null;
 }
 
-export interface ProductSales {
-  name: string;
-  units: number;
-  /** Null when some of it was sold in orders that don't say what each line cost. */
-  revenue: number | null;
-  /** Units in returned orders, which are not in `units`. */
-  returned: number;
+/** The same figures for the headline, a platform or a shop, so they always add up. */
+export interface OverviewFigures {
+  /** Null when none of its shops' orders are read. */
+  totals: OverviewTotals | null;
+  /** Null when ShopDesk doesn't hold every order of the earlier period. */
+  previous: OverviewTotals | null;
+  /** Set when orders before this moment are missing from the period. */
+  completeFrom: string | null;
+  /** Set when reading stopped at this moment, before the period's end: later orders are missing. */
+  readUntil: string | null;
+  /** Null when none of its shops' orders are read. */
+  finance: FinanceFigures | null;
+  replies: ReplyFigures | null;
+  ratings: RatingFigures | null;
+}
+export interface PlatformFigures extends OverviewFigures {
+  platform: Platform;
   shopIds: string[];
+  /** Of those, the shops whose orders aren't read: the figures leave them out. */
+  unread: string[];
+}
+export interface ShopFigures extends OverviewFigures {
+  shopId: string;
 }
 
-export const PRODUCT_RANKINGS = ['units', 'revenue', 'returned'] as const;
-export type ProductRanking = (typeof PRODUCT_RANKINGS)[number];
+/** Open work now, whatever the period and the filter. */
+export interface OverviewTodo extends AttentionCounts {
+  needsReply: number;
+  waitingOwner: number;
+  toShip: number;
+  /** Orders the platform waits for the shop to accept. */
+  toConfirm: number;
+  /** Of those, orders ShopDesk can only count: they are handled on the shop's own page. */
+  toShipOnPlatform: number;
+  /** The shop with most of those. */
+  toShipAt: string | null;
+  cancelRequested: number;
+  /** Under way, with nothing for the owner to do. `…OnPlatform` as above. */
+  unpaid: number;
+  unpaidOnPlatform: number;
+  shipping: number;
+  shippingOnPlatform: number;
+}
 
 export interface OverviewReport {
-  period: OverviewPeriod;
+  period: PeriodSpec;
   from: string;
   to: string;
+  /** What it is compared with. */
+  previousFrom: string;
+  previousTo: string;
   generatedAt: string;
   totals: OverviewTotals;
   /** Null when ShopDesk doesn't hold every order of the earlier period. */
   previous: OverviewTotals | null;
-  series: { unit: 'hour' | 'day'; points: OverviewPoint[] };
+  /** Set when orders before this moment are missing from the period. */
+  completeFrom: string | null;
+  /** Set when reading stopped at this moment, before the period's end: later orders are missing. */
+  readUntil: string | null;
+  /** Set when in-store sales are only known from this moment on, so the earlier period has fewer or none of them. */
+  storeSince: string | null;
+  finance: FinanceFigures | null;
+  previousFinance: FinanceFigures | null;
+  service: { replies: ReplyFigures | null; ratings: RatingFigures | null };
+  /** `buckets`: the columns the owner can choose between. */
+  series: { unit: Bucket; buckets: Bucket[]; points: OverviewPoint[] };
   shops: OverviewShop[];
-  /** Open work now, whatever the period. */
-  todo: {
-    needsReply: number;
-    waitingOwner: number;
-    toShip: number;
-    /** Of those, orders ShopDesk can only count: they are handled on the shop's own page. */
-    toShipOnPlatform: number;
-    cancelRequested: number;
-    /** Under way, with nothing for the owner to do. `…OnPlatform` as above. */
-    unpaid: number;
-    unpaidOnPlatform: number;
-    shipping: number;
-    shippingOnPlatform: number;
-  };
-  /** The first few products by each measure; `revenueUnknown` counts the sold ones with no known revenue. */
-  topProducts: Record<ProductRanking, ProductSales[]> & { revenueUnknown: number };
+  compare: { platforms: PlatformFigures[]; shops: ShopFigures[] };
+  todo: OverviewTodo;
+  topProducts: TopProducts;
   stock: {
     /** Variants of recently sold products that are out or nearly out, emptiest first. */
     low: { shopId: string; product: string; variant: string; stock: number }[];
@@ -116,14 +168,6 @@ interface ShopRow {
   shopmanager_id: string | null;
 }
 
-interface OrderRow {
-  shopId: string;
-  status: OrderStatus;
-  total: number;
-  items: OrderItem[];
-  at: number;
-}
-
 interface ShopTodayRow {
   shop_id: string;
   orders: number | null;
@@ -135,44 +179,32 @@ interface ShopTodayRow {
 }
 
 const LOW_STOCK = 5;
-const TOP_PRODUCTS = 5;
 const LOW_SHOWN = 6;
 /** Platforms stop changing an order long before this; an older one still "to ship" is stale data. */
 const OPEN_ORDER_DAYS = 60;
 const SOLD_RECENTLY_DAYS = 30;
 
-const NOT_SOLD: ReadonlySet<OrderStatus> = new Set(['unpaid', 'cancelled', 'return_refund']);
-const isSale = (o: OrderRow) => !NOT_SOLD.has(o.status);
+/** Below this part of the period, its costs would be set against too few of its orders for profit to mean anything. */
+const PROFIT_NEEDS_PERIOD = 0.8;
+const NO_SALES: OverviewTotals = { revenue: 0, orders: 0, averageOrder: null, units: 0, cancelled: 0, returned: 0 };
+
 const iso = (t: number) => new Date(t).toISOString();
 
-interface Window {
-  from: number;
-  /** Exclusive. */
-  to: number;
-  /** End of the chart, which shows the whole day even while it is running. */
-  chartTo: number;
-  step: number;
-  /** How far back the comparison lies. */
-  shift: number;
-}
-
-function windowOf(period: OverviewPeriod, now: number): Window {
-  const today = vnDayStart(now);
-  const end = today + DAY_MS;
-  switch (period) {
-    case 'today':
-      return { from: today, to: now + 1, chartTo: end, step: HOUR_MS, shift: DAY_MS };
-    case 'yesterday':
-      return { from: today - DAY_MS, to: today, chartTo: today, step: HOUR_MS, shift: DAY_MS };
-    case '7d':
-      return { from: end - 7 * DAY_MS, to: now + 1, chartTo: end, step: DAY_MS, shift: 7 * DAY_MS };
-    case '30d':
-      return { from: end - 30 * DAY_MS, to: now + 1, chartTo: end, step: DAY_MS, shift: 30 * DAY_MS };
+/** The column a moment falls in; -1 outside all of them. */
+function columnOf(edges: readonly number[], at: number): number {
+  if (at < edges[0]! || at >= edges.at(-1)!) return -1;
+  let lo = 0;
+  let hi = edges.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (edges[mid]! <= at) lo = mid;
+    else hi = mid;
   }
+  return lo;
 }
 
 function totalsOf(rows: OrderRow[]): OverviewTotals {
-  const sales = rows.filter(isSale);
+  const sales = rows.filter(isSold);
   const revenue = sales.reduce((s, o) => s + o.total, 0);
   return {
     revenue,
@@ -184,106 +216,164 @@ function totalsOf(rows: OrderRow[]): OverviewTotals {
   };
 }
 
-/** A line's revenue. Some sources give no line prices; with a single line the order total is that line. */
-function lineRevenue(o: OrderRow, i: OrderItem): number | null {
-  if (i.price > 0) return i.price * i.quantity;
-  return o.items.length === 1 ? o.total : null;
+/** What one report works with. */
+interface Reading {
+  query: OverviewQuery;
+  w: PeriodWindow;
+  now: number;
+  /** From when each shop's orders are complete. A shop that is missing isn't read. */
+  complete: Map<string, string>;
+  syncedAt: Map<string, string>;
+  today: Map<string, ShopTodayRow>;
+  /** Orders of the shops in scope. */
+  current: OrderRow[];
+  earlier: OrderRow[];
 }
 
-function topProducts(rows: OrderRow[]): OverviewReport['topProducts'] {
-  const by = new Map<string, Omit<ProductSales, 'shopIds'> & { shopIds: Set<string> }>();
-  for (const o of rows) {
-    const returned = o.status === 'return_refund';
-    if (!returned && !isSale(o)) continue;
-    for (const i of o.items) {
-      if (i.unnamed) continue;
-      const key = normalizeVi(i.name);
-      const cur = by.get(key) ?? { name: i.name, units: 0, revenue: 0, returned: 0, shopIds: new Set<string>() };
-      by.set(key, cur);
-      cur.shopIds.add(o.shopId);
-      if (returned) {
-        cur.returned += i.quantity;
-        continue;
-      }
-      const r = lineRevenue(o, i);
-      cur.units += i.quantity;
-      cur.revenue = cur.revenue === null || r === null ? null : cur.revenue + r;
-    }
-  }
-  const all = [...by.values()].map((p): ProductSales => ({ ...p, shopIds: [...p.shopIds] }));
-  const sold = all.filter((p) => p.units > 0);
-  const top = (list: ProductSales[], ...keys: ((p: ProductSales) => number)[]) =>
-    list
-      .toSorted((x, y) => keys.map((k) => k(y) - k(x)).find((d) => d !== 0) ?? x.name.localeCompare(y.name, 'vi'))
-      .slice(0, TOP_PRODUCTS);
-  const units = (p: ProductSales) => p.units;
-  const revenue = (p: ProductSales) => p.revenue ?? -1;
-  return {
-    units: top(sold, units, revenue),
-    revenue: top(sold, revenue, units),
-    returned: top(all.filter((p) => p.returned > 0), (p) => p.returned, units),
-    revenueUnknown: sold.filter((p) => p.revenue === null).length,
-  };
+/** Orders placed from then until then are known. */
+interface Known {
+  from: number;
+  until: number;
 }
 
-/** Tổng quan: figures over every shop, from what ShopDesk has stored (spec §6.8). Read-only. */
+/** Tổng quan: figures over every shop, one platform or one shop, from what ShopDesk has stored (overview-money design). Read-only. */
 export class Overview {
   constructor(
     private readonly db: Database,
     private readonly now: () => Date = () => new Date(),
+    private readonly sources: OverviewSources = UNKNOWN_SOURCES,
   ) {}
 
-  report(period: OverviewPeriod): OverviewReport {
+  report(query: OverviewQuery): OverviewReport {
     const now = this.now().getTime();
-    const w = windowOf(period, now);
+    const w = periodWindow(query.period, now, query.bucket);
     const everyShop = this.db.prepare('SELECT id, platform, source, sapo_page_id, shopmanager_id FROM shops WHERE deleted_at IS NULL ORDER BY created_at, rowid').all() as ShopRow[];
     // A test shop's made-up sales must never sit among real ones.
     const real = everyShop.filter((s) => s.platform !== 'fake');
     const shown = real.length > 0 ? real : everyShop;
-    const shopIds = shown.map((s) => s.id);
-    const showing = new Set(shopIds);
+    const scope = shown.filter((s) => (!query.platform || s.platform === query.platform) && (!query.shopId || s.id === query.shopId));
+    const showing = new Set(scope.map((s) => s.id));
     const reads = this.db.prepare('SELECT shop_id, complete_from, synced_at FROM order_sync').all() as { shop_id: string; complete_from: string; synced_at: string }[];
     const complete = new Map(reads.map((r) => [r.shop_id, r.complete_from]));
-    const syncedAt = new Map(reads.map((r) => [r.shop_id, r.synced_at]));
+    // The store's sales are typed in here: there is nothing to catch up on.
+    const stores = new Set(everyShop.filter((s) => s.platform === 'store').map((s) => s.id));
+    const syncedAt = new Map(reads.map((r) => [r.shop_id, stores.has(r.shop_id) ? iso(now) : r.synced_at]));
 
-    const earliest = Math.min(w.from - w.shift, now - OPEN_ORDER_DAYS * DAY_MS);
+    const openSince = now - OPEN_ORDER_DAYS * DAY_MS;
     // A shop is only counted once a sync recorded what its orders cover.
-    const stored = this.ordersSince(earliest).filter((o) => complete.has(o.shopId));
+    const stored = this.ordersSince(Math.min(w.previousFrom, openSince)).filter((o) => complete.has(o.shopId));
     const all = stored.filter((o) => showing.has(o.shopId));
     const between = (from: number, to: number) => all.filter((o) => o.at >= from && o.at < to);
-    const current = between(w.from, w.to);
-    const comparable = shopIds.some((id) => complete.has(id)) && shopIds.every((id) => !complete.has(id) || complete.get(id)! <= iso(w.from - w.shift));
     // To-dos count what the page they open lists, test orders included.
-    const open = stored.filter((o) => o.at >= now - OPEN_ORDER_DAYS * DAY_MS && o.at <= now);
+    const open = stored.filter((o) => o.at >= openSince && o.at <= now);
 
-    const earlier = between(w.from - w.shift, w.to - w.shift);
-    const today = this.shopToday();
-    const shops = this.shops(shown, { period, w, now, current, earlier, open, complete, syncedAt, today });
-    const counted = shops.filter((s) => s.source === 'counts').map((s) => today.get(s.shopId)!);
-    const onPlatform = (key: 'to_ship' | 'unpaid' | 'shipping') => counted.reduce((sum, c) => sum + (c[key] ?? 0), 0);
-    const inState = (status: OrderStatus) => open.filter((o) => o.status === status).length;
+    const r: Reading = { query, w, now, complete, syncedAt, today: this.shopToday(), current: between(w.from, w.to), earlier: between(w.previousFrom, w.previousTo) };
+    const everything = !query.platform && !query.shopId;
+    const f = this.figures(r, scope, everything);
+    const counted = this.countedScope(r, scope, everything);
     return {
-      period,
+      period: query.period,
       from: iso(w.from),
       to: iso(w.to),
+      previousFrom: iso(w.previousFrom),
+      previousTo: iso(w.previousTo),
       generatedAt: iso(now),
-      totals: totalsOf(current),
-      previous: comparable ? totalsOf(earlier) : null,
-      series: { unit: w.step === HOUR_MS ? 'hour' : 'day', points: this.points(all, w, now, comparable) },
-      shops,
-      todo: {
-        needsReply: this.needsReply(),
-        waitingOwner: this.waitingOwner(),
-        toShip: inState('to_ship') + onPlatform('to_ship'),
-        toShipOnPlatform: onPlatform('to_ship'),
-        cancelRequested: inState('cancel_requested'),
-        unpaid: inState('unpaid') + onPlatform('unpaid'),
-        unpaidOnPlatform: onPlatform('unpaid'),
-        shipping: inState('shipping') + onPlatform('shipping'),
-        shippingOnPlatform: onPlatform('shipping'),
-      },
-      topProducts: topProducts(current),
+      totals: f.totals ?? NO_SALES,
+      previous: f.previous,
+      completeFrom: f.completeFrom,
+      readUntil: f.readUntil,
+      storeSince: f.previous && (scope.filter((s) => s.platform === 'store').map((s) => complete.get(s.id)!).find((from) => from > iso(w.previousFrom)) ?? null),
+      finance: f.finance,
+      previousFinance: f.previous && this.sources.finance.figures({ ...counted, from: w.previousFrom, to: w.previousTo }),
+      service: { replies: f.replies, ratings: f.ratings },
+      series: { unit: w.bucket, buckets: w.buckets, points: this.points(all, w, now, f.previous !== null, this.known(r, counted.shopIds)) },
+      shops: this.shops(r, scope, open),
+      compare: this.compare(r, scope),
+      todo: this.todo(r, shown, open),
+      topProducts: topProducts(r.current, f.previous ? r.earlier : null, f.totals ? this.sources.finance.products(counted, TOP_PRODUCTS) : { top: [], unknown: 0 }),
       stock: this.stock(between(now - SOLD_RECENTLY_DAYS * DAY_MS, now + 1), showing),
+    };
+  }
+
+  /** Money is asked only for shops whose orders are read, so it covers the same sales as the rest of the page. */
+  private countedScope(r: Reading, shops: readonly ShopRow[], everything: boolean): FigureScope {
+    return { from: r.w.from, to: r.w.to, shopIds: shops.filter((s) => r.complete.has(s.id)).map((s) => s.id), everything };
+  }
+
+  /** When reading a shop's orders stopped, if that is before the period's end: it has later sales nobody knows of. */
+  private readUntil(r: Reading, shopId: string): string | null {
+    const at = r.syncedAt.get(shopId);
+    return at !== undefined && Date.parse(at) < Math.min(r.w.to, r.now - ORDERS_STALE_MS) ? at : null;
+  }
+
+  /** The stretch in which at least one of these shops was read. */
+  private known(r: Reading, shopIds: readonly string[]): Known {
+    const until = shopIds.map((id) => this.readUntil(r, id));
+    return { from: Math.min(...shopIds.map((id) => Date.parse(r.complete.get(id)!)), r.now), until: until.length === 0 || until.includes(null) ? Infinity : Math.max(...until.map((u) => Date.parse(u!))) };
+  }
+
+  private figures(r: Reading, shops: readonly ShopRow[], everything: boolean): OverviewFigures {
+    const { w } = r;
+    const online = shops.filter((s) => s.platform !== 'store');
+    const service: FigureScope = { from: w.from, to: w.to, shopIds: online.map((s) => s.id), everything };
+    const spoken = { replies: this.sources.service.replies(service), ratings: this.sources.service.ratings(service) };
+    const scope = this.countedScope(r, shops, everything);
+    if (scope.shopIds.length === 0) return { totals: null, previous: null, completeFrom: null, readUntil: null, finance: null, ...spoken };
+    const mine = new Set(scope.shopIds);
+    const of = (rows: OrderRow[]) => totalsOf(rows.filter((o) => mine.has(o.shopId)));
+    // The shop known for the shortest time decides. The store only does on its own: its first sale here
+    // must not hide the comparison and the profit of every other shop for weeks (`storeSince` says it instead).
+    const deciding = online.filter((s) => mine.has(s.id));
+    const from = (deciding.length > 0 ? deciding.map((s) => s.id) : scope.shopIds).map((id) => r.complete.get(id)!).reduce((a, b) => (b > a ? b : a));
+    const completeFrom = from > iso(w.from) ? from : null;
+    // Less than a period's sales beside a whole earlier one would always look like a fall.
+    const readUntil = scope.shopIds.flatMap((id) => this.readUntil(r, id) ?? []).toSorted()[0] ?? null;
+    const finance = this.sources.finance.figures(scope);
+    const known = (readUntil === null ? w.to : Date.parse(readUntil)) - (completeFrom === null ? w.from : Date.parse(completeFrom));
+    const tooLittle = known / (w.to - w.from) < PROFIT_NEEDS_PERIOD;
+    return {
+      totals: of(r.current),
+      previous: from <= iso(w.previousFrom) && readUntil === null ? of(r.earlier) : null,
+      completeFrom,
+      readUntil,
+      finance: tooLittle ? { ...finance, gross: null, net: null } : finance,
+      ...spoken,
+    };
+  }
+
+  private compare(r: Reading, shops: readonly ShopRow[]): OverviewReport['compare'] {
+    const platforms = PLATFORMS.map((platform) => ({ platform, mine: shops.filter((s) => s.platform === platform) })).filter((p) => p.mine.length > 0);
+    return {
+      platforms: platforms.map(({ platform, mine }) => ({
+        platform,
+        shopIds: mine.map((s) => s.id),
+        unread: mine.filter((s) => !r.complete.has(s.id)).map((s) => s.id),
+        ...this.figures(r, mine, false),
+      })),
+      shops: shops.map((s) => ({ shopId: s.id, ...this.figures(r, [s], false) })),
+    };
+  }
+
+  private todo(r: Reading, shown: readonly ShopRow[], open: readonly OrderRow[]): OverviewTodo {
+    const counted = shown.filter((s) => !r.complete.has(s.id)).flatMap((s) => r.today.get(s.id) ?? []);
+    const onPlatform = (key: 'to_ship' | 'unpaid' | 'shipping') => counted.reduce((sum, c) => sum + (c[key] ?? 0), 0);
+    const inState = (status: OrderStatus) => open.filter((o) => o.status === status).length;
+    const [most] = counted.filter((c) => (c.to_ship ?? 0) > 0).toSorted((a, b) => b.to_ship! - a.to_ship!);
+    return {
+      needsReply: this.needsReply(),
+      waitingOwner: this.waitingOwner(),
+      toShip: inState('to_ship') + onPlatform('to_ship'),
+      toShipOnPlatform: onPlatform('to_ship'),
+      toShipAt: most?.shop_id ?? null,
+      toConfirm: inState('to_confirm'),
+      cancelRequested: inState('cancel_requested'),
+      unpaid: inState('unpaid') + onPlatform('unpaid'),
+      unpaidOnPlatform: onPlatform('unpaid'),
+      shipping: inState('shipping') + onPlatform('shipping'),
+      shippingOnPlatform: onPlatform('shipping'),
+      unusualOrders: this.sources.unusualOrders(),
+      waitingTooLong: this.sources.waitingTooLong(),
+      badlyRatedProducts: this.sources.badlyRatedProducts(),
     };
   }
 
@@ -294,42 +384,44 @@ export class Overview {
     return rows.map((r) => ({ shopId: r.shop_id, status: r.status, total: r.total ?? 0, items: r.items_json ? (JSON.parse(r.items_json) as OrderItem[]) : [], at: Date.parse(r.created_at) }));
   }
 
-  private points(all: OrderRow[], w: Window, now: number, comparable: boolean): OverviewPoint[] {
-    const n = Math.round((w.chartTo - w.from) / w.step);
-    const sums = (from: number) => {
-      const out = Array.from({ length: n }, () => ({ revenue: 0, orders: 0 }));
+  private points(all: OrderRow[], w: PeriodWindow, now: number, comparable: boolean, known: Known): OverviewPoint[] {
+    const sums = (edges: number[]) => {
+      const out = Array.from({ length: edges.length - 1 }, () => ({ revenue: 0, orders: 0 }));
       for (const o of all) {
-        const slot = out[Math.floor((o.at - from) / w.step)];
-        if (!slot || !isSale(o)) continue;
-        slot.revenue += o.total;
-        slot.orders += 1;
+        const i = columnOf(edges, o.at);
+        if (i < 0 || !isSold(o)) continue;
+        out[i]!.revenue += o.total;
+        out[i]!.orders += 1;
       }
       return out;
     };
-    const cur = sums(w.from);
-    const prev = sums(w.from - w.shift);
-    return cur.map((c, i) => {
-      const at = w.from + i * w.step;
-      const future = at > now;
-      return { at: iso(at), revenue: future ? null : c.revenue, orders: future ? null : c.orders, previousRevenue: comparable ? prev[i]!.revenue : null };
+    const prev = sums(w.previousEdges);
+    return sums(w.edges).map((c, i) => {
+      const at = w.edges[i]!;
+      // Nothing found in a column nobody's orders reach is not a column without sales.
+      const unknown = at > now || (c.orders === 0 && (w.edges[i + 1]! <= known.from || at >= known.until));
+      const hadColumn = w.previousEdges[i + 1]! > w.previousEdges[i]!;
+      return { at: iso(at), until: iso(w.edges[i + 1]!), revenue: unknown ? null : c.revenue, orders: unknown ? null : c.orders, previousRevenue: comparable && hadColumn ? prev[i]!.revenue : null };
     });
   }
 
-  private activity(shop: ShopRow, orders: OrderRow[] | null, w: Window, now: number): OverviewActivity[] {
-    const n = Math.round((w.chartTo - w.from) / w.step);
+  private activity(shop: ShopRow, orders: OrderRow[] | null, w: PeriodWindow, now: number, known: Known = { from: 0, until: Infinity }): OverviewActivity[] {
     const reads = hasDataConnector({ platform: shop.platform, source: shop.source, sapoPageId: shop.sapo_page_id, shopManagerId: shop.shopmanager_id });
-    const slot = (at: number) => Math.floor((at - w.from) / w.step);
-    const out = Array.from({ length: n }, (_, i): OverviewActivity => {
-      const future = w.from + i * w.step > now;
+    const out = w.edges.slice(0, -1).map((at): OverviewActivity => {
+      const future = at > now;
       return { orders: orders && !future ? 0 : null, messages: reads && !future ? 0 : null };
     });
     const add = (at: number, key: keyof OverviewActivity) => {
-      const p = out[slot(at)];
+      const p = out[columnOf(w.edges, at)];
       if (p && p[key] !== null) p[key] += 1;
     };
-    for (const o of orders ?? []) if (isSale(o)) add(o.at, 'orders');
+    for (const o of orders ?? []) if (isSold(o)) add(o.at, 'orders');
     const sent = this.db.prepare("SELECT sent_at FROM messages WHERE shop_id = ? AND sender = 'buyer' AND sent_at >= ? AND sent_at < ?").all(shop.id, iso(w.from), iso(w.to)) as { sent_at: string }[];
     for (const m of sent) add(Date.parse(m.sent_at), 'messages');
+    // As in `points`: before and after its orders are known, none found is not none placed.
+    out.forEach((p, i) => {
+      if (p.orders === 0 && (w.edges[i + 1]! <= known.from || w.edges[i]! >= known.until)) p.orders = null;
+    });
     return out;
   }
 
@@ -338,10 +430,7 @@ export class Overview {
     return new Map((this.db.prepare('SELECT * FROM shop_today').all() as ShopTodayRow[]).map((r) => [r.shop_id, r]));
   }
 
-  private shops(
-    shops: ShopRow[],
-    x: { period: OverviewPeriod; w: Window; now: number; current: OrderRow[]; earlier: OrderRow[]; open: OrderRow[]; complete: Map<string, string>; syncedAt: Map<string, string>; today: Map<string, ShopTodayRow> },
-  ): OverviewShop[] {
+  private shops(x: Reading, shops: readonly ShopRow[], open: readonly OrderRow[]): OverviewShop[] {
     const waiting = new Map(
       (this.db.prepare('SELECT shop_id, COUNT(*) AS n FROM conversations WHERE needs_reply = 1 GROUP BY shop_id').all() as { shop_id: string; n: number }[]).map((r) => [r.shop_id, r.n]),
     );
@@ -349,28 +438,30 @@ export class Overview {
       const shopId = shop.id;
       const needsReply = waiting.get(shopId) ?? 0;
       const counts = x.today.get(shopId);
-      const isToday = x.period === 'today' && counts !== undefined && counts.updated_at >= iso(x.w.from);
+      const isToday = x.query.period.kind === 'today' && counts !== undefined && counts.updated_at >= iso(x.w.from);
       const visitors = isToday ? counts.visitors : null;
       const from = x.complete.get(shopId);
       if (from !== undefined) {
         const mine = x.current.filter((o) => o.shopId === shopId);
         const t = totalsOf(mine);
+        const readUntil = this.readUntil(x, shopId);
         return {
           shopId,
           source: 'orders',
           revenue: t.revenue,
-          previousRevenue: from <= iso(x.w.from - x.w.shift) ? totalsOf(x.earlier.filter((o) => o.shopId === shopId)).revenue : null,
+          previousRevenue: from <= iso(x.w.previousFrom) && readUntil === null ? totalsOf(x.earlier.filter((o) => o.shopId === shopId)).revenue : null,
           orders: t.orders,
           lost: t.cancelled + t.returned,
-          toShip: x.open.filter((o) => o.shopId === shopId && o.status === 'to_ship').length,
+          toShip: open.filter((o) => o.shopId === shopId && o.status === 'to_ship').length,
           visitors,
           needsReply,
           completeFrom: from > iso(x.w.from) ? from : null,
+          readUntil,
           staleSince: x.now - Date.parse(x.syncedAt.get(shopId)!) > ORDERS_STALE_MS ? x.syncedAt.get(shopId)! : null,
-          activity: this.activity(shop, mine, x.w, x.now),
+          activity: this.activity(shop, mine, x.w, x.now, { from: Date.parse(from), until: readUntil === null ? Infinity : Date.parse(readUntil) }),
         };
       }
-      return { shopId, source: counts ? 'counts' : 'none', revenue: null, previousRevenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, staleSince: null, activity: this.activity(shop, null, x.w, x.now) };
+      return { shopId, source: counts ? 'counts' : 'none', revenue: null, previousRevenue: null, orders: isToday ? counts.orders : null, lost: null, toShip: counts?.to_ship ?? null, visitors, needsReply, completeFrom: null, readUntil: null, staleSince: null, activity: this.activity(shop, null, x.w, x.now) };
     });
   }
 
@@ -387,7 +478,7 @@ export class Overview {
 
   private stock(sold: OrderRow[], showing: ReadonlySet<string>): OverviewReport['stock'] {
     const names = new Map<string, Set<string>>();
-    for (const o of sold.filter(isSale)) {
+    for (const o of sold.filter(isSold)) {
       const set = names.get(o.shopId) ?? new Set<string>();
       for (const i of o.items) if (!i.unnamed) set.add(normalizeVi(i.name));
       names.set(o.shopId, set);

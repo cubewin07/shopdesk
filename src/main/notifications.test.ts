@@ -3,6 +3,7 @@ import type { Message } from '../connectors/types';
 import { EventBus } from '../core/events';
 import { InboxStore } from '../core/inbox/inbox-store';
 import { openDb } from '../core/store/db';
+import type { UnusualReason } from '../core/orders/unusual';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { startNotifications } from './notifications';
 
@@ -66,6 +67,23 @@ describe('startNotifications', () => {
     bus.emit({ type: 'session.changed', shopId, state: 'logged_out' });
     expect(notify).toHaveBeenCalledWith('ShopDesk', 'Shop Shop thử cần đăng nhập lại');
   });
+});
+
+test('an unusual order says which shop, which order and why, even when focused', () => {
+  focused = true;
+  bus.emit({ type: 'order.unusual', shopId, orders: [{ platformOrderId: '2781', reason: 'late_to_ship', detail: 'Khách đặt đã 4 ngày mà shop chưa gửi hàng (báo từ 3 ngày)' }] });
+  expect(notify.mock.calls).toEqual([['Shop thử: chưa gửi hàng', 'Đơn #2781: Khách đặt đã 4 ngày mà shop chưa gửi hàng (báo từ 3 ngày)']]);
+});
+
+test('several unusual orders are one notification, by reason with their number', () => {
+  const some = (n: number, reason: UnusualReason) => Array.from({ length: n }, (_, i) => ({ platformOrderId: `${reason}${i}`, reason, detail: 'd' }));
+  bus.emit({ type: 'order.unusual', shopId, orders: [...some(1, 'cancel_rate'), ...some(2, 'low_price'), ...some(12, 'late_to_ship')] });
+  expect(notify.mock.calls).toEqual([['Shop thử: 15 đơn bất thường', '12 đơn chưa gửi hàng, 2 đơn bán giá quá thấp, đơn hủy tăng nhanh']]);
+});
+
+test('one order with two reasons is one notification with both', () => {
+  bus.emit({ type: 'order.unusual', shopId, orders: [{ platformOrderId: '9', reason: 'low_price', detail: 'Rẻ quá' }, { platformOrderId: '9', reason: 'large_order', detail: 'Lớn quá' }] });
+  expect(notify.mock.calls).toEqual([['Shop thử: giá quá thấp, đơn lớn bất thường', 'Đơn #9: Rẻ quá. Lớn quá']]);
 });
 
 test('a message in a non-buyer conversation raises no notification', () => {
