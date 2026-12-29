@@ -1,13 +1,16 @@
 import { escalationCategories, escalationReasons } from '../../../shared/labels.vi';
 import { vi } from '../../i18n/vi';
+import { moneyDetails } from './money-details';
 
-export type ActivityKind = 'sent' | 'escalated' | 'problem' | 'settings' | 'other';
+export type ActivityKind = 'sent' | 'escalated' | 'problem' | 'money' | 'settings' | 'other';
 
-export const ACTIVITY_KINDS: readonly ActivityKind[] = ['sent', 'escalated', 'problem', 'settings'];
+export const ACTIVITY_KINDS: readonly ActivityKind[] = ['sent', 'escalated', 'problem', 'money', 'settings'];
 
 const SENT = new Set(['outbox.sent', 'outbox.enqueue', 'escalation.sent_draft', 'escalation.sent_edited', 'reply', 'send_now']);
 const ESCALATED = new Set(['escalate', 'deny', 'escalation.opened', 'escalation.updated', 'escalation.instructed', 'escalation.ignored', 'escalation.holding', 'escalation.expired']);
 const PROBLEM = new Set(['outbox.blocked', 'outbox.stale', 'outbox.failed', 'shop.ready_failed', 'proxy.credentials_unavailable']);
+/** Thu chi: costs and cost prices. */
+const MONEY_PREFIXES = ['cost.', 'cost_price.'];
 const SETTINGS_PREFIXES = ['shop.', 'claude.', 'mcp.', 'telegram.', 'autopilot.', 'settings.'];
 
 /** Groups audit actions into what the owner scans for: what went out, what needs him, what went wrong. */
@@ -15,11 +18,15 @@ export function activityKind(action: string): ActivityKind {
   if (SENT.has(action)) return 'sent';
   if (ESCALATED.has(action)) return 'escalated';
   if (PROBLEM.has(action)) return 'problem';
+  if (MONEY_PREFIXES.some((p) => action.startsWith(p))) return 'money';
   if (SETTINGS_PREFIXES.some((p) => action.startsWith(p))) return 'settings';
   return 'other';
 }
 
 const MAX_DETAIL = 80;
+/** Room for an old and a new value, a date and a product's name. */
+const MAX_MONEY_DETAIL = 160;
+const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 const ID_KEY = /ids?$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -62,6 +69,8 @@ function detailPart(key: string, value: unknown): string {
 /** One short line of details. Internal ids mean nothing to the owner and are left out, as is a shop name already shown. */
 export function shortDetails(details: unknown, shopName = ''): string {
   if (details === null || details === undefined) return '';
+  const money = moneyDetails(details);
+  if (money !== null) return cut(money, MAX_MONEY_DETAIL);
   const text =
     typeof details === 'object'
       ? Object.entries(details as Record<string, unknown>)
@@ -70,5 +79,5 @@ export function shortDetails(details: unknown, shopName = ''): string {
           .filter((part) => part && part !== shopName)
           .join(' · ')
       : String(details);
-  return text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL - 1)}…` : text;
+  return cut(text, MAX_DETAIL);
 }

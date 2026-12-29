@@ -1,5 +1,6 @@
 import type { Platform } from '../../core/domain';
 import type { InboxView } from '../../core/inbox/inbox-store';
+import type { CostKind, FeePart } from '../../core/finance/types';
 import type { OverviewPeriod, ProductRanking } from '../../core/stats/overview';
 import type { DisplayStatus } from '../components/shop-display';
 import type { GuardReason } from '../../core/policy/guard';
@@ -97,6 +98,36 @@ export const vi = {
   money: {
     sectionLabel: 'Phần của Thu chi',
     sections: { costs: 'Chi phí', costPrices: 'Giá vốn', reconcile: 'Đối soát', imports: 'Nhập file' },
+    costKinds: { ads: 'Quảng cáo', rent: 'Mặt bằng', wages: 'Lương', packaging: 'Đóng gói', shipping: 'Vận chuyển', other: 'Khác' } satisfies Record<CostKind, string>,
+    feeParts: {
+      commission: 'Phí hoa hồng và dịch vụ',
+      paymentFee: 'Phí thanh toán',
+      shippingFee: 'Phí vận chuyển',
+      affiliate: 'Hoa hồng tiếp thị liên kết',
+      returnCost: 'Chi phí trả hàng',
+      tax: 'Thuế sàn giữ lại',
+      otherFee: 'Phí khác',
+    } satisfies Record<FeePart, string>,
+    /** A typed amount: 95000, 95.000 or 95k. */
+    amount: {
+      hint: 'Gõ 95000, 95.000 hoặc 95k',
+      invalid: 'Chưa đọc được số tiền. Gõ 95000, 95.000 hoặc 95k.',
+      tooSmall: (n: number) => `${n} ₫ thì quá nhỏ. Nếu là ${n} nghìn, gõ ${n}k.`,
+      saveFailed: 'Chưa lưu được. Thử lại giúp nhé.',
+    },
+    log: {
+      day: (d: string) => `ngày ${d}`,
+      month: (m: string) => `tháng ${m}`,
+      from: (d: string) => `từ ${d}`,
+      always: 'cho mọi đơn từ trước tới nay',
+      unknown: 'chưa có',
+      nothing: 'không có',
+      oneShop: 'một shop',
+      otherShop: 'đổi sang shop khác',
+    },
+    costs: {
+      shared: 'Chi phí chung',
+    },
   },
   overview: {
     updated: (time: string) => `cập nhật lúc ${time}`,
@@ -548,7 +579,7 @@ export const vi = {
     refresh: 'Làm mới',
     subtitle: 'Mọi việc ShopDesk và Claude đã làm, mới nhất trước.',
     filterLabel: 'Lọc theo loại',
-    filters: { all: 'Tất cả', sent: 'Đã gửi', escalated: 'Cần duyệt', problem: 'Bị chặn / lỗi', settings: 'Shop & cài đặt', other: 'Khác' },
+    filters: { all: 'Tất cả', sent: 'Đã gửi', escalated: 'Cần duyệt', problem: 'Bị chặn / lỗi', money: 'Thu chi', settings: 'Shop & cài đặt', other: 'Khác' },
     empty: 'Chưa có hoạt động nào',
     emptyHint: 'Tin đã gửi, việc chuyển chủ shop và thay đổi cài đặt sẽ hiện ở đây.',
     columns: { time: 'Thời gian', actor: 'Ai', action: 'Việc', shop: 'Shop', details: 'Chi tiết' },
@@ -602,6 +633,13 @@ export const vi = {
       'autopilot.decision': 'Claude tự động quyết định',
       'settings.holding_delay': 'Đổi thời gian gửi tin giữ khách',
       'answer.corrected': 'Góp ý câu trả lời',
+      'cost.added': 'Thêm chi phí',
+      'cost.changed': 'Sửa chi phí',
+      'cost.removed': 'Xóa chi phí',
+      'cost_price.added': 'Nhập giá vốn',
+      'cost_price.changed': 'Đổi giá vốn',
+      'cost_price.corrected': 'Sửa giá vốn nhập nhầm',
+      'cost_price.removed': 'Xóa giá vốn',
       'app.start': 'Mở ShopDesk',
       'autopilot.enabled': 'Bật Claude tự động',
       'autopilot.disabled': 'Tắt Claude tự động',
