@@ -366,3 +366,20 @@ test("opening the buyer's orders leaves the bar above the chat as it is: the pan
   expect(beside.contains(screen.getByTestId('thread'))).toBe(true);
   expect(beside.contains(screen.getByTestId('toggle-buyer-panel'))).toBe(false);
 });
+
+const lan: InboxItem = { ...item, id: 'c2', platformConversationId: 'conv-2', buyerName: 'Chị Lan', lastMessageAt: minuteAgo(30) };
+const title = async (name: string) => screen.findByRole('heading', { level: 1, name });
+
+test('a chat opened from an order does not pull the owner back once they go to another buyer', async () => {
+  listed = [item, lan];
+  render(
+    <ToastProvider>
+      <InboxView shops={[shop]} openConversationId="c1" />
+    </ToastProvider>,
+  );
+  await title('Khách Hà');
+  fireEvent.click(screen.getByTestId('conversation-Chị Lan'));
+  await title('Chị Lan');
+  await act(async () => emit({ type: 'inbox.updated', shopId: 's1', conversationId: 'c2', live: true }));
+  await title('Chị Lan');
+});

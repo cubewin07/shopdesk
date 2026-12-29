@@ -62,19 +62,31 @@ export function InboxView({
   // The queue follows the chosen shops, like the list next to it.
   const queue = listSections(items).waiting;
   const next = nextAfter(queue, selectedId);
+  // Opened to be answered, the reply box has the cursor; passed with the arrow keys, the list keeps it.
+  // A draft of Claude's never gets it: sending one should take a look and a click.
+  const [writeTo, setWriteTo] = useState<string | null>(null);
+  const open = (item: InboxItem | undefined, browsing = false) => {
+    if (!item) return;
+    setPicked(item);
+    setWriteTo(browsing ? null : item.id);
+    if (!browsing && item.id === selectedId) composerRef.current?.focus();
+  };
   const overlay = useOverlayStore();
   useHotkeys({
     'mod+j': (e) => {
       if (overlay.isOpen()) return;
       e.preventDefault();
-      if (next) setPicked(next);
+      open(next);
     },
   });
-  // Opened from elsewhere (e.g. an order's buyer): select it once it is listed.
+  // Opened from elsewhere (e.g. an order's buyer): select it once it is listed, and only once, so the owner can go on to another.
+  const openedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!openConversationId) return;
+    if (!openConversationId || openedFor.current === openConversationId) return;
     const item = items.find((i) => i.id === openConversationId);
-    if (item) setPicked((cur) => (cur?.id === openConversationId ? cur : item));
+    if (!item) return;
+    openedFor.current = openConversationId;
+    setPicked(item);
   }, [openConversationId, items]);
   const { messages } = useConversation(selectedId);
   const { unsent, refresh: refreshUnsent } = useUnsent(selectedId);
