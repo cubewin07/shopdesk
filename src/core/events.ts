@@ -24,8 +24,11 @@ export type AppEvent =
   | { type: 'browser.state'; state: NavState }
   | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }
   | { type: 'orders.synced'; shopId: string }
-  /** An order became unusual (issue #23): once per order and reason, never for what the first look found. */
-  | { type: 'order.unusual'; shopId: string; platformOrderId: string; reason: UnusualReason; detail: string }
+  /**
+   * Orders of a shop became unusual (issue #23): everything one look found, or what waited for the end of quiet hours.
+   * Each order and reason once, never for what the first look found.
+   */
+  | { type: 'order.unusual'; shopId: string; orders: { platformOrderId: string; reason: UnusualReason; detail: string }[] }
   /** Which orders are unusual changed, or what is said about them. */
   | { type: 'orders.unusual_changed' }
   | { type: 'reviews.synced'; shopId: string }

@@ -11,6 +11,17 @@ export const unusualReason = {
   return_rate: 'Trả hàng tăng nhanh',
 } satisfies Record<UnusualReason, string>;
 
+/** Several orders in one notification: "12 đơn chưa gửi hàng, 2 đơn giao quá lâu". A jump is about many orders already. */
+export const unusualSummary = {
+  late_to_ship: (n: number) => `${n} đơn chưa gửi hàng`,
+  slow_delivery: (n: number) => `${n} đơn giao quá lâu`,
+  large_order: (n: number) => `${n} đơn lớn bất thường`,
+  low_price: (n: number) => `${n} đơn bán giá quá thấp`,
+  repeat_buyer: (n: number) => `${n} đơn của khách hay hủy, trả`,
+  cancel_rate: () => 'đơn hủy tăng nhanh',
+  return_rate: () => 'đơn trả hàng tăng nhanh',
+} satisfies Record<UnusualReason, (n: number) => string>;
+
 /** Each rule's limit, read as one sentence: "Đơn chưa gửi sau" + "3 ngày". */
 export const unusualLimit = {
   shipDays: { label: 'Đơn chưa gửi sau', value: (n: number) => `${n} ngày` },

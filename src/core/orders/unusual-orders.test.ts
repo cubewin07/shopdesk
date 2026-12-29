@@ -3,6 +3,7 @@ import type { Order } from '../../connectors/types';
 import { AuditLog } from '../audit';
 import { EventBus, type AppEvent } from '../events';
 import { Settings } from '../settings';
+import { DEFAULT_SERVICE_SETTINGS, saveServiceSettings } from '../stats/service-settings';
 import { ShopSyncStore } from '../stats/shop-sync-store';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
@@ -18,6 +19,8 @@ let orders: OrdersStore;
 let audit: AuditLog;
 let unusual: UnusualOrders;
 let told: string[];
+/** How many orders each telling was about. */
+let tellings: number[];
 let changes: number;
 let a: string;
 
@@ -47,9 +50,13 @@ beforeEach(() => {
   audit = new AuditLog(db);
   const bus = new EventBus();
   told = [];
+  tellings = [];
   changes = 0;
   bus.onAny((e: AppEvent) => {
-    if (e.type === 'order.unusual') told.push(`${e.platformOrderId} ${e.reason}`);
+    if (e.type === 'order.unusual') {
+      tellings.push(e.orders.length);
+      told.push(...e.orders.map((o) => `${o.platformOrderId} ${o.reason}`));
+    }
     if (e.type === 'orders.unusual_changed') changes += 1;
   });
   unusual = new UnusualOrders({ db, settings: new Settings(db, bus), bus, audit, now: () => now });
@@ -143,6 +150,56 @@ describe('telling', () => {
     expect(changes).toBe(1);
     unusual.scan();
     expect(changes).toBe(1);
+  });
+});
+
+describe('several at once', () => {
+  const vn = (time: string, day = 29) => Date.parse(`2026-12-${day}T${time}:00.000+07:00`);
+  beforeEach(() => {
+    read(a);
+    unusual.scan();
+  });
+
+  test('are told together, each with its reason and figures', () => {
+    for (let i = 0; i < 12; i++) put(a, `l${i}`, 4);
+    unusual.scan();
+    expect(tellings).toEqual([12]);
+    expect(told).toContain('l7 late_to_ship');
+  });
+
+  test('at night nothing is told; after it all of them once, also when ShopDesk was started again meanwhile', () => {
+    now = vn('23:00');
+    read(a);
+    put(a, 'x', 4);
+    unusual.scan();
+    now = vn('03:00', 30);
+    put(a, 'y', 4);
+    put(a, 'sent', 4);
+    put(a, 'seen', 4);
+    read(a);
+    unusual.scan();
+    expect(unusual.unusualCount()).toBe(4);
+    expect(told).toEqual([]);
+    put(a, 'sent', 4, { status: 'completed' });
+    unusual.dismiss(a, 'seen', 'late_to_ship');
+
+    now = vn('07:10', 30);
+    const bus = new EventBus();
+    const later: AppEvent[] = [];
+    bus.on('order.unusual', (e) => later.push(e));
+    const again = new UnusualOrders({ db, settings: new Settings(db, bus), bus, audit, now: () => now });
+    again.scan();
+    again.scan();
+    expect(later).toMatchObject([{ shopId: a, orders: [{ platformOrderId: 'x', reason: 'late_to_ship' }, { platformOrderId: 'y', reason: 'late_to_ship' }] }]);
+  });
+
+  test('without quiet hours they are told at night too', () => {
+    saveServiceSettings(new Settings(db, new EventBus()), { ...DEFAULT_SERVICE_SETTINGS, quiet: null });
+    now = vn('23:00');
+    read(a);
+    put(a, 'x', 4);
+    unusual.scan();
+    expect(told).toEqual(['x late_to_ship']);
   });
 });
 
