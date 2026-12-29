@@ -9,7 +9,6 @@ export interface XmlHandler {
 }
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const ATTR = /([^\s=/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const local = (name: string) => name.slice(name.indexOf(':') + 1);
 
 function unescape(s: string): string {
@@ -37,34 +36,43 @@ export function scanXml(xml: string, h: XmlHandler): void {
       h.text?.(xml.slice(lt + 9, at - 3));
     } else if (xml.startsWith('<?', lt)) at = after(xml, '?>', lt);
     else if (xml.startsWith('<!', lt)) throw new SheetError('broken', 'document type');
-    else {
-      at = tagEnd(xml, lt);
-      if (xml[lt + 1] === '/') h.close?.(local(xml.slice(lt + 2, at - 1).trim()));
-      else {
-        const empty = xml[at - 2] === '/';
-        const tag = xml.slice(lt + 1, at - (empty ? 2 : 1));
-        const space = tag.search(/\s/);
-        const name = local(space < 0 ? tag : tag.slice(0, space));
-        const attrs: Attrs = {};
-        if (space >= 0) for (const m of tag.slice(space).matchAll(ATTR)) attrs[local(m[1]!)] = unescape(m[2] ?? m[3] ?? '');
-        h.open?.(name, attrs);
-        if (empty) h.close?.(name);
-      }
-    }
+    else if (xml[lt + 1] === '/') {
+      at = after(xml, '>', lt);
+      h.close?.(local(xml.slice(lt + 2, at - 1).trimEnd()));
+    } else at = openTag(xml, lt, h);
   }
 }
 
-/** A ">" inside quotes doesn't end the tag. */
-function tagEnd(xml: string, from: number): number {
-  let end = after(xml, '>', from);
-  while (oddQuotes(xml, from, end)) end = after(xml, '>', end);
-  return end;
-}
-
-function oddQuotes(xml: string, from: number, to: number): boolean {
-  let odd = false;
-  for (let i = xml.indexOf('"', from); i >= 0 && i < to; i = xml.indexOf('"', i + 1)) odd = !odd;
-  return odd;
+const SPACE = 32;
+/** Reads one tag from its "<" and returns where it ends. A ">" inside quotes doesn't end it. */
+function openTag(xml: string, lt: number, h: XmlHandler): number {
+  let i = lt + 1;
+  while (i < xml.length && xml.charCodeAt(i) > SPACE && xml[i] !== '>' && xml[i] !== '/') i += 1;
+  const name = local(xml.slice(lt + 1, i));
+  const attrs: Attrs = {};
+  for (;;) {
+    while (xml.charCodeAt(i) <= SPACE) i += 1;
+    const ch = xml[i];
+    if (ch === undefined) throw new SheetError('broken', 'cut short');
+    if (ch === '>') {
+      h.open?.(name, attrs);
+      return i + 1;
+    }
+    if (ch === '/') {
+      if (xml[i + 1] !== '>') throw new SheetError('broken', 'tag');
+      h.open?.(name, attrs);
+      h.close?.(name);
+      return i + 2;
+    }
+    const eq = xml.indexOf('=', i);
+    let from = eq + 1;
+    while (xml.charCodeAt(from) <= SPACE) from += 1;
+    const quote = xml[from];
+    const end = eq < 0 || (quote !== '"' && quote !== "'") ? -1 : xml.indexOf(quote, from + 1);
+    if (end < 0) throw new SheetError('broken', 'attribute');
+    attrs[local(xml.slice(i, eq).trimEnd())] = unescape(xml.slice(from + 1, end));
+    i = end + 1;
+  }
 }
 
 function after(xml: string, end: string, from: number): number {
