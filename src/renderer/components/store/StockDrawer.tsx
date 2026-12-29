@@ -54,10 +54,12 @@ export function StockDrawer({ onClose }: { onClose: () => void }) {
 function StockRow({ goods, fresh = false, onCount, onStop }: { goods: StoreGoods; fresh?: boolean; onCount: (n: number) => Promise<void>; onStop: () => void }) {
   const [text, setText] = useState(fresh ? '' : String(goods.stock));
   const [state, setState] = useState<'saved' | 'bad' | 'failed' | null>(null);
-  // A sale recorded meanwhile moves the count.
-  useEffect(() => {
+  // A sale recorded meanwhile moves the count. Not in an effect: its first run could wipe what was just typed.
+  const [shown, setShown] = useState(goods.stock);
+  if (shown !== goods.stock) {
+    setShown(goods.stock);
     if (!fresh) setText(String(goods.stock));
-  }, [goods.stock, fresh]);
+  }
   const name = goodsName(goods);
 
   async function save() {
