@@ -149,7 +149,7 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-sheet">
-      <div ref={scrollRef} data-testid="thread" onScroll={handleScroll} className="relative flex flex-1 flex-col overflow-y-auto px-6 py-5">
+      <div ref={scrollRef} data-testid="thread" onScroll={handleScroll} className="relative flex flex-1 flex-col overflow-y-auto chat-column py-5">
         {messages.map((m, i) => {
           const prev = i > 0 ? messages[i - 1]! : null;
           const showDay = !prev || dayKey(prev.sentAt) !== dayKey(m.sentAt);
@@ -172,10 +172,8 @@ export function Thread({ messages, buyerName, now, footer }: { messages: StoredM
           return (
             <div key={m.id} className="flex flex-col">
               {showDay && (
-                <div data-testid="day-separator" className={`flex items-center gap-3 ${prev ? 'mt-5 mb-3' : 'mb-3'}`}>
-                  <span className="h-px flex-1 bg-line-soft" />
-                  <span className="rounded-full bg-paper px-2.5 py-0.5 text-[11.5px] font-semibold text-muted">{dayLabel(m.sentAt, effectiveNow)}</span>
-                  <span className="h-px flex-1 bg-line-soft" />
+                <div data-testid="day-separator" className={`self-center text-[12px] text-muted ${prev ? 'mt-5 mb-3' : 'mb-3'}`}>
+                  {dayLabel(m.sentAt, effectiveNow)}
                 </div>
               )}
               {notice ? (

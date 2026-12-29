@@ -45,6 +45,9 @@ test('renders plain headline, reason, holding countdown, editable draft, and but
   const card = screen.getByTestId('inline-draft');
   expect(card.textContent).toContain('Khách muốn đổi trả / hoàn tiền');
   expect(card.textContent).toContain('Khách nhắc chủ đề nhạy cảm');
+  // Said once, in the box's own heading; the countdown is plain words, without a bar.
+  expect(card.textContent).toMatch(/^Claude soạn sẵn/);
+  expect(screen.queryByTestId('holding-progress')).toBeNull();
   expect(screen.getByTestId('holding-chip').textContent).toMatch(/Gửi tin giữ khách sau \d+ phút/);
   expect((screen.getByTestId('escalation-text') as HTMLTextAreaElement).value).toBe('Dạ shop kiểm tra giúp mình ngay ạ');
   expect(screen.getByTestId('esc-send').textContent).toContain('Gửi');

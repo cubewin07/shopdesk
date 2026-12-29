@@ -153,7 +153,7 @@ export function InboxView({
                 aria-expanded={panelOpen}
                 aria-controls="buyer-panel"
                 onClick={() => setPanelOpen((v) => !v)}
-                className={`btn min-h-9 px-3 text-sm ${panelOpen ? 'bg-cobalt-tint text-cobalt' : 'text-cobalt hover:bg-paper'}`}
+                className={`btn-secondary min-h-9 px-3 text-sm ${panelOpen ? 'bg-cobalt-tint' : ''}`}
               >
                 {orderCount > 0 ? vi.inbox.buyerPanel.count(orderCount) : vi.inbox.buyerPanel.show}
               </button>
@@ -185,7 +185,7 @@ export function InboxView({
               />
             )}
             {shadow && (
-              <p role="note" data-testid="composer-dry-run-note" className="mx-5 mb-1 text-[13px] text-muted">
+              <p role="note" data-testid="composer-dry-run-note" className="chat-column pb-1 text-[13px] text-muted">
                 {vi.inbox.unsent.composerDryRun}
               </p>
             )}

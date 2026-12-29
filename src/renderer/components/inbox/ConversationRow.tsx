@@ -35,11 +35,11 @@ export function ConversationRow({ item: it, shop, selected, now, onSelect, butto
       aria-current={selected ? 'true' : undefined}
       className={`flex w-full min-w-0 items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left transition-colors duration-[var(--dur-fast)] ${selected ? 'bg-cobalt-tint' : 'hover:bg-paper'}`}
     >
-      {shop && <PlatformBadge platform={shop.platform} size="md" />}
+      {shop && <PlatformBadge platform={shop.platform} size="sm" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span data-line className="flex min-w-0 items-baseline gap-2">
           <span className={`max-w-[62%] shrink-0 truncate text-[14.5px] ${unread ? 'font-bold' : 'font-medium'}`}>{it.buyerName}</span>
-          <span className="min-w-0 flex-1 truncate text-[12.5px] text-muted" title={shop && `${shop.displayName}, ${vi.platform[shop.platform]}`}>
+          <span className="relative min-w-0 flex-1 truncate text-[12.5px] text-muted" title={shop && `${shop.displayName}, ${vi.platform[shop.platform]}`}>
             {shop?.displayName}
             {shop && <span className="sr-only">, {vi.platform[shop.platform]}</span>}
           </span>
@@ -48,7 +48,7 @@ export function ConversationRow({ item: it, shop, selected, now, onSelect, butto
           </span>
         </span>
         <span data-line className={`block truncate text-[13.5px] ${unread ? 'font-semibold text-ink' : 'text-quiet'}`}>
-          {draft && <span className="font-semibold text-lacquer">{vi.inbox.rowStatus.waiting}: </span>}
+          {draft && <span className="font-semibold text-lacquer">{vi.inbox.rowStatus.waiting} · </span>}
           {preview(it)}
         </span>
       </span>

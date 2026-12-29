@@ -203,6 +203,10 @@
 }
 
 /* Shared control styles, so every view's inputs and buttons look the same. */
+/* A conversation reads as one column, however wide the window: messages and the reply box share its edges. */
+@utility chat-column {
+  padding-inline: max(24px, calc(50% - 380px));
+}
 @utility field {
   @apply min-h-10 rounded-[20px] border-2 border-line bg-white px-4 text-[0.95rem] text-ink transition-colors placeholder:text-muted hover:border-control focus:border-cobalt focus:outline-none disabled:opacity-50;
 }

@@ -43,7 +43,7 @@ function computeHoldingState(item: EscalationView, now: number): { text: string;
   return { text, percent, urgent: remainingMs <= 2 * 60_000 };
 }
 
-/** Holding message countdown pill and thin progress bar, refreshed every 15s. */
+/** When the holding message goes out: words and a thin bar, or the words alone (`compact`). Refreshed every 15s. */
 export function HoldingCountdown({ item, compact = false }: { item: EscalationView; compact?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -58,14 +58,22 @@ export function HoldingCountdown({ item, compact = false }: { item: EscalationVi
   if (!active) {
     const label = item.holdingSent ? t.holdingSent : t.holdingNone;
     return (
-      <span data-testid="holding-chip" className="pill bg-white/80 text-lacquer-deep ring-1 ring-lacquer-line/70">
+      <span data-testid="holding-chip" className={compact ? 'shrink-0 text-[12.5px] text-muted' : 'pill bg-white/80 text-lacquer-deep ring-1 ring-lacquer-line/70'}>
         {label}
       </span>
     );
   }
 
+  if (compact) {
+    return (
+      <span data-testid="holding-chip" className={`shrink-0 text-[12.5px] ${active.urgent ? 'font-semibold text-lacquer' : 'text-muted'}`}>
+        {active.text}
+      </span>
+    );
+  }
+
   return (
-    <div className={compact ? 'flex min-w-[160px] flex-col gap-1' : 'flex min-w-[200px] flex-1 flex-col gap-1.5 sm:max-w-[280px]'}>
+    <div className="flex min-w-[200px] flex-1 flex-col gap-1.5 sm:max-w-[280px]">
       <div className="flex items-center justify-between gap-2">
         <span data-testid="holding-chip" className={`text-[12.5px] font-semibold ${active.urgent ? 'text-lacquer' : 'text-turmeric'}`}>
           {active.text}
@@ -139,7 +147,7 @@ export function EscalationDraftControls({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={`esc-text-${item.id}`} className="label-sm">
+        <label htmlFor={`esc-text-${item.id}`} className={compact ? 'sr-only' : 'label-sm'}>
           {item.draftText ? t.draft : t.noDraft}
         </label>
         {canRevert && (
@@ -148,7 +156,7 @@ export function EscalationDraftControls({
             data-testid="esc-revert"
             disabled={controlsDisabled}
             onClick={() => setText(item.draftText ?? '')}
-            className={`rounded-md px-2 py-0.5 text-xs font-semibold text-jade hover:bg-jade-tint disabled:opacity-45 ${PRESS_TRANSITION}`}
+            className={`ml-auto rounded-md px-2 py-0.5 text-xs font-semibold text-jade hover:bg-jade-tint disabled:opacity-45 ${PRESS_TRANSITION}`}
           >
             {t.revert}
           </button>
@@ -168,7 +176,7 @@ export function EscalationDraftControls({
         }}
         rows={compact ? 2 : 3}
         className={`resize-y rounded-[18px] border-2 border-transparent bg-jade-tint leading-normal transition-[border-color,background-color] duration-150 focus:border-cobalt focus:bg-white disabled:opacity-60 motion-reduce:transition-none ${
-          compact ? 'field-sizing-content max-h-48 min-h-[62px] px-3 py-2 text-sm' : 'px-3.5 py-2.5'
+          compact ? 'field-sizing-content max-h-48 min-h-[62px] px-3.5 py-2 text-[15px]' : 'px-3.5 py-2.5'
         }`}
       />
       {error && (

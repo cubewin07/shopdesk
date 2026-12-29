@@ -30,21 +30,16 @@ export function InlineDraft({
   };
 
   return (
-    <section
-      data-testid="inline-draft"
-      aria-label={vi.inbox.inlineDraft.title}
-      className="mx-6 mt-2 mb-5 overflow-hidden rounded-[20px] border-2 border-lacquer-line bg-sheet shadow-[var(--shadow-raise)]"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lacquer-line/60 bg-lacquer-tint px-4 py-2.5">
-        <div className="min-w-0 flex-1">
-          <div className="font-display text-[15px] leading-snug font-bold text-ink [overflow-wrap:anywhere]">{headline}</div>
-          {secondaryReason && (
-            <div className="mt-0.5 text-[12.5px] text-lacquer-deep [overflow-wrap:anywhere]">{secondaryReason}</div>
-          )}
+    <div className="chat-column bg-sheet pt-2 pb-5">
+      <section data-testid="inline-draft" aria-label={vi.inbox.inlineDraft.title} className="rounded-[20px] border-2 border-line bg-sheet p-3">
+        <div className="mb-2 flex items-baseline justify-between gap-4 px-1">
+          <p className="min-w-0 truncate text-sm" title={secondaryReason}>
+            <span className="font-bold text-jade">{vi.inbox.inlineDraft.by}</span>
+            <span className="font-semibold"> · {headline}</span>
+            {secondaryReason && <span className="text-[12.5px] text-muted"> · {secondaryReason}</span>}
+          </p>
+          <HoldingCountdown item={item} compact />
         </div>
-        <HoldingCountdown item={item} compact />
-      </div>
-      <div className="px-4 py-3">
         <EscalationDraftControls
           item={item}
           compact
@@ -62,7 +57,7 @@ export function InlineDraft({
             </button>
           )}
         />
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

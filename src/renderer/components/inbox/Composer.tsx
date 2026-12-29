@@ -98,7 +98,7 @@ export function Composer({ latestMessageId, send, maxLength, onShowDraft, autoFo
   const alerts = overLimit && limit !== null ? [vi.inbox.overLimit(limit)] : error;
 
   return (
-    <div className="flex flex-col gap-1.5 border-t border-line bg-sheet px-6 pt-3.5 pb-4">
+    <div className="flex flex-col gap-1.5 bg-sheet chat-column pt-2 pb-5">
       {onShowDraft && (
         <p className="text-[13px] text-muted">
           {vi.inbox.inlineDraft.waiting}{' '}

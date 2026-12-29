@@ -92,7 +92,7 @@ test('the time turns red when a buyer has waited 15 minutes, and only then; a dr
   expect(time({ counterpart: 'non_buyer', lastMessageAt: ago(90) })).toEqual(['1 giờ', false]);
   expect(row().textContent).not.toContain('Cần duyệt');
   time({ state: 'waiting_owner', needsReply: false });
-  expect(row().textContent).toContain(`Cần duyệt: ${item.lastText}`);
+  expect(row().textContent).toContain(`Cần duyệt · ${item.lastText}`);
 });
 
 test("the last message says who wrote it when it wasn't the buyer; a photo reads as one", () => {

@@ -122,7 +122,7 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
               e.preventDefault();
               setQuery('');
             }}
-            className="field min-h-10 w-full py-1.5 pr-9 text-sm"
+            className="field min-h-10 w-full py-1.5 pr-9 pl-3.5 text-sm"
           />
           {query.length > 0 && (
             <button
@@ -137,8 +137,8 @@ export function ConversationList({ items, shops, counts, scope, onScope, selecte
           )}
         </div>
         {shops.length > 1 && (
-          <div ref={pickerRef} className="flex w-[142px] shrink-0">
-            <ScopeSelect testId="inbox-scope" shops={shops} scope={scope} onScope={onScope} wrapperClassName="w-full" className={`min-h-10 truncate py-1.5 text-sm ${scope === 'all' ? '' : 'border-cobalt font-semibold text-cobalt'}`} />
+          <div ref={pickerRef} className="flex w-[148px] shrink-0">
+            <ScopeSelect testId="inbox-scope" shops={shops} scope={scope} onScope={onScope} allLabel={t.allShops} wrapperClassName="w-full" className={`min-h-10 truncate py-1.5 pl-3.5 text-sm ${scope === 'all' ? '' : 'border-cobalt font-semibold text-cobalt'}`} />
           </div>
         )}
       </div>

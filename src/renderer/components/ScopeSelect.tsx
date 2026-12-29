@@ -4,11 +4,11 @@ import type { ShopScope } from './shop-scope';
 import { Select } from './ui/Select';
 
 /** Picks all shops, one platform or one shop. */
-export function ScopeSelect({ shops, scope, onScope, testId, className, wrapperClassName }: { shops: Shop[]; scope: ShopScope; onScope: (s: ShopScope) => void; testId: string; className?: string; wrapperClassName?: string }) {
+export function ScopeSelect({ shops, scope, onScope, testId, allLabel, className, wrapperClassName }: { shops: Shop[]; scope: ShopScope; onScope: (s: ShopScope) => void; testId: string; allLabel?: string; className?: string; wrapperClassName?: string }) {
   const t = vi.shopScope;
   return (
     <Select data-testid={testId} aria-label={t.pick} value={scope} onChange={(e) => onScope(e.target.value as ShopScope)} className={className} wrapperClassName={wrapperClassName}>
-      <option value="all">{t.all}</option>
+      <option value="all">{allLabel ?? t.all}</option>
       {PLATFORMS.map((p) => {
         const mine = shops.filter((s) => s.platform === p);
         return (

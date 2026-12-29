@@ -177,7 +177,8 @@ export const vi = {
   inbox: {
     sections: { waiting: 'Cần trả lời', answered: 'Đã trả lời', others: (n: number) => `Không phải khách (${n})` },
     searchPlaceholder: 'Tìm khách hoặc nội dung tin…',
-    searchShort: 'Tìm khách, tin nhắn',
+    searchShort: 'Tìm khách…',
+    allShops: 'Tất cả shop',
     clearSearch: 'Xóa tìm kiếm',
     noSearchResults: 'Không tìm thấy cuộc trò chuyện nào',
     empty: 'Chưa có tin nhắn nào',
@@ -276,6 +277,7 @@ export const vi = {
     overLimit: (max: number) => `Tin nhắn vượt quá giới hạn ${max} ký tự của sàn`,
     inlineDraft: {
       title: 'Bản nháp Claude chờ duyệt',
+      by: 'Claude soạn sẵn',
       instruct: 'Bảo Claude…',
       writeOwn: 'Tự viết',
       waiting: 'Claude có bản nháp chờ duyệt.',
