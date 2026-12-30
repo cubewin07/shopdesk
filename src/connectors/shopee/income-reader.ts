@@ -7,7 +7,8 @@ import type { PageRequest, PageResponse } from './page-api';
 const GAP_MS = 400;
 /** One order can fail on its own. This many in a row means that Shopee isn't answering. */
 const FAILS_IN_A_ROW = 3;
-const REFUSED: ReadonlySet<number> = new Set([403, 418, 429]);
+/** A 403 can be about this page alone, as for a sub-account that may not see money. */
+const TOO_MUCH: ReadonlySet<number> = new Set([418, 429]);
 /** Shopee's "need captcha" (docs/platforms/shopee.md → Phase 10 findings). */
 const VERIFY = 90309999;
 
@@ -19,18 +20,20 @@ export interface IncomeReaderDeps {
   log: (msg: string, details: Record<string, unknown>) => void;
 }
 
-/** What each order brought in, one after the other. `refused`: Shopee doesn't want to be asked any more. */
-export async function readIncomes(orderCodes: readonly string[], d: IncomeReaderDeps): Promise<{ reads: SettlementRead[]; refused: boolean }> {
+/** What each order brought in, one after the other. `refused`: Shopee doesn't want to be asked any more; `everywhere`: nor about anything else. */
+export async function readIncomes(orderCodes: readonly string[], d: IncomeReaderDeps): Promise<{ reads: SettlementRead[]; refused: boolean; everywhere: boolean }> {
   const reads: SettlementRead[] = [];
   const unnamed = new Set<string>();
   let refused = false;
+  let everywhere = false;
   let inARow = 0;
   for (const [i, code] of orderCodes.entries()) {
     if (i > 0) await d.sleep(GAP_MS);
     const r = await d.fetch(orderIncomeRequest(code));
     if (r.redirect || r.status === 401) break; // signed out: the session check says so
     const said = Coded.safeParse(r.json).data?.code;
-    refused = REFUSED.has(r.status) || said === VERIFY;
+    everywhere = TOO_MUCH.has(r.status) || said === VERIFY;
+    refused = everywhere || r.status === 403;
     if (refused || r.status !== 200 || said !== 0) d.log('shopee order income not read', { status: r.status, code: said ?? null });
     if (refused) break;
     let read: SettlementRead = { platformOrderId: code, lines: null };
@@ -51,5 +54,5 @@ export async function readIncomes(orderCodes: readonly string[], d: IncomeReader
     if (inARow >= FAILS_IN_A_ROW) break;
   }
   if (unnamed.size > 0) d.log('shopee order income has unknown lines', { names: [...unnamed].toSorted() });
-  return { reads, refused };
+  return { reads, refused, everywhere };
 }

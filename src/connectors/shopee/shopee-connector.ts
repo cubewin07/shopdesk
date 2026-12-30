@@ -352,16 +352,18 @@ export class ShopeeConnector implements PlatformConnector {
   async readSettlements(platformOrderIds: readonly string[]): Promise<SettlementRead[]> {
     this.requireLoggedIn('readSettlements');
     if (this.incomeRefused || this.ordersRefused) throw new SourceUnavailableError('shopee refused or asked for verification earlier');
-    const { reads, refused } = await readIncomes(platformOrderIds, { fetch: (req) => this.fetchInTime(req), sleep: this.sleep, log: this.log });
+    const { reads, refused, everywhere } = await readIncomes(platformOrderIds, { fetch: (req) => this.fetchInTime(req), sleep: this.sleep, log: this.log });
     this.incomeRefused = refused;
+    if (everywhere) this.returnsRefused = true;
     return reads;
   }
 
   async listReturns(opts: { full: boolean }): Promise<{ returns: PlatformReturn[]; complete: boolean }> {
     this.requireLoggedIn('listReturns');
     if (this.returnsRefused || this.ordersRefused) throw new SourceUnavailableError('shopee refused or asked for verification earlier');
-    const { returns, complete, refused } = await readReturns(opts, { fetch: (req) => this.fetchInTime(req), sleep: this.sleep, log: this.log });
+    const { returns, complete, refused, everywhere } = await readReturns(opts, { fetch: (req) => this.fetchInTime(req), sleep: this.sleep, log: this.log });
     this.returnsRefused = refused;
+    if (everywhere) this.incomeRefused = true;
     return { returns, complete };
   }
 

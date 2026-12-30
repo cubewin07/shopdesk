@@ -11,7 +11,8 @@ const PAGE_SIZE = 40;
 const FULL_PAGES = 4;
 /** As between order details. */
 const GAP_MS = 400;
-const REFUSED: ReadonlySet<number> = new Set([403, 418, 429]);
+/** A 403 can be about this page alone. */
+const TOO_MUCH: ReadonlySet<number> = new Set([418, 429]);
 const VERIFY = 90309999;
 
 type Kind = PlatformReturn['kind'];
@@ -118,11 +119,11 @@ export interface ReturnReaderDeps {
 
 /**
  * The returns that wait for the shop and the newest ones, or with `full` about four pages of each kind.
- * `complete`: every page answered. `refused`: Shopee doesn't want to be asked any more.
+ * `complete`: every page answered. `refused`: Shopee doesn't want to be asked any more; `everywhere`: nor about anything else.
  */
-export async function readReturns(o: { full: boolean }, d: ReturnReaderDeps): Promise<{ returns: PlatformReturn[]; complete: boolean; refused: boolean }> {
+export async function readReturns(o: { full: boolean }, d: ReturnReaderDeps): Promise<{ returns: PlatformReturn[]; complete: boolean; refused: boolean; everywhere: boolean }> {
   const found = new Map<string, PlatformReturn>();
-  const out = (complete: boolean, refused = false) => ({ returns: [...found.values()], complete, refused });
+  const out = (complete: boolean, refused = false, everywhere = false) => ({ returns: [...found.values()], complete, refused, everywhere });
   let first = true;
   for (const kind of ['return', 'failed_delivery'] as const) {
     for (const sort of ['deadline', 'newest'] as const) {
@@ -133,10 +134,11 @@ export async function readReturns(o: { full: boolean }, d: ReturnReaderDeps): Pr
         const r = await d.fetch(returnListRequest(kind, sort, page));
         if (r.redirect || r.status === 401) return out(false); // signed out: the session check says so
         const said = Coded.safeParse(r.json).data?.error;
-        const refused = REFUSED.has(r.status) || said === VERIFY;
+        const everywhere = TOO_MUCH.has(r.status) || said === VERIFY;
+        const refused = everywhere || r.status === 403;
         if (refused || r.status !== 200 || said !== 0) {
           d.log('shopee returns not read', { status: r.status, code: said ?? null });
-          return out(false, refused);
+          return out(false, refused, everywhere);
         }
         for (const x of toReturns(r.json)) found.set(x.key, x);
         const rows = (r.json as { data?: { exceptional_case_list?: unknown[] | null } }).data?.exceptional_case_list?.length ?? 0;

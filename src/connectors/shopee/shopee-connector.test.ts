@@ -704,6 +704,28 @@ describe('ShopeeConnector', () => {
     });
   });
 
+  test('a verification asked for by one kind of read stops the other too; a refusal stops only its own', async () => {
+    const INCOME = '/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components';
+    const RETURNS = '/api/v4/seller_center/return/return_list/get_exceptional_case_list';
+    const answer = (status: number, json: unknown = null) => ({ status, redirected: false, finalUrl: '', json });
+    const asked = (h: ReturnType<typeof harness>, path: string) => h.scripts.filter((s) => s.includes(path)).length;
+    for (const [bad, stops] of [[answer(200, { code: 90309999 }), true], [answer(429), true], [answer(403), false]] as const) {
+      const h = harness();
+      h.api[INCOME] = bad;
+      h.api[RETURNS] = answer(200, returnList);
+      await h.attach();
+      await h.connector.readSettlements(['A']);
+      await h.connector.listReturns({ full: false }).catch(() => undefined);
+      expect(asked(h, RETURNS) === 0).toBe(stops);
+    }
+    const h = harness();
+    h.api[RETURNS] = answer(200, { error: 90309999 });
+    await h.attach();
+    await h.connector.listReturns({ full: false });
+    await expect(h.connector.readSettlements(['A'])).rejects.toBeInstanceOf(SourceUnavailableError);
+    expect(asked(h, INCOME)).toBe(0);
+  });
+
   test('identity and products', async () => {
     const h = harness();
     await h.attach();
