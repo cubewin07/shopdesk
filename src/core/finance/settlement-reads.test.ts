@@ -50,6 +50,12 @@ describe('which orders to ask about', () => {
     expect(reads.due(shop, 2)).toEqual(['new', 'back']);
   });
 
+  test('a delivered one that Shopee should have closed long ago: it may never be paid', () => {
+    order('fresh', 'delivered', 13);
+    order('stuck', 'delivered', 15);
+    expect(reads.due(shop, 10)).toEqual(['stuck']);
+  });
+
   test('only of this shop', () => {
     order('mine');
     const other = new ShopsRepo(db).create({ platform: 'shopee', displayName: 'T' }).id;

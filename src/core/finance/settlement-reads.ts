@@ -22,6 +22,8 @@ export const IS_READ_KEY = "natural_key LIKE 'read|%'";
 
 /** Orders older than this are never asked about. */
 const PLACED_DAYS = 90;
+/** Shopee closes an order days after it was delivered. One that stays open longer may never be paid. */
+const DELIVERED_DAYS = 14;
 /** Not paid out, or not understood: worth another look twice a day. */
 const AGAIN_DAYS = 0.5;
 /** Money can move any day while a return is open. */
@@ -55,7 +57,7 @@ export class SettlementReads {
            FROM returns WHERE shop_id = @shopId GROUP BY platform_order_id
          ), asked AS (
            SELECT o.platform_order_id AS id, o.status, o.created_at FROM orders o
-           WHERE o.shop_id = @shopId AND ((o.created_at >= @placed AND o.status IN ('completed', 'return_refund', 'other', 'cancelled')) OR o.platform_order_id IN (SELECT id FROM ret))
+           WHERE o.shop_id = @shopId AND ((o.created_at >= @placed AND (o.status IN ('completed', 'return_refund', 'other', 'cancelled') OR (o.status = 'delivered' AND o.created_at < @delivered))) OR o.platform_order_id IN (SELECT id FROM ret))
            -- A return can be of an order from before ShopDesk read any.
            UNION ALL SELECT ret.id, 'other', ret.changed FROM ret WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.shop_id = @shopId AND o.platform_order_id = ret.id)
          )
@@ -76,7 +78,7 @@ export class SettlementReads {
          LIMIT @limit`,
       )
       .pluck()
-      .all({ shopId, limit, placed: ago(PLACED_DAYS), day: ago(OPEN_AGAIN_DAYS), week: ago(SELDOM_DAYS), watched: ago(WATCH_DAYS), again: ago(AGAIN_DAYS) }) as string[];
+      .all({ shopId, limit, placed: ago(PLACED_DAYS), delivered: ago(DELIVERED_DAYS), day: ago(OPEN_AGAIN_DAYS), week: ago(SELDOM_DAYS), watched: ago(WATCH_DAYS), again: ago(AGAIN_DAYS) }) as string[];
   }
 
   /**
