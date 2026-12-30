@@ -52,12 +52,13 @@ ShopDesk works this out itself, then compares. Every difference names the charge
 
 | Case | Expected | Flagged |
 |---|---|---|
-| Sold, no return | price − own voucher − the shop's usual fees | an unusual fee, a later deduction, not paid |
+| Sold, no return | price − own voucher − the shop's usual fees | an unusual fee, a refund, a later deduction that wasn't given back, not paid |
 | Everything returned | minus the PiShip fee, nothing else | every other charge that stayed, by name |
 | Part returned | the price of the pieces that stayed, less their fees | charged for more than the pieces that came back; fees not lowered |
 | Refunded, goods not on their way back | – | always, until the goods are back: the shop may have lost both. Shows why Shopee refunded |
+| On their way back | goods back | nothing new for 14 days, once the buyer has the money back or the delivery failed |
 | Failed delivery | goods back; at most the PiShip fee | return shipping charged; goods not back |
-| Lost or damaged on the way | compensation | none stated 7 days after the claim |
+| Lost or damaged on the way | compensation | none stated 7 days after the claim, or stated and not among the charges 7 days later. It never makes up for a fee that stayed |
 | Goods "delivered back" | received by the shop | not received 2 days later |
 | Taken back after payment | no more than the payment, plus the charges that may stay | more than that; or no return exists |
 
@@ -93,7 +94,7 @@ Theo dõi đơn    [ Cần làm 7 ] [ Đang trả 12 ] [ Chờ tiền 41 ] [ Đ�
 ```
 
 - Soonest deadline first, then the largest amount.
-- "Đã nhận hàng" is the same act as in Kho → Hàng hoàn, so nothing enters stock twice. For an order that left before stock was opened, stock grows only if the carrier brought it back after the opening: what was back by then was already counted.
+- "Đã nhận hàng" is the same act as in Kho → Hàng hoàn, so nothing enters stock twice. For an order that left before stock was opened, stock grows only if the carrier brought it back after the opening: what was back by then was already counted. Kho follows the same rule, says so, and doesn't receive again what was received here.
 - It is pressed in the order itself, where a note and photos can go with it.
 - A Mac notification comes 24 and 3 hours before a deadline, once each.
 - When a shop couldn't be read, the page says since when. No news is never shown as good news.
@@ -102,7 +103,8 @@ Theo dõi đơn    [ Cần làm 7 ] [ Đang trả 12 ] [ Chờ tiền 41 ] [ Đ�
 
 - The return list of each Shopee shop: open returns every 30 minutes, finished ones once a day, back to 60 days before the start. First choice is the way orders are read now, where the shop's own page loads the list and ShopDesk only reads it.
 - A return that appears or changes makes the order's income be read next, then daily until it closes, then weekly until 30 days after the last payment or change.
-- It stops on a verification, a refusal or an unknown format, as the income reader does. An unknown stage is stored and shown as unknown.
+- An order that stays delivered for 14 days is asked about too: it may never be paid.
+- It stops on a verification, a refusal or an unknown format, as the income reader does. A verification or "too many requests" stops both readers, a refusal only the one that got it. An unknown stage is stored and shown as unknown.
 - The names of charges are kept, not only the kind they are summed under.
 
 ## 8. Money really there (D)
