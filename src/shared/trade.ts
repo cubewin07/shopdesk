@@ -18,6 +18,8 @@ export interface TradeApi {
   giveBack(purchaseId: string, back: { goodsId: string; quantity: number }[]): Promise<void>;
   cancelPurchase(purchaseId: string): Promise<void>;
   sales(): Promise<TradeSale[]>;
+  /** Makes the delivery slip of a sale and opens it where it can be printed. */
+  slip(saleId: string): Promise<void>;
   counts(): Promise<StockCount[]>;
   startCount(): Promise<string>;
   putCount(countId: string, goodsId: string, counted: number | null): Promise<void>;

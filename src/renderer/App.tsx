@@ -20,6 +20,8 @@ import { ShopStatusBanner } from './components/ShopStatusBanner';
 import { UpdateToast } from './components/UpdateSettings';
 import { WelcomeView } from './components/WelcomeView';
 import { StockView, type StockSection } from './components/stock/StockView';
+import { PurchasesView } from './components/trade/PurchasesView';
+import { WholesaleView } from './components/trade/WholesaleView';
 import { MoneyView, type MoneySection } from './components/money/MoneyView';
 import { TAB_IDS, tabKey, type TabId } from './components/PageNav';
 import { CommandPalette } from './components/ui/CommandPalette';
@@ -223,6 +225,8 @@ function AppShell() {
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialFilter={ordersStart.filter} initialShopId={ordersStart.shopId} shops={everyShop} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
           {tab === 'reviews' && loaded && <ReviewsView key={`care-${careStart.seq}`} startAt={careStart.section} shops={shops} onOpenShop={openShop} onOpenConversation={openConversationInInbox} />}
           {tab === 'overview' && part === 'stock' && loaded && !firstRun && <StockView key={`stock-${stockStart.seq}`} startAt={stockStart.section} shops={everyShop} onOpenShop={openShop} />}
+          {tab === 'overview' && part === 'purchases' && loaded && !firstRun && <PurchasesView onOpenStock={() => openStock('goods')} />}
+          {tab === 'overview' && part === 'wholesale' && loaded && !firstRun && <WholesaleView onOpenStock={() => openStock('goods')} />}
           {tab === 'overview' && part === 'money' && loaded && !firstRun && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={everyShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}

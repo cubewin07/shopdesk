@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
@@ -366,9 +367,16 @@ app.whenReady().then(async () => {
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
   });
+  const openPdf = async (name: string, page: string) => {
+    // In a folder of its own that macOS clears: the owner saves what is worth keeping.
+    const file = path.join(await mkdtemp(path.join(app.getPath('temp'), 'shopdesk-')), name);
+    await writeFile(file, await printPdf(page), { mode: 0o600 });
+    const problem = await shell.openPath(file);
+    if (problem) throw new Error(problem);
+  };
   const storeSales = new StoreSales({ db, repo, orders, products, audit, bus, cash, parties, warehouse: () => goodsToSell(readStock()) });
   registerStoreSalesIpc(ipcMain, storeSales);
-  registerTradeIpc(ipcMain, { db, parties, returns, cash, audit, bus, store: storeSales, counts: new Counts(db, stock), purchases: new Purchases({ db, goods, stock, parties, prices: new CostPricesStore(db) }) });
+  registerTradeIpc(ipcMain, { db, parties, returns, cash, audit, bus, store: storeSales, counts: new Counts(db, stock), purchases: new Purchases({ db, goods, stock, parties, prices: new CostPricesStore(db) }), openPdf });
   registerOrdersIpc(ipcMain, { orders, unusual });
   watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });
   registerImportIpc(ipcMain, {

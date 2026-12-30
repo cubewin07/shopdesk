@@ -21,6 +21,8 @@ export interface StockApi {
   openedAt(): Promise<string | null>;
   history(goodsId: string): Promise<Move[]>;
   save(goods: GoodsForm): Promise<string>;
+  /** Returns the list's id; the same name is the same list. */
+  addPriceList(name: string): Promise<string>;
   /** What lies on the shelf now. Returns the difference written. */
   count(goodsId: string, counted: number, note: string): Promise<number>;
   /** `goodsId` null: the owner doesn't keep it in stock. */

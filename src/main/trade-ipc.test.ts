@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { AuditLog } from '../core/audit';
 import { CashBook } from '../core/cash/cash-book';
 import { EventBus } from '../core/events';
@@ -21,7 +21,9 @@ import { registerTradeIpc } from './trade-ipc';
 
 let call: (channel: string, ...args: unknown[]) => Promise<unknown>;
 let audit: AuditLog;
+let store: StoreSales;
 let goodsId: string;
+const openPdf = vi.fn(async (_name: string, _page: string) => {});
 
 beforeEach(() => {
   const db = openDb(':memory:');
@@ -35,11 +37,11 @@ beforeEach(() => {
   stock.open([]);
   const handlers = new Map<string, (e: unknown, ...a: unknown[]) => unknown>();
   registerTradeIpc({ handle: (c, fn) => void handlers.set(c, fn), on: () => {} } as Parameters<typeof registerTradeIpc>[0], {
-    db, bus, audit, cash, parties,
+    db, bus, audit, cash, parties, openPdf,
     purchases: new Purchases({ db, goods, stock, parties, prices: new CostPricesStore(db) }),
     counts: new Counts(db, stock),
     returns: new Returns(db, stock),
-    store: new StoreSales({ db, bus, audit, cash, parties, repo: new ShopsRepo(db), orders: new OrdersStore(db), products: new ProductsStore(db) }),
+    store: store = new StoreSales({ db, bus, audit, cash, parties, repo: new ShopsRepo(db), orders: new OrdersStore(db), products: new ProductsStore(db) }),
   });
   call = async (c, ...a) => handlers.get(c)!({}, ...a);
 });
@@ -56,6 +58,18 @@ test('a purchase from supplier to payment, with codes and no names in Nhật ký
   const log = audit.recent(20);
   expect(log.map((a) => a.action)).toEqual(['purchase.cancelled', 'purchase.given_back', 'party.paid', 'purchase.received', 'party.added']);
   expect(JSON.stringify(log)).not.toContain('Bí Mật');
+});
+
+test('a delivery slip says who gets what and what is left to pay, with names escaped', async () => {
+  const customer = (await call('trade:saveParty', { kind: 'customer', name: 'Đại lý <b>Hà</b>', phone: '0900' })) as string;
+  const sale = store.record({ items: [{ name: 'Chảo', sku: 'CHAO', quantity: 2, price: 100_000 }], discount: 0, payment: 'cash', customerId: customer, vat: 16_000, paid: 50_000, soldAt: '2026-12-22T08:00:00.000Z' });
+  await call('trade:slip', sale.id);
+  const [name, page] = openPdf.mock.calls[0]!;
+  expect(name).toBe('phieu-giao-CH0001.pdf');
+  expect(page).toContain('Đại lý &lt;b&gt;Hà&lt;/b&gt;');
+  expect(page).toContain('216.000');
+  expect(page).toContain('166.000');
+  await expect(call('trade:slip', 'CH0009')).rejects.toThrow('unknown sale');
 });
 
 test('counts, returns and cash answer; what makes no sense is refused', async () => {

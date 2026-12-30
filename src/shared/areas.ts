@@ -11,11 +11,11 @@ export type AreaName = keyof Areas;
 type Methods = { [A in AreaName]: Record<keyof Areas[A], true> };
 
 const METHODS: Methods = {
-  stock: { page: true, openedAt: true, history: true, save: true, count: true, link: true, unlink: true, links: true, checked: true, decide: true, chooseTransfer: true, runTransfer: true },
+  stock: { page: true, openedAt: true, history: true, save: true, count: true, link: true, unlink: true, links: true, checked: true, decide: true, chooseTransfer: true, runTransfer: true, addPriceList: true },
   trade: {
     parties: true, entries: true, saveParty: true, pay: true, setDebt: true,
     purchases: true, savePurchase: true, receive: true, giveBack: true, cancelPurchase: true,
-    sales: true, counts: true, startCount: true, putCount: true, finishCount: true, dropCount: true,
+    sales: true, slip: true, counts: true, startCount: true, putCount: true, finishCount: true, dropCount: true,
     returns: true, findReturn: true, receiveReturn: true,
   },
   cash: { page: true, add: true, move: true, count: true, undo: true },

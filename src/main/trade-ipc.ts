@@ -10,8 +10,10 @@ import type { Database } from '../core/store/db';
 import type { Parties } from '../core/trade/parties';
 import type { Purchases } from '../core/trade/purchases';
 import { PARTY_KINDS, PartyInputSchema, PurchaseInputSchema } from '../core/trade/types';
+import { vi } from '../renderer/i18n/vi';
 import type { AreaHandlers } from '../shared/areas';
 import { handleArea } from './area-ipc';
+import { slipHtml } from './export/slip-html';
 import type { IpcMainLike } from './ipc';
 
 const Id = z.string().min(1).max(200);
@@ -33,6 +35,8 @@ export interface TradeIpcDeps {
   cash: CashBook;
   audit: AuditLog;
   bus: EventBus;
+  /** Prints a page to a PDF of this name and opens it in the Mac's own viewer. */
+  openPdf: (name: string, page: string) => Promise<void>;
 }
 
 /** Suppliers, customers, purchases, counts, returns and the cash book for the app's own window. */
@@ -83,6 +87,11 @@ export function registerTradeIpc(ipc: IpcMainLike, d: TradeIpcDeps): void {
     },
     cancelPurchase: (id) => change('purchase.cancelled', () => d.purchases.cancel(Id.parse(id)), () => ({ purchase: id })),
     sales: () => d.store.trade(),
+    slip: async (id) => {
+      const sale = d.store.get(Id.parse(id));
+      if (!sale?.customerId) throw new Error('unknown sale');
+      await d.openPdf(`${vi.trade.slip.file}-${sale.id}.pdf`, slipHtml(sale, d.parties.get(sale.customerId)));
+    },
     counts: () => d.counts.all(),
     startCount: () => d.counts.start(),
     putCount: (id, goodsId, counted) => d.counts.put(Id.parse(id), Id.parse(goodsId), Pieces.nullable().parse(counted)),
