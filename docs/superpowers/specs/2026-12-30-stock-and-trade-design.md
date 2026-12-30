@@ -42,6 +42,8 @@ Stock starts at the **opening**, with the numbers of a file. Orders placed befor
 
 By link (shop, product name and variant), else by SKU when it is exactly one of the goods. Never by a similar name; that is only suggested. A line that fits nothing takes nothing and is listed under **Chưa trừ kho**.
 
+**Liên kết** offers up to three goods for each listing (`src/core/stock/suggest.ts`), and the owner presses the right one. It weighs the words both share against what tells kitchenware apart: size, steel, layers, with or without a lid, coating, price, SKU. Goods of another size are never offered. A product sold in several sizes gets no suggestion while its order doesn't say which one. Pieces that a source only counts ("+2 món khác") can't be linked, so the page says how many there are.
+
 ## 3. Listings to change
 
 ShopDesk doesn't write to the platforms. **Cần sửa trên sàn** lists each linked listing whose platform stock is above sellable, those that can oversell soonest first, and those at zero that could sell again. Each opens the shop's page in ShopDesk. The figure is as old as the last read of the shop, and says so.
