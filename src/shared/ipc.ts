@@ -35,6 +35,7 @@ import type { AutopilotModel } from '../autopilot/model';
 import type { DutyHolder } from '../core/duty';
 import type { AutopilotAlert } from '../core/events';
 import type { FeedbackContext, FeedbackInput, FeedbackResult } from '../core/feedback/feedback';
+import type { BackupState } from './backup';
 import type { UpdateNotice, UpdateState } from '../core/update/update-flow';
 
 export const CHANNELS = {
@@ -93,6 +94,10 @@ export const CHANNELS = {
   serviceSettings: 'service:settings',
   serviceSetSettings: 'service:setSettings',
   productsSearch: 'products:search',
+  backupState: 'backup:state',
+  backupNow: 'backup:now',
+  backupChoose: 'backup:choose',
+  backupShow: 'backup:show',
   reconcileGet: 'reconcile:get',
   reconcileOrder: 'reconcile:order',
   reconcilePayout: 'reconcile:payout',
@@ -455,6 +460,14 @@ export interface ShopDeskApi {
     state(shopId: string): Promise<NavState | null>;
     /** Reveal a finished download in Finder, by the id from its `download.done` event. */
     showInFolder(downloadId: string): Promise<void>;
+  };
+  /** Cài đặt → Sao lưu. */
+  backup: {
+    state(): Promise<BackupState>;
+    now(): Promise<BackupState>;
+    /** Asks for a folder in the system's dialog, then copies into it. */
+    choose(): Promise<BackupState>;
+    show(): Promise<void>;
   };
   /** Cài đặt → Cập nhật. Progress arrives as `update.changed` events. */
   update: {

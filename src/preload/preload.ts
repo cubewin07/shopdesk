@@ -155,6 +155,12 @@ const api: ShopDeskApi = {
     state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),
     showInFolder: (downloadId) => ipcRenderer.invoke(CHANNELS.browserShowInFolder, downloadId),
   },
+  backup: {
+    state: () => ipcRenderer.invoke(CHANNELS.backupState),
+    now: () => ipcRenderer.invoke(CHANNELS.backupNow),
+    choose: () => ipcRenderer.invoke(CHANNELS.backupChoose),
+    show: () => ipcRenderer.invoke(CHANNELS.backupShow),
+  },
   update: {
     state: () => ipcRenderer.invoke(CHANNELS.updateState),
     check: () => ipcRenderer.invoke(CHANNELS.updateCheck),

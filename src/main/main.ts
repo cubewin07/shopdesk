@@ -45,6 +45,8 @@ import { registerOrdersIpc, watchUnusualOrders } from './orders-ipc';
 import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
 import { registerImportIpc } from './import-ipc';
+import { DailyBackup } from './backup/daily-backup';
+import { registerBackupIpc } from './backup-ipc';
 import { registerExportIpc } from './export-ipc';
 import { printPdf } from './export/print-pdf';
 import { registerIpc } from './ipc';
@@ -121,6 +123,7 @@ let shopManagerEngine: ShopManagerWiring | null = null;
 let stopDigest: (() => void) | null = null;
 let service: ServiceWiring | null = null;
 let update: ReturnType<typeof wireUpdate> | null = null;
+let backup: DailyBackup | null = null;
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
@@ -393,6 +396,15 @@ app.whenReady().then(async () => {
     log: (msg, details) => log.info(details ?? {}, msg),
     fake: app.isPackaged ? undefined : process.env.SHOPDESK_FAKE_UPDATE,
   });
+  backup = new DailyBackup({ db, settings, fallbackDir: path.join(app.getPath('userData'), 'daily-backups'), log: (msg, details) => log.warn(details ?? {}, msg) });
+  registerBackupIpc(ipcMain, {
+    backup,
+    chooseFolder: async () => {
+      const r = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'createDirectory'] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    showItemInFolder: (p) => shell.showItemInFolder(p),
+  });
   registerFeedbackIpc(ipcMain, {
     context: { commit: buildInfo().commit, macos: process.getSystemVersion() },
     // SHOPDESK_GH is for e2e tests only: a stand-in, so that tests never post a real issue.
@@ -456,6 +468,7 @@ app.whenReady().then(async () => {
   await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
   update.start();
+  backup.start();
   // The evening digest for shops in Chạy thử or Duyệt hết (phase 7).
   const runs = new RunsStore(db);
   stopDigest = scheduleDailyDigest({
@@ -475,6 +488,7 @@ app.whenReady().then(async () => {
 
 app.on('will-quit', () => {
   update?.stop();
+  backup?.stop();
   void mcp?.stop();
   void sapo?.stop();
   void shopManagerEngine?.stop();

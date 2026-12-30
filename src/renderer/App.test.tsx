@@ -119,6 +119,7 @@ beforeEach(() => {
     answers: { list: vi.fn(async () => []), correct: vi.fn(async () => {}) },
     replies: { holdingDelay: vi.fn(async () => '10' as const), setHoldingDelay: vi.fn(async () => {}) },
     sapo: { info: vi.fn(async () => ({ enabled: true, port: 47820, dryRun: true, token: 'st' })) },
+    backup: { state: vi.fn(async () => ({ folder: null, last: null, failed: false })), now: vi.fn(), choose: vi.fn(), show: vi.fn() },
     update: {
       state: vi.fn(async () => ({ current: { commit: null, date: null }, unsupported: 'dev' as const, phase: { kind: 'idle' as const, checkedAt: null } })),
       check: vi.fn(async () => {}),
