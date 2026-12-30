@@ -257,14 +257,10 @@ export class ShopeeConnector implements PlatformConnector {
   }
 
   async listOrders(opts: Parameters<ShopReads['listOrders']>[0] = {}): Promise<Order[]> {
+    const open = this.ctx?.openOrders;
+    if (open) return this.reads ? this.ownOrSpare(this.reads, open, opts) : this.ownOrders(open, opts);
     if (this.reads) return this.reads.listOrders(opts);
     const shopId = this.requireLoggedIn('listOrders');
-    const open = this.ctx?.openOrders;
-    if (open) {
-      const read = this.orderChain.then(() => this.readOrders(open, opts));
-      this.orderChain = read.catch(() => undefined);
-      return read;
-    }
     return listShopeeOrders(
       (req) => this.fetch(req),
       shopId,
@@ -274,6 +270,28 @@ export class ShopeeConnector implements PlatformConnector {
         this.log(msg, details);
       },
     );
+  }
+
+  private async ownOrders(open: () => ClosablePage, opts: Parameters<ShopReads['listOrders']>[0]): Promise<Order[]> {
+    this.requireLoggedIn('listOrders');
+    const read = this.orderChain.then(() => this.readOrders(open, opts));
+    this.orderChain = read.catch(() => undefined);
+    return read;
+  }
+
+  /** The shop's own page says more: every product with its size, SKU and price. The other source names one product per order. */
+  private async ownOrSpare(spare: ShopReads, open: () => ClosablePage, opts: Parameters<ShopReads['listOrders']>[0]): Promise<Order[]> {
+    try {
+      return await this.ownOrders(open, opts);
+    } catch (e) {
+      const list = await spare.listOrders(opts).catch(() => {
+        throw e;
+      });
+      this.log('shopee orders read through the spare source', { error: String(e), orders: list.length });
+      // It gives no time of the last change. What it says now is newer than what ShopDesk read before.
+      const updatedAt = new Date(this.now()).toISOString();
+      return list.map((o) => ({ ...o, updatedAt }));
+    }
   }
 
   private async readOrders(open: () => ClosablePage, opts: Parameters<ShopReads['listOrders']>[0]): Promise<Order[]> {

@@ -207,6 +207,12 @@ describe('OrdersStore.page', () => {
     expect(ids({ platform: 'fake' })).toEqual(['A2', 'A1', 'B1']);
   });
 
+  test('the number an order is asked about by stays when another source answers', () => {
+    store.upsert(a, order({ platformOrderId: 'A9', sourceId: '900', createdAt: '2026-12-05T00:00:00.000Z', updatedAt: '2026-12-05T00:00:00.000Z' }));
+    store.upsert(a, order({ platformOrderId: 'A9', status: 'shipping', createdAt: '2026-12-05T00:00:00.000Z', updatedAt: '2026-12-06T00:00:00.000Z' }));
+    expect(store.withSource(a, '2026-12-01T00:00:00.000Z').find((o) => o.platformOrderId === 'A9')).toMatchObject({ sourceId: '900', status: 'shipping' });
+  });
+
   test("a later read that doesn't name the buyer forgets nothing", () => {
     store.upsert(a, order({ platformOrderId: 'A2', buyerId: '', status: 'completed', updatedAt: '2026-12-06T00:00:00.000Z' }));
     expect(store.page({ search: 'tran duc' }).orders).toMatchObject([{ platformOrderId: 'A2', buyerId: 'u2' }]);
