@@ -229,3 +229,25 @@ From Seller Center's public scripts (`order-list` module, `sc-external-package`)
 - **SKU:** `item_model.sku` is the size's own. `product.sku` is the whole product's, so it says which goods were sold only where `item_model.name` is empty. A third or so of the lines have neither.
 - **Totals:** `total_price` is what the buyer pays after the shop's vouchers, before and after payout. Shop Manager shows the same until an order is paid out, then the price before vouchers. So finished orders read by ShopDesk itself can show a lower total than they did through Shop Manager.
 - **Sales** (2026-12-30): `total_price` also leaves out Shopee's own vouchers, which Shopee pays the shop for, and includes the buyer's delivery fee. The lines, `order_price` × `amount`, add up to Shopee's `merchant_subtotal`: the same to the đồng over 151 orders. That is an order's `sales`, and revenue, profit and payout checks use it. The shop's own voucher is not in this answer, so it is not taken off.
+
+## What Shopee takes off an order (2026-12-30)
+
+From Seller Center's public `finance` module and about 55 orders of three real shops (paid out, on their way, cancelled, returned):
+
+- **`POST /api/v4/accounting/pc/seller_income/income_detail/get_order_income_components`** is what the order page's "Doanh thu đơn hàng" box asks. Body: `order_id` (number) or `order_sn` (the code buyers see), and `components`: 2 is the shop's income, 5 its later adjustments. It isn't on Shopee's list of signed calls, and answers without a signature.
+- **Amounts** are đồng × 100,000, negative when taken from the shop.
+- **`order_info.released_time`** (seconds) is when Shopee paid. 0: not yet, and the amounts are Shopee's forecast.
+- **`seller_income_breakdown.breakdown[]`** are groups with a `field_name`, each with its lines in `sub_breakdown[]`. The lines add up to their group, and the groups to `ESCROW_AMOUNT`, what Shopee pays. That held for every order that was paid out; one order still on its way back didn't add up.
+
+| Group | Lines seen |
+|---|---|
+| `MERCHANDISE_SUBTOTAL` | `PRODUCT_PRICE`, `REFUND_AMOUNT` |
+| `SHIPPING_SUBTOTAL` | `SHIPPING_FEE_PAID_BY_BUYER`, `ACTUAL_SHIPPING_FEE`, `SHIPPING_REBATE_FROM_SHOPEE`, `REVERSE_SHIPPING_FEE`, `RETURN_TO_SELLER_SHIPPING_FEE`, `RSF_SELLER_PROTECTION_FEE_CLAIM_AMOUNT` (PiShip pays the return) |
+| `REBATE_AND_VOUCHER` | `VOUCHER_DISCOUNT_FROM_SELLER` (the shop's own voucher) |
+| `FEES_AND_CHARGES` | `COMMISSION_FEE`, `SERVICE_FEE`, `TRANSACTION_FEE`, `AMS_COMMISSION_FEE` (affiliates), `SELLER_PROTECTION_FEE` (PiShip) |
+| `TAX_SUBTOTAL` | `VAT_WHT_AMOUNT`, `PIT_WHT_AMOUNT` |
+| `VALUE_ADDED_SERVICES_SUBTOTAL` | none |
+
+- **`adjustment_info.components[]`** are changes after the payment, such as a return: `date`, `adj_complete_date` (seconds, as text), `adjustment_amount` and `adjustment_breakdown[]`, the same lines without groups. They add up too. How one that isn't complete looks hasn't been seen.
+- An order code that doesn't exist answers `code` 30000.
+- **The older `income_transaction_history_detail`** has the same fees, but its tax fields are 0 where the shop was charged tax.

@@ -57,7 +57,7 @@ Amounts are whole đồng.
 
 - **Doanh thu** (sales before fees): the total of orders placed in the period, except unpaid, cancelled and returned. For Shopee orders that ShopDesk reads itself this is the price of the goods, not what the buyer pays: Shopee pays the shop for its own vouchers, and the delivery fee isn't the shop's. *(2026-12-30, so that it matches Sapo)* The order list, buyers' chats and Claude keep what the buyer pays.
 - **Giá vốn** (cost of goods): for each sold line, quantity × the cost price valid **on the day the order was placed**. Changing a cost price later never changes older orders. A price typed for a product also takes over from the prices a file gave for one shop or one code of it. Returned goods that go back to stock are not charged.
-- **Phí sàn** (platform fees): what the platform deducted from those orders, from its payout files: commission (with service fees), payment fee, shipping fee, affiliate commission, return cost, tax withheld and other. In-store sales have none.
+- **Phí sàn** (platform fees): what the platform deducted from those orders, from its payout files or, for Shopee, as ShopDesk reads it from the shop's own pages (2026-12-30): commission (with service fees), payment fee, shipping fee, affiliate commission, return cost, tax withheld and other. Shopee's PiShip fee and the shop's own voucher are in *other*: sales are counted before vouchers. In-store sales have none.
 - **Phí ước tính**: an order the platform hasn't settled yet has no known fees. If the same shop has at least 20 settled orders in the last 90 days, ShopDesk uses their share of sales, marks the figure **≈** and says for how many orders. Otherwise the fees are unknown. An order of which the files hold only a later refund or charge, and not the payment itself, isn't settled yet. *(open to change)*
 - **Quảng cáo, vận hành, khác**: from Chi phí. A monthly cost is spread evenly over its days, so a week carries its share of the rent. An amount of 0 may be entered to say "none".
 - **Chi phí chung**: costs that belong to no shop or platform. They count for all shops together only. Under a filter, and in So các sàn, they are left out and the page says how much.
@@ -81,13 +81,14 @@ A figure ShopDesk doesn't have says so. It is never 0 and never a partial sum pa
 | Data | Source |
 |---|---|
 | Orders | connectors, files (#20), in-store sales (#37) |
-| Fees and payouts | payout files (#20) |
+| Fees | payout files (#20); Shopee's own page for each finished order (2026-12-30) |
+| Payouts | payout files (#20) |
 | Cost prices, costs | typed in, or files |
 | Bank entries | statement file |
 
 Everything lands in one place whatever its source, keyed so that the same thing is never counted twice. A new page **Thu chi** in the rail (⌘0) holds it, in four parts: **Chi phí, Giá vốn, Đối soát, Nhập file**.
 
-### Tables (migration 021)
+### Tables (migration 021; `settlement_reads` 030)
 
 | Table | One row is | Never twice because |
 |---|---|---|
@@ -95,6 +96,7 @@ Everything lands in one place whatever its source, keyed so that the same thing 
 | `cost_prices` | a cost price from a date on, by SKU, or by product and variant | unique per product, shop and date |
 | `costs` | an ad, operating or other cost, for a day or a month | unique `natural_key` for files |
 | `settlements` | what the platform deducted and paid for one order (or an adjustment) in one payout | unique `natural_key` per shop |
+| `settlement_reads` | when an order's fees were last asked for, and whether it was paid | one per order |
 | `payouts` | one transfer from a platform | unique `ref` per shop |
 | `bank_entries` | one line of a bank statement | unique `natural_key` |
 
