@@ -49,6 +49,7 @@ test('a stock opened from a file, sold from, linked and recounted', async ({ lau
   await expect(page.getByTestId('unknown-listing')).not.toHaveCount(0);
   await shot('4-links');
   const before = await page.getByTestId('unknown-listing').count();
+  await page.getByTestId('unknown-listing').first().getByRole('button', { name: /mã .*cho /i }).click();
   await page.getByTestId('unknown-listing').first().getByRole('combobox').fill('893500003');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('unknown-listing')).toHaveCount(before - 1);

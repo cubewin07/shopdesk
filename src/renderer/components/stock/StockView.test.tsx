@@ -94,14 +94,24 @@ test('listings to change say what to write, and unread shops are ticked off by h
   expect(onOpenShop).toHaveBeenCalledWith('s1');
 });
 
+test('goods that several shops show wrong are one job, with the number to write said once', async () => {
+  const l = { shopId: 's1', platformProductId: '1', goodsId: 'chao', name: 'Chảo A', variant: '', listed: 5, readAt: new Date().toISOString(), sellable: 2, why: 'oversell' as const };
+  open(page({ toChange: [l, { ...l, goodsId: 'noi', name: 'Nồi A', sellable: 1 }, { ...l, platformProductId: '2', name: 'Chảo B', readAt: '2026-01-05T01:00:00.000Z' }] }), 'listings');
+  const [pans, pots] = await screen.findAllByTestId('goods-to-change');
+  expect(within(pans!).getAllByTestId('listing-to-change')).toHaveLength(2);
+  expect(within(pans!).getAllByText('Hàng chao')).toHaveLength(1);
+  // Only the shop that was read long ago says when.
+  expect(within(pans!).getAllByText(/đọc ngày/)).toHaveLength(1);
+  expect(within(pots!).queryByText(/đọc ngày/)).toBeNull();
+});
+
 test('a listing gets up to three goods to choose from; without its size it gets none', async () => {
   const pot = (size: number, over: Partial<StockRow> = {}) => row(`n${size}`, { name: `Nồi ${size} 3đ 304 q.đũa nk`, prices: { si: 350_000 }, ...over });
   const u = { shopId: 's1', name: 'Nồi inox 304 nắp kính 3 đáy (16cm / 18cm)', sku: null, price: 349_000, quantity: 4, orders: 3, lastOrderAt: '' };
   const { stock } = open(page({ rows: [pot(16, { sellable: 6 }), pot(18), row('x16', { name: 'Xửng 16 430' })], unknown: [{ ...u, variant: '16cm' }, { ...u, variant: '' }], unnamed: 5 }), 'links');
   const [sized, unsized] = await screen.findAllByTestId('unknown-listing');
-  const first = within(sized!).getAllByRole('button', { name: /^Liên kết/ })[0]!;
-  expect(first.textContent).toContain('N16');
-  expect(first.textContent).toContain('còn 6');
+  const first = within(sized!).getByRole('button', { name: /^Liên kết/ });
+  expect(sized!.textContent).toContain('N16, còn 6');
   expect(sized!.textContent).not.toContain('N18');
   expect(within(unsized!).queryByRole('button', { name: /^Liên kết/ })).toBeNull();
   expect(unsized!.textContent).toContain('không ghi cỡ');
@@ -134,7 +144,10 @@ test('days after the start an equal number proves nothing, so the offer is gone'
 
 test('an unknown listing is linked to goods found by name; an unclear order is settled', async () => {
   const { stock } = open(page({ unknown: [{ shopId: 's1', name: 'Chảo lạ', variant: '', sku: null, price: null, quantity: 4, orders: 3, lastOrderAt: '' }], toCheck: [{ shopId: 's1', platformOrderId: 'A1', createdAt: '2027-01-01T01:00:00.000Z', items: [{ goodsId: 'chao', quantity: 1 }] }] }), 'links');
-  const finder = await screen.findByRole('combobox', { name: 'Mã hàng của Chảo lạ' });
+  const listing = await screen.findByTestId('unknown-listing');
+  expect(within(listing).queryByRole('combobox')).toBeNull();
+  click(within(listing).getByRole('button', { name: /mã .*cho Chảo lạ$/i }));
+  const finder = within(listing).getByRole('combobox', { name: 'Mã hàng của Chảo lạ' });
   type(finder, 'noi');
   fireEvent.keyDown(finder, { key: 'Enter' });
   expect(stock.link).toHaveBeenCalledWith({ shopId: 's1', name: 'Chảo lạ', variant: '' }, 'noi');

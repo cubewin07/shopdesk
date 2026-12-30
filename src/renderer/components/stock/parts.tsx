@@ -30,3 +30,6 @@ export const numeric = 'text-right tabular-nums whitespace-nowrap';
 
 /** What a number typed by hand means. Null: not a whole number from 0. */
 export const readCount = (text: string): number | null => (/^\d{1,7}$/.test(text.trim()) ? Number(text) : null);
+
+/** What sources call the only variant of a product says nothing. */
+export const variantOf = (variant: string): string => (/^(mặc định|default)$/i.test(variant.trim()) ? '' : variant);

@@ -19,7 +19,7 @@ export function findGoods(rows: readonly StockRow[], query: string, limit = SHOW
 }
 
 /** Finds goods by words, SKU or barcode: a scanner types the code and presses Enter. The focus stays here for the next one. */
-export function GoodsFinder({ rows, label = t.label, hideLabel = false, inputRef, onPick }: { rows: readonly StockRow[]; label?: string; hideLabel?: boolean; inputRef?: Ref<HTMLInputElement>; onPick: (g: StockRow) => void }) {
+export function GoodsFinder({ rows, label = t.label, hideLabel = false, autoFocus = false, inputRef, onPick }: { rows: readonly StockRow[]; label?: string; hideLabel?: boolean; autoFocus?: boolean; inputRef?: Ref<HTMLInputElement>; onPick: (g: StockRow) => void }) {
   const id = useId();
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
@@ -65,6 +65,7 @@ export function GoodsFinder({ rows, label = t.label, hideLabel = false, inputRef
       <input
         ref={inputRef}
         id={id}
+        autoFocus={autoFocus}
         type="text"
         role="combobox"
         aria-expanded={shown}

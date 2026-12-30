@@ -7,7 +7,7 @@ import { vi } from '../../i18n/vi';
 import { formatCount } from '../overview/format';
 import { Dialog } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
-import { More, PAGE } from './parts';
+import { More, PAGE, variantOf } from './parts';
 
 const t = vi.stock.match;
 /** Long enough to notice a mistake in the list behind the dialog. */
@@ -82,7 +82,7 @@ export function MatchDialog({ unlinked, suggest, shops, onClose }: { unlinked: r
                 <span className="line-clamp-2" title={l.name}>
                   {l.name}
                 </span>
-                <span className="text-note text-muted">{[l.variant, names.get(l.shopId), t.listed(formatCount(l.listed))].filter(Boolean).join(' · ')}</span>
+                <span className="text-note text-muted">{[variantOf(l.variant), names.get(l.shopId), t.listed(formatCount(l.listed))].filter(Boolean).join(' · ')}</span>
               </span>
               <span className="min-w-0">
                 <span className="line-clamp-2 font-semibold" title={goods.name}>
