@@ -137,7 +137,7 @@ export class Stock {
   }
 
   /** Goods that came in or went out for a reason of their own. */
-  change(goodsId: string, quantity: number, kind: Exclude<MoveKind, 'opening' | 'order' | 'count'>, more: { shopId?: string; ref?: string; note?: string } = {}): void {
+  change(goodsId: string, quantity: number, kind: Exclude<MoveKind, 'opening' | 'order'>, more: { shopId?: string; ref?: string; note?: string } = {}): void {
     this.plain(goodsId);
     this.move(goodsId, quantity, kind, more);
   }
@@ -155,6 +155,17 @@ export class Stock {
         }),
       ),
     );
+  }
+
+  /** What an order takes from stock, whoever sold it. Null: unknown order, or one with goods nobody has linked. */
+  goodsOf(platformOrderId: string, shopId?: string): { shopId: string; platformOrderId: string; updatedAt: string; lines: Part[] } | null {
+    const o = this.d.db.prepare(`${ORDERS} WHERE o.platform_order_id = ? ${shopId ? 'AND o.shop_id = ?' : ''}`).get(platformOrderId, ...(shopId ? [shopId] : [])) as OrderRow | undefined;
+    if (!o) return null;
+    // What was taken stands, also when the link has changed since.
+    const taken = this.takenByOrder(o.shop_id).get(orderKey(o.shop_id, o.id));
+    const { parts } = this.needs(this.matcher(), o);
+    const lines = [...(taken ?? sumUp(parts))].map(([goodsId, quantity]) => ({ goodsId, quantity }));
+    return lines.length > 0 ? { shopId: o.shop_id, platformOrderId: o.id, updatedAt: o.created_at, lines } : null;
   }
 
   /** Newest first. */
