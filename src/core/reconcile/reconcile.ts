@@ -11,7 +11,7 @@ import { bankWindow, certainMatches, fits } from './bank-match';
 import { covers, daysSpan, joinSpans, type Span } from './cover';
 import { checkOrder, ORDER_RESULTS, sumKnown, type OrderCheck, type OrderFacts, type OrderResult } from './order-check';
 import type { ReconcileRules } from './rules';
-import { unusualFees, usualFees, type ChargedOrder, type UnusualFee } from './unusual-fees';
+import { unusualFees, usualFees, type ChargedOrder, type UnusualFee, type UsualFees } from './unusual-fees';
 
 export interface ReconcileQuery {
   period: PeriodSpec;
@@ -119,6 +119,7 @@ const NO_PAYOUTS = 'store';
 interface ShopChecks {
   orders: ReconciledOrder[];
   fees: FlaggedFee[];
+  usual: UsualFees | null;
   lines: SettlementLine[];
   hasFile: boolean;
 }
@@ -206,6 +207,12 @@ export class Reconcile {
     };
   }
 
+  /** Every order of one shop as compared, its unusual fees by order, and what is usual there: for Theo dõi đơn. */
+  shop(shopId: string): { orders: ReconciledOrder[]; fees: Map<string, FlaggedFee[]>; usual: UsualFees | null; lines: Map<string, SettlementLine[]> } {
+    const { orders, fees, usual, lines } = this.shopChecks(shopId, this.now());
+    return { orders, usual, fees: Map.groupBy(fees, (f) => f.order.platformOrderId), lines: Map.groupBy(lines.filter((l) => l.platformOrderId !== null), (l) => l.platformOrderId!) };
+  }
+
   /** What the platform wrote about one order, line by line. */
   orderLines(shopId: string, platformOrderId: string): SettlementLine[] {
     return this.d.settlements.lines({ shopId, platformOrderId });
@@ -267,10 +274,10 @@ export class Reconcile {
       ...rows.map((r) => check(r.id, { status: r.status, total: r.total || null, createdAt: time(r.created_at), deliveredAt: time(r.delivered_at) }, r.created_at || null)),
       ...[...byOrder.keys()].filter((id) => !known.has(id)).map((id) => check(id, { status: null, total: null, createdAt: null, deliveredAt: null }, null)),
     ].map(unread);
-    return { orders, fees: this.flagged(orders, byOrder, rules.tolerance), lines, hasFile: files.length > 0 || asked.size > 0 };
+    return { orders, ...this.flagged(orders, byOrder, rules.tolerance), lines, hasFile: files.length > 0 || asked.size > 0 };
   }
 
-  private flagged(orders: readonly ReconciledOrder[], lines: ReadonlyMap<string, SettlementLine[]>, tolerance: number): FlaggedFee[] {
+  private flagged(orders: readonly ReconciledOrder[], lines: ReadonlyMap<string, SettlementLine[]>, tolerance: number): Pick<ShopChecks, 'fees' | 'usual'> {
     const settledAt = (o: ReconciledOrder) => day(lines.get(o.platformOrderId)!.at(-1)!.settledAt);
     const settled = orders.filter((o) => o.paid !== null && o.status !== null);
     const last = settled.reduce((t, o) => Math.max(t, settledAt(o)), 0);
@@ -281,9 +288,10 @@ export class Reconcile {
     };
     const refunded = (o: ReconciledOrder) => (o.refund ?? 0) > 0 || o.status === 'return_refund';
     const usual = usualFees(recent.filter((o) => o.status !== 'cancelled' && !refunded(o)).map(charged));
-    return recent.flatMap((o) =>
+    const fees = recent.flatMap((o) =>
       unusualFees({ ...charged(o), cancelled: o.status === 'cancelled', refunded: refunded(o) }, usual, tolerance).map((f) => ({ ...f, order: o })),
     );
+    return { fees, usual };
   }
 
   /** Orders the shop's own pages were asked about, and until when that answer holds. For each it is as good as a file. */
