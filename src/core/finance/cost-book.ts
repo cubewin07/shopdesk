@@ -159,13 +159,14 @@ export class CostBook {
   }
 
   private ofStock(shopId: string, line: Goods, goods: StockGoods, day: VnDate): Priced | NotFound {
-    const own = this.byName(shopId, line, day, (r) => !this.isAnother(goods, r));
+    const may = (r: Entry) => !this.isAnother(goods, r);
+    const own = this.byName(shopId, line, day, may);
     const theirs = this.ofGoods(shopId, goods, day);
     if (theirs.cost !== null) return own.cost !== null && own.from >= theirs.from ? own : { ...theirs, goods: goods.name };
     if (own.cost !== null) return own;
     // The shop may use another goods' code for it, whose price then says nothing here.
     const other = this.stock!.ofSku(line.sku);
-    return this.ofListing(shopId, other && other.id !== goods.id ? { ...line, sku: undefined } : line, day);
+    return this.ofListing(shopId, other && other.id !== goods.id ? { ...line, sku: undefined } : line, day, may);
   }
 
   /** The price that the goods' own code has, or for a combo its parts together. */
@@ -189,7 +190,7 @@ export class CostBook {
     return other !== undefined && other.id !== goods.id && this.identify(other).full === r.full;
   }
 
-  private ofListing(shopId: string, line: Goods, day: VnDate): Priced | NotFound {
+  private ofListing(shopId: string, line: Goods, day: VnDate, may: (r: Entry) => boolean = () => true): Priced | NotFound {
     const id = this.identify(line);
     const sku = skuKey(line.sku);
     if (sku) {
@@ -201,10 +202,10 @@ export class CostBook {
         return named.length > 0 ? only(latest(named)) : SEVERAL;
       }
     }
-    const named = this.byName(shopId, line, day);
+    const named = this.byName(shopId, line, day, may);
     if (named.cost !== null || named.why === 'several') return named;
     for (const shop of [shopId, null]) {
-      const rows = valid(this.byProduct.get(id.product), shop, day).filter(fits(id, sku));
+      const rows = valid(this.byProduct.get(id.product), shop, day).filter((r) => fits(id, sku)(r) && may(r));
       if (rows.length === 0) continue;
       const whole = rows.some((r) => !r.variant);
       // Another variant's price says nothing about this one.

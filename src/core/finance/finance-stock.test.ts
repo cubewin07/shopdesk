@@ -116,6 +116,14 @@ test('goods that are called what the listing is called, but aren’t what it is 
   expect(costOf({ variant: undefined })).toMatchObject({ cost: 150_000 });
 });
 
+test('nor while the goods it is linked to have no price: then its cost is unknown', () => {
+  goods.save({ sku: 'OLD', name: LISTING });
+  goodsCost('OLD', LISTING, 90_000);
+  links.set(a, { name: LISTING }, goods.save({ sku: 'MOI', name: 'Chảo mới' }), 'owner');
+  expect(costOf({ variant: undefined })).toEqual({ cost: null, why: 'none' });
+  expect(costOf({ variant: undefined, sku: 'OLD' })).toEqual({ cost: null, why: 'none' });
+});
+
 test('profit is worked out as soon as the listing is linked', () => {
   f.settle(a, f.order(a, day, 400_000, [{ name: LISTING, variant: '26cm', quantity: 2, price: 200_000 }]), { commission: 40_000, net: 360_000 });
   const figures = () => f.finance.figures(f.scope([a], '2026-12-01', '2026-12-31'));
