@@ -3,6 +3,7 @@ import type { Platform } from '../domain';
 import type { BankStore, StoredBankEntry } from '../finance/bank-store';
 import { IS_READ_KEY } from '../finance/settlement-reads';
 import type { SettlementLine, SettlementsStore, StoredPayout } from '../finance/settlements-store';
+import { OWN_VOUCHER } from '../finance/types';
 import { SALES } from '../orders/sold';
 import { periodWindow, vnDate, type PeriodSpec } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
@@ -274,17 +275,18 @@ export class Reconcile {
       ...rows.map((r) => check(r.id, { status: r.status, total: r.total || null, createdAt: time(r.created_at), deliveredAt: time(r.delivered_at) }, r.created_at || null)),
       ...[...byOrder.keys()].filter((id) => !known.has(id)).map((id) => check(id, { status: null, total: null, createdAt: null, deliveredAt: null }, null)),
     ].map(unread);
-    return { orders, ...this.flagged(orders, byOrder, rules.tolerance), lines, hasFile: files.length > 0 || asked.size > 0 };
+    return { orders, ...this.flagged(orders, byOrder, this.ownVouchers(shopId), rules.tolerance), lines, hasFile: files.length > 0 || asked.size > 0 };
   }
 
-  private flagged(orders: readonly ReconciledOrder[], lines: ReadonlyMap<string, SettlementLine[]>, tolerance: number): Pick<ShopChecks, 'fees' | 'usual'> {
+  private flagged(orders: readonly ReconciledOrder[], lines: ReadonlyMap<string, SettlementLine[]>, vouchers: ReadonlyMap<string, number>, tolerance: number): Pick<ShopChecks, 'fees' | 'usual'> {
     const settledAt = (o: ReconciledOrder) => day(lines.get(o.platformOrderId)!.at(-1)!.settledAt);
     const settled = orders.filter((o) => o.paid !== null && o.status !== null);
     const last = settled.reduce((t, o) => Math.max(t, settledAt(o)), 0);
     const recent = settled.filter((o) => settledAt(o) > last - USUAL_DAYS * DAY_MS);
     const charged = (o: ReconciledOrder): ChargedOrder => {
       const mine = lines.get(o.platformOrderId)!;
-      return { sales: o.sales ?? 0, fees: Object.fromEntries(Object.keys(Object.assign({}, ...mine.map((l) => l.fees))).map((p) => [p, sumKnown(mine.map((l) => l.fees[p as keyof typeof l.fees])) ?? 0])) };
+      const fees: ChargedOrder['fees'] = Object.fromEntries(Object.keys(Object.assign({}, ...mine.map((l) => l.fees))).map((p) => [p, sumKnown(mine.map((l) => l.fees[p as keyof typeof l.fees])) ?? 0]));
+      return { sales: o.sales ?? 0, fees: { ...fees, otherFee: (fees.otherFee ?? 0) - (vouchers.get(o.platformOrderId) ?? 0) } };
     };
     const refunded = (o: ReconciledOrder) => (o.refund ?? 0) > 0 || o.status === 'return_refund';
     const usual = usualFees(recent.filter((o) => o.status !== 'cancelled' && !refunded(o)).map(charged));
@@ -292,6 +294,11 @@ export class Reconcile {
       unusualFees({ ...charged(o), cancelled: o.status === 'cancelled', refunded: refunded(o) }, usual, tolerance).map((f) => ({ ...f, order: o })),
     );
     return { fees, usual };
+  }
+
+  /** What the shop's own vouchers took off each order: a discount it gave, whatever kind it is summed under. */
+  private ownVouchers(shopId: string): Map<string, number> {
+    return new Map([...this.d.settlements.charges(shopId)].map(([id, all]) => [id, all.filter((c) => c.name === OWN_VOUCHER).reduce((n, c) => n - c.amount, 0)]));
   }
 
   /** Orders the shop's own pages were asked about, and until when that answer holds. For each it is as good as a file. */

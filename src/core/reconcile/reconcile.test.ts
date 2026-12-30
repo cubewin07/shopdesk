@@ -168,6 +168,15 @@ describe('orders', () => {
       { order: { platformOrderId: 'cancelled' }, kind: 'cancelled', part: 'returnCost', charged: 15_000 },
     ]);
   });
+
+  test("the shop's own voucher is a discount, not an unusual fee", () => {
+    for (let i = 0; i <= 20; i++) {
+      const voucher = i === 0 ? 30_000 : 0;
+      order(`o${i}`);
+      settle(`o${i}`, { otherFee: 2_700 + voucher, net: 437_300 - voucher, charges: [{ part: 'otherFee', name: 'SELLER_PROTECTION_FEE', label: '', amount: -2_700 }, ...(voucher ? [{ part: 'otherFee' as const, name: 'VOUCHER_DISCOUNT_FROM_SELLER', label: '', amount: -voucher }] : [])] });
+    }
+    expect(report().fees).toEqual([]);
+  });
 });
 
 describe('payouts and the bank', () => {

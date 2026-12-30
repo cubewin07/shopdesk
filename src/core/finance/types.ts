@@ -38,6 +38,9 @@ export interface CostPriceInput {
 export const FEE_PARTS = ['commission', 'paymentFee', 'shippingFee', 'affiliate', 'returnCost', 'tax', 'otherFee'] as const;
 export type FeePart = (typeof FEE_PARTS)[number];
 
+/** Shopee's name for the shop's own voucher. It stands among the other fees, but it is a discount the shop gave. */
+export const OWN_VOUCHER = 'VOUCHER_DISCOUNT_FROM_SELLER';
+
 /** One line as the platform itself writes it, signed as there: negative was taken from the shop. */
 export interface Charge {
   part: FeePart | 'gross' | 'refund';

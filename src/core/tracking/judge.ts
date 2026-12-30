@@ -1,7 +1,7 @@
 import type { OrderStatus, ReturnStage } from '../../connectors/types';
 import { isReadKey } from '../finance/settlement-reads';
 import type { SettlementLine, StoredCharge } from '../finance/settlements-store';
-import type { FeePart } from '../finance/types';
+import { OWN_VOUCHER, type FeePart } from '../finance/types';
 import type { MissingData, OrderCheck } from '../reconcile/order-check';
 import type { UnusualFee, UsualFees } from '../reconcile/unusual-fees';
 import { DAY_MS } from '../stats/vn-time';
@@ -111,7 +111,6 @@ const FAR_ABOVE = 1.5;
 
 /** PiShip's own fee is the one charge that stays when everything comes back. */
 const ALLOWED = 'SELLER_PROTECTION_FEE';
-const VOUCHER = 'VOUCHER_DISCOUNT_FROM_SELLER';
 /** The buyer gets no money back: they kept the goods, or never sent them. */
 const NO_REFUND: ReadonlySet<ReturnStage> = new Set(['withdrawn', 'rejected', 'ended', 'won']);
 const UNDER_WAY: ReadonlySet<ReturnStage> = new Set(['coming', 'check', 'review', 'shopee', 'disputed', 'unknown']);
@@ -135,7 +134,7 @@ interface Kept {
 
 /** What stays of an order's charges once those that belong together are set against each other. Negative was taken. */
 function leftOver(charges: readonly StoredCharge[]): Map<string, Kept> {
-  const groups = Map.groupBy(charges, (c) => (c.name === VOUCHER ? 'goods' : c.part === 'otherFee' ? `other|${c.name}|${c.label}` : GROUP[c.part]));
+  const groups = Map.groupBy(charges, (c) => (c.name === OWN_VOUCHER ? 'goods' : c.part === 'otherFee' ? `other|${c.name}|${c.label}` : GROUP[c.part]));
   return new Map(
     [...groups].map(([key, all]) => {
       // Named after its largest charge.
@@ -224,7 +223,7 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
 
   /** What the platform paid that is no part of the sale. */
   function paidExtra(): number {
-    return sum(charges.filter((c) => c.part === 'otherFee' && c.name !== ALLOWED && c.name !== VOUCHER && c.amount > 0).map((c) => c.amount));
+    return sum(charges.filter((c) => c.part === 'otherFee' && c.name !== ALLOWED && c.name !== OWN_VOUCHER && c.amount > 0).map((c) => c.amount));
   }
 
   /** A promise counts for nothing until its money is among the charges. */
