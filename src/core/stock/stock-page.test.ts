@@ -79,6 +79,22 @@ test('listings that promise too much come first, then those that show none; the 
   expect(row(pot).listings).toBe(3);
 });
 
+test('what is on sale and linked to nothing is said, never passed over as fine', () => {
+  const products = new ProductsStore(db, () => new Date(now));
+  products.upsert(shop, { platformProductId: '1', name: 'Vá', variants: [{ name: 'Đen', price: 1, stock: 5 }, { name: 'Đỏ', price: 1, stock: 0 }, { name: 'Xanh', price: 1, stock: 7 }] });
+  products.upsert(shop, { platformProductId: '2', name: 'Chảo A', variants: [{ name: 'Chảo A', price: 1, stock: 2, sku: 'chao' }] });
+  const tiktok = new ShopsRepo(db).create({ platform: 'tiktok', displayName: 'Bếp Tóp' }).id;
+  expect(page().unlinked).toEqual([]);
+  stock.open([{ goodsId: pan, sellable: 2 }]);
+  expect(page()).toMatchObject({ toChange: [], blind: [tiktok] });
+  expect(page().unlinked.map((l) => [l.name, l.variant, l.listed])).toEqual([['Vá', 'Đen', 5], ['Vá', 'Xanh', 7]]);
+  // Sold ones are asked about as such, once; what the owner doesn't keep is left out.
+  order('A', 'to_ship', [{ name: 'Vá', variant: 'Đen', quantity: 1, price: 1 }]);
+  links.set(shop, { name: 'Vá', variant: 'Xanh' }, null, 'owner');
+  links.set(tiktok, { name: 'Chảo T' }, pan, 'file');
+  expect(page()).toMatchObject({ unlinked: [], blind: [], unknown: [{ name: 'Vá', variant: 'Đen' }] });
+});
+
 test('a shop without a product list is watched for goods that sell out or come back', () => {
   const tiktok = new ShopsRepo(db).create({ platform: 'tiktok', displayName: 'Bếp Tóp' }).id;
   links.set(tiktok, { name: 'Chảo T' }, pan, 'file');

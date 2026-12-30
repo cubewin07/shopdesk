@@ -1,8 +1,9 @@
 import type { ProductVariant } from '../../connectors/types';
 import type { Database } from '../store/db';
 import type { LinksStore } from './links-store';
+import { listingKey } from '../finance/cost-book';
 import type { Matcher } from './matcher';
-import type { Level } from './types';
+import type { Level, UnknownListing } from './types';
 
 /** A shop's product whose number on the platform no longer fits what can be sold. */
 export interface ListingToChange {
@@ -20,22 +21,58 @@ export interface ListingToChange {
   why: 'oversell' | 'sold_out';
 }
 
+/** Something a shop offers that nobody has linked: ShopDesk can't tell whether its number is right. */
+export interface UnlinkedListing {
+  shopId: string;
+  name: string;
+  variant: string;
+  sku: string | null;
+  listed: number;
+}
+
+interface ProductRow {
+  shopId: string;
+  id: string;
+  name: string;
+  variants: string | null;
+  readAt: string | null;
+}
+const productsOf = (db: Database) =>
+  db
+    .prepare("SELECT p.shop_id AS shopId, p.platform_product_id AS id, p.name, p.variants_json AS variants, p.updated_at AS readAt FROM products p JOIN shops s ON s.id = p.shop_id AND s.deleted_at IS NULL AND s.platform <> 'store'")
+    .all() as ProductRow[];
+const variantsOf = (p: ProductRow) => (p.variants ? (JSON.parse(p.variants) as ProductVariant[]) : []);
+const variantName = (p: ProductRow, v: ProductVariant) => (v.name === p.name ? '' : v.name);
+
+/** What is on sale and can't be compared. Those `sold` already are asked about there; one that shows 0 promises nothing. */
+export function unlinkedListings(db: Database, matcher: Matcher, sold: readonly UnknownListing[]): UnlinkedListing[] {
+  const seen = new Set(sold.map((u) => `${u.shopId}|${listingKey(u)}`));
+  return productsOf(db)
+    .flatMap((p) =>
+      variantsOf(p).flatMap((v): UnlinkedListing[] => {
+        const line = { name: p.name, variant: variantName(p, v), sku: v.sku };
+        const key = `${p.shopId}|${listingKey(line)}`;
+        if (v.stock <= 0 || seen.has(key) || matcher.match(p.shopId, line) !== 'unknown') return [];
+        seen.add(key);
+        return [{ shopId: p.shopId, name: p.name, variant: line.variant, sku: v.sku ?? null, listed: v.stock }];
+      }),
+    )
+    .toSorted((a, b) => a.name.localeCompare(b.name, 'vi') || a.variant.localeCompare(b.variant, 'vi'));
+}
+
 /**
  * Listings to change by hand (design §3). The scarcest first: what is gone, then what runs out soonest.
  * A listing below what can be sold is left alone; only an empty one costs sales.
  */
 export function listingsToChange(db: Database, links: LinksStore, matcher: Matcher, levels: ReadonlyMap<string, Level>, daysLeft: (goodsId: string) => number | null): ListingToChange[] {
-  const rows = db
-    .prepare("SELECT p.shop_id AS shopId, p.platform_product_id AS id, p.name, p.variants_json AS variants, p.updated_at AS readAt FROM products p JOIN shops s ON s.id = p.shop_id AND s.deleted_at IS NULL AND s.platform <> 'store'")
-    .all() as { shopId: string; id: string; name: string; variants: string | null; readAt: string | null }[];
   const out: ListingToChange[] = [];
-  for (const p of rows) {
-    for (const v of p.variants ? (JSON.parse(p.variants) as ProductVariant[]) : []) {
+  for (const p of productsOf(db)) {
+    for (const v of variantsOf(p)) {
       const found = matcher.match(p.shopId, { name: p.name, variant: v.name, sku: v.sku });
       if (typeof found === 'string') continue;
       const sellable = Math.max(0, levels.get(found.goods.id)?.sellable ?? 0);
       const why = v.stock > sellable ? 'oversell' : v.stock === 0 && sellable > 0 ? 'sold_out' : null;
-      if (why) out.push({ shopId: p.shopId, platformProductId: p.id, goodsId: found.goods.id, name: p.name, variant: v.name === p.name ? '' : v.name, listed: v.stock, readAt: p.readAt ?? '', sellable, why });
+      if (why) out.push({ shopId: p.shopId, platformProductId: p.id, goodsId: found.goods.id, name: p.name, variant: variantName(p, v), listed: v.stock, readAt: p.readAt ?? '', sellable, why });
     }
   }
   out.push(...unreadListings(db, links, levels));

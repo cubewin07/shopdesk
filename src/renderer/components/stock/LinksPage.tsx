@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { StockPage } from '../../../core/stock/stock-page';
 import type { OrderOutcome, OrderToCheck, UnknownListing } from '../../../core/stock/types';
+import { normalizeVi } from '../../text/normalize';
 import { vi } from '../../i18n/vi';
 import { formatCount, vnDate } from '../overview/format';
 import { List } from '../overview/List';
@@ -10,10 +11,13 @@ import { findGoods, GoodsFinder } from './GoodsFinder';
 import { More, PAGE } from './parts';
 
 const t = vi.stock.links;
+type Listing = Pick<UnknownListing, 'shopId' | 'name' | 'variant' | 'sku'>;
 
 /** Kho → Liên kết: what was sold and took nothing from stock, because nothing says which goods it is. */
 export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
   const [shown, setShown] = useState(PAGE);
+  const [shownUnlinked, setShownUnlinked] = useState(PAGE);
+  const [query, setQuery] = useState('');
   const [failed, setFailed] = useState(false);
   const shopOf = (id: string) => shops.find((s) => s.id === id);
   const act = async (fn: () => Promise<void>) => {
@@ -24,8 +28,41 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
       setFailed(true);
     }
   };
-  const link = (u: UnknownListing, goodsId: string | null) => act(() => window.shopdesk.stock.link({ shopId: u.shopId, name: u.name, variant: u.variant }, goodsId));
+  const link = (u: Listing, goodsId: string | null) => act(() => window.shopdesk.stock.link({ shopId: u.shopId, name: u.name, variant: u.variant }, goodsId));
   const decide = (o: OrderToCheck, outcome: OrderOutcome) => act(() => window.shopdesk.stock.decide(o.shopId, o.platformOrderId, outcome));
+  const ask = (u: Listing, detail: string, testId: string) => {
+    const shop = shopOf(u.shopId);
+    // Only a suggestion: similar names are never linked by themselves.
+    const guess = u.sku ? findGoods(page.rows, u.sku, 1)[0] : undefined;
+    const name = u.variant ? `${u.name}, ${u.variant}` : u.name;
+    return (
+      <li key={`${u.shopId}|${u.name}|${u.variant}`} data-testid={testId} className="grid grid-cols-[minmax(0,1fr)_minmax(220px,320px)_auto] items-center gap-4 border-b border-line py-3">
+        <span className="flex min-w-0 items-center gap-3">
+          {shop && <PlatformBadge platform={shop.platform} />}
+          <span className="flex min-w-0 flex-col">
+            <span className="line-clamp-2 font-semibold" title={name}>
+              {u.name}
+              {u.variant && <span className="font-normal text-muted">, {u.variant}</span>}
+            </span>
+            <span className="text-note text-muted">{[shop?.displayName, u.sku && `SKU ${u.sku}`, detail].filter(Boolean).join(' · ')}</span>
+          </span>
+        </span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <GoodsFinder rows={page.rows} label={t.pickFor(name)} hideLabel onPick={(g) => void link(u, g.id)} />
+          {guess && (
+            <button type="button" onClick={() => void link(u, guess.id)} className="truncate text-left text-note font-semibold text-cobalt underline decoration-control underline-offset-4">
+              {t.guess(guess.name)}
+            </button>
+          )}
+        </span>
+        <button type="button" aria-label={t.ignoreOf(name)} title={t.ignoreHint} onClick={() => void link(u, null)} className="min-h-10 text-note font-semibold text-muted hover:text-ink">
+          {t.ignore}
+        </button>
+      </li>
+    );
+  };
+  const words = normalizeVi(query.trim()).split(/\s+/).filter(Boolean);
+  const unlinked = page.unlinked.filter((u) => words.every((w) => normalizeVi(`${u.name} ${u.variant} ${u.sku ?? ''}`).includes(w)));
   return (
     <div data-testid="stock-links" className="flex flex-col gap-8">
       {failed && (
@@ -36,40 +73,32 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
       <div className="flex flex-col gap-3">
         <p className="max-w-[76ch]">{t.intro}</p>
         <List title={t.unknown(formatCount(page.unknown.length))} empty={page.unknown.length === 0 ? t.allKnown : null}>
-          {page.unknown.slice(0, shown).map((u) => {
-            const shop = shopOf(u.shopId);
-            // Only a suggestion: similar names are never linked by themselves.
-            const guess = u.sku ? findGoods(page.rows, u.sku, 1)[0] : undefined;
-            const name = u.variant ? `${u.name}, ${u.variant}` : u.name;
-            return (
-              <li key={`${u.shopId}|${u.name}|${u.variant}`} data-testid="unknown-listing" className="grid grid-cols-[minmax(0,1fr)_minmax(220px,320px)_auto] items-center gap-4 border-b border-line py-3">
-                <span className="flex min-w-0 items-center gap-3">
-                  {shop && <PlatformBadge platform={shop.platform} />}
-                  <span className="flex min-w-0 flex-col">
-                    <span className="line-clamp-2 font-semibold" title={name}>
-                      {u.name}
-                      {u.variant && <span className="font-normal text-muted">, {u.variant}</span>}
-                    </span>
-                    <span className="text-note text-muted">{[shop?.displayName, u.sku && `SKU ${u.sku}`, t.sold(formatCount(u.quantity), formatCount(u.orders))].filter(Boolean).join(' · ')}</span>
-                  </span>
-                </span>
-                <span className="flex min-w-0 flex-col gap-1">
-                  <GoodsFinder rows={page.rows} label={t.pickFor(name)} hideLabel onPick={(g) => void link(u, g.id)} />
-                  {guess && (
-                    <button type="button" onClick={() => void link(u, guess.id)} className="truncate text-left text-note font-semibold text-cobalt underline decoration-control underline-offset-4">
-                      {t.guess(guess.name)}
-                    </button>
-                  )}
-                </span>
-                <button type="button" aria-label={t.ignoreOf(name)} title={t.ignoreHint} onClick={() => void link(u, null)} className="min-h-10 text-note font-semibold text-muted hover:text-ink">
-                  {t.ignore}
-                </button>
-              </li>
-            );
-          })}
+          {page.unknown.slice(0, shown).map((u) => ask(u, t.sold(formatCount(u.quantity), formatCount(u.orders)), 'unknown-listing'))}
         </List>
         <More left={page.unknown.length - shown} onMore={() => setShown((n) => n + PAGE)} />
       </div>
+      {page.unlinked.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <List title={t.unlinked(formatCount(page.unlinked.length))} empty={null}>
+            <li className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line py-3">
+              <input
+                type="search"
+                aria-label={t.search}
+                placeholder={t.search}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setShownUnlinked(PAGE);
+                }}
+                className="field w-[300px] max-w-full"
+              />
+              <span className="min-w-0 flex-1 text-note text-muted">{t.unlinkedWhy}</span>
+            </li>
+            {unlinked.slice(0, shownUnlinked).map((u) => ask(u, t.listed(formatCount(u.listed)), 'unlinked-listing'))}
+          </List>
+          <More left={unlinked.length - shownUnlinked} onMore={() => setShownUnlinked((n) => n + PAGE)} />
+        </div>
+      )}
       {page.toCheck.length > 0 && (
         <div className="flex flex-col gap-3">
           <List title={t.toCheck(formatCount(page.toCheck.length))} empty={null}>

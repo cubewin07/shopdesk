@@ -68,7 +68,7 @@ export function StockView({ shops, startAt = 'goods', onOpenShop }: { shops: Sho
       ) : (
         <>
           {section === 'goods' && <GoodsPage page={page} shops={shops} />}
-          {section === 'listings' && <ListingsPage page={page} shops={shops} onOpenShop={onOpenShop} />}
+          {section === 'listings' && <ListingsPage page={page} shops={shops} onOpenShop={onOpenShop} onLink={() => setSection('links')} />}
           {section === 'counts' && <CountsPage page={page} />}
           {section === 'returns' && <ReturnsPage page={page} shops={shops} />}
           {section === 'links' && <LinksPage page={page} shops={shops} />}

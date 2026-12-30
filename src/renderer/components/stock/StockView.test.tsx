@@ -10,7 +10,7 @@ import { StockView, type StockSection } from './StockView';
 afterEach(cleanup);
 
 const row = (id: string, over: Partial<StockRow> = {}): StockRow => ({ id, sku: id.toUpperCase(), barcode: null, name: `Hàng ${id}`, unit: 'Cái', minStock: null, active: true, parts: [], onHand: 9, held: 2, sellable: 7, sold: 14, daysLeft: 14, low: false, prices: {}, listings: 0, ...over });
-const page = (over: Partial<StockPage> = {}): StockPage => ({ openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi', { low: true, sellable: 1, daysLeft: 2, barcode: '893500' }), row('bo', { parts: [{ goodsId: 'chao', quantity: 1 }] })], priceLists: [{ id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], unknown: [], toCheck: [], ...over });
+const page = (over: Partial<StockPage> = {}): StockPage => ({ openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi', { low: true, sellable: 1, daysLeft: 2, barcode: '893500' }), row('bo', { parts: [{ goodsId: 'chao', quantity: 1 }] })], priceLists: [{ id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], blind: [], unlinked: [], unknown: [], toCheck: [], ...over });
 const shops = [{ id: 's1', platform: 'shopee', displayName: 'Bếp Xinh' }] as Shop[];
 
 const click = (el: HTMLElement) => fireEvent.click(el);
@@ -67,6 +67,19 @@ test('goods are added with their price lists', async () => {
   type(within(dialog).getByLabelText('Giá sỉ'), '45k');
   click(within(dialog).getByRole('button', { name: 'Lưu' }));
   await waitFor(() => expect(stock.save).toHaveBeenCalledWith({ name: 'Vá', sku: 'VA', barcode: null, unit: 'Cái', minStock: null, active: true, parts: [], prices: { si: 45_000 } }));
+});
+
+test('listings linked to nothing are said, not passed over as fine, and are linked from there', async () => {
+  const { stock } = open(page({ unread: ['s1'], blind: ['s1'], unlinked: [{ shopId: 's1', name: 'Vá', variant: 'Đen', sku: null, listed: 5 }, { shopId: 's1', name: 'Nồi C', variant: '', sku: 'noi', listed: 2 }] }), 'listings');
+  const warning = await screen.findByTestId('listings-unlinked');
+  expect(warning.textContent).toContain('2 sản phẩm đang bán');
+  expect(warning.textContent).toContain('Bếp Xinh: chưa sản phẩm nào');
+  expect(screen.queryByText('Không có sản phẩm nào cần sửa.')).toBeNull();
+  click(within(warning).getByRole('button'));
+  expect(screen.getAllByTestId('unlinked-listing')).toHaveLength(2);
+  type(screen.getByLabelText('Tìm sản phẩm chưa liên kết'), 'noi c');
+  click(screen.getByRole('button', { name: 'Có phải Hàng noi?' }));
+  await waitFor(() => expect(stock.link).toHaveBeenCalledWith({ shopId: 's1', name: 'Nồi C', variant: '' }, 'noi'));
 });
 
 test('listings to change say what to write, and unread shops are ticked off by hand', async () => {

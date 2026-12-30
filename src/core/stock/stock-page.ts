@@ -2,7 +2,7 @@ import { DAY_MS } from '../stats/vn-time';
 import type { Database } from '../store/db';
 import type { GoodsStore } from './goods-store';
 import type { LinksStore } from './links-store';
-import { listingsToChange, shopsWithoutProducts, type ListingToChange } from './listings';
+import { listingsToChange, shopsWithoutProducts, unlinkedListings, type ListingToChange, type UnlinkedListing } from './listings';
 import type { Stock } from './stock';
 import type { Goods, Level, OrderToCheck, PriceList, UnknownListing } from './types';
 
@@ -30,6 +30,10 @@ export interface StockPage {
   toChange: ListingToChange[];
   /** Shops whose listings can't be compared, only watched for goods that sell out or come back. */
   unread: string[];
+  /** Of those, the ones without a single link: not even that is known. */
+  blind: string[];
+  /** On sale, and linked to nothing. */
+  unlinked: UnlinkedListing[];
   unknown: UnknownListing[];
   toCheck: OrderToCheck[];
 }
@@ -47,6 +51,10 @@ export function stockPage(d: { db: Database; goods: GoodsStore; links: LinksStor
   const listings = new Map<string, number>();
   for (const l of d.links.all()) if (l.goodsId) listings.set(l.goodsId, (listings.get(l.goodsId) ?? 0) + 1);
   const openedAt = d.stock.openedAt();
+  const matcher = d.stock.matcher();
+  const unknown = d.stock.unknown();
+  const unread = openedAt ? shopsWithoutProducts(d.db) : [];
+  const linked = new Set(d.links.all().map((l) => l.shopId));
   return {
     openedAt,
     rows: goods.map((g) => {
@@ -55,9 +63,11 @@ export function stockPage(d: { db: Database; goods: GoodsStore; links: LinksStor
       return { ...g, ...level, sold: sold.get(g.id) ?? 0, daysLeft: days, low: g.active && (g.minStock !== null ? level.sellable <= g.minStock : days !== null && days <= LOW_DAYS), prices: prices.get(g.id) ?? {}, listings: listings.get(g.id) ?? 0 };
     }),
     priceLists: d.goods.priceLists(),
-    toChange: openedAt ? listingsToChange(d.db, d.links, d.stock.matcher(), levels, daysLeft) : [],
-    unread: openedAt ? shopsWithoutProducts(d.db) : [],
-    unknown: d.stock.unknown(),
+    toChange: openedAt ? listingsToChange(d.db, d.links, matcher, levels, daysLeft) : [],
+    unread,
+    blind: unread.filter((id) => !linked.has(id)),
+    unlinked: openedAt ? unlinkedListings(d.db, matcher, unknown) : [],
+    unknown,
     toCheck: d.stock.toCheck(),
   };
 }

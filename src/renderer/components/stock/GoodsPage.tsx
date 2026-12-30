@@ -32,8 +32,9 @@ export function GoodsPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
     return words.every((w) => text.includes(w));
   };
   const rows = page.rows.filter((r) => FILTERS[filter](r) && fits(r));
-  // Soonest gone first, where that is what is asked.
-  const sorted = filter === 'low' ? rows.toSorted((a, b) => (a.daysLeft ?? 1e6) - (b.daysLeft ?? 1e6)) : filter === 'out' ? rows.toSorted((a, b) => b.sold - a.sold) : rows;
+  // Soonest gone first, where that is what is asked. Otherwise by name, with what is neither there nor sold at the end.
+  const idle = (r: StockRow) => Number(r.sellable === 0 && r.onHand === 0 && r.sold === 0);
+  const sorted = filter === 'low' ? rows.toSorted((a, b) => (a.daysLeft ?? 1e6) - (b.daysLeft ?? 1e6)) : filter === 'out' ? rows.toSorted((a, b) => b.sold - a.sold) : rows.toSorted((a, b) => idle(a) - idle(b));
   const options = (Object.keys(FILTERS) as Filter[]).map((value) => ({ value, label: `${t.filters[value]} ${formatCount(page.rows.filter(FILTERS[value]).length)}` }));
   const row = opened && page.rows.find((r) => r.id === opened);
   return (

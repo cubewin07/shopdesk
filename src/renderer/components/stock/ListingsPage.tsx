@@ -10,11 +10,14 @@ import { More, numeric, PAGE, td, th } from './parts';
 const t = vi.stock.listings;
 
 /** Kho → Cần sửa trên sàn: ShopDesk can't write to the shops, so it says exactly what to change there. */
-export function ListingsPage({ page, shops, onOpenShop }: { page: StockPage; shops: Shop[]; onOpenShop: (id: string) => void }) {
+export function ListingsPage({ page, shops, onOpenShop, onLink }: { page: StockPage; shops: Shop[]; onOpenShop: (id: string) => void; onLink: () => void }) {
   const [shown, setShown] = useState(PAGE);
   const [failed, setFailed] = useState(false);
   const shopOf = (id: string) => shops.find((s) => s.id === id);
-  const unread = page.unread.flatMap((id) => shopOf(id)?.displayName ?? []);
+  const names = (ids: string[]) => ids.flatMap((id) => shopOf(id)?.displayName ?? []).join(', ');
+  const unread = names(page.unread.filter((id) => !page.blind.includes(id)));
+  const blind = names(page.blind);
+  const compared = page.unlinked.length === 0 && page.blind.length === 0;
   const done = async (l: ListingToChange) => {
     try {
       await window.shopdesk.stock.checked({ shopId: l.shopId, name: l.name, variant: l.variant }, l.sellable > 0);
@@ -27,15 +30,28 @@ export function ListingsPage({ page, shops, onOpenShop }: { page: StockPage; sho
     <div data-testid="stock-listings" className="flex flex-col gap-5">
       <div className="flex max-w-[76ch] flex-col gap-1">
         <p>{t.intro}</p>
-        {unread.length > 0 && <p className="text-note text-muted">{t.unread(unread.join(', '))}</p>}
+        {unread && <p className="text-note text-muted">{t.unread(unread)}</p>}
       </div>
+      {!compared && (
+        <div data-testid="listings-unlinked" className="flex max-w-[76ch] flex-col gap-1 font-semibold text-turmeric">
+          {page.unlinked.length > 0 && (
+            <p>
+              {t.unlinked(formatCount(page.unlinked.length))}{' '}
+              <button type="button" className="underline underline-offset-4" onClick={onLink}>
+                {t.link}
+              </button>
+            </p>
+          )}
+          {blind && <p>{t.blind(blind)}</p>}
+        </div>
+      )}
       {failed && (
         <p role="alert" className="font-semibold text-lacquer">
           {vi.stock.failed}
         </p>
       )}
       {page.toChange.length === 0 ? (
-        <p className="border-y border-line py-3.5 font-semibold text-jade">{t.none}</p>
+        <p className={`border-y border-line py-3.5 font-semibold ${compared ? 'text-jade' : 'text-muted'}`}>{compared ? t.none : t.noneLinked}</p>
       ) : (
         <table className="w-full table-fixed border-collapse">
           <thead>
