@@ -3,6 +3,7 @@ import { canSend, SHOP_STAGES, shopStage, type Shop, type ShopStage } from '../.
 import { vi } from '../i18n/vi';
 import { ApprovalSettings } from './ApprovalSettings';
 import { AutopilotSettings } from './AutopilotSettings';
+import { BackupSettings } from './BackupSettings';
 import { McpSettings } from './McpSettings';
 import { SapoSettings } from './SapoSettings';
 import { ServiceSettings } from './ServiceSettings';
@@ -35,6 +36,7 @@ const SECTIONS = [
   { id: 'settings-telegram', label: vi.settings.nav.telegram },
   { id: 'settings-mcp', label: vi.settings.nav.mcp },
   { id: 'settings-shopmanager', label: vi.settings.nav.shopManager },
+  { id: 'settings-backup', label: vi.settings.nav.backup },
   { id: 'settings-update', label: vi.settings.nav.update },
 ];
 
@@ -225,6 +227,9 @@ export function SettingsView({ startAt = null, ...props }: ViewProps) {
         </div>
         <div id="settings-sapo" className="scroll-mt-6">
           <SapoSettings />
+        </div>
+        <div id="settings-backup" className="scroll-mt-6">
+          <BackupSettings />
         </div>
         <div id="settings-update" className="scroll-mt-6">
           <UpdateSettings />

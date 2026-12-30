@@ -57,6 +57,7 @@ let db: ReturnType<typeof openDb>;
 let downloads: DownloadRegistry;
 let holds: ChatHolds;
 let revealed: string[];
+let opened: string[] = [];
 
 beforeEach(() => {
   db = openDb(':memory:');
@@ -102,7 +103,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, replies, holds, downloads, showItemInFolder: (p) => void revealed.push(p), orders, products, overview: new Overview(db), sync: new ShopSyncStore(db), reviews: new ReviewsStore(db) });
+  }, { inbox, host, replies, holds, downloads, showItemInFolder: (p) => void revealed.push(p), openPath: async (p) => (opened.push(p), ''), orders, products, overview: new Overview(db), sync: new ShopSyncStore(db), reviews: new ReviewsStore(db) });
 });
 
 describe('registerIpc', () => {
@@ -294,6 +295,11 @@ describe('downloads ipc', () => {
     await expect(ipc.invoke(CHANNELS.browserShowInFolder, 'nope')).rejects.toThrow();
     await expect(ipc.invoke(CHANNELS.browserShowInFolder, '/etc/passwd')).rejects.toThrow();
     await expect(ipc.invoke(CHANNELS.browserShowInFolder, 42)).rejects.toThrow();
+    // Only PDFs open; a program a page sent never does.
+    await ipc.invoke(CHANNELS.browserOpenPdf, downloads.add('/tmp/nhan.pdf'));
+    await expect(ipc.invoke(CHANNELS.browserOpenPdf, downloads.add('/tmp/nhan.pdf.command'))).rejects.toThrow('not a PDF');
+    await expect(ipc.invoke(CHANNELS.browserOpenPdf, '/tmp/nhan.pdf')).rejects.toThrow('not a PDF');
+    expect(opened).toEqual(['/tmp/nhan.pdf']);
     expect(revealed).toEqual([]);
   });
 });

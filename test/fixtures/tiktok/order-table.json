@@ -1,0 +1,29 @@
+[
+  {
+    "mainOrderId": "580000000000000001",
+    "createTime": "1798430400",
+    "mainOrderStatus": 101,
+    "mainOrderSubStatus": 1,
+    "orderStatus": { "skuDisplayStatus": 111 },
+    "totalFee": { "priceWithSymbol": "408.000₫", "price": "408000", "symbol": "₫", "currency": "VND" },
+    "buyer": { "buyer_nickname": "khach_vi_du" },
+    "fulfillUnitList": [{ "deliveryInfo": {} }],
+    "skuList": [
+      { "skuId": "1700000000000000001", "productId": "1700000000000000000", "productName": "Nắp kính ví dụ 16cm | 18cm", "skuName": "Nắp kính 16cm, Mặc định", "sellerSkuName": "NK16", "quantity": 2, "price": { "price": "50000", "currency": "VND" }, "totalPrice": { "price": "100000", "currency": "VND" }, "orderStatus": { "skuDisplayStatus": 111 } },
+      { "skuId": "1700000000000000003", "productId": "1700000000000000002", "productName": "Chảo ví dụ", "skuName": "28 CM ", "sellerSkuName": "", "quantity": 1, "price": { "price": "300000", "currency": "VND" }, "totalPrice": { "price": "300000", "currency": "VND" }, "orderStatus": { "skuDisplayStatus": 111 } }
+    ]
+  },
+  {
+    "mainOrderId": "580000000000000002",
+    "createTime": "1798426800",
+    "mainOrderStatus": 102,
+    "mainOrderSubStatus": 310,
+    "orderStatus": { "skuDisplayStatus": 121 },
+    "totalFee": { "priceWithSymbol": "589.000₫", "price": "589000", "symbol": "₫", "currency": "VND" },
+    "buyer": { "buyer_nickname": "khach_vi_du_2" },
+    "fulfillUnitList": [{ "deliveryInfo": { "trackingNumber": "860000000001" } }],
+    "skuList": [
+      { "skuId": "1700000000000000005", "productId": "1700000000000000004", "productName": "Nồi ví dụ", "skuName": "26cm", "sellerSkuName": "NOI26", "quantity": 1, "price": { "price": "589000", "currency": "VND" }, "totalPrice": { "price": "589000", "currency": "VND" }, "orderStatus": { "skuDisplayStatus": 121 } }
+    ]
+  }
+]

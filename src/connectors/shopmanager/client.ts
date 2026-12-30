@@ -15,6 +15,8 @@ export const ALLOWED_TOOLS = [
   'sm_tiktok_chat_message_list',
   'sm_shopee_order_search',
   'sm_tiktok_order_search',
+  // One order from ShopManager's own copy, for the size of each product.
+  'sm_tiktok_order_get',
   'sm_shopee_product_search',
   // Live reads of Seller Center's rating pages: call them sparingly.
   'sm_shopee_review_list',

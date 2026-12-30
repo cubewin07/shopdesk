@@ -28,7 +28,7 @@ export interface ConnectorHostDeps {
   bus: EventBus;
   /** Chats a person is typing in. */
   holds?: { active(conversationId: string): boolean };
-  views: Pick<ViewHost, 'workerPage' | 'senderPage' | 'ordersPage'>;
+  views: Pick<ViewHost, 'workerPage' | 'workspacePage' | 'senderPage' | 'ordersPage'>;
   /** Picks the connector for a shop (default: by platform; Sapo shops get the Sapo connector in main). */
   connectorFor?: (shop: OnlineShop) => PlatformConnector;
   sleep?: (ms: number) => Promise<void>;
@@ -114,6 +114,7 @@ export class ConnectorHost {
     await connector.attach({
       shopId: shop.id,
       worker: views.workerPage(shop.id),
+      ...(views.workspacePage ? { workspace: () => views.workspacePage!(shop.id) } : {}),
       ...(views.senderPage ? { openSender: () => views.senderPage!(shop.id) } : {}),
       ...(views.ordersPage ? { openOrders: () => views.ordersPage!(shop.id) } : {}),
       syncFailed: () => this.syncFailed.has(shop.id),
@@ -142,9 +143,10 @@ export class ConnectorHost {
   }
 
   private async firstOrders(shop: OnlineShop, connector: PlatformConnector): Promise<void> {
-    const orders = await this.safely(shop, 'orders', () => this.syncOrders(shop.id, connector, ORDER_BACKFILL_DAYS));
+    let complete = false;
+    const orders = await this.safely(shop, 'orders', async () => void (complete = await this.syncOrders(shop.id, connector, ORDER_BACKFILL_DAYS)));
     if (this.connectors.get(shop.id) !== connector) return; // removed meanwhile
-    if (orders !== 'unsupported') this.keepOrdersFresh(shop, connector, orders === 'ok');
+    if (orders !== 'unsupported') this.keepOrdersFresh(shop, connector, complete);
     this.keepReviewsFresh(shop.id, connector);
     await this.syncToday(shop.id, connector);
     this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
@@ -176,8 +178,8 @@ export class ConnectorHost {
         // A refresh that fails is tried again in 10 minutes: no reason to mark the shop as broken.
         this.syncOrders(shop.id, connector, days)
           .then(
-            () => {
-              gap = false;
+            (whole) => {
+              gap = !whole;
               this.recovered(shop.id, 'orders');
             },
             (e: unknown) => {
@@ -314,13 +316,15 @@ export class ConnectorHost {
     this.deps.bus.emit({ type: 'shop.updated', shop: this.deps.repo.update(shopId, { status: 'active' }) });
   }
 
-  private async syncOrders(shopId: string, connector: PlatformConnector, days: number): Promise<void> {
+  /** Whether every order up to now was read: false when newer ones may be missing. */
+  private async syncOrders(shopId: string, connector: PlatformConnector, days: number): Promise<boolean> {
     const startedAt = new Date();
     const daysAgo = (n: number) => new Date(startedAt.getTime() - n * 86_400_000);
     const since = daysAgo(days);
     let truncated = false;
     let completeFrom: string | undefined;
     let unreadable: string | undefined;
+    let partial = false;
     let open: string[] | undefined;
     const reading = connector.listOrders({
       since,
@@ -328,6 +332,7 @@ export class ConnectorHost {
       stored: this.deps.orders.withSource(shopId, daysAgo(ORDER_BACKFILL_DAYS).toISOString()),
       onUnreadable: (error) => (unreadable = error),
       onOpen: (ids) => (open = ids),
+      onPartial: () => (partial = true),
       onTruncated: (from) => {
         truncated = true;
         completeFrom = from;
@@ -336,14 +341,16 @@ export class ConnectorHost {
     const list = await reading.catch((e: unknown) => {
       throw unreadable ? new UnreadableOrdersError(unreadable) : e;
     });
-    if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
+    if (this.connectors.get(shopId) !== connector) return false; // removed meanwhile
     for (const o of list) this.deps.orders.upsert(shopId, o);
     if (open) this.deps.orders.closeOthers(shopId, open, startedAt.toISOString());
-    if (connector.ordersUnreadable) return;
+    if (connector.ordersUnreadable) return true;
     // Lists are newest first, so one cut short is complete back to its oldest order, unless the source knows better.
     const from = truncated ? completeFrom ?? list.reduce((min, o) => (o.createdAt < min ? o.createdAt : min), startedAt.toISOString()) : since.toISOString();
-    this.deps.sync.recordOrders(shopId, from, startedAt.toISOString());
+    // With newer orders missing the shop keeps the time of its last full read, so its figures warn once that is old.
+    if (!partial) this.deps.sync.recordOrders(shopId, from, startedAt.toISOString());
     if (unreadable) throw new UnreadableOrdersError(unreadable);
+    return !partial;
   }
 
   /** Extra figures only: a failure is logged and the last reading stays, with its time. */

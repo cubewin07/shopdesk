@@ -4,6 +4,7 @@ import type { OverviewReport } from '../../../core/stats/overview';
 import type { Bucket, PeriodSpec } from '../../../core/stats/period';
 import { vi } from '../../i18n/vi';
 import { useOverview } from '../../state/useOverview';
+import type { StockSection } from '../stock/StockView';
 import type { MoneySection } from '../money/MoneyView';
 import type { OrdersStart } from '../orders/OrdersView';
 import type { TabId } from '../PageNav';
@@ -33,11 +34,12 @@ interface Props {
   onOpenOrders: (filter: OrdersStart) => void;
   onOpenShop: (shopId: string) => void;
   onOpenMoney: (section: MoneySection) => void;
+  onOpenStock: (section: StockSection) => void;
   onOpenCare: (section: CareSection) => void;
 }
 
 /** The whole business, one platform or one shop, over any period: what was sold, what is waiting, what is kept (overview-money design §2). */
-export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpenMoney, onOpenCare }: Props) {
+export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpenMoney, onOpenStock, onOpenCare }: Props) {
   const [period, setPeriod] = useState<PeriodSpec>({ kind: 'today' });
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [picked, setScope] = useState<ShopScope>('all');
@@ -85,7 +87,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
               <SalesWords report={report} shops={shops} />
               {charted && <SalesChart report={report} bucket={buckets} />}
             </div>
-            <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} />
+            <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} onOpenStock={onOpenStock} />
           </div>
           <div className="mt-11">
             <MoneyPath report={report} everything={scope === 'all'} onOpenMoney={onOpenMoney} />

@@ -205,7 +205,7 @@ describe('ConnectorHost', () => {
 
   test('a stub platform schedules no re-sync', async () => {
     const timers: unknown[] = [];
-    const s = setup('tiktok', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
+    const s = setup('lazada', { every: (fn, ms) => (timers.push([fn, ms]), () => {}) });
     await s.host.attach(s.shop);
     expect(timers).toEqual([]);
   });
@@ -317,7 +317,7 @@ describe('ConnectorHost', () => {
   });
 
   test('a shop whose chats nobody can read keeps its warning', async () => {
-    const s = setup('tiktok');
+    const s = setup('lazada');
     s.repo.update(s.shop.id, { status: 'degraded' });
     await s.host.attach(s.repo.get(s.shop.id)!);
     expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
@@ -441,6 +441,26 @@ describe('ConnectorHost', () => {
       });
       await s.tick();
       expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
+    });
+
+    test('orders of a source that is cut off from the shop are kept, but the shop was not read; the next read goes all the way back', async () => {
+      const s = withTimers();
+      const real = s.fake.listOrders.bind(s.fake);
+      const since: (Date | undefined)[] = [];
+      let cutOff = true;
+      vi.spyOn(s.fake, 'listOrders').mockImplementation(async (o) => {
+        since.push(o?.since);
+        if (cutOff) o?.onPartial?.();
+        return real(o);
+      });
+      await s.host.attach(s.shop);
+      expect(s.db.prepare('SELECT COUNT(*) FROM orders').pluck().get()).toBeGreaterThan(0);
+      expect(completeFrom(s)).toBeUndefined();
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      cutOff = false;
+      await s.tick();
+      expect(completeFrom(s)).toBe(since[1]!.toISOString());
+      expect(Math.abs(since[1]!.getTime() - since[0]!.getTime())).toBeLessThan(60_000);
     });
 
     test('the source gets the orders it can ask about again, and names the unfinished ones', async () => {

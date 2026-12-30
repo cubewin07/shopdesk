@@ -1,20 +1,26 @@
 import { describe, expect, test, vi } from 'vitest';
 import orders from '../../../test/fixtures/shopmanager/orders.json';
-import { NotImplementedError } from '../registry';
+import { NotImplementedError, SourceUnavailableError } from '../registry';
 import type { ConnectorEvent, ShopContext } from '../types';
-import type { AllowedTool, ShopManagerClient } from './client';
+import { ShopManagerError, type AllowedTool, type ShopManagerClient } from './client';
 import { ShopManagerConnector, type SmShopRef } from './shopmanager-connector';
 
 const SHOPEE: SmShopRef = { platform: 'shopee', smShopId: 'sm-shop-shopee-1', sellerId: '1' };
 const TIKTOK: SmShopRef = { platform: 'tiktok', smShopId: 'sm-shop-tiktok-1', sellerId: null };
 
-function setup(ref: SmShopRef, data: { orders?: unknown[]; products?: unknown[] } = {}) {
+function setup(ref: SmShopRef, data: { orders?: unknown[]; products?: unknown[]; lines?: Record<string, unknown[]>; connected?: boolean } = {}) {
   const calls: { tool: AllowedTool; args: Record<string, unknown> }[] = [];
   const health = { ok: true };
   const client = {
     call: vi.fn(async (tool: AllowedTool, args: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => {
       calls.push({ tool, args });
       if (tool.endsWith('_order_search')) return schema.parse({ items: data.orders ?? [], total: (data.orders ?? []).length });
+      if (tool === 'sm_tiktok_order_get') {
+        const listItem = data.lines?.[String(args.orderId)];
+        if (!listItem) throw new ShopManagerError('tool_error', 'not found');
+        return schema.parse({ data: { listItem } });
+      }
+      if (tool === 'sm_system_context') return schema.parse({ data: { sellers: { items: [{ id: ref.smShopId, name: 'S', platform: ref.platform, sellerId: '1', connected: data.connected ?? true }] } } });
       if (tool === 'sm_shopee_product_search') return schema.parse({ items: data.products ?? [], total: 0 });
       return schema.parse({ items: [], total: 0 });
     }),
@@ -46,13 +52,52 @@ describe('ShopManagerConnector orders, products, health', () => {
     expect(h.calls[0]).toEqual({ tool: 'sm_tiktok_order_search', args: { filter: { shopDoc: 'sm-shop-tiktok-1', timeOrder: { $gte: since.toISOString() } }, limit: 100, cursor: '' } });
   });
 
+  test('TikTok orders get the size of each product, asked for once; the price there is not one of a piece', async () => {
+    const line = { productName: 'Chảo ví dụ', modelName: '28cm, Mặc định', sku: '', quantity: 2, price: 640000 };
+    const h = setup(TIKTOK, { orders: [orders.tiktok], lines: { [orders.tiktok.orderId]: [line, { ...line, modelName: '30cm', quantity: 1 }] } });
+    for (let i = 0; i < 2; i++)
+      expect((await h.connector.listOrders({}))[0]!.items).toEqual([
+        { name: 'Chảo ví dụ', variant: '28cm, Mặc định', quantity: 2, price: 0 },
+        { name: 'Chảo ví dụ', variant: '30cm', quantity: 1, price: 0 },
+      ]);
+    expect(h.calls.filter((c) => c.tool === 'sm_tiktok_order_get')).toHaveLength(1);
+  });
+
+  test('60 orders are asked about per read, never cancelled or Shopee ones', async () => {
+    const rows = Array.from({ length: 70 }, (_, i) => ({ ...orders.tiktok, orderId: `9${i}`, orderSn: `9${i}` }));
+    const h = setup(TIKTOK, { orders: rows, lines: Object.fromEntries(rows.map((r) => [r.orderId, [{ productName: 'A', modelName: 'S', quantity: 1 }]])) });
+    const asked = () => h.calls.filter((c) => c.tool === 'sm_tiktok_order_get').length;
+    await h.connector.listOrders({});
+    expect(asked()).toBe(60);
+    await h.connector.listOrders({});
+    expect(asked()).toBe(70);
+    const cancelled = setup(TIKTOK, { orders: [{ ...orders.tiktok, status: 'ORDER_STATUS_CANCELED' }] });
+    await cancelled.connector.listOrders({});
+    expect(cancelled.calls.map((c) => c.tool)).toEqual(['sm_tiktok_order_search']);
+  });
+
+  test('logged out of the shop, ShopManager only has old orders, and says so', async () => {
+    const onPartial = vi.fn();
+    await setup(TIKTOK, { orders: [orders.tiktok] }).connector.listOrders({ onPartial });
+    expect(onPartial).not.toHaveBeenCalled();
+    expect(await setup(TIKTOK, { orders: [orders.tiktok], connected: false }).connector.listOrders({ onPartial })).toHaveLength(1);
+    expect(onPartial).toHaveBeenCalledTimes(1);
+  });
+
+  test('closed, its orders are "not available now"', async () => {
+    const h = setup(TIKTOK);
+    vi.spyOn(h.connector['client'], 'call').mockRejectedValue(new ShopManagerError('unreachable', 'down'));
+    await expect(h.connector.listOrders({})).rejects.toBeInstanceOf(SourceUnavailableError);
+  });
+
   describe('more orders than one page', () => {
     const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ ...orders.tiktok, orderId: `9${i}`, orderSn: `9${i}` }));
     /** Like ShopManager: a page starts where `cursor` says, and the answer names the next one. `skip` is ignored. */
     const paged = (all: unknown[], next: (at: number) => number | null = (at) => (at + 100 < all.length ? at + 100 : null)) => {
       const h = setup(TIKTOK);
       const cursors: unknown[] = [];
-      vi.spyOn(h.connector['client'], 'call').mockImplementation((async (_t: AllowedTool, a: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => {
+      vi.spyOn(h.connector['client'], 'call').mockImplementation((async (t: AllowedTool, a: Record<string, unknown>, schema: { parse: (x: unknown) => unknown }) => {
+        if (t === 'sm_tiktok_order_get') throw new ShopManagerError('tool_error', 'not found');
         cursors.push(a.cursor);
         const at = Number(a.cursor || 0);
         const to = next(at);

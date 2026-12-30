@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AppEvent } from '../../core/events';
 import type { OverviewQuery, OverviewReport } from '../../core/stats/overview';
 
-const REFRESH_ON = new Set<AppEvent['type']>(['orders.synced', 'import.done', 'order.updated', 'orders.unusual_changed', 'inbox.updated', 'escalation.changed', 'reviews.synced', 'buyer.waiting', 'product.badlyRated', 'shop.added', 'shop.removed', 'shop.updated']);
+const REFRESH_ON = new Set<AppEvent['type']>(['orders.synced', 'import.done', 'stock.changed', 'order.updated', 'orders.unusual_changed', 'inbox.updated', 'escalation.changed', 'reviews.synced', 'buyer.waiting', 'product.badlyRated', 'shop.added', 'shop.removed', 'shop.updated']);
 /** A sync announces many chats at once: one refresh covers them all. */
 export const OVERVIEW_COALESCE_MS = 400;
 /** The hour moves on even when nothing happens. */

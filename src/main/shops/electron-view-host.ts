@@ -290,6 +290,13 @@ export class ElectronViewHost implements ViewHost {
     return this.pageOf(v.worker.webContents);
   }
 
+  workspacePage(shopId: string): Pick<PageHandle, 'url' | 'executeJavaScript'> {
+    const wc = this.workspaceContents(shopId);
+    if (!wc) return { url: () => '', executeJavaScript: () => Promise.reject(new Error('the page is gone')) };
+    const { url, executeJavaScript } = this.pageOf(wc);
+    return { url, executeJavaScript };
+  }
+
   senderPage(shopId: string): InputPage {
     const v = this.views.get(shopId);
     if (!v) throw new Error(`no views for shop ${shopId}`);

@@ -7,7 +7,7 @@ import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
 import { NotLoggedInError, SourceUnavailableError } from '../registry';
-import type { ClosablePage, ConnectorEvent, InputPage, Order, PageHandle } from '../types';
+import type { ClosablePage, ConnectorEvent, InputPage, Order, PageHandle, ShopReads } from '../types';
 import { runConnectorContract } from '../contract';
 import type { OrderCards } from './order-page';
 import { ShopeeConnector } from './shopee-connector';
@@ -50,7 +50,7 @@ function senderPage(onEnter: (text: string) => void, o: { header?: boolean } = {
   return { page, typed };
 }
 
-function harness(opts: { url?: string } = {}) {
+function harness(opts: { url?: string; reads?: ShopReads } = {}) {
   let url = opts.url ?? 'https://banhang.shopee.vn/';
   const scripts: string[] = [];
   const drains: (TapDrain | null)[] = [];
@@ -84,6 +84,7 @@ function harness(opts: { url?: string } = {}) {
     log: (m, d) => logs.push([m, d]),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms >= 15_000 ? 30 : 0)),
     stepMs: 0,
+    reads: opts.reads,
   });
   const events: ConnectorEvent[] = [];
   /** What Shopee does when Enter is pressed: by default, push a copy of our own message. */
@@ -537,6 +538,37 @@ describe('ShopeeConnector', () => {
       expect(onOpen).toHaveBeenCalledWith([]);
     });
 
+    describe('with Shop Manager as the spare', () => {
+      const spare = (list: Order[] = [{ platformOrderId: 'A1', updatedAt: '2026-12-01T00:00:00.000Z' } as Order]) => ({ listOrders: vi.fn(async () => list), getOrder: vi.fn() }) satisfies ShopReads;
+
+      test('it is not asked while ShopDesk can read the orders itself', async () => {
+        const reads = spare();
+        const h = harness({ reads });
+        h.api[DETAIL] = ok(detail);
+        await h.connector.attach({ ...h.ctx, openOrders: ordersPage().openOrders });
+        expect((await h.connector.listOrders({})).map((o) => o.platformOrderId)).toEqual(['261225TEST0001']);
+        expect(reads.listOrders).not.toHaveBeenCalled();
+      });
+
+      test('it steps in when the order page asks for verification, with what it says now', async () => {
+        const reads = spare();
+        const h = harness({ reads });
+        await h.connector.attach({ ...h.ctx, openOrders: ordersPage({ verification: true }).openOrders });
+        h.advance(60_000);
+        expect(await h.connector.listOrders({})).toEqual([{ platformOrderId: 'A1', updatedAt: '1970-01-01T00:01:00.000Z' }]);
+        expect(await h.connector.listOrders({})).toHaveLength(1);
+        expect(h.logs.filter(([m]) => m === 'shopee orders read through the spare source')).toHaveLength(2);
+      });
+
+      test('when it fails too, the reason is the one of the shop itself', async () => {
+        const reads = spare();
+        reads.listOrders.mockRejectedValue(new SourceUnavailableError('ShopManager (unreachable)'));
+        const h = harness({ reads });
+        await h.connector.attach({ ...h.ctx, openOrders: ordersPage({ verification: true }).openOrders });
+        await expect(h.connector.listOrders({})).rejects.toThrow(/verification/);
+      });
+    });
+
     test('an order in an unknown format is reported by field name', async () => {
       const h = harness();
       h.api[DETAIL] = ok({ code: 0, data: { ...detail.data, total_price: 'abc' } });
@@ -549,7 +581,7 @@ describe('ShopeeConnector', () => {
     });
   });
 
-  test('orders come from the helper source when there is one, even before the login check', async () => {
+  test('where there is no hidden page, orders come from the helper source, even before the login check', async () => {
     const order = { platformOrderId: 'A1' } as Order;
     const reads = { listOrders: vi.fn(async () => [order]), getOrder: vi.fn(async () => order) };
     const c = new ShopeeConnector({ reads });

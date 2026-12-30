@@ -36,6 +36,8 @@ export type AppEvent =
   | { type: 'buyer.waiting'; minutes: number; waits: { shopId: string; conversationId: string; since: string }[] }
   /** Products that have just collected too many low ratings. Once until they recover and get worse again. */
   | { type: 'product.badlyRated'; products: BadProduct[] }
+  /** Stock on hand, what is held back, or which goods a listing is. */
+  | { type: 'stock.changed' }
   | { type: 'import.done'; kind: ImportKind }
   | { type: 'download.done'; shopId: string; downloadId: string; filename: string; state: 'completed' | 'cancelled' | 'interrupted' }
   | {

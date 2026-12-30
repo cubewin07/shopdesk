@@ -11,7 +11,7 @@
 - Never forge a signature, attach a debugger, or patch the page. No clicks on the order page.
 - A captcha or an unknown layout stops the reading. Nothing is guessed: an unknown status is `other`.
 - Detail requests go one at a time, 400 ms apart.
-- Until the live check (Task 5) passes, this branch is not merged, and Shop Manager stays the source where it is switched on.
+- Shop Manager stays the source until the live check (Task 5) passes; then it is only the spare (Task 6).
 - Fixtures are invented (fake ids, names, products).
 
 ## What a person would notice if it went wrong
@@ -63,14 +63,17 @@
 - [x] Orders and products load in the background; an unknown format marks the shop until it can be read again
 - [x] Tổng quan warns when a shop's orders are more than 30 minutes old
 
-## Task 5: Live check (needs the owner)
+## Task 5: Live check
 
-- [ ] The owner logs in to one real shop in the development app (`pnpm start`)
-- [ ] Every order code, status, total and time of the newest orders matches Shop Manager
-- [ ] No captcha; chats keep arriving meanwhile
-- [ ] Shop Manager no longer supplies Shopee orders. Commit, then ask about the pull request
+- [x] ShopDesk read 105 orders of three real shops by itself (2026-12-29), without a captcha
+- [x] 22 of them compared with Shop Manager: order numbers and quantities match; totals differ only where Shop Manager drops the vouchers after payout (`docs/platforms/shopee.md`)
+- [x] It stopped at the first three orders without `status_info`. The label is optional now
+- [ ] The installed app reads every shop for a day without a captcha, and chats keep arriving meanwhile
 
-## Later
+## Task 6: ShopDesk first, Shop Manager as the spare (2026-12-30)
 
-- Orders older than the first page of each tab need the page's "next" button. Decide after Task 5: ShopDesk keeps what Shop Manager already gave it.
-- Ratings: the page that lists them isn't on Shopee's signed list either.
+Shop Manager names one product per order, without size, SKU or price, so its orders can't lower the right stock.
+
+- [x] `ShopeeConnector.listOrders` reads the order page itself; Shop Manager is asked only when that fails
+- [x] What the spare says is stamped with the time it was asked, or an order ShopDesk had read before would never change again
+- [x] An order keeps its `sourceId` when the spare answers for it

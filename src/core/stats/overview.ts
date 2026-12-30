@@ -374,6 +374,7 @@ export class Overview {
       unusualOrders: this.sources.unusualOrders(),
       waitingTooLong: this.sources.waitingTooLong(),
       badlyRatedProducts: this.sources.badlyRatedProducts(),
+      business: this.sources.business(),
     };
   }
 

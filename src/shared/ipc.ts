@@ -35,6 +35,8 @@ import type { AutopilotModel } from '../autopilot/model';
 import type { DutyHolder } from '../core/duty';
 import type { AutopilotAlert } from '../core/events';
 import type { FeedbackContext, FeedbackInput, FeedbackResult } from '../core/feedback/feedback';
+import type { Areas } from './areas';
+import type { BackupState } from './backup';
 import type { UpdateNotice, UpdateState } from '../core/update/update-flow';
 
 export const CHANNELS = {
@@ -59,6 +61,7 @@ export const CHANNELS = {
   browserNavigate: 'browser:navigate',
   browserState: 'browser:state',
   browserShowInFolder: 'browser:showInFolder',
+  browserOpenPdf: 'browser:openPdf',
   overviewGet: 'overview:get',
   financeCosts: 'finance:costs',
   financeAddCost: 'finance:addCost',
@@ -94,6 +97,10 @@ export const CHANNELS = {
   serviceSettings: 'service:settings',
   serviceSetSettings: 'service:setSettings',
   productsSearch: 'products:search',
+  backupState: 'backup:state',
+  backupNow: 'backup:now',
+  backupChoose: 'backup:choose',
+  backupShow: 'backup:show',
   reconcileGet: 'reconcile:get',
   reconcileOrder: 'reconcile:order',
   reconcilePayout: 'reconcile:payout',
@@ -270,7 +277,7 @@ export type MatchResult = { ok: true } | { ok: false; error: MatchError };
 export type AddShopResult = { ok: true; shop: Shop } | { ok: false; error: string };
 
 /** Exposed to the app's renderer as `window.shopdesk` (never to shop views). */
-export interface ShopDeskApi {
+export interface ShopDeskApi extends Areas {
   shops: {
     list(): Promise<Shop[]>;
     add(input: NewShopInput): Promise<AddShopResult>;
@@ -458,6 +465,16 @@ export interface ShopDeskApi {
     state(shopId: string): Promise<NavState | null>;
     /** Reveal a finished download in Finder, by the id from its `download.done` event. */
     showInFolder(downloadId: string): Promise<void>;
+    /** Opens a downloaded PDF, such as shipping labels, in the Mac's own viewer, to print from there. */
+    openPdf(downloadId: string): Promise<void>;
+  };
+  /** Cài đặt → Sao lưu. */
+  backup: {
+    state(): Promise<BackupState>;
+    now(): Promise<BackupState>;
+    /** Asks for a folder in the system's dialog, then copies into it. */
+    choose(): Promise<BackupState>;
+    show(): Promise<void>;
   };
   /** Cài đặt → Cập nhật. Progress arrives as `update.changed` events. */
   update: {

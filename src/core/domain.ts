@@ -12,7 +12,8 @@ export type ShopMode = 'auto' | 'draft_only' | 'off';
  * Whether ShopDesk reads this shop's chats, orders and products (and can send). Otherwise the shop is
  * "web only": its seller site works in the shop view, but ShopDesk reads and sends nothing
  * (decision 2026-12-21). Mirrors how main.ts picks a connector: ShopManager (Shopee, TikTok), Sapo,
- * the fake platform, or ShopDesk's own Shopee connector (phase 9). TikTok and Lazada have no native one yet.
+ * the fake platform, or ShopDesk's own Shopee connector (phase 9). For a TikTok shop
+ * without ShopManager, ShopDesk reads the orders but no chats, so it still counts as web only.
  */
 export function hasDataConnector(shop: Pick<Shop, 'platform' | 'source' | 'sapoPageId' | 'shopManagerId'>): boolean {
   if (shop.platform === 'fake') return true;

@@ -20,7 +20,7 @@ test('cost prices typed down the list, a cost added and changed, and all of it i
   };
 
   // 1. Giá vốn: type, Enter, type, Enter
-  await page.getByTestId('tab-money').click();
+  await page.keyboard.press('Meta+0');
   await page.getByRole('radio', { name: 'Giá vốn' }).click();
   await expect(page.getByTestId('cost-prices-summary')).toContainText('chưa tính được lãi');
   await shot('1-cost-prices');

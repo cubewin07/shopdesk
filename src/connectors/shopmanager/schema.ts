@@ -52,6 +52,16 @@ export const SmSellersSchema = z.object({
   }),
 });
 
+/**
+ * The lines of sm_tiktok_order_get. Its `price` is left out: over a whole order these add up to the total with
+ * shipping, whatever the quantities (748 orders, 2026-12-30), so it is not what one piece cost.
+ */
+export const SmTiktokOrderSchema = z.object({
+  data: z.object({
+    listItem: z.array(z.object({ productName: z.string().min(1), modelName: z.string().nullish(), sku: z.string().nullish(), quantity: z.number().int().positive() })).min(1),
+  }),
+});
+
 /** Compact rows of sm_shopee_order_search / sm_tiktok_order_search. */
 export const SmOrderRowSchema = z.object({
   orderId: id,
