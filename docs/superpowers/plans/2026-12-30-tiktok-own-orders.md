@@ -8,7 +8,7 @@
 
 ## Constraints
 
-- TikTok shows a slider check soon after repeated page loads (seen on the second load, 2026-12-30). So: one page per read, at most every 30 minutes, every 2 hours while Shop Manager has the shop's orders.
+- TikTok shows a slider check soon after repeated page loads (seen on the second load, 2026-12-30). So: one page per read, at most three an hour and one more every 2 hours (after 30 minutes a shop counts as no longer read), one every 2 hours in all while Shop Manager has the shop's orders.
 - A verification stops ShopDesk's own page loads until the owner has seen orders in the shop's page again. ShopDesk never touches the check.
 - Buyers' names, addresses and phones stay in the page: the script takes only what an order line needs.
 - An unknown status is `other`. A page in another format is reported, never guessed at.
@@ -39,7 +39,7 @@
 - [ ] Logged out everywhere → the shop asks for a login
 
 ## Task 4: Sizes from Shop Manager
-- [ ] TikTok orders get their lines from `sm_tiktok_order_get` (its price is for the whole line)
+- [ ] TikTok orders get their lines from `sm_tiktok_order_get` (sizes and quantities only: its line prices include shipping, so they stay unknown)
 
 ## Task 5: Wiring
 - [ ] `workspacePage(shopId)` in the view host; `main.ts` puts Shop Manager's connector behind TikTok's own

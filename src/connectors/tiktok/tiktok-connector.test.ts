@@ -95,7 +95,7 @@ describe('TikTok orders without Shop Manager', () => {
     expect(h.st.open).toBe(0);
   });
 
-  test('one page per read: all orders every half hour, another tab every two hours in between', async () => {
+  test('one page per read: all orders every 20 minutes, another tab every two hours in between', async () => {
     const h = harness();
     await h.attach();
     const partial: boolean[] = [];
@@ -103,8 +103,8 @@ describe('TikTok orders without Shop Manager', () => {
       h.st.now += 10 * MIN;
       partial.push((await h.read()).partial);
     }
-    expect(h.st.loads.map((u) => new URL(u).searchParams.get('tab'))).toEqual(['all', 'shipped', 'all', 'all', 'all', 'all', 'cancellation']);
-    expect(partial.slice(0, 4)).toEqual([false, true, true, false]); // only the newest orders count as a read
+    expect(h.st.loads.map((u) => new URL(u).searchParams.get('tab'))).toEqual(['all', 'shipped', 'all', 'all', 'all', 'all', 'all', 'all', 'cancellation', 'all']);
+    expect(partial.slice(0, 4)).toEqual([false, true, false, true]); // only the newest orders count as a read
   });
 
   test('a full page counts only back to its oldest order', async () => {

@@ -10,9 +10,9 @@ const MIN = 60_000;
 const WATCH_MS = 30_000;
 /**
  * TikTok answers repeated page loads with a slider check, so ShopDesk loads few: one per read. Reads
- * come every 10 minutes, a little early or late, hence a minute less than half an hour and two hours.
+ * come every 10 minutes, a little early or late, hence a minute less than 20 minutes and two hours.
  */
-const ALL_EVERY_MS = 29 * MIN;
+const ALL_EVERY_MS = 19 * MIN;
 const REST_EVERY_MS = 119 * MIN;
 /** After starting or a login the owner's own pages load: ShopDesk's page waits. */
 const SETTLE_MS = 5 * MIN;
