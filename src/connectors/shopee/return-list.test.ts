@@ -38,6 +38,12 @@ describe("Shopee's return list", () => {
     expect(toReturns(list)[1]!.items.map((i) => [i.quantity, i.returned])).toEqual([[3, 1], [1, 0]]);
   });
 
+  test('a size that has left the listing has no name: the return is read without it', () => {
+    const nameless = withRow((r) => ((r.product_items[0] as { model: unknown }).model = {}));
+    expect(first(nameless).items).toEqual([{ name: 'Nồi thử', variant: '', quantity: 1, returned: 1 }]);
+    expect(toReturns(nameless)).toHaveLength(toReturns(list).length);
+  });
+
   test('a failed delivery has no number of its own, and its goods are not back yet', () => {
     expect(toReturns(list)[2]).toMatchObject({ key: 'failed_delivery|261215FAKE0003', kind: 'failed_delivery', code: '', delivered: false, goodsBackAt: null, replyBy: null, refund: 0 });
   });
