@@ -376,7 +376,7 @@ describe('ConnectorHost', () => {
 
   describe('returns', () => {
     const RETURNS = 30 * 60_000;
-    const ret = (id: string): PlatformReturn => ({ key: `return|${id}`, kind: 'return', platformOrderId: id, code: '', stage: 'coming', stageRaw: 'x', hint: '', reason: '', solution: '', refund: 1, compensation: null, delivered: true, goodsBackAt: null, replyBy: null, items: [] });
+    const ret = (id: string): PlatformReturn => ({ key: `return|${id}`, kind: 'return', platformOrderId: id, code: '', stage: 'coming', stageRaw: 'x', hint: '', reason: '', solution: '', refund: 1, compensation: null, delivered: true, goodsMoving: false, goodsBackAt: null, replyBy: null, items: [] });
     const withReturns = (answer: () => Promise<{ returns: PlatformReturn[]; complete: boolean }>) => {
       const timers: { fn: () => void; ms: number; stop: () => void }[] = [];
       const s = setup('fake', { every: (fn, ms) => (timers.push({ fn, ms, stop: vi.fn() }), timers.at(-1)!.stop) });

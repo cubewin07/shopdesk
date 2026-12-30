@@ -1,10 +1,11 @@
-import { beforeEach, expect, test } from 'vitest';
-import type { OrderStatus } from '../../connectors/types';
+import { beforeEach, describe, expect, test } from 'vitest';
+import type { OrderStatus, PlatformReturn } from '../../connectors/types';
 import { EventBus } from '../events';
 import { OrdersStore } from '../orders/orders-store';
 import { Settings } from '../settings';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
+import { ReturnsStore } from '../tracking/returns-store';
 import { Counts } from './counts';
 import { GoodsStore } from './goods-store';
 import { LinksStore } from './links-store';
@@ -69,6 +70,42 @@ test('a parcel from before the count started is received by its order number', (
   expect([onHand(pan), onHand(pot)]).toEqual([12, 11]);
   expect(returns.find('OLD')).toMatchObject({ received: true });
   expect(returns.find('KHONG')).toBeNull();
+});
+
+describe('orders on the list of returns', () => {
+  const both = [{ name: 'Chảo', variant: '', quantity: 2, returned: 2 }, { name: 'Nồi', variant: '', quantity: 1, returned: 1 }];
+  const back = (id: string, over: Partial<PlatformReturn> = {}) =>
+    new ReturnsStore(db).record(shop, [{ key: `return|${id}`, kind: 'return', platformOrderId: id, code: '', stage: 'coming', stageRaw: String(over.stage), hint: '', reason: '', solution: '', refund: 1, compensation: null, delivered: true, goodsMoving: false, goodsBackAt: null, replyBy: null, items: both, ...over }], { full: false, complete: true });
+  const due = () => returns.waiting().map((r) => [r.platformOrderId, r.status, r.lines.map((l) => [l.goodsId === pan ? 'pan' : 'pot', l.quantity]).toSorted()]);
+
+  test('wait too, though Shopee calls the order completed', () => {
+    order('A', 'completed');
+    expect(due()).toEqual([]);
+    back('A');
+    expect(due()).toEqual([['A', 'return_refund', [['pan', 2], ['pot', 1]]]]);
+  });
+
+  test('of some of the pieces: only those are asked about, and only those are stock again', () => {
+    order('A', 'completed');
+    back('A', { items: [{ ...both[0]!, returned: 1 }, { ...both[1]!, returned: 0 }] });
+    expect(due()).toEqual([['A', 'return_refund', [['pan', 1]]]]);
+    returns.receive(shop, 'A', [{ goodsId: pan, sellable: 1, damaged: 0, missing: 0 }]);
+    expect([onHand(pan), onHand(pot), due()]).toEqual([9, 9, []]);
+  });
+
+  test("don't wait when the buyer withdrew it, or keeps the goods", () => {
+    order('A', 'completed');
+    back('A', { stage: 'withdrawn' });
+    order('B', 'completed');
+    back('B', { stage: 'refunded' });
+    expect(due()).toEqual([]);
+  });
+
+  test('a parcel that was never delivered comes back whole', () => {
+    order('A', 'shipping');
+    back('A', { key: 'failed_delivery|A', kind: 'failed_delivery', stage: 'refunded', items: [] });
+    expect(due()).toEqual([['A', 'return_refund', [['pan', 2], ['pot', 1]]]]);
+  });
 });
 
 test('a count writes the differences at the end; what shipped meanwhile isn’t missing', () => {

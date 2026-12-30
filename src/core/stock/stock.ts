@@ -30,6 +30,31 @@ const sumUp = (parts: readonly Part[]): Map<string, number> => {
   return out;
 };
 
+/** Pieces of an order, by the name the shop sells them under. */
+export interface SomeOf {
+  name: string;
+  variant: string;
+  quantity: number;
+}
+/** Which pieces of an order are meant. Null: all of them. */
+type PiecesOf = (o: { shopId: string; platformOrderId: string }) => readonly SomeOf[] | null;
+interface OrderGoods {
+  shopId: string;
+  platformOrderId: string;
+  updatedAt: string;
+  lines: Part[];
+}
+/** The order's own lines, which carry the SKU, with only the pieces that are meant. */
+function someOf(items: readonly OrderItem[], some: readonly SomeOf[]): OrderItem[] {
+  const left = new Map<string, number>();
+  for (const s of some) left.set(listingKey(s), (left.get(listingKey(s)) ?? 0) + s.quantity);
+  return items.flatMap((i) => {
+    const quantity = Math.min(i.quantity, left.get(listingKey(i)) ?? 0);
+    left.set(listingKey(i), (left.get(listingKey(i)) ?? 0) - quantity);
+    return quantity > 0 ? [{ ...i, quantity }] : [];
+  });
+}
+
 export interface StockDeps {
   db: Database;
   settings: Settings;
@@ -177,15 +202,25 @@ export class Stock {
     return { of: (shopId, l) => sold.get(`${shopId}|${listingKey(l)}`) ?? 0 };
   }
 
-  /** What an order takes from stock, whoever sold it. Null: unknown order, or one with goods nobody has linked. */
-  goodsOf(platformOrderId: string, shopId?: string): { shopId: string; platformOrderId: string; updatedAt: string; lines: Part[] } | null {
-    const o = this.d.db.prepare(`${ORDERS} WHERE o.platform_order_id = ? ${shopId ? 'AND o.shop_id = ?' : ''}`).get(platformOrderId, ...(shopId ? [shopId] : [])) as OrderRow | undefined;
-    if (!o) return null;
-    // What was taken stands, also when the link has changed since.
-    const taken = this.takenByOrder(o.shop_id).get(orderKey(o.shop_id, o.id));
-    const { parts } = this.needs(this.matcher(), o);
-    const lines = [...(taken ?? sumUp(parts))].map(([goodsId, quantity]) => ({ goodsId, quantity }));
-    return lines.length > 0 ? { shopId: o.shop_id, platformOrderId: o.id, updatedAt: o.created_at, lines } : null;
+  /** What an order takes from stock, whoever sold it, or just some of its pieces. Null: unknown order, or one with goods nobody has linked. */
+  goodsOf(platformOrderId: string, shopId?: string, only?: PiecesOf): OrderGoods | null {
+    return this.goodsLookup(only)(platformOrderId, shopId);
+  }
+
+  /** The same for many orders at once. */
+  goodsLookup(only?: PiecesOf): (platformOrderId: string, shopId?: string) => OrderGoods | null {
+    const matcher = this.matcher();
+    const taken = this.takenByOrder();
+    return (platformOrderId, shopId) => {
+      const o = this.d.db.prepare(`${ORDERS} WHERE o.platform_order_id = ? ${shopId ? 'AND o.shop_id = ?' : ''}`).get(platformOrderId, ...(shopId ? [shopId] : [])) as OrderRow | undefined;
+      if (!o) return null;
+      // What was taken stands, also when the link has changed since.
+      const whole = taken.get(orderKey(o.shop_id, o.id)) ?? sumUp(this.needs(matcher, o).parts);
+      const some = only?.({ shopId: o.shop_id, platformOrderId: o.id });
+      const wanted = some ? sumUp(this.needs(matcher, { ...o, items: JSON.stringify(someOf(itemsOf(o), some)) }).parts) : whole;
+      const lines = [...wanted].map(([goodsId, quantity]) => ({ goodsId, quantity: Math.min(quantity, whole.get(goodsId) ?? 0) })).filter((l) => l.quantity > 0);
+      return lines.length > 0 ? { shopId: o.shop_id, platformOrderId: o.id, updatedAt: o.created_at, lines } : null;
+    };
   }
 
   /** Newest first. */

@@ -13,7 +13,7 @@ const later = (hours: number) => (now += hours * 3_600_000);
 
 const aReturn = (over: Partial<PlatformReturn> = {}): PlatformReturn => ({
   key: 'return|1', kind: 'return', platformOrderId: 'A', code: 'R1', stage: 'coming', stageRaw: 'raw_return', hint: '', reason: 'Hàng lỗi', solution: 'Trả hàng & Hoàn tiền',
-  refund: 150_000, compensation: null, delivered: true, goodsBackAt: null, replyBy: null, items: [{ name: 'Nồi', variant: '20cm', quantity: 1, returned: 1 }], ...over,
+  refund: 150_000, compensation: null, delivered: true, goodsMoving: false, goodsBackAt: null, replyBy: null, items: [{ name: 'Nồi', variant: '20cm', quantity: 1, returned: 1 }], ...over,
 });
 const read = (list: PlatformReturn[], o: { full?: boolean; complete?: boolean } = {}) => store.record(shop, list, { full: false, complete: true, ...o });
 

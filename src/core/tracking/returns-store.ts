@@ -35,6 +35,7 @@ interface Row {
   refund: number | null;
   compensation: number | null;
   delivered: number;
+  goods_moving: number;
   goods_back_at: string | null;
   reply_by: string | null;
   items_json: string;
@@ -55,10 +56,10 @@ export class ReturnsStore {
     const at = this.now().toISOString();
     const known = this.db.prepare('SELECT stage_raw, refund, compensation, goods_back_at, reply_by FROM returns WHERE shop_id = ? AND return_key = ?');
     const save = this.db.prepare(
-      `INSERT INTO returns (shop_id, return_key, platform_order_id, kind, code, stage, stage_raw, hint, reason, solution, refund, compensation, delivered, goods_back_at, reply_by, items_json, first_seen_at, changed_at)
-       VALUES (@shopId, @key, @platformOrderId, @kind, @code, @stage, @stageRaw, @hint, @reason, @solution, @refund, @compensation, @delivered, @goodsBackAt, @replyBy, @items, @at, @at)
+      `INSERT INTO returns (shop_id, return_key, platform_order_id, kind, code, stage, stage_raw, hint, reason, solution, refund, compensation, delivered, goods_moving, goods_back_at, reply_by, items_json, first_seen_at, changed_at)
+       VALUES (@shopId, @key, @platformOrderId, @kind, @code, @stage, @stageRaw, @hint, @reason, @solution, @refund, @compensation, @delivered, @goodsMoving, @goodsBackAt, @replyBy, @items, @at, @at)
        ON CONFLICT (shop_id, return_key) DO UPDATE SET stage = excluded.stage, stage_raw = excluded.stage_raw, hint = excluded.hint, reason = excluded.reason, solution = excluded.solution,
-         refund = excluded.refund, compensation = excluded.compensation, delivered = excluded.delivered, goods_back_at = excluded.goods_back_at, reply_by = excluded.reply_by, items_json = excluded.items_json,
+         refund = excluded.refund, compensation = excluded.compensation, delivered = excluded.delivered, goods_moving = excluded.goods_moving, goods_back_at = excluded.goods_back_at, reply_by = excluded.reply_by, items_json = excluded.items_json,
          changed_at = CASE WHEN @changed THEN excluded.changed_at ELSE changed_at END`,
     );
     const change = this.db.prepare(
@@ -70,7 +71,7 @@ export class ReturnsStore {
       for (const r of list) {
         const was = known.get(shopId, r.key) as Pick<Row, 'stage_raw' | 'refund' | 'compensation' | 'goods_back_at' | 'reply_by'> | undefined;
         const same = was && was.stage_raw === r.stageRaw && was.refund === r.refund && was.compensation === r.compensation && was.goods_back_at === r.goodsBackAt && was.reply_by === r.replyBy;
-        const row = { ...r, shopId, at, delivered: Number(r.delivered), items: JSON.stringify(r.items), changed: Number(!same) };
+        const row = { ...r, shopId, at, delivered: Number(r.delivered), goodsMoving: Number(r.goodsMoving), items: JSON.stringify(r.items), changed: Number(!same) };
         save.run(row);
         if (same) continue;
         change.run(row);
@@ -102,6 +103,7 @@ export class ReturnsStore {
       refund: r.refund,
       compensation: r.compensation,
       delivered: r.delivered === 1,
+      goodsMoving: r.goods_moving === 1,
       goodsBackAt: r.goods_back_at,
       replyBy: r.reply_by,
       items: JSON.parse(r.items_json) as PlatformReturn['items'],

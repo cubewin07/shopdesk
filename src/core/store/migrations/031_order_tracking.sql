@@ -17,6 +17,7 @@ CREATE TABLE returns (
   refund            INTEGER,
   compensation      INTEGER,
   delivered         INTEGER NOT NULL,
+  goods_moving      INTEGER NOT NULL,
   goods_back_at     TEXT,
   reply_by          TEXT,
   items_json        TEXT NOT NULL,

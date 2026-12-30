@@ -208,6 +208,8 @@ export interface PlatformReturn {
   compensation: number | null;
   /** The buyer had received the parcel. */
   delivered: boolean;
+  /** The carrier has the goods, on their way back. */
+  goodsMoving: boolean;
   /** When the carrier says it brought the goods back to the shop. */
   goodsBackAt: string | null;
   /** Until when the shop has to answer. */

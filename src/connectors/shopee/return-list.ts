@@ -35,7 +35,9 @@ const STAGE: Partial<Record<string, ReturnStage>> = {
   claim_rejected: 'claim_lost',
   compensation_credited: 'compensated',
 };
+const NOTHING_SENT = 0;
 const DELIVERED = 4;
+const PICK_UP_FAILED = 6;
 
 export function returnListRequest(kind: Kind, sort: keyof typeof SORT, page: number): PageRequest {
   return {
@@ -82,6 +84,7 @@ export function toReturns(json: unknown): PlatformReturn[] {
     const kind = KIND[r.entity_type];
     if (!kind) return [];
     const raw = r.header.status_text_key;
+    const back = r.reverse_logistics_info?.aggregated_logistics_status ?? NOTHING_SENT;
     return [
       {
         key: `${kind}|${r.return_id || r.order_sn}`,
@@ -96,7 +99,8 @@ export function toReturns(json: unknown): PlatformReturn[] {
         refund: dong(r.display_refund_amount),
         compensation: dong(r.display_compensation_amount),
         delivered: r.forward_logistics_info?.aggregated_logistics_status === DELIVERED,
-        goodsBackAt: r.reverse_logistics_info?.aggregated_logistics_status === DELIVERED ? at(r.reverse_logistics_info.latest_logistics_status_update_time) : null,
+        goodsMoving: back !== NOTHING_SENT && back !== DELIVERED && back !== PICK_UP_FAILED,
+        goodsBackAt: back === DELIVERED ? at(r.reverse_logistics_info!.latest_logistics_status_update_time) : null,
         replyBy: at(r.seller_action_due_date),
         items: r.product_items.map((i) => ({ name: i.product.name, variant: i.model?.name ?? '', quantity: i.amount, returned: i.returned_amount ?? i.amount })),
       },

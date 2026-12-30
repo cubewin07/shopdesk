@@ -100,7 +100,7 @@ file('f');
 
 describe('orders with a return', () => {
   const back = (id: string, stage: ReturnStage = 'coming', key = `return|${id}`) =>
-    new ReturnsStore(db, () => new Date(now)).record(shop, [{ key, kind: 'return', platformOrderId: id, code: '', stage, stageRaw: stage, hint: '', reason: '', solution: '', refund: 1, compensation: null, delivered: true, goodsBackAt: null, replyBy: null, items: [] }], { full: false, complete: true });
+    new ReturnsStore(db, () => new Date(now)).record(shop, [{ key, kind: 'return', platformOrderId: id, code: '', stage, stageRaw: stage, hint: '', reason: '', solution: '', refund: 1, compensation: null, delivered: true, goodsMoving: false, goodsBackAt: null, replyBy: null, items: [] }], { full: false, complete: true });
 
   test('come first, whatever their status says, and also when ShopDesk has no such order', () => {
     order('sold', 'completed', 1);

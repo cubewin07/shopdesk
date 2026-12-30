@@ -27,6 +27,7 @@ describe("Shopee's return list", () => {
       refund: 150_000,
       compensation: null,
       delivered: true,
+      goodsMoving: false,
       goodsBackAt: '2026-12-30T03:06:40.000Z',
       replyBy: '2027-01-01T03:06:40.000Z',
       items: [{ name: 'Nồi thử', variant: '20cm', quantity: 1, returned: 1 }],
@@ -65,6 +66,10 @@ describe("Shopee's return list", () => {
 
   test('a compensation in đồng; a dash is none', () => {
     expect(first(withRow((r) => (r.display_compensation_amount = '90000.00'))).compensation).toBe(90_000);
+  });
+
+  test.each([[0, false], [1, true], [4, false], [6, false]])('goods with the carrier (%i): on their way back is %s', (status, moving) => {
+    expect(first(withRow((r) => (r.reverse_logistics_info.aggregated_logistics_status = status))).goodsMoving).toBe(moving);
   });
 
   test('an amount it cannot read is unknown, not 0', () => {
