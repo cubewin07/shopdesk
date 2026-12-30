@@ -1125,10 +1125,11 @@ export const vi = {
     problems: {
       reply_due: 'Shop cần trả lời trên sàn',
       goods_not_received: 'Hàng đã giao về, shop chưa xác nhận nhận được',
+      goods_late: 'Hàng trả về đã quá 14 ngày mà chưa tới shop',
       refunded_no_goods: 'Khách đã được hoàn tiền nhưng hàng không gửi về',
       goods_missing: 'Shop chưa thấy hàng về',
       goods_damaged: 'Hàng về bị hỏng',
-      kept_charge: 'Khách trả hết hàng nhưng sàn vẫn giữ lại',
+      kept_charge: 'Đơn đã trả hàng hoặc hủy nhưng sàn vẫn giữ lại',
       refund_over: 'Sàn trừ nhiều hơn giá số hàng được trả',
       later_charge: 'Sàn trừ thêm sau khi đã trả tiền',
       compensation_missing: 'Sàn báo bồi thường nhưng chưa thấy tiền',

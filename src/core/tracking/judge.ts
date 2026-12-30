@@ -17,6 +17,8 @@ export const PROBLEM_KINDS = [
   'reply_due',
   /** The carrier says the shop has the goods, and nobody there has said so. */
   'goods_not_received',
+  /** On their way back for so long that they may be lost. */
+  'goods_late',
   /** The buyer has the money back, and the goods aren't on their way. */
   'refunded_no_goods',
   /** Somebody at the shop said that the goods didn't come, or came damaged. */
@@ -100,8 +102,8 @@ export const NO_NEWS_DAYS = 10;
 export const RECEIVE_DAYS = 2;
 const ANSWER_DAYS = 7;
 const WATCH_DAYS = 30;
-/** A parcel that couldn't be delivered needs its time to come back. */
-const FAILED_DELIVERY_DAYS = 14;
+/** A parcel needs its time to come back, but not for ever. */
+const COMING_BACK_DAYS = 14;
 /** The first read goes about two months back: a charge before that could belong to a return ShopDesk never saw. */
 const RETURNS_KNOWN_DAYS = 60;
 /** This many times what is usual for the pieces that stayed. */
@@ -117,6 +119,9 @@ const WITH_THE_PLATFORM: ReadonlySet<ReturnStage> = new Set(['shopee', 'disputed
 
 type Group = 'goods' | 'shipping' | 'commission' | 'paymentFee' | 'affiliate' | 'tax' | 'other';
 const GROUP: Record<StoredCharge['part'], Group> = { gross: 'goods', refund: 'goods', shippingFee: 'shipping', returnCost: 'shipping', commission: 'commission', paymentFee: 'paymentFee', affiliate: 'affiliate', tax: 'tax', otherFee: 'other' };
+
+/** What Shopee states as compensation. After a lost claim, the amount is only what was asked for. */
+const promised = (x: StoredReturn): number => (x.stage === 'claim_lost' ? 0 : (x.compensation ?? 0));
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
 const time = (iso: string): number => Date.parse(iso);
@@ -181,17 +186,17 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
   /** Are the goods back? One parcel for the order, however many cases the platform made of it. */
   function goods(all: readonly StoredReturn[]): void {
     const worth = Math.max(0, ...all.map((x) => x.refund ?? 0)) || f.check.sales;
-    const paidFor = all.some((x) => (x.compensation ?? 0) > 0);
+    // Whether the money came is `compensation`'s question.
+    const paidFor = all.some((x) => promised(x) > 0);
     if (f.receipt && !paidFor) {
       if (f.receipt.outcome === 'missing') problems.push({ kind: 'goods_missing', amount: worth, since: f.receipt.at });
       if (f.receipt.outcome === 'damaged') problems.push({ kind: 'goods_damaged', amount: worth, since: f.receipt.at });
     }
     for (const x of all) {
-      const since = x.history.findLast((h, i, h2) => h.stage === x.stage && h2[i - 1]?.stage !== x.stage)?.seenAt ?? x.changedAt;
-      const late = now - time(since) > ANSWER_DAYS * DAY_MS;
-      if ((x.stage === 'disputed' || x.stage === 'claiming') && late) problems.push({ kind: 'claim_unanswered', amount: x.refund, since });
-      if ((x.stage === 'claim_won' || x.stage === 'compensated') && late && !compensated(x)) problems.push({ kind: 'compensation_missing', amount: x.compensation ?? x.refund, since });
+      const since = stageSince(x);
+      if ((x.stage === 'disputed' || x.stage === 'claiming') && now - time(since) > ANSWER_DAYS * DAY_MS) problems.push({ kind: 'claim_unanswered', amount: x.refund, since });
     }
+    compensation(all);
     if (f.receipt || paidFor) return;
     const back = all.flatMap((x) => (x.goodsBackAt ? [x.goodsBackAt] : [])).toSorted()[0];
     if (back) {
@@ -200,16 +205,37 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
       else if (now - time(back) > RECEIVE_DAYS * DAY_MS) problems.push({ kind: 'goods_not_received', amount: worth, since: back });
       return;
     }
-    if (all.some((x) => x.goodsMoving)) return;
+    const moving = all.filter((x) => x.goodsMoving);
+    if (moving.length > 0) {
+      const lost = moving.find((x) => (x.kind === 'failed_delivery' || !UNDER_WAY.has(x.stage)) && now - time(x.changedAt) > COMING_BACK_DAYS * DAY_MS);
+      if (lost) problems.push({ kind: 'goods_late', amount: worth, since: lost.changedAt });
+      return;
+    }
     const failed = all.find((x) => x.kind === 'failed_delivery');
     if (failed) {
-      if (now - time(failed.firstSeenAt) > FAILED_DELIVERY_DAYS * DAY_MS) problems.push({ kind: 'goods_not_received', amount: worth, since: failed.firstSeenAt });
+      if (now - time(failed.firstSeenAt) > COMING_BACK_DAYS * DAY_MS) problems.push({ kind: 'goods_late', amount: worth, since: failed.firstSeenAt });
     } else if (all.some((x) => !UNDER_WAY.has(x.stage))) problems.push({ kind: 'refunded_no_goods', amount: worth, label: all[0]!.reason });
   }
 
-  function compensated(x: StoredReturn): boolean {
-    if (!x.compensation) return false;
-    return charges.some((c) => c.part === 'otherFee' && c.amount >= x.compensation! - r.tolerance);
+  /** Since when a return has stood where it stands. */
+  function stageSince(x: StoredReturn): string {
+    return x.history.findLast((h, i, all) => h.stage === x.stage && all[i - 1]?.stage !== x.stage)?.seenAt ?? x.changedAt;
+  }
+
+  /** What the platform paid that is no part of the sale. */
+  function paidExtra(): number {
+    return sum(charges.filter((c) => c.part === 'otherFee' && c.name !== ALLOWED && c.name !== VOUCHER && c.amount > 0).map((c) => c.amount));
+  }
+
+  /** A promise counts for nothing until its money is among the charges. */
+  function compensation(all: readonly StoredReturn[]): void {
+    const due = all.filter((x) => !UNDER_WAY.has(x.stage) && x.stage !== 'claiming' && (promised(x) > 0 || x.stage === 'claim_won' || x.stage === 'compensated'));
+    if (due.length === 0) return;
+    const amount = sum(due.map((x) => promised(x) || (x.refund ?? 0)));
+    // Without a stated amount, any payment may be it.
+    const enough = due.every((x) => promised(x) > 0) ? paidExtra() >= amount - r.tolerance : paidExtra() > r.tolerance;
+    const since = due.map(stageSince).toSorted().at(-1)!;
+    if (!enough && now - time(since) > ANSWER_DAYS * DAY_MS) problems.push({ kind: 'compensation_missing', amount: amount || null, since });
   }
 
   /** Something was given back to the buyer, or nothing was sold. Says whether the money side is final. */
@@ -235,7 +261,9 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
     if (sale > r.tolerance) return partly(left, sale, refund) ? 'final' : 'open';
 
     // Nothing of the sale is left, so nothing but PiShip's fee may be.
-    const net = sum(charges.map((c) => c.amount));
+    if (refunds.length > 0 && bought() > pieces().reduce((n, i) => n + i.returned, 0)) overRefund(refund);
+    // A compensation pays for the goods, not for a fee that stayed.
+    const net = sum(charges.map((c) => c.amount)) - Math.min(paidExtra(), sum(refunds.map(promised)));
     if (net + allowed < -r.tolerance) {
       const kept = [...left.values()].filter((k) => k.name !== ALLOWED && k.amount < 0).toSorted((a, b) => a.amount - b.amount);
       const large = kept.filter((k) => k.amount < -r.tolerance);
@@ -251,13 +279,7 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
       sold();
       return refunds.every((x) => !x.refund);
     }
-    const prices = new Map(f.items.map((i) => [`${i.name}|${i.variant}`, i.price]));
-    const pieces = refunds.filter((x) => x.kind === 'return').flatMap((x) => x.items.filter((i) => i.returned > 0));
-    const known = pieces.length > 0 && pieces.every((i) => (prices.get(`${i.name}|${i.variant}`) ?? 0) > 0);
-    if (known) {
-      const worth = sum(pieces.map((i) => i.returned * prices.get(`${i.name}|${i.variant}`)!));
-      if (refund - worth > r.tolerance) problems.push({ kind: 'refund_over', amount: refund - worth });
-    } else if (refunds.length > 0) undecided.add('piece_prices');
+    if (refunds.length > 0) overRefund(refund);
 
     const shipping = left.get('shipping');
     if (shipping && shipping.amount < -r.tolerance) problems.push({ kind: 'kept_charge', amount: -shipping.amount, name: shipping.name, label: shipping.label, part: shipping.part });
@@ -272,21 +294,59 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
     return true;
   }
 
+  function bought(): number {
+    return pieces().length > 0 ? sum(f.items.map((i) => i.quantity)) : 0;
+  }
+
+  /** The pieces that buyers sent back. */
+  function pieces(): StoredReturn['items'] {
+    return refunds.filter((x) => x.kind === 'return').flatMap((x) => x.items.filter((i) => i.returned > 0));
+  }
+
+  /** Was more taken off than the returned pieces were sold for? */
+  function overRefund(refund: number): void {
+    const prices = new Map(f.items.map((i) => [`${i.name}|${i.variant}`, i.price]));
+    const priced = pieces().map((i) => ({ returned: i.returned, price: prices.get(`${i.name}|${i.variant}`) ?? 0 }));
+    if (priced.length === 0 || priced.some((i) => i.price <= 0)) {
+      undecided.add('piece_prices');
+      return;
+    }
+    const over = refund - sum(priced.map((i) => i.returned * i.price));
+    if (over > r.tolerance) problems.push({ kind: 'refund_over', amount: over });
+  }
+
+  /** Whether the returns ShopDesk knows reach back to this day, so that none means none. */
+  function returnsKnown(at: string): boolean {
+    return f.returns.length > 0 || (f.followedSince !== null && time(at) >= f.followedSince - RETURNS_KNOWN_DAYS * DAY_MS);
+  }
+
   /** Nobody asked for anything back. */
   function sold(): 'final' | 'open' {
     const c = f.check;
     if (f.status === 'shipping' && f.createdAt !== null && now - f.createdAt > NO_NEWS_DAYS * DAY_MS) problems.push({ kind: 'no_news', amount: c.sales, since: new Date(f.createdAt).toISOString() });
-    // A deduction after the payment without a return behind it.
-    for (const [, change] of Map.groupBy(charges.filter((x) => isReadKey(x.settlementKey) && x.settlementKey.split('|').length > 2), (x) => x.settlementKey)) {
-      const net = sum(change.map((x) => x.amount));
-      if (net >= -r.tolerance) continue;
+    const isLater = (x: StoredCharge) => isReadKey(x.settlementKey) && x.settlementKey.split('|').length > 2;
+    const net = (all: readonly StoredCharge[]) => sum(all.map((x) => x.amount));
+    // A refund inside the payment: the sums add up, but nobody sent anything back.
+    const givenBack = charges.filter((x) => x.part === 'refund');
+    const refunded = -Math.max(net(givenBack), net(givenBack.filter((x) => !isLater(x))));
+    if (refunds.length === 0 && refunded > r.tolerance) {
+      if (returnsKnown(givenBack[0]!.settledAt)) problems.push({ kind: 'refund_over', amount: refunded });
+      else undecided.add('returns_not_read');
+    }
+    // Deductions after the payment without a return behind them, the newest first, as far as they weren't given back.
+    const later = charges.filter(isLater);
+    let missing = -net(later);
+    for (const change of [...Map.groupBy(later, (x) => x.settlementKey).values()].toSorted((x, y) => y[0]!.settledAt.localeCompare(x[0]!.settledAt))) {
+      const taken = Math.min(-net(change), missing);
+      if (taken <= r.tolerance) continue;
+      missing -= taken;
       const at = change[0]!.settledAt;
-      if (f.returns.length === 0 && (f.followedSince === null || time(at) < f.followedSince - RETURNS_KNOWN_DAYS * DAY_MS)) {
+      if (!returnsKnown(at)) {
         undecided.add('returns_not_read');
         continue;
       }
-      const main = change.toSorted((a, b) => a.amount - b.amount)[0]!;
-      problems.push({ kind: 'later_charge', amount: -net, name: main.name, label: main.label, part: main.part, since: at });
+      const main = change.toSorted((x, y) => x.amount - y.amount)[0]!;
+      problems.push({ kind: 'later_charge', amount: taken, name: main.name, label: main.label, part: main.part, since: at });
     }
     if (c.result === 'overdue') problems.push({ kind: 'not_paid', amount: c.sales, ...(c.dueAt !== null ? { since: new Date(c.dueAt).toISOString() } : {}) });
     if (c.result === 'differs' && !problems.some((p) => p.kind === 'later_charge')) problems.push({ kind: 'paid_wrong', amount: c.difference });

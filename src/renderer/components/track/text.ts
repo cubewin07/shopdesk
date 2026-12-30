@@ -10,7 +10,7 @@ export type Group = keyof typeof t.groups;
 export const GROUPS = ['answer', 'goods', 'money', 'other'] as const satisfies readonly Group[];
 const GROUP_OF: Record<ProblemKind, Group> = {
   reply_due: 'answer',
-  goods_not_received: 'goods', refunded_no_goods: 'goods', goods_missing: 'goods', goods_damaged: 'goods',
+  goods_not_received: 'goods', goods_late: 'goods', refunded_no_goods: 'goods', goods_missing: 'goods', goods_damaged: 'goods',
   kept_charge: 'money', refund_over: 'money', later_charge: 'money', compensation_missing: 'money', claim_unanswered: 'money', not_paid: 'money', paid_wrong: 'money', unusual_fee: 'money',
   no_news: 'other',
 };

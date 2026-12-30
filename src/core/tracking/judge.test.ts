@@ -94,6 +94,20 @@ describe('sold, and nobody asked for anything back', () => {
     expect(run({ money, followed: null })).toMatchObject({ problems: [], undecided: ['returns_not_read'] });
   });
 
+  test('taken back later and then given back again: nothing is missing', () => {
+    const taken = [{ at: 8, charges: PAYMENT }, { at: 4, charges: [c('otherFee', 'ADJUSTMENT', -20_000)] }];
+    expect(kinds({ money: [...taken, { at: 2, charges: [c('otherFee', 'ADJUSTMENT', 20_000)] }] })).toEqual([]);
+    expect(run({ money: [...taken, { at: 2, charges: [c('otherFee', 'ADJUSTMENT', 15_000)] }] }).problems).toMatchObject([{ kind: 'later_charge', amount: 5_000, since: ago(4) }]);
+  });
+
+  test('a refund inside the payment itself, without a return: the sums add up, and the money is gone all the same', () => {
+    const money = [{ at: 5, charges: [...PAYMENT, c('refund', 'REFUND_AMOUNT', -50_000)] }];
+    expect(run({ money }).problems).toEqual([{ kind: 'refund_over', amount: 50_000 }]);
+    expect(run({ money, returns: [{ stage: 'withdrawn' }] }).problems).toEqual([{ kind: 'refund_over', amount: 50_000 }]);
+    expect(run({ money, followed: null })).toMatchObject({ problems: [], undecided: ['returns_not_read'] });
+    expect(kinds({ money: [...money, { at: 2, charges: [c('refund', 'REFUND_AMOUNT', 50_000)] }] })).toEqual([]);
+  });
+
   test('a fee the shop normally does not have', () => {
     const fee: UnusualFee = { kind: 'high', part: 'commission', charged: 60_000, usual: 20_000, carrying: 30, orders: 30 };
     expect(run({ money: [{ at: 5, charges: PAYMENT }], unusual: [fee] }).problems).toEqual([{ kind: 'unusual_fee', amount: 40_000, name: 'commission', part: 'commission' }]);
@@ -178,6 +192,13 @@ describe('some of it came back', () => {
     const r = run({ money: [{ at: 3, charges: [...PAYMENT, ...halfBack] }], returns: [back({ items: [{ name: 'Khác', variant: '', quantity: 1, returned: 1 }] })], receipt: 'good' });
     expect(r).toMatchObject({ problems: [], undecided: ['piece_prices'] });
   });
+
+  test('one piece came back, and the whole price was taken', () => {
+    const money = [{ at: 3, charges: [...PAYMENT, ...TAKEN_BACK] }];
+    expect(run({ money, returns: [some(1)], receipt: 'good' }).problems).toEqual([{ kind: 'refund_over', amount: 100_000 }]);
+    const unknown = run({ money, returns: [back({ items: [{ name: 'Khác', variant: '', quantity: 2, returned: 1 }] })], receipt: 'good' });
+    expect(unknown).toMatchObject({ problems: [], undecided: ['piece_prices'] });
+  });
 });
 
 describe('the goods', () => {
@@ -191,6 +212,13 @@ describe('the goods', () => {
   test('refunded and not on their way: a problem at once, with the reason', () => {
     expect(run({ money, returns: [{}] }).problems).toEqual([{ kind: 'refunded_no_goods', amount: 200_000, label: 'Hàng lỗi' }]);
     expect(kinds({ money, returns: [{ goodsMoving: true }] })).toEqual([]);
+  });
+
+  test('on their way back, but not for ever', () => {
+    expect(run({ money, returns: [{ goodsMoving: true, changedAt: ago(15) }] })).toMatchObject({ stage: 'coming_back', problems: [{ kind: 'goods_late', amount: 200_000, since: ago(15) }] });
+    expect(kinds({ status: 'cancelled', returns: [{ kind: 'failed_delivery', refund: 0, delivered: false, goodsMoving: true, firstSeenAt: ago(20), changedAt: ago(15) }] })).toEqual(['goods_late']);
+    // While the buyer has no money back, nothing can be lost.
+    expect(kinds({ money: [{ at: 9, charges: PAYMENT }], returns: [{ stage: 'coming', goodsMoving: true, changedAt: ago(15) }] })).toEqual([]);
   });
 
   test('back before ShopDesk began to follow: not asked about, and not called right', () => {
@@ -220,7 +248,7 @@ describe('a parcel that was never delivered', () => {
 
   test('needs time to come back, but not forever', () => {
     expect(run({ status: 'cancelled', returns: [failed()] })).toMatchObject({ stage: 'coming_back', problems: [] });
-    expect(kinds({ status: 'cancelled', returns: [failed({ firstSeenAt: ago(15) })] })).toEqual(['goods_not_received']);
+    expect(kinds({ status: 'cancelled', returns: [failed({ firstSeenAt: ago(15) })] })).toEqual(['goods_late']);
   });
 
   test('charged for its way back', () => {
@@ -262,6 +290,27 @@ describe('what Shopee and the shop still have to do', () => {
     const won = since('claim_won', 8, { compensation: 150_000 });
     expect(kinds({ money, returns: [won] })).toEqual(['compensation_missing']);
     expect(kinds({ money: [...money, { at: 2, charges: [c('otherFee', 'COMPENSATION', 150_000)] }], returns: [won] })).toEqual([]);
+  });
+
+  test('whatever stage the promise stands in, also when it does not say how much', () => {
+    const money = [{ at: 9, charges: [...PAYMENT, ...TAKEN_BACK] }];
+    const paid = [...money, { at: 2, charges: [c('otherFee', 'COMPENSATION', 150_000)] }];
+    const refunded = since('refunded', 8, { compensation: 150_000 });
+    expect(run({ money, returns: [refunded], receipt: 'missing' }).problems).toEqual([{ kind: 'compensation_missing', amount: 150_000, since: ago(8) }]);
+    expect(kinds({ money: paid, returns: [refunded], receipt: 'missing' })).toEqual([]);
+    const unsaid = since('claim_won', 8, { compensation: null });
+    expect(kinds({ money, returns: [unsaid], receipt: 'good' })).toEqual(['compensation_missing']);
+    expect(kinds({ money: paid, returns: [unsaid], receipt: 'good' })).toEqual([]);
+  });
+
+  test('a claim that was lost pays for nothing, whatever amount stands there', () => {
+    const money = [{ at: 9, charges: [...PAYMENT, ...TAKEN_BACK] }];
+    expect(kinds({ money, returns: [since('claim_lost', 8, { compensation: 150_000 })], receipt: 'missing' })).toEqual(['goods_missing']);
+  });
+
+  test('a compensation does not hide a charge that stayed', () => {
+    const money = [{ at: 9, charges: [...PAYMENT, ...without(TAKEN_BACK, 'AMS_COMMISSION_FEE')] }, { at: 2, charges: [c('otherFee', 'COMPENSATION', 150_000)] }];
+    expect(run({ money, returns: [since('compensated', 8, { compensation: 150_000 })] }).problems).toMatchObject([{ kind: 'kept_charge', amount: 12_000 }]);
   });
 
   test('a stage ShopDesk does not know keeps the order open', () => {
