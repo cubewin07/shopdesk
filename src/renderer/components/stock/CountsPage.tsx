@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { CountLine, StockCount } from '../../../core/stock/counts';
 import type { StockPage, StockRow } from '../../../core/stock/stock-page';
 import { vi } from '../../i18n/vi';
@@ -178,7 +178,11 @@ function OpenCount({ count, page, act }: { count: StockCount; page: StockPage; a
 function CountRow({ line, goods, fresh, onPut }: { line: CountLine; goods: StockRow | undefined; fresh: boolean; onPut: (n: number | null) => Promise<void> }) {
   const [text, setText] = useState(String(line.counted));
   const [bad, setBad] = useState(false);
-  useEffect(() => setText(String(line.counted)), [line.counted]);
+  const [seen, setSeen] = useState(line.counted);
+  if (seen !== line.counted) {
+    setSeen(line.counted);
+    setText(String(line.counted));
+  }
   const save = () => {
     const n = readCount(text);
     setBad(n === null);
