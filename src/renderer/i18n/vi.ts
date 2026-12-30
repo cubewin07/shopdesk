@@ -946,6 +946,7 @@ export const vi = {
     downloaded: (name: string) => `Đã tải xuống “${name}”`,
     downloadFailed: (name: string) => `Tải xuống thất bại: ${name}`,
     showInFolder: 'Mở thư mục',
+    openPdf: 'Mở để in',
     close: 'Đóng',
   },
   orderStatus,
@@ -1531,6 +1532,10 @@ export const vi = {
     /** The six states the owner works with, then the ones shown only when there are some. */
     groups: { ...orderStatus, done: 'Giao thành công' },
     unusual: 'Đơn bất thường',
+    toShip: {
+      label: 'Xác nhận và in phiếu trên trang của shop:',
+      open: (shop: string, n: string) => `${shop}: ${n} đơn`,
+    },
     unusualEmpty: 'Không có đơn nào bất thường',
     allPlatforms: 'Tất cả sàn',
     filterPlatform: 'Lọc theo sàn',

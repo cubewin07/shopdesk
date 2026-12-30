@@ -10,13 +10,14 @@ afterEach(cleanup);
 
 let emit: (e: AppEvent) => void;
 let showInFolder: ReturnType<typeof vi.fn>;
+const openPdf = vi.fn(async () => {});
 
 beforeEach(() => {
   const listeners: ((e: AppEvent) => void)[] = [];
   emit = (e) => act(() => listeners.forEach((l) => l(e)));
   showInFolder = vi.fn(async () => {});
   window.shopdesk = {
-    browser: { navigate: vi.fn(), state: vi.fn(), showInFolder },
+    browser: { navigate: vi.fn(), state: vi.fn(), showInFolder, openPdf },
     onEvent: (fn: (e: AppEvent) => void) => {
       listeners.push(fn);
       return () => {};
@@ -31,6 +32,13 @@ function renderDownloadToast() {
     </ToastProvider>,
   );
 }
+
+test('shipping labels open to be printed', () => {
+  renderDownloadToast();
+  emit({ type: 'download.done', shopId: 's1', downloadId: 'd2', filename: 'Phieu-giao.PDF', state: 'completed' });
+  fireEvent.click(screen.getByTestId('download-print'));
+  expect(openPdf).toHaveBeenCalledWith('d2');
+});
 
 test('a finished download shows its name and opens the folder', () => {
   renderDownloadToast();

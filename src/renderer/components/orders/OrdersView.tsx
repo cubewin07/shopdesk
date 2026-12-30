@@ -17,6 +17,7 @@ import { SaleDrawer } from '../store/SaleDrawer';
 import { StockDrawer } from '../store/StockDrawer';
 import { useOverlayStore } from '../ui/overlay';
 import { shopLabel } from '../shop-display';
+import { ToShip } from './ToShip';
 import { OrdersFreshness } from './OrdersFreshness';
 import { OrderDrawer } from './OrderDrawer';
 import { OrdersTable } from './OrdersTable';
@@ -261,6 +262,7 @@ export function OrdersView({
           {vi.orders.truncated(formatCount(orders.length), formatCount(matching))}
         </p>
       )}
+      {(picked === 'to_ship' || picked === 'to_confirm') && onOpenShop && <ToShip orders={orders} shops={shops} onOpenShop={onOpenShop} />}
       <div className="card min-h-0 overflow-auto">
         {page && (
           <OrdersTable

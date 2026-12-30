@@ -158,6 +158,7 @@ const api: ShopDeskApi = {
     navigate: (shopId, cmd) => ipcRenderer.invoke(CHANNELS.browserNavigate, shopId, cmd),
     state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),
     showInFolder: (downloadId) => ipcRenderer.invoke(CHANNELS.browserShowInFolder, downloadId),
+    openPdf: (downloadId) => ipcRenderer.invoke(CHANNELS.browserOpenPdf, downloadId),
   },
   stock: area('stock'),
   trade: area('trade'),

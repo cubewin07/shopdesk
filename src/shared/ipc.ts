@@ -60,6 +60,7 @@ export const CHANNELS = {
   browserNavigate: 'browser:navigate',
   browserState: 'browser:state',
   browserShowInFolder: 'browser:showInFolder',
+  browserOpenPdf: 'browser:openPdf',
   overviewGet: 'overview:get',
   financeCosts: 'finance:costs',
   financeAddCost: 'finance:addCost',
@@ -461,6 +462,8 @@ export interface ShopDeskApi extends Areas {
     state(shopId: string): Promise<NavState | null>;
     /** Reveal a finished download in Finder, by the id from its `download.done` event. */
     showInFolder(downloadId: string): Promise<void>;
+    /** Opens a downloaded PDF, such as shipping labels, in the Mac's own viewer, to print from there. */
+    openPdf(downloadId: string): Promise<void>;
   };
   /** Cài đặt → Sao lưu. */
   backup: {

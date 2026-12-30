@@ -104,7 +104,7 @@ beforeEach(() => {
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []), page: vi.fn(async () => ({ orders: [], counts: {}, unusual: 0 })), buyerGap: vi.fn(async () => null), dismissUnusual: vi.fn(async () => true), unusualLimits: vi.fn(async () => DEFAULT_LIMITS), setUnusualLimits: vi.fn(async () => {}) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
-    browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
+    browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}), openPdf: vi.fn(async () => {}) },
     escalations: { list: vi.fn(async () => []), act: vi.fn(async () => ({ status: 'done' as const })) },
     handbooks: {
       get: vi.fn(async (scope) => ({ scope, content: '', version: 0, updatedAt: null })),
