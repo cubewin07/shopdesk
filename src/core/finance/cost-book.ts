@@ -31,6 +31,13 @@ const words = (s: string): string =>
     .replace(/[()[\],;/|_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+/** A line's own variant, or empty when it only repeats the name or says "mặc định". */
+const variantOf = (name: string, variant: string | undefined): string => {
+  const v = words(variant ?? '');
+  return NO_VARIANT.has(v) || v === words(name) ? '' : v;
+};
+/** Product and variant together, the same however the source writes or splits them. */
+export const listingKey = (g: { name: string; variant?: string }): string => [words(g.name), variantOf(g.name, g.variant)].filter(Boolean).join(' ');
 export const skuKey = (sku: string | null | undefined): string => (sku ?? '').trim().toLowerCase();
 
 export interface GoodsId {
@@ -100,9 +107,8 @@ export class CostBook {
   /** Some sources write the variant into the name: "Chảo vân đá (24cm)". */
   identify(g: Pick<Goods, 'name' | 'variant'>): GoodsId {
     const name = words(g.name);
-    let variant = words(g.variant ?? '');
-    if (NO_VARIANT.has(variant) || variant === name) variant = '';
-    if (variant) return { full: `${name} ${variant}`, product: name, variant };
+    const variant = variantOf(g.name, g.variant);
+    if (variant) return { full: listingKey(g), product: name, variant };
     const split = /^(.+?)\s*[([]([^()[\]]+)[)\]]\s*$/.exec(g.name);
     if (split && !this.productNames.has(name)) return { full: name, product: words(split[1]!), variant: words(split[2]!) };
     return { full: name, product: name, variant: '' };

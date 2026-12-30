@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { goodsTotal, type Sale } from '../../../core/store-sales/types';
+import { goodsTotal, type Sale, type SaleInput } from '../../../core/store-sales/types';
 import { vi } from '../../i18n/vi';
 import { formatDateTime, statusClass } from '../orders/format';
 import { formatVnd } from '../overview/format';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Drawer } from '../ui/Drawer';
 import { useToast } from '../ui/Toast';
+import { SALE_PILL } from '../trade/parts';
+import { asInput, WholesaleDialog } from '../trade/WholesaleDialog';
 import { SaleDialog } from './SaleDialog';
 
 const t = vi.store.drawer;
+const w = vi.trade.wholesale;
 
 /** One sale over the counter: what was sold and how it was paid, to correct or cancel. */
 export function SaleDrawer({ id, onClose }: { id: string; onClose: () => void }) {
@@ -26,6 +29,15 @@ export function SaleDrawer({ id, onClose }: { id: string; onClose: () => void })
       live = false;
     };
   }, [id]);
+
+  const change = async (next: SaleInput) => {
+    const saved = await window.shopdesk.store.change(id, next);
+    setSale(saved);
+    toast.show({ tone: 'success', title: vi.store.dialog.saved(id, formatVnd(saved.total)) });
+  };
+  const slip = () => window.shopdesk.trade.slip(id).catch(() => toast.show({ tone: 'error', title: w.slipFailed }));
+  // A customer who may owe for it needs the form that knows about debts.
+  const Editor = sale !== null && sale !== 'failed' && sale.customerId ? WholesaleDialog : SaleDialog;
 
   const known = sale !== null && sale !== 'failed' ? sale : null;
   return (
@@ -46,17 +58,19 @@ export function SaleDrawer({ id, onClose }: { id: string; onClose: () => void })
     >
       {sale === 'failed' && <p role="alert" className="font-semibold text-lacquer">{t.failed}</p>}
       {known && <Detail sale={known} />}
-      {known && editing && (
-        <SaleDialog
-          sale={known}
-          onClose={() => setEditing(false)}
-          onSave={async (next) => {
-            const saved = await window.shopdesk.store.change(id, next);
-            setSale(saved);
-            toast.show({ tone: 'success', title: vi.store.dialog.saved(id, formatVnd(saved.total)) });
-          }}
-        />
+      {known?.customerId && !known.cancelled && (
+        <div className="mt-6 flex flex-wrap gap-2.5">
+          {known.undelivered && (
+            <button type="button" className="btn-secondary" onClick={() => void change({ ...asInput(known), undelivered: false }).catch(() => toast.show({ tone: 'error', title: vi.store.failed }))}>
+              {w.deliver}
+            </button>
+          )}
+          <button type="button" className="btn-secondary" onClick={() => void slip()}>
+            {w.slip}
+          </button>
+        </div>
       )}
+      {known && editing && <Editor sale={known} onClose={() => setEditing(false)} onSave={change} />}
       <ConfirmDialog
         open={cancelling}
         tone="danger"
@@ -89,11 +103,13 @@ function Detail({ sale }: { sale: Sale }) {
     ...(sale.note ? [[d.note, sale.note]] : []),
   ];
   const status = sale.cancelled ? 'cancelled' : 'completed';
+  const trade = sale.cancelled ? 'cancelled' : sale.undelivered ? 'undelivered' : 'delivered';
+  const paid = sale.paid ?? sale.total;
   return (
     <div className="flex flex-col gap-6">
       <p className="flex items-baseline justify-between gap-4">
         <span className="font-display text-[28px] leading-none font-bold text-cobalt tabular-nums">{formatVnd(sale.total)}</span>
-        <span className={`pill ${statusClass(status)}`}>{vi.orderStatus[status]}</span>
+        {sale.customerId ? <span className={`pill ${SALE_PILL[trade]}`}>{w.statuses[trade]}</span> : <span className={`pill ${statusClass(status)}`}>{vi.orderStatus[status]}</span>}
       </p>
       {sale.cancelled && <p className="text-muted">{t.isCancelled}</p>}
       <ul className="border-t border-line">
@@ -106,12 +122,11 @@ function Detail({ sale }: { sale: Sale }) {
             <span className="font-semibold whitespace-nowrap tabular-nums">{formatVnd(i.quantity * i.price)}</span>
           </li>
         ))}
-        {sale.discount > 0 && (
-          <>
-            <Row label={t.goods} value={formatVnd(goodsTotal(sale.items))} />
-            <Row label={d.discount} value={`−${formatVnd(sale.discount)}`} />
-          </>
-        )}
+        {(sale.discount > 0 || (sale.vat ?? 0) > 0) && <Row label={t.goods} value={formatVnd(goodsTotal(sale.items))} />}
+        {sale.discount > 0 && <Row label={d.discount} value={`−${formatVnd(sale.discount)}`} />}
+        {(sale.vat ?? 0) > 0 && <Row label={w.vat} value={formatVnd(sale.vat!)} />}
+        {sale.customerId && <Row label={w.paid} value={formatVnd(paid)} />}
+        {sale.customerId && sale.total > paid && <Row label={w.columns.credit} value={formatVnd(sale.total - paid)} />}
       </ul>
       <dl className="flex flex-col gap-2">
         {facts.map(([label, value]) => (

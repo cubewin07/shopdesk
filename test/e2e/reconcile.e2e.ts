@@ -25,7 +25,7 @@ function seed(userData: string): void {
 }
 
 async function openReconcile(page: Page): Promise<void> {
-  await page.getByTestId('tab-money').click();
+  await page.keyboard.press('Meta+0');
   await page.getByRole('radio', { name: 'Đối soát' }).click();
 }
 

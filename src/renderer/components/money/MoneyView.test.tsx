@@ -10,9 +10,9 @@ beforeEach(() => {
   window.shopdesk = { reconcile: { get: () => new Promise(() => {}) }, imports: { history: async () => [] }, onEvent: () => () => {} } as unknown as ShopDeskApi;
 });
 
-test('opens at the part asked for, and switches between the four', () => {
+test('opens at the part asked for, and switches between the five', () => {
   render(<MoneyView shops={[]} startAt="reconcile" />);
-  expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Chi phí', 'Giá vốn', 'Đối soát', 'Nhập file']);
+  expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Chi phí', 'Giá vốn', 'Sổ quỹ', 'Đối soát', 'Nhập file']);
   expect(screen.getByTestId('money-reconcile')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: 'Nhập file' }));
   expect(screen.getByTestId('money-imports')).toBeTruthy();

@@ -105,6 +105,7 @@ test('the section menu highlights the section whose heading the owner is reading
     mcp: { info: pending },
     sapo: { info: pending },
     shopManager: { status: pending },
+    backup: { state: pending },
     update: { state: pending },
     onEvent: () => () => {},
   } as unknown as ShopDeskApi;
@@ -132,20 +133,20 @@ test('the section menu highlights the section whose heading the owner is reading
     });
   };
   // the tail of the Đơn bất thường section is still on screen, but the owner reads Claude tự động
-  place({ 'settings-shops': -900, 'settings-approvals': -450, 'settings-unusual': -150, 'settings-autopilot': 120, 'settings-telegram': 700, 'settings-mcp': 1300, 'settings-shopmanager': 1700, 'settings-update': 2100 });
+  place({ 'settings-shops': -900, 'settings-approvals': -450, 'settings-unusual': -150, 'settings-autopilot': 120, 'settings-telegram': 700, 'settings-mcp': 1300, 'settings-shopmanager': 1700, 'settings-backup': 2040, 'settings-update': 2100 });
   expect(currentLabel()).toBe('Claude tự động');
-  place({ 'settings-shops': -1500, 'settings-approvals': -1100, 'settings-unusual': -800, 'settings-autopilot': -500, 'settings-telegram': 200, 'settings-mcp': 750, 'settings-shopmanager': 1150, 'settings-update': 1500 });
+  place({ 'settings-shops': -1500, 'settings-approvals': -1100, 'settings-unusual': -800, 'settings-autopilot': -500, 'settings-telegram': 200, 'settings-mcp': 750, 'settings-shopmanager': 1150, 'settings-backup': 1440, 'settings-update': 1500 });
   expect(currentLabel()).toBe('Telegram');
 
   // clicking Telegram lands at the bottom of the page: the clicked item stays lit, not the last one…
   fireEvent.click(within(nav).getByRole('button', { name: 'Telegram' }));
-  place({ 'settings-shops': -1700, 'settings-approvals': -1300, 'settings-unusual': -1000, 'settings-autopilot': -700, 'settings-telegram': 160, 'settings-mcp': 610, 'settings-shopmanager': 760, 'settings-update': 900 }, true);
+  place({ 'settings-shops': -1700, 'settings-approvals': -1300, 'settings-unusual': -1000, 'settings-autopilot': -700, 'settings-telegram': 160, 'settings-mcp': 610, 'settings-shopmanager': 760, 'settings-backup': 840, 'settings-update': 900 }, true);
   expect(currentLabel()).toBe('Telegram');
   // …until the owner scrolls by hand
   act(() => {
     document.dispatchEvent(new Event('wheel'));
   });
-  place({ 'settings-shops': -1700, 'settings-approvals': -1300, 'settings-unusual': -1000, 'settings-autopilot': -700, 'settings-telegram': 100, 'settings-mcp': 520, 'settings-shopmanager': 670, 'settings-update': 810 }, true);
+  place({ 'settings-shops': -1700, 'settings-approvals': -1300, 'settings-unusual': -1000, 'settings-autopilot': -700, 'settings-telegram': 100, 'settings-mcp': 520, 'settings-shopmanager': 670, 'settings-backup': 750, 'settings-update': 810 }, true);
   // at the very bottom the last section counts as read
   expect(currentLabel()).toBe('Cập nhật');
   scroller.remove();

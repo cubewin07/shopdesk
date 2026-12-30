@@ -4,6 +4,8 @@ import { EventBus } from '../core/events';
 import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { openDb } from '../core/store/db';
+import { CashBook } from '../core/cash/cash-book';
+import { Parties } from '../core/trade/parties';
 import { ShopsRepo } from '../core/store/shops-repo';
 import { StoreSales } from '../core/store-sales/store-sales';
 import type { Sale, StoreGoods } from '../core/store-sales/types';
@@ -16,7 +18,8 @@ const sale = { items: [{ name: 'Chảo vân đá', quantity: 1, price: 150_000 }
 beforeEach(() => {
   const db = openDb(':memory:');
   const handlers = new Map<string, (e: unknown, ...args: unknown[]) => unknown>();
-  const store = new StoreSales({ db, repo: new ShopsRepo(db), orders: new OrdersStore(db), products: new ProductsStore(db), audit: new AuditLog(db), bus: new EventBus(), now: () => new Date('2026-12-22T08:00:00.000Z') });
+  const cash = new CashBook(db);
+  const store = new StoreSales({ db, repo: new ShopsRepo(db), orders: new OrdersStore(db), products: new ProductsStore(db), audit: new AuditLog(db), bus: new EventBus(), cash, parties: new Parties(db, cash), now: () => new Date('2026-12-22T08:00:00.000Z') });
   registerStoreSalesIpc({ handle: (c, fn) => void handlers.set(c, fn), on: () => {} }, store);
   invoke = <T,>(channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args) as T;
 });

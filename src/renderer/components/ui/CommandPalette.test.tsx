@@ -88,6 +88,7 @@ describe('CommandPalette', () => {
           onClose={() => {}}
           shops={shops}
           onSelectTab={() => {}}
+          onSelectPart={vi.fn()}
           onSelectShop={() => {}}
           onSelectConversation={() => {}}
         />
@@ -116,6 +117,7 @@ describe('CommandPalette', () => {
           onClose={onClose}
           shops={shops}
           onSelectTab={onSelectTab}
+          onSelectPart={vi.fn()}
           onSelectShop={onSelectShop}
           onSelectConversation={onSelectConversation}
         />
@@ -147,7 +149,7 @@ describe('CommandPalette', () => {
   test('matches the start of words only, and buyer-name matches come first', async () => {
     render(
       <OverlayProvider>
-        <CommandPalette open onClose={() => {}} shops={shops} onSelectTab={() => {}} onSelectShop={() => {}} onSelectConversation={() => {}} />
+        <CommandPalette open onClose={() => {}} shops={shops} onSelectTab={() => {}} onSelectPart={vi.fn()} onSelectShop={() => {}} onSelectConversation={() => {}} />
       </OverlayProvider>,
     );
     await screen.findByText('Khách Hà');
@@ -175,6 +177,7 @@ describe('CommandPalette', () => {
           onClose={onClose}
           shops={shops}
           onSelectTab={() => {}}
+          onSelectPart={vi.fn()}
           onSelectShop={() => {}}
           onSelectConversation={() => {}}
         />

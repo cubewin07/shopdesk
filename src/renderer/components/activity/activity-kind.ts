@@ -13,7 +13,7 @@ const SENT = new Set(['outbox.sent', 'outbox.enqueue', 'escalation.sent_draft', 
 const ESCALATED = new Set(['escalate', 'deny', 'escalation.opened', 'escalation.updated', 'escalation.instructed', 'escalation.ignored', 'escalation.holding', 'escalation.expired']);
 const PROBLEM = new Set(['outbox.blocked', 'outbox.stale', 'outbox.failed', 'shop.ready_failed', 'proxy.credentials_unavailable']);
 /** Thu chi: costs, cost prices, payouts matched by hand and imported files; and what is sold over the counter. */
-const MONEY_PREFIXES = ['cost.', 'cost_price.', 'import.', 'reconcile.', 'store_'];
+const MONEY_PREFIXES = ['cost.', 'cost_price.', 'import.', 'reconcile.', 'store_', 'stock.', 'goods.', 'party.', 'purchase.', 'cash.'];
 const SETTINGS_PREFIXES = ['shop.', 'claude.', 'mcp.', 'telegram.', 'autopilot.', 'settings.'];
 
 /** Groups audit actions into what the owner scans for: what went out, what needs him, what went wrong. */

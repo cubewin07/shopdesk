@@ -38,6 +38,7 @@ function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<Orders
   const page = vi.fn(async (f: OrderFilter): Promise<OrdersPage> => ({ orders: [], counts: {}, unusual: 0, ...(typeof answer === 'function' ? answer(f) : answer) }));
   const dismissUnusual = vi.fn(async () => true);
   window.shopdesk = {
+    stock: { openedAt: vi.fn(async () => null) },
     orders: { page, dismissUnusual, reads: vi.fn(async () => []) },
     store: { goods: vi.fn(async () => []), sale: vi.fn(async () => null) },
     onEvent: (cb: (e: AppEvent) => void) => {

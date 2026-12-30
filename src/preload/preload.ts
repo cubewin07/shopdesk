@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppEvent } from '../core/events';
+import { areaChannel, areaMethods, type AreaName, type Areas } from '../shared/areas';
 import { CHANNELS, type ShopDeskApi } from '../shared/ipc';
+
+const area = <A extends AreaName>(name: A): Areas[A] =>
+  Object.fromEntries(areaMethods(name).map((m) => [m, (...args: unknown[]) => ipcRenderer.invoke(areaChannel(name, m), ...args)])) as unknown as Areas[A];
 
 const api: ShopDeskApi = {
   shops: {
@@ -154,6 +158,16 @@ const api: ShopDeskApi = {
     navigate: (shopId, cmd) => ipcRenderer.invoke(CHANNELS.browserNavigate, shopId, cmd),
     state: (shopId) => ipcRenderer.invoke(CHANNELS.browserState, shopId),
     showInFolder: (downloadId) => ipcRenderer.invoke(CHANNELS.browserShowInFolder, downloadId),
+    openPdf: (downloadId) => ipcRenderer.invoke(CHANNELS.browserOpenPdf, downloadId),
+  },
+  stock: area('stock'),
+  trade: area('trade'),
+  cash: area('cash'),
+  backup: {
+    state: () => ipcRenderer.invoke(CHANNELS.backupState),
+    now: () => ipcRenderer.invoke(CHANNELS.backupNow),
+    choose: () => ipcRenderer.invoke(CHANNELS.backupChoose),
+    show: () => ipcRenderer.invoke(CHANNELS.backupShow),
   },
   update: {
     state: () => ipcRenderer.invoke(CHANNELS.updateState),

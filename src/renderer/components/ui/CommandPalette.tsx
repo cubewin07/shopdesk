@@ -5,7 +5,8 @@ import type { InboxItem } from '../../../core/inbox/inbox-store';
 import { vi } from '../../i18n/vi';
 import { normalizeVi } from '../../text/normalize';
 import { PlatformBadge } from '../PlatformBadge';
-import { TAB_IDS, type TabId } from '../PageNav';
+import { PART_KEYS, PARTS, type Part } from '../overview/BusinessNav';
+import { TAB_IDS, tabKey, type TabId } from '../PageNav';
 import { focusInitialElement, prefersReducedMotion, trapTabKey } from './focus';
 import { Kbd } from './Kbd';
 import { useOverlayStore, useRegisterOverlay } from './overlay';
@@ -15,6 +16,7 @@ export interface CommandPaletteProps {
   onClose: () => void;
   shops: Shop[];
   onSelectTab: (tab: TabId) => void;
+  onSelectPart: (part: Part) => void;
   onSelectShop: (shopId: string) => void;
   onSelectConversation: (conversationId: string) => void;
 }
@@ -48,6 +50,7 @@ export function CommandPalette({
   onClose,
   shops,
   onSelectTab,
+  onSelectPart,
   onSelectShop,
   onSelectConversation,
 }: CommandPaletteProps) {
@@ -135,14 +138,25 @@ export function CommandPalette({
     const tokens = normalizeVi(query).split(' ').filter(Boolean);
     const shopById = new Map(shops.map((s) => [s.id, s]));
 
-    const pageItems: PaletteItem[] = TAB_IDS.map((id, idx) => ({
-      key: `page-${id}`,
-      group: 'pages' as const,
-      title: vi.tabs[id],
-      shortcut: `⌘${idx + 1}`,
-      searchText: `${vi.tabs[id]} ${id}`,
-      onPick: () => onSelectTab(id),
-    })).filter((item) => matchesTokens(item.searchText, tokens));
+    const pageItems: PaletteItem[] = [
+      ...TAB_IDS.map((id) => ({
+        key: `page-${id}`,
+        group: 'pages' as const,
+        title: vi.tabs[id],
+        shortcut: `⌘${tabKey(id)}`,
+        searchText: `${vi.tabs[id]} ${id}`,
+        onPick: () => onSelectTab(id),
+      })),
+      // "Hôm nay" is Tổng quan itself.
+      ...PARTS.filter((p) => p !== 'today').map((p) => ({
+        key: `part-${p}`,
+        group: 'pages' as const,
+        title: vi.business.parts[p],
+        ...(PART_KEYS[p] && { shortcut: `⌘${PART_KEYS[p]}` }),
+        searchText: `${vi.business.parts[p]} ${p}`,
+        onPick: () => onSelectPart(p),
+      })),
+    ].filter((item) => matchesTokens(item.searchText, tokens));
 
     const shopItems: PaletteItem[] = shops
       .map((s) => ({
@@ -177,7 +191,7 @@ export function CommandPalette({
     const byName = matchingBuyers.filter((b) => b.nameMatch);
     const byText = matchingBuyers.filter((b) => !b.nameMatch);
     return byName.length > 0 ? [...byName, ...byText, ...pageItems, ...shopItems] : [...pageItems, ...shopItems, ...byText];
-  }, [query, shops, conversations, onSelectTab, onSelectShop, onSelectConversation]);
+  }, [query, shops, conversations, onSelectTab, onSelectPart, onSelectShop, onSelectConversation]);
 
   const clampedIndex = items.length === 0 ? 0 : Math.min(activeIndex, items.length - 1);
 

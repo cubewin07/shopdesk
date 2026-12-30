@@ -83,6 +83,8 @@ export interface InboxIpcDeps {
   host: ConnectorHost;
   downloads: DownloadRegistry;
   showItemInFolder: (filePath: string) => void;
+  /** Says what went wrong; empty when it opened. */
+  openPath: (filePath: string) => Promise<string>;
   orders: OrdersStore;
   products: ProductsStore;
   overview: Overview;
@@ -90,7 +92,7 @@ export interface InboxIpcDeps {
   reviews: ReviewsStore;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, orders, products, overview, sync, reviews }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, openPath, orders, products, overview, sync, reviews }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -150,6 +152,13 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
     const filePath = downloads.pathOf(Id.parse(id));
     if (!filePath) throw new Error('unknown download');
     showItemInFolder(filePath);
+  });
+  ipc.handle(CHANNELS.browserOpenPdf, async (_e, id) => {
+    const filePath = downloads.pathOf(Id.parse(id));
+    // Only what a viewer shows: anything else a page sent could run.
+    if (!filePath?.toLowerCase().endsWith('.pdf')) throw new Error('not a PDF');
+    const problem = await openPath(filePath);
+    if (problem) throw new Error(problem);
   });
 
   ipc.handle(CHANNELS.ordersList, (_e, raw) => orders.list(OrderFilterSchema.parse(raw)));

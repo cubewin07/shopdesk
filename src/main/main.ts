@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import globalHandbook from '../../config/handbooks/global.vi.md?raw';
@@ -45,6 +46,24 @@ import { registerOrdersIpc, watchUnusualOrders } from './orders-ipc';
 import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
 import { registerImportIpc } from './import-ipc';
+import { DailyBackup } from './backup/daily-backup';
+import { watchSoldOut } from './stock-watch';
+import { registerStockIpc } from './stock-ipc';
+import { GoodsStore } from '../core/stock/goods-store';
+import { keepStock } from '../core/stock/keeper';
+import { LinksStore } from '../core/stock/links-store';
+import { Stock } from '../core/stock/stock';
+import { CashBook } from '../core/cash/cash-book';
+import { CostPricesStore } from '../core/finance/cost-prices-store';
+import { Counts } from '../core/stock/counts';
+import { Returns } from '../core/stock/returns';
+import { Parties } from '../core/trade/parties';
+import { Purchases } from '../core/trade/purchases';
+import { registerTradeIpc } from './trade-ipc';
+import { goodsToSell } from '../core/stock/to-sell';
+import { stockPage } from '../core/stock/stock-page';
+import { Transfer } from '../core/stock/transfer';
+import { registerBackupIpc } from './backup-ipc';
 import { registerExportIpc } from './export-ipc';
 import { printPdf } from './export/print-pdf';
 import { registerIpc } from './ipc';
@@ -121,6 +140,7 @@ let shopManagerEngine: ShopManagerWiring | null = null;
 let stopDigest: (() => void) | null = null;
 let service: ServiceWiring | null = null;
 let update: ReturnType<typeof wireUpdate> | null = null;
+let backup: DailyBackup | null = null;
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
@@ -298,6 +318,13 @@ app.whenReady().then(async () => {
   });
   const finance = new Finance(db);
   const unusual = new UnusualOrders({ db, settings, bus, audit });
+  const goods = new GoodsStore(db);
+  const links = new LinksStore(db);
+  const stock = new Stock({ db, settings, goods, links });
+  const cash = new CashBook(db);
+  const parties = new Parties(db, cash);
+  const returns = new Returns(db, stock);
+  const readStock = () => stockPage({ db, goods, links, stock }, Date.now());
   // `service` is wired further down, before the window can ask for anything.
   const overviewSources: OverviewSources = {
     finance,
@@ -305,6 +332,10 @@ app.whenReady().then(async () => {
     unusualOrders: () => unusual.unusualCount(),
     waitingTooLong: () => service!.waitingTooLong(),
     badlyRatedProducts: () => service!.badlyRatedProducts(),
+    business: () => {
+      const page = readStock();
+      return { listingsToChange: page.toChange.length, notFromStock: page.unknown.length + page.toCheck.length, returnsToReceive: returns.waiting().length };
+    },
   };
   const overview = new Overview(db, undefined, overviewSources);
   registerIpc(ipcMain, manager, bus, {
@@ -312,11 +343,40 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), orders, products, overview, sync, reviews });
+  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), openPath: (p) => shell.openPath(p), orders, products, overview, sync, reviews });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerFinanceIpc(ipcMain, { db, finance, audit });
-  registerStoreSalesIpc(ipcMain, new StoreSales({ db, repo, orders, products, audit, bus }));
+  watchSoldOut(bus, readStock, {
+    notify: (title, body) => {
+      if (Notification.isSupported()) new Notification({ title, body }).show();
+    },
+    onError: (e) => log.error({ error: String(e) }, 'stock not watched'),
+  });
+  keepStock(bus, stock, { onError: (e) => log.error({ error: String(e) }, 'stock not settled') });
+  registerStockIpc(ipcMain, {
+    db,
+    goods,
+    links,
+    stock,
+    transfer: new Transfer({ db, goods, links, stock, parties, audit, bus }),
+    audit,
+    bus,
+    choosePath: async () => {
+      const r = await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+  });
+  const openPdf = async (name: string, page: string) => {
+    // In a folder of its own that macOS clears: the owner saves what is worth keeping.
+    const file = path.join(await mkdtemp(path.join(app.getPath('temp'), 'shopdesk-')), name);
+    await writeFile(file, await printPdf(page), { mode: 0o600 });
+    const problem = await shell.openPath(file);
+    if (problem) throw new Error(problem);
+  };
+  const storeSales = new StoreSales({ db, repo, orders, products, audit, bus, cash, parties, warehouse: () => goodsToSell(readStock()) });
+  registerStoreSalesIpc(ipcMain, storeSales);
+  registerTradeIpc(ipcMain, { db, parties, returns, cash, audit, bus, store: storeSales, counts: new Counts(db, stock), purchases: new Purchases({ db, goods, stock, parties, prices: new CostPricesStore(db) }), openPdf });
   registerOrdersIpc(ipcMain, { orders, unusual });
   watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });
   registerImportIpc(ipcMain, {
@@ -393,6 +453,15 @@ app.whenReady().then(async () => {
     log: (msg, details) => log.info(details ?? {}, msg),
     fake: app.isPackaged ? undefined : process.env.SHOPDESK_FAKE_UPDATE,
   });
+  backup = new DailyBackup({ db, settings, fallbackDir: path.join(app.getPath('userData'), 'daily-backups'), log: (msg, details) => log.warn(details ?? {}, msg) });
+  registerBackupIpc(ipcMain, {
+    backup,
+    chooseFolder: async () => {
+      const r = await dialog.showOpenDialog(window, { properties: ['openDirectory', 'createDirectory'] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    showItemInFolder: (p) => shell.showItemInFolder(p),
+  });
   registerFeedbackIpc(ipcMain, {
     context: { commit: buildInfo().commit, macos: process.getSystemVersion() },
     // SHOPDESK_GH is for e2e tests only: a stand-in, so that tests never post a real issue.
@@ -456,6 +525,7 @@ app.whenReady().then(async () => {
   await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
   update.start();
+  backup.start();
   // The evening digest for shops in Chạy thử or Duyệt hết (phase 7).
   const runs = new RunsStore(db);
   stopDigest = scheduleDailyDigest({
@@ -475,6 +545,7 @@ app.whenReady().then(async () => {
 
 app.on('will-quit', () => {
   update?.stop();
+  backup?.stop();
   void mcp?.stop();
   void sapo?.stop();
   void shopManagerEngine?.stop();

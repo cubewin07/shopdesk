@@ -14,6 +14,8 @@ export interface SegmentedControlProps<T extends string> {
   ariaLabel: string;
   disabled?: boolean;
   testId?: string;
+  /** For a filter inside a page, so it isn't taken for the page's own sections. */
+  quiet?: boolean;
 }
 
 /** Accessible radio-group segmented control with arrow-key navigation and active option hint. */
@@ -24,6 +26,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   disabled = false,
   testId,
+  quiet = false,
 }: SegmentedControlProps<T>) {
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = options.find((o) => o.value === value);
@@ -78,7 +81,9 @@ export function SegmentedControl<T extends string>({
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={`min-h-9 rounded-full px-4 py-1 text-[14px] font-semibold transition-all duration-[var(--dur-fast)] ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-45 ${
                 active
-                  ? 'bg-cobalt text-white'
+                  ? quiet
+                    ? 'bg-cobalt-tint text-cobalt'
+                    : 'bg-cobalt text-white'
                   : 'text-quiet hover:bg-cobalt-tint hover:text-cobalt'
               }`}
             >

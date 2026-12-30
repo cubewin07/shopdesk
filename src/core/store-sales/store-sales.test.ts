@@ -12,6 +12,8 @@ import { ShopSyncStore } from '../stats/shop-sync-store';
 import { UNKNOWN_SOURCES } from '../stats/sources';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
+import { CashBook } from '../cash/cash-book';
+import { Parties } from '../trade/parties';
 import { StoreSales } from './store-sales';
 import type { SaleInput } from './types';
 
@@ -23,6 +25,8 @@ let repo: ShopsRepo;
 let orders: OrdersStore;
 let products: ProductsStore;
 let store: StoreSales;
+let cash: CashBook;
+let parties: Parties;
 let audit: AuditLog;
 let events: AppEvent['type'][];
 
@@ -38,11 +42,13 @@ beforeEach(() => {
   repo = new ShopsRepo(db);
   orders = new OrdersStore(db);
   products = new ProductsStore(db);
+  cash = new CashBook(db, () => new Date(now));
+  parties = new Parties(db, cash, () => new Date(now));
   audit = new AuditLog(db, (id) => repo.platformOf(id));
   const bus = new EventBus();
   events = [];
   bus.onAny((e) => events.push(e.type));
-  store = new StoreSales({ db, repo, orders, products, audit, bus, now: () => new Date(now) });
+  store = new StoreSales({ cash, parties, db, repo, orders, products, audit, bus, now: () => new Date(now) });
 });
 
 describe('a sale', () => {
@@ -89,6 +95,54 @@ describe('a sale', () => {
     expect(repo.store()).toBeNull();
     expect(log()).toEqual([]);
   });
+});
+
+describe('a wholesale customer', () => {
+  const trade = (over: Partial<SaleInput> = {}) => sale({ customerId: parties.save({ kind: 'customer', name: 'Đại lý Hà' }), ...over });
+
+  test('owes what isn’t paid now, VAT included; the money goes to the account it was paid to', () => {
+    const s = store.record(trade({ discount: 20_000, vat: 22_400, paid: 100_000, payment: 'transfer', undelivered: true }));
+    expect(s).toMatchObject({ total: 302_400, customer: 'Đại lý Hà', vat: 22_400, paid: 100_000, undelivered: true });
+    expect(orders.get(shopId(), s.id)!.status).toBe('to_ship');
+    expect(parties.all('customer')[0]!.debt).toBe(202_400);
+    expect([cash.balance('bank'), cash.balance('cash')]).toEqual([100_000, null]);
+    expect(store.trade()).toMatchObject([{ id: 'CH0001', customer: 'Đại lý Hà', total: 302_400, paid: 100_000, pieces: 2, status: 'undelivered' }]);
+  });
+
+  test('a correction moves the debt to where it belongs, a cancellation takes all of it back', () => {
+    const input = trade({ paid: 0 });
+    store.record(input);
+    const other = parties.save({ kind: 'customer', name: 'Đại lý Nam' });
+    store.change('CH0001', { ...input, customerId: other, paid: 300_000 });
+    expect([parties.get(input.customerId!).debt, parties.get(other).debt, cash.balance('cash')]).toEqual([0, 0, 300_000]);
+    store.change('CH0001', { ...input, customerId: other, paid: 50_000 });
+    expect([parties.get(other).debt, cash.balance('cash')]).toEqual([250_000, 50_000]);
+    parties.pay(other, { account: 'cash', amount: 250_000 });
+    store.cancel('CH0001');
+    expect([parties.get(other).debt, cash.balance('cash')]).toEqual([-250_000, 250_000]);
+  });
+
+  test('nobody owes a sale without a customer, and nobody pays too much', () => {
+    expect(() => store.record(sale({ paid: 1 }))).toThrow();
+    expect(() => store.record(trade({ paid: 300_001 }))).toThrow();
+    expect(() => store.record(sale({ customerId: parties.save({ kind: 'supplier', name: 'x' }) }))).toThrow('unknown party');
+    store.record(sale());
+    expect(cash.balance('cash')).toBe(300_000);
+    expect(store.trade()).toEqual([]);
+  });
+});
+
+test('once the shared stock is open, the store sells from it: found by name, SKU or barcode', () => {
+  const online = repo.create({ platform: 'tiktok', displayName: 'Sàn' }).id;
+  const shared = [{ name: 'Chảo 24cm', variant: '', sku: 'CHAO', barcode: '8935', price: 150_000, stock: 7 }, { name: 'Nồi 20cm', variant: '', sku: 'NOI', price: 90_000, stock: 2 }];
+  const s = new StoreSales({ cash, parties, db, repo, orders, products, audit, bus: new EventBus(), now: () => new Date(now), warehouse: () => shared });
+  products.upsert(online, { platformProductId: '1', name: 'Chảo trên sàn', variants: [{ name: '', price: 1, stock: 1 }] });
+  expect(s.goods('8935')).toEqual([shared[0]]);
+  expect(s.goods('noi 20')).toEqual([shared[1]]);
+  expect(s.goods('chao')).toEqual([shared[0]]);
+  expect(s.goods('')).toEqual([]);
+  s.record(sale({ items: [{ name: 'Nồi 20cm', sku: 'NOI', quantity: 1, price: 85_000 }] }));
+  expect(s.goods('')).toEqual([shared[1]]);
 });
 
 describe('the store’s own stock', () => {

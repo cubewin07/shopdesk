@@ -23,11 +23,9 @@ export function DownloadToast() {
         testId: 'download-toast',
         ...(ok
           ? {
-              action: {
-                label: vi.browser.showInFolder,
-                onClick: () => void window.shopdesk.browser.showInFolder(e.downloadId),
-                testId: 'download-show',
-              },
+              action: e.filename.toLowerCase().endsWith('.pdf')
+                ? { label: vi.browser.openPdf, onClick: () => void window.shopdesk.browser.openPdf(e.downloadId), testId: 'download-print' }
+                : { label: vi.browser.showInFolder, onClick: () => void window.shopdesk.browser.showInFolder(e.downloadId), testId: 'download-show' },
             }
           : {}),
       });

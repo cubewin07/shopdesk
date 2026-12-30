@@ -104,7 +104,7 @@ beforeEach(() => {
     orders: { list: vi.fn(async () => []), forConversation: vi.fn(async () => []), reads: vi.fn(async () => []), page: vi.fn(async () => ({ orders: [], counts: {}, unusual: 0 })), buyerGap: vi.fn(async () => null), dismissUnusual: vi.fn(async () => true), unusualLimits: vi.fn(async () => DEFAULT_LIMITS), setUnusualLimits: vi.fn(async () => {}) },
     products: { search: vi.fn(async () => []) },
     policy: { limits: vi.fn(async () => ({ maxLength: 600 })) },
-    browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}) },
+    browser: { navigate: vi.fn(async () => {}), state: vi.fn(async () => null), showInFolder: vi.fn(async () => {}), openPdf: vi.fn(async () => {}) },
     escalations: { list: vi.fn(async () => []), act: vi.fn(async () => ({ status: 'done' as const })) },
     handbooks: {
       get: vi.fn(async (scope) => ({ scope, content: '', version: 0, updatedAt: null })),
@@ -119,6 +119,10 @@ beforeEach(() => {
     answers: { list: vi.fn(async () => []), correct: vi.fn(async () => {}) },
     replies: { holdingDelay: vi.fn(async () => '10' as const), setHoldingDelay: vi.fn(async () => {}) },
     sapo: { info: vi.fn(async () => ({ enabled: true, port: 47820, dryRun: true, token: 'st' })) },
+    stock: { openedAt: vi.fn(async () => null), page: vi.fn(() => new Promise<never>(() => {})) } as unknown as ShopDeskApi['stock'],
+    trade: {} as ShopDeskApi['trade'],
+    cash: {} as ShopDeskApi['cash'],
+    backup: { state: vi.fn(async () => ({ folder: null, last: null, failed: false })), now: vi.fn(), choose: vi.fn(), show: vi.fn() },
     update: {
       state: vi.fn(async () => ({ current: { commit: null, date: null }, unsupported: 'dev' as const, phase: { kind: 'idle' as const, checkedAt: null } })),
       check: vi.fn(async () => {}),
@@ -198,7 +202,7 @@ test('orders to ship open from Tổng quan already filtered; the rail opens them
   expect(screen.getByTestId('status-chip-all').getAttribute('aria-pressed')).toBe('true');
 });
 
-test('a link from Tổng quan opens its part of Thu chi; the rail opens the first', async () => {
+test('a link from Tổng quan opens its part of Thu chi; opened by itself it starts at the first', async () => {
   shops = [shop];
   api.overview.get = vi.fn(async (period) => emptyReport(period, { totals: { ...emptyReport().totals, revenue: 1, orders: 1 }, finance: finance({ net: null, gaps: ['goods'] }) }));
   render(<App />);
@@ -206,7 +210,7 @@ test('a link from Tổng quan opens its part of Thu chi; the rail opens the firs
   const part = (name: string) => screen.getByRole('radio', { name }).getAttribute('aria-checked');
   expect(part('Giá vốn')).toBe('true');
   fireEvent.click(screen.getByTestId('tab-overview'));
-  fireEvent.click(screen.getByTestId('tab-money'));
+  fireEvent.click(screen.getByTestId('part-money'));
   expect(part('Chi phí')).toBe('true');
 });
 
