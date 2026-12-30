@@ -100,7 +100,7 @@ export const Loading = () => <div aria-busy="true" className="h-60 animate-pulse
 /** The stock hasn't been opened: nothing can come in or go out yet. */
 export function NeedsStock({ onOpenStock }: { onOpenStock: () => void }) {
   return (
-    <section data-testid="needs-stock" className="flex max-w-[68ch] flex-col items-start gap-4 border-t border-line pt-5">
+    <section data-testid="needs-stock" className="flex max-w-[68ch] flex-col items-start gap-4">
       <p>{t.needsStock}</p>
       <button type="button" className="btn-primary" onClick={onOpenStock}>
         {t.openStock}
