@@ -56,7 +56,7 @@ export class Stock {
   /**
    * Starts the count with what a file says can still be sold. Orders open now are held back from the first minute and
    * the shelves hold that much more, so that "có thể bán" is exactly the file's. `since` is when the file was made:
-   * orders placed after it aren't in its numbers. Again: starts over.
+   * what was ordered, bought in or sent back after it isn't in its numbers. Again: starts over.
    */
   open(levels: readonly { goodsId: string; sellable: number }[], since = this.now().toISOString()): void {
     const at = this.now().toISOString();
@@ -78,7 +78,11 @@ export class Stock {
         for (const [goodsId, quantity] of taken.get(orderKey(o.shop_id, o.id)) ?? []) this.move(goodsId, quantity, 'order', { shopId: o.shop_id, ref: o.id, at });
         held.push(...parts);
       }
-      const extra = sumUp(held);
+      // Orders placed since the file was made: `settle` takes them from the new numbers.
+      const later = this.d.db.prepare('SELECT shop_id, platform_order_id AS id FROM orders WHERE created_at >= ?').all(since) as { shop_id: string; id: string }[];
+      for (const o of later) for (const [goodsId, quantity] of taken.get(orderKey(o.shop_id, o.id)) ?? []) this.move(goodsId, quantity, 'order', { shopId: o.shop_id, ref: o.id, at });
+      const cameIn = this.d.db.prepare("SELECT goods_id AS goodsId, SUM(quantity) AS quantity FROM stock_moves WHERE kind IN ('purchase', 'return') AND created_at >= ? GROUP BY goods_id").all(since) as Part[];
+      const extra = sumUp([...held, ...cameIn]);
       const said = new Map(levels.map((l) => [l.goodsId, l.sellable]));
       const now = this.onHand();
       for (const goodsId of new Set([...said.keys(), ...extra.keys(), ...before.keys()])) {
