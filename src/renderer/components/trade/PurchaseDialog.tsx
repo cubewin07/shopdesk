@@ -3,7 +3,7 @@ import type { StockPage } from '../../../core/stock/stock-page';
 import type { Party, Purchase } from '../../../core/trade/types';
 import { vi } from '../../i18n/vi';
 import { AmountField } from '../money/AmountField';
-import { formatVnd } from '../overview/format';
+import { formatCount, formatVnd } from '../overview/format';
 import { readCount } from '../stock/parts';
 import { Select } from '../ui/Select';
 import { amountOr0, LinesEditor, linesTotal, wrongLines, type Line } from './lines';
@@ -18,11 +18,11 @@ export function PurchaseDialog({ page, suppliers, purchases, purchase, onSaved, 
   const [lines, setLines] = useState<Line[]>(() =>
     (purchase?.lines ?? []).map((l) => {
       const g = page.rows.find((r) => r.id === l.goodsId);
-      return { key: l.goodsId, name: g?.name ?? '', sku: g?.sku ?? '', quantity: String(l.quantity), price: String(l.price), typed: true };
+      return { key: l.goodsId, name: g?.name ?? '', sku: g?.sku ?? '', quantity: String(l.quantity), price: formatCount(l.price), typed: true };
     }),
   );
-  const [discount, setDiscount] = useState(purchase?.discount ? String(purchase.discount) : '');
-  const [extraCost, setExtraCost] = useState(purchase?.extraCost ? String(purchase.extraCost) : '');
+  const [discount, setDiscount] = useState(purchase?.discount ? formatCount(purchase.discount) : '');
+  const [extraCost, setExtraCost] = useState(purchase?.extraCost ? formatCount(purchase.extraCost) : '');
   const [note, setNote] = useState(purchase?.note ?? '');
   const [tried, setTried] = useState(false);
   const [adding, setAdding] = useState(false);

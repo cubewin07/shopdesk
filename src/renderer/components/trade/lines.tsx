@@ -3,7 +3,7 @@ import type { StockRow } from '../../../core/stock/stock-page';
 import { vi } from '../../i18n/vi';
 import { AmountField } from '../money/AmountField';
 import { readAmount } from '../money/amount';
-import { formatVnd } from '../overview/format';
+import { formatCount, formatVnd } from '../overview/format';
 import { GoodsFinder } from '../stock/GoodsFinder';
 import { readCount, th } from '../stock/parts';
 
@@ -48,13 +48,13 @@ export function LinesEditor({ rows, lines, wrong, empty, priceLabel, priceOf, on
     if (same) return patch(g.id, { quantity: String((readCount(same.quantity) ?? 0) + 1) });
     const price = priceOf(g);
     setFresh(price === null ? g.id : null);
-    onLines((all) => [...all, { key: g.id, name: g.name, sku: g.sku, quantity: '1', price: price === null ? '' : String(price), typed: false }]);
+    onLines((all) => [...all, { key: g.id, name: g.name, sku: g.sku, quantity: '1', price: price === null ? '' : formatCount(price), typed: false }]);
   };
   return (
     <div className="flex flex-col gap-4">
       <GoodsFinder rows={rows} inputRef={finder} label={t.add} onPick={pick} />
       {lines.length === 0 ? (
-        <p role={empty ? 'alert' : undefined} className={`border-y border-line py-3 ${empty ? 'font-semibold text-lacquer' : 'text-muted'}`}>
+        <p role={empty ? 'alert' : undefined} className={`border-t border-line pt-3 ${empty ? 'font-semibold text-lacquer' : 'text-muted'}`}>
           {empty ?? t.none}
         </p>
       ) : (
@@ -62,9 +62,9 @@ export function LinesEditor({ rows, lines, wrong, empty, priceLabel, priceOf, on
           <thead>
             <tr>
               <th scope="col" className={`${th} text-left`}>{t.goods}</th>
-              <th scope="col" className={`${th} w-[92px] text-right`}>{t.quantity}</th>
-              <th scope="col" className={`${th} w-[150px] text-right`}>{priceLabel}</th>
-              <th scope="col" className={`${th} w-[120px] text-right`}>{t.sum}</th>
+              <th scope="col" className={`${th} w-[84px] text-right`}>{t.quantity}</th>
+              <th scope="col" className={`${th} w-[142px] text-right`}>{priceLabel}</th>
+              <th scope="col" className={`${th} w-[116px] text-right`}>{t.sum}</th>
               <td className="w-10" />
             </tr>
           </thead>

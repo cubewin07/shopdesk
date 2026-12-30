@@ -6,6 +6,7 @@ import { formatVnd } from '../overview/format';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Drawer } from '../ui/Drawer';
 import { useToast } from '../ui/Toast';
+import { SALE_PILL } from '../trade/parts';
 import { asInput, WholesaleDialog } from '../trade/WholesaleDialog';
 import { SaleDialog } from './SaleDialog';
 
@@ -101,13 +102,14 @@ function Detail({ sale }: { sale: Sale }) {
     [d.customer, sale.customer ?? vi.store.walkIn],
     ...(sale.note ? [[d.note, sale.note]] : []),
   ];
-  const status = sale.cancelled ? 'cancelled' : sale.undelivered ? 'to_ship' : 'completed';
+  const status = sale.cancelled ? 'cancelled' : 'completed';
+  const trade = sale.cancelled ? 'cancelled' : sale.undelivered ? 'undelivered' : 'delivered';
   const paid = sale.paid ?? sale.total;
   return (
     <div className="flex flex-col gap-6">
       <p className="flex items-baseline justify-between gap-4">
         <span className="font-display text-[28px] leading-none font-bold text-cobalt tabular-nums">{formatVnd(sale.total)}</span>
-        <span className={`pill ${statusClass(status)}`}>{vi.orderStatus[status]}</span>
+        {sale.customerId ? <span className={`pill ${SALE_PILL[trade]}`}>{w.statuses[trade]}</span> : <span className={`pill ${statusClass(status)}`}>{vi.orderStatus[status]}</span>}
       </p>
       {sale.cancelled && <p className="text-muted">{t.isCancelled}</p>}
       <ul className="border-t border-line">

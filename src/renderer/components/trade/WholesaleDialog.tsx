@@ -5,7 +5,7 @@ import type { Party } from '../../../core/trade/types';
 import { vi } from '../../i18n/vi';
 import { useLive } from '../../state/useStock';
 import { AmountField } from '../money/AmountField';
-import { formatVnd } from '../overview/format';
+import { formatCount, formatVnd } from '../overview/format';
 import { readCount } from '../stock/parts';
 import { Select } from '../ui/Select';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -31,10 +31,10 @@ function Form({ sale, page, customers, onSave, onClose }: { sale?: Sale; page: S
   const [customerId, setCustomerId] = useState(sale?.customerId ?? '');
   const [listId, setListId] = useState(customers.find((c) => c.id === sale?.customerId)?.priceListId ?? page.priceLists[0]?.id ?? '');
   const [lines, setLines] = useState<Line[]>(() =>
-    (sale?.items ?? []).map((i, n) => ({ key: page.rows.find((r) => r.sku === i.sku)?.id ?? `line-${n}`, name: i.name, sku: i.sku ?? '', quantity: String(i.quantity), price: String(i.price), typed: true })),
+    (sale?.items ?? []).map((i, n) => ({ key: page.rows.find((r) => r.sku === i.sku)?.id ?? `line-${n}`, name: i.name, sku: i.sku ?? '', quantity: String(i.quantity), price: formatCount(i.price), typed: true })),
   );
-  const [discount, setDiscount] = useState(sale?.discount ? String(sale.discount) : '');
-  const [paid, setPaid] = useState(sale ? String(sale.paid ?? sale.total) : '');
+  const [discount, setDiscount] = useState(sale?.discount ? formatCount(sale.discount) : '');
+  const [paid, setPaid] = useState(sale ? formatCount(sale.paid ?? sale.total) : '');
   const [payment, setPayment] = useState<SaleInput['payment']>(sale?.payment ?? 'transfer');
   const [undelivered, setUndelivered] = useState(sale?.undelivered ?? false);
   const [note, setNote] = useState(sale?.note ?? '');
@@ -59,7 +59,7 @@ function Form({ sale, page, customers, onSave, onClose }: { sale?: Sale; page: S
     setLines((all) =>
       all.map((l) => {
         const price = page.rows.find((r) => r.id === l.key)?.prices[id];
-        return l.typed || price === undefined ? l : { ...l, price: String(price) };
+        return l.typed || price === undefined ? l : { ...l, price: formatCount(price) };
       }),
     );
   };
@@ -105,8 +105,8 @@ function Form({ sale, page, customers, onSave, onClose }: { sale?: Sale; page: S
         </p>
       }
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-        <label className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex items-end gap-3">
+        <label className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="label-sm">{t.customer}</span>
           <Select value={customerId} onChange={(e) => takeCustomer(e.target.value)} aria-invalid={tried && !customerId}>
             <option value="">{t.pickCustomer}</option>
@@ -117,8 +117,20 @@ function Form({ sale, page, customers, onSave, onClose }: { sale?: Sale; page: S
             ))}
           </Select>
         </label>
-        <button type="button" className="btn-secondary" onClick={() => setAdding(true)}>
-          {vi.trade.party.add.customer}
+        {page.priceLists.length > 0 && (
+          <label className="flex w-[140px] shrink-0 flex-col gap-1.5">
+            <span className="label-sm">{t.priceList}</span>
+            <Select value={listId} onChange={(e) => takeList(e.target.value)}>
+              {page.priceLists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        <button type="button" className="btn-secondary shrink-0" onClick={() => setAdding(true)}>
+          {t.newCustomer}
         </button>
       </div>
       {tried && !customerId && (
@@ -127,18 +139,6 @@ function Form({ sale, page, customers, onSave, onClose }: { sale?: Sale; page: S
         </p>
       )}
       {customer && customer.debt > 0 && !sale && <p className="-mt-2 text-note text-muted">{t.owesAlready(formatVnd(customer.debt))}</p>}
-      {page.priceLists.length > 0 && (
-        <label className="flex flex-col gap-1.5">
-          <span className="label-sm">{t.priceList}</span>
-          <Select value={listId} onChange={(e) => takeList(e.target.value)}>
-            {page.priceLists.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-      )}
       <LinesEditor rows={page.rows.filter((r) => r.active)} lines={lines} wrong={tried ? bad.lines : {}} empty={tried ? vi.trade.lines.missing : null} priceLabel={t.price} priceOf={(g) => g.prices[listId] ?? null} onLines={setLines} />
       {short.map((s) => (
         <p key={s} role="status" className="text-note font-semibold text-turmeric">
@@ -160,7 +160,7 @@ function Form({ sale, page, customers, onSave, onClose }: { sale?: Sale; page: S
         </label>
         <div className="flex flex-col gap-1.5">
           <AmountField label={t.paid} value={paid} onValue={setPaid} error={tried ? bad.paid : null} placeholder="0" />
-          <button type="button" className="self-start text-note font-semibold text-cobalt hover:underline" onClick={() => setPaid(String(Math.max(0, total)))}>
+          <button type="button" className="self-start text-note font-semibold text-cobalt hover:underline" onClick={() => setPaid(formatCount(Math.max(0, total)))}>
             {t.paidAll}
           </button>
         </div>

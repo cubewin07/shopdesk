@@ -1184,6 +1184,7 @@ export const vi = {
       cancelReceived: 'Hàng được trừ khỏi kho, nợ và giá vốn trở lại như trước. Tiền đã trả vẫn được tính cho nhà cung cấp.',
     },
     wholesale: {
+      newCustomer: 'Khách mới',
       sectionLabel: 'Các phần của Bán sỉ',
       sections: { sales: 'Đơn sỉ', customers: 'Khách hàng', prices: 'Bảng giá' },
       add: 'Tạo đơn sỉ',
@@ -1316,8 +1317,8 @@ export const vi = {
       columns: { goods: 'Mã hàng', onHand: 'Tồn kho', held: 'Giữ cho đơn', sellable: 'Có thể bán', daysLeft: 'Còn đủ' },
       gone: 'đã hết',
       notSold: 'không bán gần đây',
-      days: (n: string) => `${n} ngày`,
       today: 'dưới 1 ngày',
+      days: (n: string) => `${n} ngày`,
     },
     drawer: {
       barcode: (b: string) => `mã vạch ${b}`,

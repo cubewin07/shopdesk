@@ -59,7 +59,7 @@ test('a purchase starts from the last price and is saved as a draft', async () =
     type(finder, 'CHAO');
     fireEvent.keyDown(finder, { key: 'Enter' });
   }
-  expect((d.getByRole('textbox', { name: 'Giá Hàng chao' }) as HTMLInputElement).value).toBe('60000');
+  expect((d.getByRole('textbox', { name: 'Giá Hàng chao' }) as HTMLInputElement).value).toBe('60.000');
   type(d.getByLabelText('Giảm giá'), '20k');
   expect(d.getByTestId('purchase-total').textContent).toContain('100.000');
   click(d.getByRole('button', { name: 'Lưu phiếu' }));
