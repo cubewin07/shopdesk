@@ -78,11 +78,11 @@ export class Stock {
         for (const [goodsId, quantity] of taken.get(orderKey(o.shop_id, o.id)) ?? []) this.move(goodsId, quantity, 'order', { shopId: o.shop_id, ref: o.id, at });
         held.push(...parts);
       }
-      // Orders placed since the file was made: `settle` takes them from the new numbers.
+      // What orders placed since the file was made have taken already stays taken.
       const later = this.d.db.prepare('SELECT shop_id, platform_order_id AS id FROM orders WHERE created_at >= ?').all(since) as { shop_id: string; id: string }[];
-      for (const o of later) for (const [goodsId, quantity] of taken.get(orderKey(o.shop_id, o.id)) ?? []) this.move(goodsId, quantity, 'order', { shopId: o.shop_id, ref: o.id, at });
+      const left = later.flatMap((o) => [...(taken.get(orderKey(o.shop_id, o.id)) ?? [])].map(([goodsId, quantity]) => ({ goodsId, quantity: -quantity })));
       const cameIn = this.d.db.prepare("SELECT goods_id AS goodsId, SUM(quantity) AS quantity FROM stock_moves WHERE kind IN ('purchase', 'return') AND created_at >= ? GROUP BY goods_id").all(since) as Part[];
-      const extra = sumUp([...held, ...cameIn]);
+      const extra = sumUp([...held, ...left, ...cameIn]);
       const said = new Map(levels.map((l) => [l.goodsId, l.sellable]));
       const now = this.onHand();
       for (const goodsId of new Set([...said.keys(), ...extra.keys(), ...before.keys()])) {

@@ -256,6 +256,11 @@ describe('the opening', () => {
     order('A', 'shipping', [line('CHAO24', 2)]);
     stock.settle();
     stock.change(pan, 5, 'purchase', { ref: 'NH0001' });
+    order('B', 'shipping', [line('CHAO24')]);
+    stock.settle();
+    const placed = now;
+    becomes('B', 'cancelled', [line('CHAO24')], placed);
+    stock.change(pan, 1, 'return', { shopId: shop, ref: 'B' });
     now += HOUR;
     stock.open([{ goodsId: pan, sellable: 20 }, { goodsId: lid, sellable: 4 }], takenAt);
     stock.settle();
