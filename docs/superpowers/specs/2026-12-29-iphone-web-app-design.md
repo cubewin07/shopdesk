@@ -63,6 +63,8 @@ Platforms label every shop message as a human's, ours too, sometimes before the 
 - **Matched to a person's row:** it answers what they had seen when they sent it. A buyer message that crossed it is still open.
 - **No match:** a person typed it on the platform. Messages the platform marks as its bot's (`platform_bot`) never count.
 
+**The shop's automatic greeting is not marked.** Shopee and TikTok deliver it as a person's (checked on 2026-12-30 in the stored chats: 125 of 127 greetings came within 3 seconds of the buyer's message, in the same words for every buyer). So a message is stored as `platform_bot` when it comes within 3 seconds of the buyer's and another buyer of the shop got the same words that fast, or when it is a card of an unknown kind that fast. The first buyer to get a new greeting is missed: there is nothing to compare it with yet.
+
 **R1. The owner's reply wins.** When a reply from the owner or operator passes the guard and freshness checks, Claude's replies still `queued` for that chat become `superseded`, in the same transaction that queues the owner's. They don't count towards the consecutive-message limit. If the owner's reply is refused, Claude's stay as they were.
 
 **R2. Checked again at the last moment.** Just before delivery, and before each retry, a reply from Claude is `superseded` if a person has replied since the message it answers.

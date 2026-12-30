@@ -214,3 +214,33 @@ describe('the gate sees a question that crossed our last reply', () => {
     expect(f.replies.sendReply({ conversationId: b.conversationId, text: 'Dạ có ạ', basedOnMessageId: next.messageId })).toMatchObject({ status: 'sent' });
   });
 });
+
+describe("the shop's automatic greeting", () => {
+  const HELLO = 'Shop kính chào Quý khách';
+  const greet = (f: Fixture, platformConversationId: string) => {
+    const m = f.message({ sender: 'seller_human', text: HELLO, platformConversationId });
+    const { conversationId } = f.inbox.ingestMessage(f.shop.id, m);
+    f.bus.emit({ type: 'inbox.updated', shopId: f.shop.id, conversationId, live: true });
+    return m.platformMessageId;
+  };
+
+  test('neither answers for Claude, closes its draft, nor hides a refund request from the gate', () => {
+    const f = replyFixture();
+    f.buyer('alo', 'before');
+    greet(f, 'before');
+
+    const a = f.buyer('còn hàng không', 'a');
+    const hello = greet(f, 'a');
+    expect(f.replies.sendReply({ conversationId: a.conversationId, text: 'Dạ còn ạ', basedOnMessageId: hello })).toMatchObject({ status: 'sent' });
+
+    const b = f.buyer('em muốn hoàn tiền', 'b');
+    const id = open(f, b.conversationId);
+    greet(f, 'b');
+    expect(f.escalations.get(id)?.status).toBe('pending');
+
+    const c = f.buyer('em muốn hoàn tiền', 'c');
+    greet(f, 'c');
+    const again = f.buyer('alo shop', 'c');
+    expect(f.replies.sendReply({ conversationId: c.conversationId, text: 'Dạ ạ', basedOnMessageId: again.messageId })).toMatchObject({ status: 'escalated', reasons: ['sensitive_topic'] });
+  });
+});

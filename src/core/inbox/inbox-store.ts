@@ -3,6 +3,9 @@ import type { Conversation, Counterpart, Message, MessageKind, Sender } from '..
 import type { Platform } from '../domain';
 import type { Database } from '../store/db';
 
+/** Of 127 stored greetings, 125 came within 3 s of the buyer's message (2026-12-30). */
+const AUTOMATIC_MS = 3000;
+
 export type InboxView = 'all' | 'unread' | 'needs_reply' | 'waiting_owner';
 export type ConversationState = 'open' | 'waiting_owner' | 'handled';
 export interface InboxFilter {
@@ -110,15 +113,37 @@ export class InboxStore {
     return id;
   }
 
+  /**
+   * The shop's greeting and other messages its platform sends by itself: Shopee and TikTok label them as a
+   * person's. No person answers within AUTOMATIC_MS, so one that does is automatic when another buyer of
+   * the shop got the same words that fast, or when it is a card of a kind we don't know. What ShopDesk
+   * itself sends there is not.
+   */
+  private isAutomatic(shopId: string, conversationId: string, m: Message): boolean {
+    if (m.sender !== 'seller_human' || (m.text ? false : m.kind !== 'other')) return false;
+    const fast = (msg: string) => `EXISTS (SELECT 1 FROM messages b WHERE b.conversation_id = ${msg}.conversation_id AND b.sender = 'buyer'
+      AND (julianday(${msg}.sent_at) - julianday(b.sent_at)) * 86400000 BETWEEN -1 AND ${AUTOMATIC_MS})`;
+    const now = this.db.prepare(`SELECT ${fast('m')} AS fast FROM (SELECT ? AS conversation_id, ? AS sent_at) m`).get(conversationId, m.sentAt) as { fast: number };
+    if (!now.fast) return false;
+    if (!m.text) return true;
+    if (this.db.prepare("SELECT 1 FROM outbox WHERE conversation_id = ? AND trim(text) = trim(?) AND status IN ('sending','sent')").get(conversationId, m.text)) return false;
+    return (
+      this.db
+        .prepare(`SELECT 1 FROM messages m WHERE m.shop_id = ? AND m.conversation_id <> ? AND m.sender IN ('seller_human','platform_bot') AND m.origin = 'observed' AND m.text = ? AND ${fast('m')} LIMIT 1`)
+        .get(shopId, conversationId, m.text) !== undefined
+    );
+  }
+
   ingestMessage(shopId: string, m: Message, opts: { origin?: StoredMessage['origin'] } = {}): { conversationId: string; inserted: boolean } {
     return this.db.transaction(() => {
       const conversationId = this.ensureConversation(shopId, m.platformConversationId);
+      const sender = this.isAutomatic(shopId, conversationId, m) ? 'platform_bot' : m.sender;
       const res = this.db
         .prepare(
           `INSERT OR IGNORE INTO messages (id, shop_id, conversation_id, platform_message_id, sender, kind, text, payload_json, sent_at, origin)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(randomUUID(), shopId, conversationId, m.platformMessageId, m.sender, m.kind, m.text, m.payload === undefined ? null : JSON.stringify(m.payload), m.sentAt, opts.origin ?? 'observed');
+        .run(randomUUID(), shopId, conversationId, m.platformMessageId, sender, m.kind, m.text, m.payload === undefined ? null : JSON.stringify(m.payload), m.sentAt, opts.origin ?? 'observed');
       const inserted = res.changes > 0;
       if (inserted) {
         if (m.sender === 'buyer') {
