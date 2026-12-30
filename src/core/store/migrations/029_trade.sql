@@ -97,6 +97,12 @@ CREATE TABLE cash_entries (
   undoes     INTEGER UNIQUE REFERENCES cash_entries(id),
   created_at TEXT NOT NULL
 );
+-- When an account was counted, also when the count agreed: a payout file imported later adds nothing the count had seen.
+CREATE TABLE cash_counts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  account    TEXT NOT NULL CHECK (account IN ('cash','bank')),
+  counted_at TEXT NOT NULL
+);
 CREATE INDEX cash_entries_by_time ON cash_entries (at);
 CREATE INDEX cash_entries_by_ref ON cash_entries (kind, ref);
 

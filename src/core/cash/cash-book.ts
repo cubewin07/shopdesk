@@ -64,6 +64,7 @@ export class CashBook {
     return this.db.transaction(() => {
       const opened = this.db.prepare("SELECT 1 FROM cash_entries WHERE account = ? AND kind = 'opening'").get(account) !== undefined;
       const by = amount - (this.balance(account) ?? 0);
+      this.db.prepare('INSERT INTO cash_counts (account, counted_at) VALUES (?, ?)').run(account, this.now().toISOString());
       // An account can open empty: a line of 0 isn't kept, so the count is remembered by a pair.
       if (!opened && by === 0) {
         this.write({ account, amount: 1, kind: 'opening', note });
@@ -104,10 +105,14 @@ export class CashBook {
   }
 }
 
-/** Payouts count from the moment the bank account was opened here: what came before is in its first balance. */
+/**
+ * Payouts count from the moment the bank account was opened here: what came before is in its first balance. So is one
+ * that had been paid when the owner counted the bank but was only imported afterwards: that count has it.
+ */
 const LINES = `
   SELECT e.id, e.account, e.amount, e.kind, p.name AS party, e.ref, NULL AS shopId, e.note, e.at, e.undoes, EXISTS (SELECT 1 FROM cash_entries u WHERE u.undoes = e.id) AS undone
     FROM cash_entries e LEFT JOIN parties p ON p.id = e.party_id
   UNION ALL
   SELECT NULL, 'bank', o.amount, 'payout', NULL, o.ref, o.shop_id, '', o.paid_at, NULL, 0
-    FROM payouts o WHERE o.amount <> 0 AND o.paid_at >= (SELECT MIN(at) FROM cash_entries WHERE account = 'bank' AND kind = 'opening')`;
+    FROM payouts o WHERE o.amount <> 0 AND o.paid_at >= (SELECT MIN(at) FROM cash_entries WHERE account = 'bank' AND kind = 'opening')
+      AND NOT EXISTS (SELECT 1 FROM cash_counts c WHERE c.account = 'bank' AND o.paid_at < c.counted_at AND c.counted_at < o.created_at)`;

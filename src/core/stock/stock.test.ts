@@ -249,6 +249,25 @@ describe('the opening', () => {
     expect(level(pan)).toEqual([20, 0, 20]);
   });
 
+  test('again, with a file from a while ago: what has left or come in since is not in its numbers', () => {
+    open();
+    const takenAt = new Date(now).toISOString();
+    now += HOUR;
+    order('A', 'shipping', [line('CHAO24', 2)]);
+    stock.settle();
+    stock.change(pan, 5, 'purchase', { ref: 'NH0001' });
+    order('B', 'shipping', [line('CHAO24')]);
+    stock.settle();
+    const placed = now;
+    becomes('B', 'cancelled', [line('CHAO24')], placed);
+    stock.change(pan, 1, 'return', { shopId: shop, ref: 'B' });
+    now += HOUR;
+    stock.open([{ goodsId: pan, sellable: 20 }, { goodsId: lid, sellable: 4 }], takenAt);
+    stock.settle();
+    expect(level(pan)).toEqual([23, 0, 23]);
+    expect(stock.settle()).toBe(0);
+  });
+
   test('before it, orders move nothing', () => {
     order('A', 'shipping', [line('CHAO24')]);
     expect(stock.settle()).toBe(0);

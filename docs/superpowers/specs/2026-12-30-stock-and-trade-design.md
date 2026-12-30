@@ -36,7 +36,7 @@ Goods that come back go in only when someone receives them: sellable, damaged or
 
 ### From when
 
-Stock starts at the **opening**, with the numbers of a file. Orders placed before it count only if they were still open then and every line was known. Their goods are held back at once, and the opening figure is raised by the same amount, so **sellable equals the file's sellable**. Every other order from before the opening is already in the file's numbers and never moves stock.
+Stock starts at the **opening**, with the numbers of a file. Orders placed before it count only if they were still open then and every line was known. Their goods are held back at once, and the opening figure is raised by the same amount, so **sellable equals the file's sellable**. Every other order from before the opening is already in the file's numbers and never moves stock. A newer file can be loaded over the first: what orders took, and what was bought in or came back, since that file was made is added to its numbers.
 
 ### Which goods a line is
 
@@ -59,7 +59,7 @@ ShopDesk doesn't write to the platforms. **Cần sửa trên sàn** lists each l
 ## 5. Wholesale and cash
 
 - A wholesale order is an in-store sale with a customer, a price list, VAT and what was paid. The rest is owed. It prints as a delivery slip.
-- **Sổ quỹ** has two accounts, cash and bank. Lines come from purchases, sales, debts paid, platform payouts and what is typed in. Bank statement lines are for matching only and are never added.
+- **Sổ quỹ** has two accounts, cash and bank. Lines come from purchases, sales, debts paid, platform payouts and what is typed in. Bank statement lines are for matching only and are never added. A payout that had been paid when the owner counted the bank, but was imported only afterwards, isn't added: the count has it.
 
 ## 6. Not here
 

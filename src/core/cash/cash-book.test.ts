@@ -7,9 +7,9 @@ let now: number;
 let db: Database;
 let cash: CashBook;
 const page = () => cash.page('2026-01-01', '2028-01-01');
-const payout = (ref: string, amount: number, at: string) => {
+const payout = (ref: string, amount: number, at: string, importedAt = at) => {
   const shop = new ShopsRepo(db).list()[0]!.id;
-  db.prepare('INSERT INTO payouts (id, shop_id, ref, paid_at, amount, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(ref, shop, ref, at, amount, at);
+  db.prepare('INSERT INTO payouts (id, shop_id, ref, paid_at, amount, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(ref, shop, ref, at, amount, importedAt);
 };
 
 beforeEach(() => {
@@ -40,6 +40,30 @@ test('payouts count from when the bank account was opened', () => {
   expect(cash.balance('bank')).toBe(7_000_000);
   expect(page().entries[0]).toMatchObject({ id: null, kind: 'payout', ref: 'moi', amount: 2_000_000, removable: false });
   expect(page().in).toBe(2_000_000);
+});
+
+test('a payout file imported after a count of the bank adds nothing the count had seen', () => {
+  cash.count('bank', 5_000_000);
+  now = Date.parse('2027-01-06T03:00:00.000Z');
+  // Two payouts have arrived by now. The owner reads 8 million off the bank's app, and imports the file later.
+  cash.count('bank', 8_000_000);
+  payout('dau', 1_000_000, '2027-01-03T00:00:00.000Z', '2027-01-06T04:00:00.000Z');
+  payout('hai', 2_000_000, '2027-01-05T00:00:00.000Z', '2027-01-06T04:00:00.000Z');
+  expect(cash.balance('bank')).toBe(8_000_000);
+  payout('ba', 500_000, '2027-01-07T00:00:00.000Z', '2027-01-08T04:00:00.000Z');
+  expect(cash.balance('bank')).toBe(8_500_000);
+});
+
+test('so too when that count agreed with the book, and a count of the cash says nothing about it', () => {
+  cash.count('bank', 5_000_000);
+  now = Date.parse('2027-01-04T03:00:00.000Z');
+  cash.count('cash', 100_000);
+  payout('dau', 1_000_000, '2027-01-03T00:00:00.000Z', '2027-01-04T04:00:00.000Z');
+  expect(cash.balance('bank')).toBe(6_000_000);
+  now = Date.parse('2027-01-06T03:00:00.000Z');
+  expect(cash.count('bank', 6_000_000)).toBe(0);
+  payout('hai', 2_000_000, '2027-01-05T00:00:00.000Z', '2027-01-06T04:00:00.000Z');
+  expect(cash.balance('bank')).toBe(6_000_000);
 });
 
 test('a line from before the first count doesn’t keep the payouts out', () => {
