@@ -173,6 +173,12 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
   const money = refunds.length > 0 || f.status === 'cancelled' || f.status === 'return_refund' ? takenBack() : sold();
   return { stage: stageOf(money), problems, undecided: [...undecided], allowed };
 
+  /** Shopee never closes some failed deliveries: one from before ShopDesk followed, with no day to answer by, waits for nobody. */
+  function isOpen(x: StoredReturn): boolean {
+    const forgotten = x.stage === 'check' && !x.replyBy && x.goodsBackAt !== null && f.followedSince !== null && time(x.goodsBackAt) < f.followedSince;
+    return UNDER_WAY.has(x.stage) && !forgotten;
+  }
+
   /** What the shop has to answer in time. */
   function replies(): void {
     for (const x of f.returns) {
@@ -202,7 +208,7 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
     if (f.receipt || paidFor) return;
     const back = all.flatMap((x) => (x.goodsBackAt ? [x.goodsBackAt] : [])).toSorted()[0];
     if (back) {
-      const settled = all.every((x) => !UNDER_WAY.has(x.stage));
+      const settled = !all.some(isOpen);
       if (settled && f.followedSince !== null && time(back) < f.followedSince) undecided.add('back_before');
       else if (now - time(back) > RECEIVE_DAYS * DAY_MS) problems.push({ kind: 'goods_not_received', amount: worth, since: back });
       return;
@@ -243,7 +249,7 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
   /** Something was given back to the buyer, or nothing was sold. Says whether the money side is final. */
   function takenBack(): 'final' | 'open' {
     const changed = Math.max(0, ...f.returns.map((x) => time(x.changedAt)));
-    const underWay = refunds.some((x) => UNDER_WAY.has(x.stage));
+    const underWay = refunds.some(isOpen);
     if (f.returns.length > 0 && (f.moneyAskedAt === null || f.moneyAskedAt < changed) && !fromFile()) {
       undecided.add('money_not_read');
       return 'open';
@@ -369,7 +375,7 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
       if (refunds.some((x) => WITH_THE_PLATFORM.has(x.stage))) return 'disputed';
       const here = f.receipt && f.receipt.outcome !== 'missing';
       if (!here && refunds.some((x) => x.goodsBackAt) && !undecided.has('back_before')) return 'to_check';
-      const settled = refunds.every((x) => !UNDER_WAY.has(x.stage));
+      const settled = !refunds.some(isOpen);
       const waiting = !here && refunds.some((x) => x.goodsMoving || x.kind === 'failed_delivery') && !undecided.has('back_before');
       if (!settled || waiting || moneyIs === 'open') return 'coming_back';
     } else if (moneyIs === 'open') return f.status === 'shipping' || f.status === 'to_ship' || f.status === 'to_confirm' || f.status === 'unpaid' || f.status === 'cancel_requested' ? 'shipping' : 'to_be_paid';
