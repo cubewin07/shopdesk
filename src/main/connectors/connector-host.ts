@@ -1,5 +1,6 @@
 import type { OnlineShop } from '../../core/domain';
 import type { EventBus } from '../../core/events';
+import type { SettlementReads } from '../../core/finance/settlement-reads';
 import type { InboxStore } from '../../core/inbox/inbox-store';
 import type { OrdersStore } from '../../core/orders/orders-store';
 import type { ProductsStore } from '../../core/orders/products-store';
@@ -20,6 +21,8 @@ export interface ConnectorHostDeps {
   outbox: Outbox;
   orders: OrdersStore;
   products: ProductsStore;
+  /** Which orders' fees to ask for, where a connector can read them. */
+  settlements?: SettlementReads;
   reviews: ReviewsStore;
   /** What each shop's figures in Tổng quan are based on. */
   sync: ShopSyncStore;
@@ -49,6 +52,8 @@ const ORDER_BACKFILL_LIMIT = 5000;
 const ORDER_RESYNC_MS = 10 * 60_000;
 const ORDER_RESYNC_DAYS = 14;
 const ORDER_FULL_RESYNC_EVERY = 36;
+/** Finished orders asked about their fees after each read of the orders: about half a minute. A first read of 60 days takes hours. */
+const FEES_PER_READ = 50;
 const PRODUCT_BACKFILL_LIMIT = 500;
 /** Products have no live events: re-read them so Claude never quotes stock or prices for long. */
 const PRODUCT_RESYNC_MS = 30 * 60_000;
@@ -77,6 +82,7 @@ export class ConnectorHost {
   private readonly productTimers = new Map<string, () => void>();
   private readonly orderTimers = new Map<string, () => void>();
   private readonly reviewTimers = new Map<string, () => void>();
+  private readonly readingFees = new WeakSet<PlatformConnector>();
   /** One shop at a time, so several shops never page through Seller Center at once. */
   private reviewQueue: Promise<void> = Promise.resolve();
   /** Shops degraded by failed syncs, with the parts that failed; not by an error the connector reported. They recover when each part works again, or with the next ok session. */
@@ -150,6 +156,7 @@ export class ConnectorHost {
     this.keepReviewsFresh(shop.id, connector);
     await this.syncToday(shop.id, connector);
     this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
+    await this.syncFees(shop.id, connector);
   }
 
   private async firstProducts(shop: OnlineShop, connector: PlatformConnector): Promise<void> {
@@ -190,6 +197,7 @@ export class ConnectorHost {
           )
           .then(() => this.syncToday(shop.id, connector))
           .then(() => this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id }))
+          .then(() => this.syncFees(shop.id, connector))
           .catch((e: unknown) => this.log('orders refresh failed', { shopId: shop.id, error: String(e) }));
       }, ORDER_RESYNC_MS),
     );
@@ -361,6 +369,24 @@ export class ConnectorHost {
       if (this.connectors.get(shopId) === connector) this.deps.sync.recordToday(shopId, today, new Date().toISOString());
     } catch (e) {
       this.log('counts for today not read', { shopId, error: String(e) });
+    }
+  }
+
+  /** What the platform took off finished orders, a few at a time. Extra, like the counts: a failure is logged, and the page says which fees are missing. */
+  private async syncFees(shopId: string, connector: PlatformConnector): Promise<void> {
+    const store = this.deps.settlements;
+    if (!store || !connector.readSettlements || this.readingFees.has(connector) || this.connectors.get(shopId) !== connector) return;
+    const due = store.due(shopId, FEES_PER_READ);
+    if (due.length === 0) return;
+    this.readingFees.add(connector);
+    try {
+      const reads = await connector.readSettlements(due);
+      if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
+      if (store.record(shopId, reads) > 0) this.deps.bus.emit({ type: 'orders.synced', shopId });
+    } catch (e) {
+      this.log('fees not read', { shopId, error: String(e) });
+    } finally {
+      this.readingFees.delete(connector);
     }
   }
 

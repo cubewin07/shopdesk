@@ -29,6 +29,7 @@ import { Finance } from '../core/finance/finance';
 import { Overview } from '../core/stats/overview';
 import type { OverviewSources } from '../core/stats/sources';
 import { BankStore } from '../core/finance/bank-store';
+import { SettlementReads } from '../core/finance/settlement-reads';
 import { SettlementsStore } from '../core/finance/settlements-store';
 import { Reconcile } from '../core/reconcile/reconcile';
 import { reconcileRules } from '../core/reconcile/rules';
@@ -279,6 +280,7 @@ app.whenReady().then(async () => {
     outbox,
     orders,
     products,
+    settlements: new SettlementReads(db),
     reviews,
     sync,
     chats,
