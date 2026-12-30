@@ -1317,6 +1317,7 @@ export const vi = {
       gone: 'đã hết',
       notSold: 'không bán gần đây',
       days: (n: string) => `${n} ngày`,
+      today: 'dưới 1 ngày',
     },
     drawer: {
       barcode: (b: string) => `mã vạch ${b}`,

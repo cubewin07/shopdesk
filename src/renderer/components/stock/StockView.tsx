@@ -4,7 +4,7 @@ import type { TransferSummary } from '../../../core/stock/transfer-file';
 import { vi } from '../../i18n/vi';
 import { useStock } from '../../state/useStock';
 import { formatCount } from '../overview/format';
-import { SegmentedControl } from '../ui/SegmentedControl';
+import { PartPage } from '../overview/PartPage';
 import { CountsPage } from './CountsPage';
 import { GoodsPage } from './GoodsPage';
 import { LinksPage } from './LinksPage';
@@ -36,11 +36,7 @@ export function StockView({ shops, startAt = 'goods', onOpenShop }: { shops: Sho
   const counts = { goods: 0, counts: 0, returns: 0, listings: page?.toChange.length ?? 0, links: (page?.unknown.length ?? 0) + (page?.toCheck.length ?? 0) };
   const options = STOCK_SECTIONS.map((value) => ({ value, label: counts[value] > 0 ? `${t.sections[value]} ${formatCount(counts[value])}` : t.sections[value] }));
   return (
-    <div data-testid="stock" className="mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-10 pt-7 pb-12 max-xl:px-7">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h1 className="page-title">{vi.business.parts.stock}</h1>
-        {page?.openedAt && <SegmentedControl testId="stock-section" ariaLabel={t.sectionLabel} value={section} options={options} onChange={setSection} />}
-      </header>
+    <PartPage testId="stock" title={vi.business.parts.stock} sections={page?.openedAt ? { testId: 'stock-section', label: t.sectionLabel, value: section, options, onChange: setSection } : null}>
       {problem && (
         <p role="alert" className="font-semibold text-lacquer">
           {problem}
@@ -80,6 +76,6 @@ export function StockView({ shops, startAt = 'goods', onOpenShop }: { shops: Sho
         </>
       )}
       {chosen && <TransferDialog {...chosen} onClose={() => setChosen(null)} />}
-    </div>
+    </PartPage>
   );
 }

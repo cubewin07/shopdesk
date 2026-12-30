@@ -5,18 +5,17 @@ import { vi } from '../../i18n/vi';
 import { useLive, useStock } from '../../state/useStock';
 import { normalizeVi } from '../../text/normalize';
 import { formatCount, formatVnd, vnDate } from '../overview/format';
+import { PartAction, PartPage } from '../overview/PartPage';
 import { GoodsDialog } from '../stock/GoodsDialog';
 import { More, numeric, PAGE, td, th } from '../stock/parts';
 import { SaleDrawer } from '../store/SaleDrawer';
-import { SegmentedControl } from '../ui/SegmentedControl';
 import { useToast } from '../ui/Toast';
 import { PartiesPage } from './PartiesPage';
-import { Loading, NeedsStock, TextField, FormDialog, Unread } from './parts';
+import { Loading, NeedsStock, SALE_PILL, TextField, FormDialog, Unread } from './parts';
 import { WholesaleDialog } from './WholesaleDialog';
 
 const t = vi.trade.wholesale;
 const SECTIONS = (['sales', 'customers', 'prices'] as const).map((value) => ({ value, label: t.sections[value] }));
-const PILL: Record<TradeSale['status'], string> = { delivered: 'bg-jade-tint text-jade', undelivered: 'bg-turmeric-tint text-turmeric', cancelled: 'bg-line-soft text-muted' };
 const readSales = () => window.shopdesk.trade.sales();
 
 /** Bán sỉ: sales to known customers, what they owe, and what each price list asks. */
@@ -24,11 +23,7 @@ export function WholesaleView({ onOpenStock }: { onOpenStock: () => void }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number]['value']>('sales');
   const { data: page, failed } = useStock();
   return (
-    <div data-testid="wholesale" className="mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-10 pt-7 pb-12 max-xl:px-7">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h1 className="page-title">{vi.business.parts.wholesale}</h1>
-        {page?.openedAt && <SegmentedControl testId="wholesale-section" ariaLabel={t.sectionLabel} value={section} options={SECTIONS} onChange={setSection} />}
-      </header>
+    <PartPage testId="wholesale" title={vi.business.parts.wholesale} sections={page?.openedAt ? { testId: 'wholesale-section', label: t.sectionLabel, value: section, options: SECTIONS, onChange: setSection } : null}>
       {!page ? (
         failed ? <Unread /> : <Loading />
       ) : !page.openedAt ? (
@@ -40,7 +35,7 @@ export function WholesaleView({ onOpenStock }: { onOpenStock: () => void }) {
       ) : (
         <PricesPage page={page} />
       )}
-    </div>
+    </PartPage>
   );
 }
 
@@ -53,9 +48,11 @@ function SalesPage() {
   if (!data) return failed ? <Unread /> : <Loading />;
   return (
     <div className="flex flex-col gap-5">
-      <button type="button" data-testid="wholesale-add" className="btn-primary self-start" onClick={() => setAdding(true)}>
-        {t.add}
-      </button>
+      <PartAction>
+        <button type="button" data-testid="wholesale-add" className="btn-primary" onClick={() => setAdding(true)}>
+          {t.add}
+        </button>
+      </PartAction>
       {data.length === 0 ? (
         <p className="border-t border-line pt-3 text-muted">{t.none}</p>
       ) : (
@@ -85,7 +82,7 @@ function SalesPage() {
                 <td className={`${td} ${numeric} font-semibold`}>{formatVnd(s.total)}</td>
                 <td className={`${td} ${numeric} text-muted`}>{s.status !== 'cancelled' && s.total > s.paid ? formatVnd(s.total - s.paid) : ''}</td>
                 <td className={td}>
-                  <span className={`pill ${PILL[s.status]}`}>{t.statuses[s.status]}</span>
+                  <span className={`pill ${SALE_PILL[s.status]}`}>{t.statuses[s.status]}</span>
                 </td>
               </tr>
             ))}
@@ -120,9 +117,11 @@ function PricesPage({ page }: { page: StockPage }) {
     <div data-testid="price-lists" className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-4">
         <input type="search" aria-label={vi.stock.goods.search} placeholder={vi.stock.goods.search} value={query} onChange={(e) => (setQuery(e.target.value), setShown(PAGE))} className="field w-[320px] max-w-full" />
-        <button type="button" className="btn-secondary ml-auto" onClick={() => setAdding(true)}>
-          {t.addList}
-        </button>
+        <PartAction>
+          <button type="button" className="btn-secondary" onClick={() => setAdding(true)}>
+            {t.addList}
+          </button>
+        </PartAction>
       </div>
       {page.priceLists.length === 0 ? (
         <p className="border-t border-line pt-3 text-muted">{t.noLists}</p>

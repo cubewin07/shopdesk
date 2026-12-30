@@ -56,7 +56,7 @@ export function CashPage({ shops }: MoneyPageProps) {
         </div>
       </dl>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <SegmentedControl testId="cash-period" ariaLabel={t.periodLabel} value={period} options={PERIODS} onChange={(p) => (setPeriod(p), setShown(PAGE))} />
+        <SegmentedControl quiet testId="cash-period" ariaLabel={t.periodLabel} value={period} options={PERIODS} onChange={(p) => (setPeriod(p), setShown(PAGE))} />
         <div className="flex flex-wrap gap-2.5">
           <button type="button" className="btn-secondary" onClick={() => setAsking('move')}>
             {t.move}

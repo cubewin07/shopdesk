@@ -4,6 +4,7 @@ import type { StockPage, StockRow } from '../../../core/stock/stock-page';
 import { vi } from '../../i18n/vi';
 import { normalizeVi } from '../../text/normalize';
 import { formatCount } from '../overview/format';
+import { PartAction } from '../overview/PartPage';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { GoodsDialog } from './GoodsDialog';
 import { GoodsDrawer } from './GoodsDrawer';
@@ -35,7 +36,9 @@ export function GoodsPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
   // Soonest gone first, where that is what is asked. Otherwise by name, with what is neither there nor sold at the end.
   const idle = (r: StockRow) => Number(r.sellable === 0 && r.onHand === 0 && r.sold === 0);
   const sorted = filter === 'low' ? rows.toSorted((a, b) => (a.daysLeft ?? 1e6) - (b.daysLeft ?? 1e6)) : filter === 'out' ? rows.toSorted((a, b) => b.sold - a.sold) : rows.toSorted((a, b) => idle(a) - idle(b));
-  const options = (Object.keys(FILTERS) as Filter[]).map((value) => ({ value, label: `${t.filters[value]} ${formatCount(page.rows.filter(FILTERS[value]).length)}` }));
+  const count = (f: Filter) => page.rows.filter(FILTERS[f]).length;
+  // What there is none of is no question worth a button.
+  const options = (Object.keys(FILTERS) as Filter[]).filter((f) => f === 'active' || f === filter || count(f) > 0).map((value) => ({ value, label: `${t.filters[value]} ${formatCount(count(value))}` }));
   const row = opened && page.rows.find((r) => r.id === opened);
   return (
     <div data-testid="stock-goods" className="flex flex-col gap-5">
@@ -52,10 +55,12 @@ export function GoodsPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
           }}
           className="field w-[300px] max-w-full"
         />
-        <SegmentedControl testId="stock-filter" ariaLabel={t.filterLabel} value={filter} options={options} onChange={(f) => (setFilter(f), setShown(PAGE))} />
-        <button type="button" className="btn-secondary ml-auto" onClick={() => setAdding(true)}>
-          {t.add}
-        </button>
+        <SegmentedControl quiet testId="stock-filter" ariaLabel={t.filterLabel} value={filter} options={options} onChange={(f) => (setFilter(f), setShown(PAGE))} />
+        <PartAction>
+          <button type="button" className="btn-secondary" onClick={() => setAdding(true)}>
+            {t.add}
+          </button>
+        </PartAction>
       </div>
       {sorted.length === 0 ? (
         <p className="border-t border-line pt-3 text-muted">{words.length > 0 ? t.notFound(query.trim()) : t.none[filter]}</p>
@@ -67,7 +72,7 @@ export function GoodsPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
               <th className={`${th} w-[104px] ${numeric}`}>{t.columns.onHand}</th>
               <th className={`${th} w-[112px] ${numeric}`}>{t.columns.held}</th>
               <th className={`${th} w-[104px] ${numeric}`}>{t.columns.sellable}</th>
-              <th className={`${th} w-[148px] ${numeric}`}>{t.columns.daysLeft}</th>
+              <th className={`${th} w-[132px] ${numeric}`}>{t.columns.daysLeft}</th>
             </tr>
           </thead>
           <tbody>
@@ -84,7 +89,7 @@ export function GoodsPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
                 <td className={`${td} ${numeric}`}>{formatCount(r.onHand)}</td>
                 <td className={`${td} ${numeric} text-muted`}>{r.held > 0 ? formatCount(r.held) : ''}</td>
                 <td className={`${td} ${numeric} font-semibold ${r.sellable <= 0 ? 'text-lacquer' : r.low ? 'text-turmeric' : ''}`}>{formatCount(r.sellable)}</td>
-                <td className={`${td} ${numeric} text-note text-muted`}>{r.sellable <= 0 ? t.gone : r.daysLeft === null ? t.notSold : t.days(formatCount(r.daysLeft))}</td>
+                <td className={`${td} ${numeric} text-note text-muted`}>{r.sellable <= 0 ? t.gone : r.daysLeft === null ? <span title={t.notSold}>–</span> : r.daysLeft === 0 ? t.today : t.days(formatCount(r.daysLeft))}</td>
               </tr>
             ))}
           </tbody>

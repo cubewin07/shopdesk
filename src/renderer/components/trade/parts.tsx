@@ -1,3 +1,4 @@
+import type { TradeSale } from '../../../core/store-sales/types';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { Account } from '../../../core/cash/types';
 import { vi } from '../../i18n/vi';
@@ -107,3 +108,6 @@ export function NeedsStock({ onOpenStock }: { onOpenStock: () => void }) {
     </section>
   );
 }
+
+/** How a wholesale order's state looks, in the list and on the order. */
+export const SALE_PILL: Record<TradeSale['status'], string> = { delivered: 'bg-jade-tint text-jade', undelivered: 'bg-turmeric-tint text-turmeric', cancelled: 'bg-line-soft text-muted' };

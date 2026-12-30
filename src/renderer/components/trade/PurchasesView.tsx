@@ -6,10 +6,10 @@ import { vi } from '../../i18n/vi';
 import { useLive, useStock } from '../../state/useStock';
 import { AmountField } from '../money/AmountField';
 import { formatCount, formatVnd, vnDate } from '../overview/format';
+import { PartAction, PartPage } from '../overview/PartPage';
 import { More, numeric, PAGE, readCount, td, th } from '../stock/parts';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Drawer } from '../ui/Drawer';
-import { SegmentedControl } from '../ui/SegmentedControl';
 import { amountOr0 } from './lines';
 import { PartiesPage } from './PartiesPage';
 import { AccountPick, Fact, FormDialog, Loading, NeedsStock, Unread } from './parts';
@@ -25,13 +25,9 @@ export function PurchasesView({ onOpenStock }: { onOpenStock: () => void }) {
   const [section, setSection] = useState<'purchases' | 'suppliers'>('purchases');
   const { data: page, failed } = useStock();
   return (
-    <div data-testid="purchases" className="mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-10 pt-7 pb-12 max-xl:px-7">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h1 className="page-title">{vi.business.parts.purchases}</h1>
-        {page?.openedAt && <SegmentedControl testId="purchases-section" ariaLabel={t.sectionLabel} value={section} options={SECTIONS} onChange={setSection} />}
-      </header>
+    <PartPage testId="purchases" title={vi.business.parts.purchases} sections={page?.openedAt ? { testId: 'purchases-section', label: t.sectionLabel, value: section, options: SECTIONS, onChange: setSection } : null}>
       {!page ? failed ? <Unread /> : <Loading /> : !page.openedAt ? <NeedsStock onOpenStock={onOpenStock} /> : section === 'purchases' ? <PurchasesPage page={page} /> : <PartiesPage kind="supplier" priceLists={[]} />}
-    </div>
+    </PartPage>
   );
 }
 
@@ -47,9 +43,11 @@ function PurchasesPage({ page }: { page: StockPage }) {
   const purchase = purchases.find((p) => p.id === opened);
   return (
     <div className="flex flex-col gap-5">
-      <button type="button" data-testid="purchase-add" className="btn-primary self-start" onClick={() => setEditing('new')}>
-        {t.add}
-      </button>
+      <PartAction>
+        <button type="button" data-testid="purchase-add" className="btn-primary" onClick={() => setEditing('new')}>
+          {t.add}
+        </button>
+      </PartAction>
       {purchases.length === 0 ? (
         <p className="border-t border-line pt-3 text-muted">{t.none}</p>
       ) : (

@@ -5,6 +5,7 @@ import { vi } from '../../i18n/vi';
 import { useLive } from '../../state/useStock';
 import { normalizeVi } from '../../text/normalize';
 import { formatCount, formatVnd, vnDate, vnTime } from '../overview/format';
+import { PartAction } from '../overview/PartPage';
 import { More, numeric, PAGE, td, th } from '../stock/parts';
 import { Drawer } from '../ui/Drawer';
 import { DebtDialog, PartyDialog, PayDialog } from './PartyDialogs';
@@ -34,9 +35,11 @@ export function PartiesPage({ kind, priceLists }: { kind: PartyKind; priceLists:
         <p data-testid="debt-total">
           <span className="text-muted">{t.total[kind]}</span> <strong className="font-semibold tabular-nums">{formatVnd(owed)}</strong>
         </p>
-        <button type="button" className="btn-secondary ml-auto" onClick={() => setAdding(true)}>
-          {t.add[kind]}
-        </button>
+        <PartAction>
+          <button type="button" className="btn-secondary" onClick={() => setAdding(true)}>
+            {t.add[kind]}
+          </button>
+        </PartAction>
       </div>
       {rows.length === 0 ? (
         <p className="border-t border-line pt-3 text-muted">{words.length > 0 ? t.notFound(query.trim()) : t.none[kind]}</p>
