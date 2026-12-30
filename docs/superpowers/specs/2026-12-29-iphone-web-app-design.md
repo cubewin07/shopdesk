@@ -78,7 +78,7 @@ Platforms label every shop message as a human's, ours too, sometimes before the 
 **R6. Typing holds the chat.** Typing in the reply box, on the phone or in the Mac app, holds that chat for **2 minutes** *(pick)*, renewed as he types.
 - During a hold Claude can't send or open a draft there (`held`), and no holding message goes out.
 - Starting a hold supersedes Claude's queued replies, so a held chat never blocks the shop's queue. Pressing Gửi while Claude is mid-send (R3) also starts one, so the rest of Claude's reply stops there.
-- The hold ends when the owner sends, clears the text or settles the chat's draft, or 2 minutes after his last keystroke. If the buyer still has no answer, the chat is announced to Claude again.
+- The hold ends when the owner sends, clears the text or settles the chat's draft, or 2 minutes after his last keystroke. If the buyer still has no answer, the chat is announced to Claude again. If the hold stopped Claude's reply after its first line had left and nobody wrote after all, the chat looks answered, so the rest becomes a draft for the owner.
 - Only typing renews it. Text left in the box doesn't, or a half-written reply on a Mac that never sleeps would silence Claude for that buyer for good.
 - Holds live in memory. A restart drops them, and the next keystroke restores them.
 

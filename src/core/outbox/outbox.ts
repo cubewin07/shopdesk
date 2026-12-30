@@ -282,13 +282,14 @@ export class Outbox {
     this.announceSuperseded([item], cause, 'system', { shopId: item.shopId, conversationId: item.conversationId });
   }
 
-  /** Drop every reply of Claude's to this conversation that hasn't started to leave. */
-  supersedeQueued(conversationId: string, cause: SupersedeCause): void {
+  /** Drop every reply of Claude's to this conversation that hasn't started to leave. Returns their texts, oldest first. */
+  supersedeQueued(conversationId: string, cause: SupersedeCause): string[] {
     const owner = this.deps.inbox.shopOf(conversationId);
-    if (!owner) return;
+    if (!owner) return [];
     const rows = this.pendingRows(conversationId).filter((r) => r.status === 'queued' && isAi(r.origin));
     this.setSuperseded(rows);
     this.announceSuperseded(rows, cause, 'operator', { shopId: owner.shopId, conversationId });
+    return rows.map((r) => r.text);
   }
 
   /**

@@ -1407,6 +1407,7 @@ export const vi = {
       low_confidence: 'Claude chưa chắc câu trả lời',
       already_waiting_owner: 'Cuộc trò chuyện đang chờ bạn duyệt',
       autopilot_unsure: 'Claude tự động chưa chắc câu trả lời',
+      cut_short: 'Claude mới gửi được một phần câu trả lời',
     } as Record<string, string>,
     categories: escalationCategories,
     reasons: escalationReasons,

@@ -17,6 +17,8 @@ export interface ChatHoldsDeps {
  */
 export class ChatHolds {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** What each hold dropped of Claude's queued replies. */
+  private readonly dropped = new Map<string, string[]>();
 
   constructor(private readonly deps: ChatHoldsDeps) {}
 
@@ -26,7 +28,7 @@ export class ChatHolds {
     const running = this.timers.get(conversationId);
     clearTimeout(running);
     this.timers.set(conversationId, setTimeout(() => this.release(conversationId), HOLD_MS));
-    if (running === undefined) this.deps.outbox.supersedeQueued(conversationId, 'typing');
+    if (running === undefined) this.dropped.set(conversationId, this.deps.outbox.supersedeQueued(conversationId, 'typing'));
   }
 
   release(conversationId: string): void {
@@ -34,8 +36,10 @@ export class ChatHolds {
     if (running === undefined) return;
     clearTimeout(running);
     this.timers.delete(conversationId);
+    const dropped = this.dropped.get(conversationId) ?? [];
+    this.dropped.delete(conversationId);
     const owner = this.deps.inbox.shopOf(conversationId);
-    if (owner) this.deps.bus.emit({ type: 'chat.hold_ended', shopId: owner.shopId, conversationId });
+    if (owner) this.deps.bus.emit({ type: 'chat.hold_ended', shopId: owner.shopId, conversationId, dropped });
   }
 
   active(conversationId: string): boolean {

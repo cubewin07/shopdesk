@@ -94,6 +94,7 @@ export class ReplyService {
   constructor(private readonly deps: ReplyServiceDeps) {
     // Also while ShopDesk was closed: the backfill announces what a person typed on the platform.
     deps.bus.on('inbox.updated', (e) => this.closeIfAnswered(e.conversationId));
+    deps.bus.on('chat.hold_ended', (e) => this.offerTheRest(e.conversationId, e.dropped));
   }
 
   sendReply(req: SendReplyRequest): SendReplyResult {
@@ -269,6 +270,19 @@ export class ReplyService {
     if (draft && outbox.personAnswered(conversationId, draft.basedOnMessageId)) this.resolve(draft.id, 'answered', 'system');
     const instruction = escalations.unusedInstruction(conversationId);
     if (instruction && outbox.personAnswered(conversationId, instruction.basedOnMessageId)) escalations.markInstructionUsed(instruction.id);
+  }
+
+  /**
+   * Typing stopped a reply of Claude's after its first line had left, and then nobody wrote. The chat looks
+   * answered, so Claude isn't told of it again: the owner gets the rest as a draft. Nothing is sent.
+   */
+  private offerTheRest(conversationId: string, dropped: readonly string[]): void {
+    const { inbox, outbox, escalations } = this.deps;
+    if (dropped.length === 0 || escalations.pendingFor(conversationId)) return;
+    if (outbox.personPending(conversationId) || outbox.personSent(conversationId) || outbox.personAnswered(conversationId)) return;
+    // Nothing of it left, or the buyer wrote again: Claude is told of the chat and reads all of it.
+    if (inbox.get(conversationId)?.needsReply && outbox.claudeSending(conversationId) === null) return;
+    this.open({ conversationId, category: 'cut_short', reason: 'cut_short', draftReply: dropped.join('\n') }, false);
   }
 
   private context(conversationId: string): { shop: Shop } | { status: 'paused' } | { status: 'invalid'; error: string } {
