@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import type { Shop } from '../../../core/domain';
+import type { StockPage, StockRow } from '../../../core/stock/stock-page';
+import type { StockApi } from '../../../shared/stock';
+import { ToastProvider } from '../ui/Toast';
+import { StockView, type StockSection } from './StockView';
+
+afterEach(cleanup);
+
+const row = (id: string, over: Partial<StockRow> = {}): StockRow => ({ id, sku: id.toUpperCase(), barcode: null, name: `Hàng ${id}`, unit: 'Cái', minStock: null, active: true, parts: [], onHand: 9, held: 2, sellable: 7, sold: 14, daysLeft: 14, low: false, prices: {}, listings: 0, ...over });
+const page = (over: Partial<StockPage> = {}): StockPage => ({ openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi', { low: true, sellable: 1, daysLeft: 2, barcode: '893500' }), row('bo', { parts: [{ goodsId: 'chao', quantity: 1 }] })], priceLists: [{ id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], unknown: [], toCheck: [], ...over });
+const shops = [{ id: 's1', platform: 'shopee', displayName: 'Bếp Xinh' }] as Shop[];
+
+const click = (el: HTMLElement) => fireEvent.click(el);
+const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
+
+function open(p: StockPage, startAt?: StockSection, api: Partial<StockApi> = {}) {
+  const stock = { page: vi.fn(async () => p), history: vi.fn(async () => []), links: vi.fn(async () => []), save: vi.fn(async () => 'x'), count: vi.fn(async () => -2), link: vi.fn(async () => {}), unlink: vi.fn(), checked: vi.fn(async () => {}), decide: vi.fn(async () => {}), chooseTransfer: vi.fn(async () => null), runTransfer: vi.fn(async () => ({})), ...api } as unknown as StockApi;
+  window.shopdesk = { stock, onEvent: () => () => {} } as unknown as Window['shopdesk'];
+  const onOpenShop = vi.fn();
+  render(<StockView shops={shops} startAt={startAt} onOpenShop={onOpenShop} />, { wrapper: ToastProvider });
+  return { stock, onOpenShop };
+}
+
+test('a closed stock opens with a file, after its figures were shown', async () => {
+  const summary = { from: 'Sapo', takenAt: '2026-12-31T14:00:00.000Z', goods: 3, combos: 1, stocked: 2, sellable: 10, onHand: 12, held: 2, links: 5, linksLeftOut: 0, costs: 2, differs: [], again: false };
+  const { stock } = open(page({ openedAt: null }), 'goods', { chooseTransfer: async () => ({ file: 'sapo.json', summary }) });
+  click(await screen.findByTestId('transfer-choose'));
+  const dialog = await screen.findByTestId('transfer-dialog');
+  expect((dialog).textContent).toContain('10 cái của 2 mã');
+  expect(stock.runTransfer).not.toHaveBeenCalled();
+  click(within(dialog).getByTestId('transfer-run'));
+  await waitFor(() => expect(stock.runTransfer).toHaveBeenCalledOnce());
+});
+
+test('goods are found by words or barcode and filtered to what runs low', async () => {
+  open(page());
+  expect(await screen.findAllByTestId('stock-goods-row')).toHaveLength(3);
+  type(screen.getByTestId('stock-search'), '893500');
+  expect(screen.getAllByTestId('stock-goods-row')).toHaveLength(1);
+  type(screen.getByTestId('stock-search'), '');
+  click(screen.getByRole('radio', { name: 'Sắp hết 1' }));
+  expect(screen.getByTestId('stock-goods-row').textContent).toContain('Hàng noi');
+});
+
+test('a recount says the difference it wrote', async () => {
+  const { stock } = open(page());
+  click(await screen.findByRole('button', { name: /Hàng chao/ }));
+  const drawer = screen.getByTestId('goods-drawer');
+  type(within(drawer).getByLabelText('Trên kệ có'), '7');
+  type(within(drawer).getByLabelText('Lý do'), 'vỡ');
+  click(within(drawer).getByRole('button', { name: 'Lưu số đếm' }));
+  expect((await within(drawer).findByRole('status')).textContent).toContain('Chênh lệch −2');
+  expect(stock.count).toHaveBeenCalledWith('chao', 7, 'vỡ');
+});
+
+test('goods are added with their price lists', async () => {
+  const { stock } = open(page());
+  click(await screen.findByRole('button', { name: 'Thêm mã hàng' }));
+  const dialog = screen.getByTestId('goods-dialog');
+  type(within(dialog).getByLabelText('Tên hàng'), 'Vá');
+  click(within(dialog).getByRole('button', { name: 'Lưu' }));
+  within(dialog).getByText('Gõ SKU.');
+  type(within(dialog).getByLabelText(/^SKU/), 'VA');
+  type(within(dialog).getByLabelText('Giá sỉ'), '45k');
+  click(within(dialog).getByRole('button', { name: 'Lưu' }));
+  await waitFor(() => expect(stock.save).toHaveBeenCalledWith({ name: 'Vá', sku: 'VA', barcode: null, unit: 'Cái', minStock: null, active: true, parts: [], prices: { si: 45_000 } }));
+});
+
+test('listings to change say what to write, and unread shops are ticked off by hand', async () => {
+  const l = { shopId: 's1', platformProductId: '1', goodsId: 'chao', variant: '24cm', readAt: '2027-01-01T01:00:00.000Z', sellable: 0, why: 'oversell' as const };
+  const { stock, onOpenShop } = open(page({ toChange: [{ ...l, name: 'Chảo A', listed: 5 }, { ...l, platformProductId: null, name: 'Chảo B', listed: null }], unread: ['s1'] }), 'listings');
+  const rows = await screen.findAllByTestId('listing-to-change');
+  expect((rows[0]).textContent).toContain('Chảo A, 24cm');
+  expect(within(rows[0]!).queryByRole('button', { name: /Đã sửa/ })).toBeNull();
+  click(within(rows[1]!).getByRole('button', { name: /Đã sửa/ }));
+  expect(stock.checked).toHaveBeenCalledWith({ shopId: 's1', name: 'Chảo B', variant: '24cm' }, false);
+  click(within(rows[0]!).getByRole('button', { name: /Mở shop/ }));
+  expect(onOpenShop).toHaveBeenCalledWith('s1');
+});
+
+test('an unknown listing is linked to goods found by name; an unclear order is settled', async () => {
+  const { stock } = open(page({ unknown: [{ shopId: 's1', name: 'Chảo lạ', variant: '', sku: null, quantity: 4, orders: 3, lastOrderAt: '' }], toCheck: [{ shopId: 's1', platformOrderId: 'A1', createdAt: '2027-01-01T01:00:00.000Z', items: [{ goodsId: 'chao', quantity: 1 }] }] }), 'links');
+  const finder = await screen.findByRole('combobox', { name: 'Mã hàng của Chảo lạ' });
+  type(finder, 'noi');
+  fireEvent.keyDown(finder, { key: 'Enter' });
+  expect(stock.link).toHaveBeenCalledWith({ shopId: 's1', name: 'Chảo lạ', variant: '' }, 'noi');
+  click(screen.getByRole('button', { name: 'Đã gửi đi' }));
+  expect(stock.decide).toHaveBeenCalledWith('s1', 'A1', 'left');
+});

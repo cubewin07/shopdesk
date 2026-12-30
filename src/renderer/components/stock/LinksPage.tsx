@@ -1,0 +1,98 @@
+import { useState } from 'react';
+import type { Shop } from '../../../core/domain';
+import type { StockPage } from '../../../core/stock/stock-page';
+import type { OrderOutcome, OrderToCheck, UnknownListing } from '../../../core/stock/types';
+import { vi } from '../../i18n/vi';
+import { formatCount, vnDate } from '../overview/format';
+import { List } from '../overview/List';
+import { PlatformBadge } from '../PlatformBadge';
+import { findGoods, GoodsFinder } from './GoodsFinder';
+import { More, PAGE } from './parts';
+
+const t = vi.stock.links;
+
+/** Kho → Liên kết: what was sold and took nothing from stock, because nothing says which goods it is. */
+export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
+  const [shown, setShown] = useState(PAGE);
+  const [failed, setFailed] = useState(false);
+  const shopOf = (id: string) => shops.find((s) => s.id === id);
+  const act = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  };
+  const link = (u: UnknownListing, goodsId: string | null) => act(() => window.shopdesk.stock.link({ shopId: u.shopId, name: u.name, variant: u.variant }, goodsId));
+  const decide = (o: OrderToCheck, outcome: OrderOutcome) => act(() => window.shopdesk.stock.decide(o.shopId, o.platformOrderId, outcome));
+  return (
+    <div data-testid="stock-links" className="flex flex-col gap-8">
+      {failed && (
+        <p role="alert" className="font-semibold text-lacquer">
+          {vi.stock.failed}
+        </p>
+      )}
+      <div className="flex flex-col gap-3">
+        <p className="max-w-[76ch]">{t.intro}</p>
+        <List title={t.unknown(formatCount(page.unknown.length))} empty={page.unknown.length === 0 ? t.allKnown : null}>
+          {page.unknown.slice(0, shown).map((u) => {
+            const shop = shopOf(u.shopId);
+            // Only a suggestion: similar names are never linked by themselves.
+            const guess = u.sku ? findGoods(page.rows, u.sku, 1)[0] : undefined;
+            const name = u.variant ? `${u.name}, ${u.variant}` : u.name;
+            return (
+              <li key={`${u.shopId}|${u.name}|${u.variant}`} data-testid="unknown-listing" className="grid grid-cols-[minmax(0,1fr)_minmax(220px,320px)_auto] items-center gap-4 border-b border-line py-3">
+                <span className="flex min-w-0 items-center gap-3">
+                  {shop && <PlatformBadge platform={shop.platform} />}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="line-clamp-2 font-semibold" title={name}>
+                      {u.name}
+                      {u.variant && <span className="font-normal text-muted">, {u.variant}</span>}
+                    </span>
+                    <span className="text-note text-muted">{[shop?.displayName, u.sku && `SKU ${u.sku}`, t.sold(formatCount(u.quantity), formatCount(u.orders))].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </span>
+                <span className="flex min-w-0 flex-col gap-1">
+                  <GoodsFinder rows={page.rows} label={t.pickFor(name)} hideLabel onPick={(g) => void link(u, g.id)} />
+                  {guess && (
+                    <button type="button" onClick={() => void link(u, guess.id)} className="truncate text-left text-note font-semibold text-cobalt underline decoration-control underline-offset-4">
+                      {t.guess(guess.name)}
+                    </button>
+                  )}
+                </span>
+                <button type="button" aria-label={t.ignoreOf(name)} title={t.ignoreHint} onClick={() => void link(u, null)} className="min-h-10 text-note font-semibold text-muted hover:text-ink">
+                  {t.ignore}
+                </button>
+              </li>
+            );
+          })}
+        </List>
+        <More left={page.unknown.length - shown} onMore={() => setShown((n) => n + PAGE)} />
+      </div>
+      {page.toCheck.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <List title={t.toCheck(formatCount(page.toCheck.length))} empty={null}>
+            {page.toCheck.map((o) => (
+              <li key={`${o.shopId}|${o.platformOrderId}`} data-testid="order-to-check" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line py-3">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-semibold">#{o.platformOrderId}</span>
+                  <span className="text-note text-muted">
+                    {[shopOf(o.shopId)?.displayName, vnDate(o.createdAt), o.items.map((i) => `${formatCount(i.quantity)} × ${page.rows.find((r) => r.id === i.goodsId)?.name ?? ''}`).join(', ')].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                <button type="button" className="btn-secondary min-h-9 px-4 text-sm" onClick={() => void decide(o, 'left')}>
+                  {t.left}
+                </button>
+                <button type="button" className="btn-secondary min-h-9 px-4 text-sm" onClick={() => void decide(o, 'stayed')}>
+                  {t.stayed}
+                </button>
+              </li>
+            ))}
+          </List>
+          <p className="max-w-[76ch] text-note text-muted">{t.toCheckWhy}</p>
+        </div>
+      )}
+    </div>
+  );
+}

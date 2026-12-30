@@ -2,6 +2,7 @@ import type { OverviewTodo } from '../../../core/stats/overview';
 import { vi } from '../../i18n/vi';
 import type { OrdersStart } from '../orders/OrdersView';
 import type { TabId } from '../PageNav';
+import type { StockSection } from '../stock/StockView';
 import type { CareSection } from '../reviews/ReviewsView';
 import { formatCount } from './format';
 
@@ -13,10 +14,11 @@ interface TodoProps {
   onOpenOrders: (filter: OrdersStart) => void;
   onOpenShop: (shopId: string) => void;
   onOpenCare: (section: CareSection) => void;
+  onOpenStock: (section: StockSection) => void;
 }
 
 /** Open work over every shop, whatever period and shops the rest of the page shows. */
-export function Todo({ todo, onOpenTab, onOpenOrders, onOpenShop, onOpenCare }: TodoProps) {
+export function Todo({ todo, onOpenTab, onOpenOrders, onOpenShop, onOpenCare, onOpenStock }: TodoProps) {
   // Đơn hàng lists only orders ShopDesk holds. When it can just count them, they are on the shop's own page.
   const openToShip = () => {
     if (todo.toShipAt && todo.toShipOnPlatform === todo.toShip) onOpenShop(todo.toShipAt);
@@ -24,7 +26,7 @@ export function Todo({ todo, onOpenTab, onOpenOrders, onOpenShop, onOpenCare }: 
   };
   return (
     <section aria-label={t.label} className="flex flex-col gap-3">
-      <Waiting todo={todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenToShip={openToShip} onOpenCare={onOpenCare} />
+      <Waiting todo={todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenToShip={openToShip} onOpenCare={onOpenCare} onOpenStock={onOpenStock} />
       <UnderWay todo={todo} onOpenOrders={onOpenOrders} />
     </section>
   );
@@ -61,13 +63,15 @@ function UnderWay({ todo, onOpenOrders }: { todo: OverviewTodo; onOpenOrders: To
 }
 
 /** Only what is really waiting, each the way to where it is done. Nothing waiting is said in words, not as zeros. */
-function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare }: Omit<TodoProps, 'onOpenShop'> & { onOpenToShip: () => void }) {
+function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare, onOpenStock }: Omit<TodoProps, 'onOpenShop'> & { onOpenToShip: () => void }) {
   const items = [
     { id: 'waitingOwner', n: todo.waitingOwner, urgent: true, open: () => onOpenTab('approvals') },
     { id: 'waitingTooLong', n: todo.waitingTooLong, urgent: true, open: () => onOpenCare('replies') },
     { id: 'cancelRequested', n: todo.cancelRequested, urgent: true, open: () => onOpenOrders('cancel_requested') },
     { id: 'unusualOrders', n: todo.unusualOrders, urgent: true, open: () => onOpenOrders('unusual') },
     { id: 'badlyRatedProducts', n: todo.badlyRatedProducts, urgent: true, open: () => onOpenCare('ratings') },
+    { id: 'listingsToChange', n: todo.business.listingsToChange, urgent: true, open: () => onOpenStock('listings') },
+    { id: 'notFromStock', n: todo.business.notFromStock, urgent: false, open: () => onOpenStock('links') },
     { id: 'needsReply', n: todo.needsReply, urgent: false, open: () => onOpenTab('inbox') },
     { id: 'toConfirm', n: todo.toConfirm, urgent: false, open: () => onOpenOrders('to_confirm') },
     { id: 'toShip', n: todo.toShip, urgent: false, open: onOpenToShip },

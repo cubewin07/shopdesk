@@ -108,7 +108,16 @@ export interface AttentionCounts {
   unusualOrders: number;
   waitingTooLong: number;
   badlyRatedProducts: number;
+  business: BusinessTodo;
 }
+
+/** Work that waits in Kho, Nhập hàng and Bán sỉ. */
+export interface BusinessTodo {
+  listingsToChange: number;
+  /** Sold products and orders that take nothing from stock until the owner says what they are. */
+  notFromStock: number;
+}
+export const NO_BUSINESS_TODO: BusinessTodo = { listingsToChange: 0, notFromStock: 0 };
 
 export interface OverviewSources {
   finance: FinanceSource;
@@ -116,6 +125,7 @@ export interface OverviewSources {
   unusualOrders: () => number;
   waitingTooLong: () => number;
   badlyRatedProducts: () => number;
+  business: () => BusinessTodo;
 }
 
 /** Nothing is known: what each part says until it is wired in. */
@@ -149,4 +159,5 @@ export const UNKNOWN_SOURCES: OverviewSources = {
   unusualOrders: () => 0,
   waitingTooLong: () => 0,
   badlyRatedProducts: () => 0,
+  business: () => NO_BUSINESS_TODO,
 };

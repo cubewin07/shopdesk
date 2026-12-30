@@ -46,11 +46,13 @@ import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
 import { registerImportIpc } from './import-ipc';
 import { DailyBackup } from './backup/daily-backup';
+import { watchSoldOut } from './stock-watch';
 import { registerStockIpc } from './stock-ipc';
 import { GoodsStore } from '../core/stock/goods-store';
 import { keepStock } from '../core/stock/keeper';
 import { LinksStore } from '../core/stock/links-store';
 import { Stock } from '../core/stock/stock';
+import { stockPage } from '../core/stock/stock-page';
 import { Transfer } from '../core/stock/transfer';
 import { registerBackupIpc } from './backup-ipc';
 import { registerExportIpc } from './export-ipc';
@@ -307,6 +309,10 @@ app.whenReady().then(async () => {
   });
   const finance = new Finance(db);
   const unusual = new UnusualOrders({ db, settings, bus, audit });
+  const goods = new GoodsStore(db);
+  const links = new LinksStore(db);
+  const stock = new Stock({ db, settings, goods, links });
+  const readStock = () => stockPage({ db, goods, links, stock }, Date.now());
   // `service` is wired further down, before the window can ask for anything.
   const overviewSources: OverviewSources = {
     finance,
@@ -314,6 +320,10 @@ app.whenReady().then(async () => {
     unusualOrders: () => unusual.unusualCount(),
     waitingTooLong: () => service!.waitingTooLong(),
     badlyRatedProducts: () => service!.badlyRatedProducts(),
+    business: () => {
+      const page = readStock();
+      return { listingsToChange: page.toChange.length, notFromStock: page.unknown.length + page.toCheck.length };
+    },
   };
   const overview = new Overview(db, undefined, overviewSources);
   registerIpc(ipcMain, manager, bus, {
@@ -325,9 +335,12 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerFinanceIpc(ipcMain, { db, finance, audit });
-  const goods = new GoodsStore(db);
-  const links = new LinksStore(db);
-  const stock = new Stock({ db, settings, goods, links });
+  watchSoldOut(bus, readStock, {
+    notify: (title, body) => {
+      if (Notification.isSupported()) new Notification({ title, body }).show();
+    },
+    onError: (e) => log.error({ error: String(e) }, 'stock not watched'),
+  });
   keepStock(bus, stock, { onError: (e) => log.error({ error: String(e) }, 'stock not settled') });
   registerStockIpc(ipcMain, {
     db,

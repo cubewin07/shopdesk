@@ -3,7 +3,7 @@ import { Kbd } from '../ui/Kbd';
 
 const t = vi.business;
 /** The parts of Tổng quan, as they are read: today, what there is, what comes in, what goes out, the money (stock-and-trade design §1). */
-export const PARTS = ['today', 'money'] as const;
+export const PARTS = ['today', 'stock', 'money'] as const;
 export type Part = (typeof PARTS)[number];
 /** Thu chi had ⌘0 when it was a page of its own. */
 export const PART_KEYS: Partial<Record<Part, string>> = { money: '0' };
