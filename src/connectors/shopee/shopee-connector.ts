@@ -1,6 +1,6 @@
 import type { SettlementRead } from '../../core/finance/settlement-reads';
 import { NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../registry';
-import type { ClosablePage, Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext, ShopReads, ShopToday } from '../types';
+import type { ClosablePage, Conversation, ConnectorEvent, Message, Order, PlatformConnector, PlatformReturn, Product, SendResult, SessionState, ShopContext, ShopReads, ShopToday } from '../types';
 import { chatFetch, type ChatRequest, type ChatResponse } from './chat-api';
 import { sendViaChatBox } from './chat-box';
 import { mapConversationList, mapHistory } from './history';
@@ -12,6 +12,7 @@ import { listShopeeOrders, shopeeOrderCounts } from './orders';
 import { MetricsRefusedError, shopeeKeyMetrics, shopeeOpenOrders } from './today';
 import { pageFetch, type PageRequest, type PageResponse } from './page-api';
 import { listShopeeProducts } from './products';
+import { readReturns } from './return-list';
 import { identityOf, sessionStateOf, SHOP_INFO } from './session';
 import { DRAIN_SCRIPT, INSTALL_SCRIPT, joinScript, type TapDrain } from './tap-script';
 
@@ -110,6 +111,8 @@ export class ShopeeConnector implements PlatformConnector {
   private ordersRefused = false;
   /** The same for what finished orders brought in. */
   private incomeRefused = false;
+  /** And for the list of returns. */
+  private returnsRefused = false;
 
   constructor(opts: ShopeeConnectorOptions = {}) {
     this.reads = opts.reads;
@@ -354,6 +357,14 @@ export class ShopeeConnector implements PlatformConnector {
     return reads;
   }
 
+  async listReturns(opts: { full: boolean }): Promise<{ returns: PlatformReturn[]; complete: boolean }> {
+    this.requireLoggedIn('listReturns');
+    if (this.returnsRefused || this.ordersRefused) throw new SourceUnavailableError('shopee refused or asked for verification earlier');
+    const { returns, complete, refused } = await readReturns(opts, { fetch: (req) => this.fetchInTime(req), sleep: this.sleep, log: this.log });
+    this.returnsRefused = refused;
+    return { returns, complete };
+  }
+
   async getShopToday(): Promise<ShopToday> {
     const shopId = this.requireLoggedIn('getShopToday');
     const fetch = (req: PageRequest) => this.fetch(req);
@@ -561,7 +572,7 @@ export class ShopeeConnector implements PlatformConnector {
       return;
     }
     if (state === this.lastState && !(state === 'ok' && this.ctx?.syncFailed?.())) return;
-    if (state === 'ok' && this.lastState !== 'ok') this.ordersRefused = this.incomeRefused = false; // the owner logged in, so any verification is done
+    if (state === 'ok' && this.lastState !== 'ok') this.ordersRefused = this.incomeRefused = this.returnsRefused = false; // the owner logged in, so any verification is done
     this.lastState = state;
     this.emit({ type: 'session.changed', state });
   }

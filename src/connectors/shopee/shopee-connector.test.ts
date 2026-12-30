@@ -6,6 +6,7 @@ import metrics from '../../../test/fixtures/shopee/key-metrics.json';
 import detail from '../../../test/fixtures/shopee/order-detail.json';
 import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
+import returnList from '../../../test/fixtures/shopee/return-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
 import { NotLoggedInError, SourceUnavailableError } from '../registry';
 import type { ClosablePage, ConnectorEvent, InputPage, Order, PageHandle, ShopReads } from '../types';
@@ -663,6 +664,42 @@ describe('ShopeeConnector', () => {
       const h = harness({ url: 'https://accounts.shopee.vn/seller/login' });
       await h.attach();
       await expect(h.connector.readSettlements([CODE])).rejects.toBeInstanceOf(NotLoggedInError);
+      expect(asked(h)).toBe(0);
+    });
+  });
+
+  describe('returns', () => {
+    const RETURNS = '/api/v4/seller_center/return/return_list/get_exceptional_case_list';
+    const asked = (h: ReturnType<typeof harness>) => h.scripts.filter((s) => s.includes(RETURNS)).length;
+
+    test("are read in the shop's own page", async () => {
+      const h = harness();
+      h.api[RETURNS] = { status: 200, redirected: false, finalUrl: '', json: returnList };
+      await h.attach();
+      const { returns, complete } = await h.connector.listReturns({ full: false });
+      expect(complete).toBe(true);
+      expect(returns.map((r) => r.platformOrderId)).toEqual(['261220FAKE0001', '261218FAKE0002', '261215FAKE0003']);
+    });
+
+    test('after a refusal Shopee is left alone until the owner logs in again', async () => {
+      const h = harness();
+      h.api[RETURNS] = { status: 418, redirected: false, finalUrl: '', json: null };
+      await h.attach();
+      expect(await h.connector.listReturns({ full: true })).toEqual({ returns: [], complete: false });
+      await expect(h.connector.listReturns({ full: true })).rejects.toBeInstanceOf(SourceUnavailableError);
+      expect(asked(h)).toBe(1);
+      h.api['/api/selleraccount/shop_info/'] = { status: 401, redirected: false, finalUrl: '', json: null };
+      await h.tick(5 * 60_000);
+      h.api['/api/selleraccount/shop_info/'] = SHOP_INFO;
+      await h.tick(5 * 60_000);
+      await h.connector.listReturns({ full: false });
+      expect(asked(h)).toBe(2);
+    });
+
+    test('logged out, nothing is asked', async () => {
+      const h = harness({ url: 'https://accounts.shopee.vn/seller/login' });
+      await h.attach();
+      await expect(h.connector.listReturns({ full: false })).rejects.toBeInstanceOf(NotLoggedInError);
       expect(asked(h)).toBe(0);
     });
   });

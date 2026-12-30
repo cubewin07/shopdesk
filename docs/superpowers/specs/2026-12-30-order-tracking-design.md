@@ -1,6 +1,6 @@
 # Theo dõi đơn: from shipped to money in hand
 
-**Status:** draft, waiting for the owner's approval. Nothing is built yet.
+**Status:** approved by the owner on 30/12. Steps 2 to 5 are built; the wallet (§8) waits for a try with the owner.
 **Extends:** `2026-12-30-stock-and-trade-design.md` (Hàng hoàn) and `2026-12-29-overview-money-design.md` (Đối soát). **Needs:** PR 55, which reads what Shopee paid for each order.
 **Why:** the owner can't rely on Shopee's word. An order can be marked completed or refunded while the money never came, came short, or was taken back later.
 

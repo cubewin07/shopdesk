@@ -252,3 +252,17 @@ From Seller Center's public `finance` module and about 55 orders of three real s
 - **`adjustment_info.components[]`** are changes after the payment, such as a return: `date`, `adj_complete_date` (seconds, as text), `adjustment_amount` and `adjustment_breakdown[]`, the same lines without groups. They add up too. How one that isn't complete looks hasn't been seen.
 - An order code that doesn't exist answers `code` 30000.
 - **The older `income_transaction_history_detail`** has the same fees, but its tax fields are 0 where the shop was charged tax.
+
+## Returns and failed deliveries (2026-12-30)
+
+From Seller Center's public return module and view-only reads of real shops. Order status hides returns: a returned order reads as completed or cancelled.
+
+- **`POST /api/v4/seller_center/return/return_list/get_exceptional_case_list`** fills "Trả hàng/Hoàn tiền/Hủy" (`/portal/sale/returnrefundcancel`). It answers without a signature. Body: `language`, `platform_type` `sc`, `flow_tab` 1, `case_tab`, `sorting_field`, `is_reverse_sorting_order`, `page_number` (from 1), `page_size` (the page asks for 40).
+- **`case_tab`** 1: returns (`entity_type` 2). 2: cancelled orders (1). 3: failed deliveries (3). **`sorting_field`** 1: by deadline, those that wait for the shop first. 2: by request date, newest first. 3: by refund.
+- **`error`** 0 is success. Rows are in `data.exceptional_case_list[]`, the number of all of them in `data.total`.
+- **A row:** `order_sn`; `return_id` and `return_sn` (0 and empty for a failed delivery); `product_items[]` with `amount` and `returned_amount`; `display_refund_amount` in đồng as text (`"150000.00"`); `display_compensation_amount` (`"-"` when none); `request_reason_text`, `request_solution_text`; `seller_action_due_date` (seconds, 0 when none). When the return was asked for isn't in it.
+- **The stage** is `header.status_text_key`, always `return_status_text-v2-seller_request_status-seller_request_status_` and one of: `return` (the buyer is sending it), `validation` (the shop has to check the goods), `seller_review`, `dispute`, `shopee_review`, `request_refunded`, `request_cancelled`, `request_period_ended`, `request_rejected`, `dispute_rejected`, `dispute_aprroved` (Shopee's spelling), `claim_under_review`, `claim_approved`, `claim_rejected`, `compensation_credited`.
+- **`forward_logistics_info` and `reverse_logistics_info`:** `aggregated_logistics_status` 0 none, 4 delivered, 5 delivery failed, 6 pick-up failed, with `latest_logistics_status_update_time` (seconds). Reverse 4 means that the carrier says the shop has the goods.
+- **One order can have two rows**, such as a return and a failed delivery.
+- **Deadlines seen:** about 48 hours after the goods are back for a return, about 7 days for a failed delivery.
+- **Wallet and income pages** ask for the shop's password. ShopDesk never enters it or goes around it.
