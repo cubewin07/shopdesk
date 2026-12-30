@@ -1,6 +1,6 @@
 # Theo dõi đơn Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Follow every Shopee order from shipped to money in hand, and name each đồng and each parcel that is missing.
 
@@ -46,26 +46,26 @@ type ReturnStage = 'coming'|'check'|'review'|'shopee'|'disputed'|'refunded'|'wit
 interface PlatformReturn { key: string; kind: 'return'|'failed_delivery'; platformOrderId: string; code: string; stage: ReturnStage; stageRaw: string; hint: string; reason: string; instant: boolean; refund: number|null; compensation: number|null; delivered: boolean; goodsBackAt: string|null; replyBy: string|null; items: { name: string; variant: string; quantity: number; returned: number }[] }
 PlatformConnector.listReturns?(o: { full: boolean }): Promise<PlatformReturn[]>
 ```
-- [ ] Tests: maps each stage key; unknown key → `unknown`; amounts; "-" → null; delivered back → `goodsBackAt`; a body that doesn't match throws `ReturnFormatError` with field names only.
-- [ ] Reader: a normal read asks page 1 of both sortings for tabs 1 and 3; `full` asks up to 4 pages by request date. 400 ms between calls, one row per `key`, stops when refused, then not asked again until the next login.
-- [ ] Commit.
+- [x] Tests: maps each stage key; unknown key → `unknown`; amounts; "-" → null; delivered back → `goodsBackAt`; a body that doesn't match throws `ReturnFormatError` with field names only.
+- [x] Reader: a normal read asks page 1 of both sortings for tabs 1 and 3; `full` asks up to 4 pages by request date. 400 ms between calls, one row per `key`, stops when refused, then not asked again until the next login.
+- [x] Commit.
 
 ### Task 2: Store returns, keep the names of charges
 
 **Files:** migration `031_order_tracking.sql`; `src/core/tracking/returns-store.ts`; `src/core/finance/types.ts`, `settlements-store.ts`, `settlement-reads.ts`; `order-income.ts`; `connector-host.ts`.
 
 **Produces:** `ReturnsStore.record(shopId, list, { full })` → number changed, `.of(shopId)`, `.readAt(shopId)`; `SettlementInput.charges?: { name: string; label?: string; amount: number }[]` (as Shopee signs them), `SettlementsStore.charges(shopId)` → by order.
-- [ ] Tests: a changed stage leaves a line in `return_changes`; the same read twice changes nothing; an order whose return changed is due for its income at once, one with an open return daily; watched for 30 days after its last payment or change.
-- [ ] Host: read after the orders at most every 30 minutes, full once a day; a failure is logged and leaves the shop as it is.
-- [ ] Commit in two steps: charges, returns.
+- [x] Tests: a changed stage leaves a line in `return_changes`; the same read twice changes nothing; an order whose return changed is due for its income at once, one with an open return daily; watched for 30 days after its last payment or change.
+- [x] Host: read after the orders at most every 30 minutes, full once a day; a failure is logged and leaves the shop as it is.
+- [x] Commit in two steps: charges, returns.
 
 ### Task 3: Goods back
 
 **Files:** `src/core/stock/returns.ts`, `src/core/tracking/receipts.ts`.
 
 **Produces:** `Receipts.mark(shopId, orderId, outcome: 'good'|'damaged'|'missing', note)`, `.of(shopId)`; `ReceivedLine.kept?: number`.
-- [ ] Tests: Hàng hoàn lists a completed order that is on the return list; `kept` pieces go nowhere; receiving in Kho counts as a receipt; a mark without goods known leaves stock alone.
-- [ ] Commit.
+- [x] Tests: Hàng hoàn lists a completed order that is on the return list; `kept` pieces go nowhere; receiving in Kho counts as a receipt; a mark without goods known leaves stock alone.
+- [x] Commit.
 
 ### Task 4: Judge
 
@@ -73,28 +73,28 @@ PlatformConnector.listReturns?(o: { full: boolean }): Promise<PlatformReturn[]>
 
 **Produces:** `judge(facts: TrackFacts): Verdict`, `Verdict { stage: TrackStage; problems: Problem[]; undecided: string|null }`, `Problem { kind; amount: number|null; name?: string; by?: string; since?: string }`.
 Kinds: `reply_due`, `goods_not_received`, `refunded_no_goods`, `kept_charge`, `later_charge`, `compensation_missing`, `overdue`, `differs`, `unusual_fee`, `claim_unanswered`.
-- [ ] One test per row of spec §4, plus: paid, returned, taken back; two changes on one day; withdrawn; two rows; back before tracking began; money not read yet is undecided, never fine.
-- [ ] Commit.
+- [x] One test per row of spec §4, plus: paid, returned, taken back; two changes on one day; withdrawn; two rows; back before tracking began; money not read yet is undecided, never fine.
+- [x] Commit.
 
 ### Task 5: Cases and the page's data
 
 **Files:** `src/core/tracking/cases.ts`, `src/core/tracking/tracking.ts`; `src/core/stats/overview.ts` (counts for Hôm nay).
 
 **Produces:** `Tracking.page(now)`, `Tracking.order(shopId, orderId)`, `Cases.set(shopId, orderId, 'claimed'|'accepted'|null, problems, note)`.
-- [ ] Tests: accepting hides only the problems accepted; claimed and then paid back shows `recovered`; losses by shop, month and reason; TikTok and unread shops are named as not checked.
-- [ ] Commit.
+- [x] Tests: accepting hides only the problems accepted; claimed and then paid back shows `recovered`; losses by shop, month and reason; TikTok and unread shops are named as not checked.
+- [x] Commit.
 
 ### Task 6: IPC, page, alerts
 
 **Files:** `src/shared/track.ts`, `areas.ts`, `src/main/track-ipc.ts`, `src/main/return-watch.ts`; `src/renderer/components/track/*`; `BusinessNav`, `App`, `Todo`, `vi.ts`.
-- [ ] Page: Cần làm, Đang trả, Chờ tiền, Đã xong; one order's four columns; receive, claim, accept, photos, open on Shopee.
-- [ ] Alerts 24 and 3 hours before a deadline, once each, also across a restart.
-- [ ] Unit tests, one e2e with invented data, looked at in 1440 × 900 and 1040 × 640.
+- [x] Page: Cần làm, Đang trả, Chờ tiền, Đã xong; one order's four columns; receive, claim, accept, photos, open on Shopee.
+- [x] Alerts 24 and 3 hours before a deadline, once each, also across a restart.
+- [x] Unit tests, one e2e with invented data, looked at in 1440 × 900 and 1040 × 640.
 
 ### Task 7: Prove it
 
-- [ ] Run the rules on a private copy against the returns looked through by hand: each known bad one found, no normal one flagged. Delete the copy.
-- [ ] Lint, typecheck, tests, e2e; review the whole branch; pull request with invented pictures.
+- [x] Run the rules on a private copy against the returns looked through by hand: each known bad one found, no normal one flagged. Delete the copy.
+- [x] Lint, typecheck, tests, e2e; review the whole branch; pull request with invented pictures.
 
 ### Later, with the owner at the screen
 

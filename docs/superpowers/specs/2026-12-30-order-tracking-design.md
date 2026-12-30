@@ -29,6 +29,8 @@ Four things are kept apart, each with its source and time. None is filled in fro
 
 **An order closes by itself only when B is as expected and, if goods had to come back, C is done.** "Completed" or "Refunded" in A never closes anything. Until D has been checked the page says "Shopee báo đã trả", never "Đã nhận tiền".
 
+One exception: goods that came back, and were settled, before ShopDesk began to follow the shop. Nobody was asked then, so the order closes with a note that says so instead of filling Cần làm with old parcels.
+
 ## 3. The way of an order
 
 | Stage | Begins when | Goes wrong when |
@@ -91,7 +93,8 @@ Theo dõi đơn    [ Cần làm 7 ] [ Đang trả 12 ] [ Chờ tiền 41 ] [ Đ�
 ```
 
 - Soonest deadline first, then the largest amount.
-- "Đã nhận hàng" is the same act as in Kho → Hàng hoàn, so nothing enters stock twice. It also works for an order from before stock was opened, without changing stock.
+- "Đã nhận hàng" is the same act as in Kho → Hàng hoàn, so nothing enters stock twice. For an order that left before stock was opened, stock grows only if the carrier brought it back after the opening: what was back by then was already counted.
+- It is pressed in the order itself, where a note and photos can go with it.
 - A Mac notification comes 24 and 3 hours before a deadline, once each.
 - When a shop couldn't be read, the page says since when. No news is never shown as good news.
 
@@ -121,8 +124,11 @@ Each step is one pull request, tests first, invented data only.
 
 After step 3, the rules run on a private copy against returns already looked through by hand: every known bad one must be found, and none of the normal ones flagged.
 
+**Done on 30/12** on the 156 newest returns and failed deliveries of two shops, view only: every known bad one was found, with others of the same kind. Affiliate commission had never been given back after a full return, up to six weeks later. Ordinary orders and the third shop weren't part of it.
+
 ## 10. Not here
 
 - TikTok returns and money: later, with its own plan. TikTok showed a verification before. Until then the page says that TikTok isn't checked.
 - Lazada: not read by ShopDesk.
+- Orders whose payment hasn't been read yet stand in Chờ tiền with that reason, not as unpaid. A first read takes hours.
 - Answering returns, refunding or sending claims by itself.
