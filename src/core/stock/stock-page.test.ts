@@ -120,3 +120,17 @@ test('stock follows the orders as they are read, and says that it changed', () =
   expect(changed).toBe(2);
   stop();
 });
+
+test('of those, the products that sell most come first, with their variants together', () => {
+  const products = new ProductsStore(db, () => new Date(now));
+  const p = (id: string, name: string, variants: string[]) => products.upsert(shop, { platformProductId: id, name, variants: variants.map((v) => ({ name: v, price: 1, stock: 5 })) });
+  p('1', 'Ấm', ['Mặc định']);
+  p('2', 'Vá', ['Đen', 'Xanh']);
+  // Before the count started, so no order is waiting for a link. One of them doesn't name the variant.
+  order('A', 'completed', [{ name: 'VÁ', variant: 'Xanh', quantity: 2, price: 1 }]);
+  order('B', 'completed', [{ name: 'Vá', quantity: 4, price: 1 }]);
+  order('C', 'cancelled', [{ name: 'Ấm', quantity: 9, price: 1 }]);
+  now += 60_000;
+  stock.open([{ goodsId: pan, sellable: 2 }]);
+  expect(page().unlinked.map((l) => [l.name, l.variant, l.sold, l.soldInAll])).toEqual([['Vá', 'Xanh', 2, 6], ['Vá', 'Đen', 0, 6], ['Ấm', 'Mặc định', 0, 0]]);
+});

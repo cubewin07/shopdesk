@@ -1,5 +1,6 @@
 import type { OrderItem, OrderStatus } from '../../connectors/types';
 import type { Settings } from '../settings';
+import { listingKey } from '../finance/cost-book';
 import type { Database } from '../store/db';
 import type { GoodsStore } from './goods-store';
 import type { LinksStore } from './links-store';
@@ -155,6 +156,21 @@ export class Stock {
         }),
       ),
     );
+  }
+
+  /** Pieces ordered since then, by the shop's own names: `of` one product, or one variant of it. */
+  soldListings(since: string): { of(shopId: string, listing: { name: string; variant?: string }): number } {
+    const rows = this.d.db.prepare(`${ORDERS} WHERE o.created_at >= ? AND o.status NOT IN ('unpaid', 'cancelled', 'return_refund')`).all(since) as OrderRow[];
+    const sold = new Map<string, number>();
+    const add = (key: string, n: number) => sold.set(key, (sold.get(key) ?? 0) + n);
+    for (const o of rows) {
+      for (const i of itemsOf(o)) {
+        const [product, variant] = [`${o.shop_id}|${listingKey({ name: i.name })}`, `${o.shop_id}|${listingKey(i)}`];
+        add(product, i.quantity);
+        if (variant !== product) add(variant, i.quantity);
+      }
+    }
+    return { of: (shopId, l) => sold.get(`${shopId}|${listingKey(l)}`) ?? 0 };
   }
 
   /** What an order takes from stock, whoever sold it. Null: unknown order, or one with goods nobody has linked. */

@@ -29,6 +29,9 @@ export interface UnlinkedListing {
   sku: string | null;
   price: number | null;
   listed: number;
+  /** Pieces ordered lately: of this variant, and of the whole product. Many orders don't name the variant. */
+  sold: number;
+  soldInAll: number;
 }
 
 interface ProductRow {
@@ -45,8 +48,8 @@ const productsOf = (db: Database) =>
 const variantsOf = (p: ProductRow) => (p.variants ? (JSON.parse(p.variants) as ProductVariant[]) : []);
 const variantName = (p: ProductRow, v: ProductVariant) => (v.name === p.name ? '' : v.name);
 
-/** What is on sale and can't be compared. Those `sold` already are asked about there; one that shows 0 promises nothing. */
-export function unlinkedListings(db: Database, matcher: Matcher, sold: readonly UnknownListing[]): UnlinkedListing[] {
+/** What is on sale and can't be compared, the best-selling products first: a few of them make most of the sales. Those `sold` already are asked about there; one that shows 0 promises nothing. */
+export function unlinkedListings(db: Database, matcher: Matcher, sold: readonly UnknownListing[], lately: { of(shopId: string, l: { name: string; variant?: string }): number }): UnlinkedListing[] {
   const seen = new Set(sold.map((u) => `${u.shopId}|${listingKey(u)}`));
   return productsOf(db)
     .flatMap((p) =>
@@ -55,10 +58,10 @@ export function unlinkedListings(db: Database, matcher: Matcher, sold: readonly 
         const key = `${p.shopId}|${listingKey(line)}`;
         if (v.stock <= 0 || seen.has(key) || matcher.match(p.shopId, line) !== 'unknown') return [];
         seen.add(key);
-        return [{ shopId: p.shopId, name: p.name, variant: line.variant, sku: v.sku ?? null, price: v.price || null, listed: v.stock }];
+        return [{ shopId: p.shopId, name: p.name, variant: line.variant, sku: v.sku ?? null, price: v.price || null, listed: v.stock, sold: lately.of(p.shopId, line), soldInAll: lately.of(p.shopId, { name: p.name }) }];
       }),
     )
-    .toSorted((a, b) => a.name.localeCompare(b.name, 'vi') || a.variant.localeCompare(b.variant, 'vi'));
+    .toSorted((a, b) => b.soldInAll - a.soldInAll || a.name.localeCompare(b.name, 'vi') || a.shopId.localeCompare(b.shopId) || b.sold - a.sold || a.variant.localeCompare(b.variant, 'vi'));
 }
 
 /**

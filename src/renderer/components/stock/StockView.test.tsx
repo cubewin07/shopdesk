@@ -70,7 +70,7 @@ test('goods are added with their price lists', async () => {
 });
 
 test('listings linked to nothing are said, not passed over as fine, and are linked from there', async () => {
-  const { stock } = open(page({ unread: ['s1'], blind: ['s1'], unlinked: [{ shopId: 's1', name: 'Vá', variant: 'Đen', sku: null, price: null, listed: 5 }, { shopId: 's1', name: 'Nồi C', variant: '', sku: 'noi', price: null, listed: 2 }] }), 'listings');
+  const { stock } = open(page({ unread: ['s1'], blind: ['s1'], unlinked: [{ shopId: 's1', name: 'Vá', variant: 'Đen', sku: null, price: null, listed: 5, sold: 0, soldInAll: 6 }, { shopId: 's1', name: 'Nồi C', variant: '', sku: 'noi', price: null, listed: 2, sold: 0, soldInAll: 0 }] }), 'listings');
   const warning = await screen.findByTestId('listings-unlinked');
   expect(warning.textContent).toContain('2 sản phẩm đang bán');
   expect(warning.textContent).toContain('Bếp Xinh: chưa sản phẩm nào');

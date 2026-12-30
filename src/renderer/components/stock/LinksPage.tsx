@@ -12,6 +12,8 @@ import { GoodsFinder } from './GoodsFinder';
 import { More, PAGE } from './parts';
 
 const t = vi.stock.links;
+/** What sources call the only variant of a product: it says nothing. */
+const NO_VARIANT = /^(mặc định|default)$/i;
 type Listing = ToPlace & { shopId: string; variant: string };
 
 /** Kho → Liên kết: what was sold and took nothing from stock, because nothing says which goods it is. */
@@ -35,16 +37,17 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
   const ask = (u: Listing, detail: string, testId: string) => {
     const shop = shopOf(u.shopId);
     // Only suggestions: similar names are never linked by themselves.
-    const guesses = suggest(u);
-    const name = u.variant ? `${u.name}, ${u.variant}` : u.name;
+    const guesses = suggest.likely(u);
+    const variant = NO_VARIANT.test(u.variant) ? '' : u.variant;
+    const name = variant ? `${u.name}, ${variant}` : u.name;
     return (
-      <li key={`${u.shopId}|${u.name}|${u.variant}`} data-testid={testId} className="grid grid-cols-[minmax(0,1fr)_minmax(280px,400px)_auto] items-start gap-4 border-b border-line py-3">
+      <li key={`${u.shopId}|${u.name}|${u.variant}`} data-testid={testId} className="grid grid-cols-[minmax(0,3fr)_minmax(240px,2fr)_auto] items-start gap-4 border-b border-line py-3">
         <span className="flex min-w-0 items-center gap-3">
           {shop && <PlatformBadge platform={shop.platform} />}
           <span className="flex min-w-0 flex-col">
             <span className="line-clamp-2 font-semibold" title={name}>
               {u.name}
-              {u.variant && <span className="font-normal text-muted">, {u.variant}</span>}
+              {variant && <span className="font-normal text-muted">, {variant}</span>}
             </span>
             <span className="text-note text-muted">{[shop?.displayName, u.sku && `SKU ${u.sku}`, detail, lacksSize(u) && t.noSize].filter(Boolean).join(' · ')}</span>
           </span>
@@ -54,7 +57,7 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
           {guesses.length > 0 && <span className="text-note text-muted">{t.guesses}</span>}
           {guesses.map((g) => (
             <button key={g.id} type="button" title={g.name} aria-label={t.guess(name, g.name)} onClick={() => void link(u, g.id)} className="flex min-w-0 items-baseline gap-2 text-left text-note">
-              <span className="min-w-0 truncate font-semibold text-cobalt underline decoration-control underline-offset-4">
+              <span className="line-clamp-2 min-w-0 font-semibold text-cobalt underline decoration-control underline-offset-4">
                 {g.sku} · {g.name}
               </span>
               <span className="shrink-0 text-muted">{t.stockLeft(formatCount(g.sellable))}</span>
@@ -105,7 +108,7 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
               />
               <span className="min-w-0 flex-1 text-note text-muted">{t.unlinkedWhy}</span>
             </li>
-            {unlinked.slice(0, shownUnlinked).map((u) => ask(u, t.listed(formatCount(u.listed)), 'unlinked-listing'))}
+            {unlinked.slice(0, shownUnlinked).map((u) => ask(u, [u.sold > 0 ? t.soldLately(formatCount(u.sold)) : u.soldInAll > 0 && t.soldInAll(formatCount(u.soldInAll)), t.listed(formatCount(u.listed))].filter(Boolean).join(' · '), 'unlinked-listing'))}
           </List>
           <More left={unlinked.length - shownUnlinked} onMore={() => setShownUnlinked((n) => n + PAGE)} />
         </div>

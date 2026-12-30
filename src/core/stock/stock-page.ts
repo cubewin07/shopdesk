@@ -43,7 +43,8 @@ export interface StockPage {
 export function stockPage(d: { db: Database; goods: GoodsStore; links: LinksStore; stock: Stock }, now: number): StockPage {
   const goods = d.goods.all();
   const levels = new Map(d.stock.levels().map((l) => [l.goodsId, l]));
-  const sold = d.stock.sold(new Date(now - PACE_DAYS * DAY_MS).toISOString());
+  const since = new Date(now - PACE_DAYS * DAY_MS).toISOString();
+  const sold = d.stock.sold(since);
   const daysLeft = (id: string): number | null => {
     const n = sold.get(id) ?? 0;
     return n > 0 ? Math.floor((Math.max(0, levels.get(id)?.sellable ?? 0) * PACE_DAYS) / n) : null;
@@ -68,7 +69,7 @@ export function stockPage(d: { db: Database; goods: GoodsStore; links: LinksStor
     toChange: openedAt ? listingsToChange(d.db, d.links, matcher, levels, daysLeft) : [],
     unread,
     blind: unread.filter((id) => !linked.has(id)),
-    unlinked: openedAt ? unlinkedListings(d.db, matcher, unknown) : [],
+    unlinked: openedAt ? unlinkedListings(d.db, matcher, unknown, d.stock.soldListings(since)) : [],
     unknown,
     unnamed: d.stock.unnamed(),
     toCheck: d.stock.toCheck(),
