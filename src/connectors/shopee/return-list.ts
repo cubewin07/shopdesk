@@ -54,7 +54,8 @@ const Row = z.object({
   order_sn: z.string().min(1),
   return_id: z.number().nullish(),
   return_sn: z.string().nullish(),
-  product_items: z.array(z.object({ amount: z.number().int(), returned_amount: z.number().int().nullish(), product: z.object({ name: z.string() }), model: z.object({ name: z.string() }).nullish() })),
+  // A size that is no longer in the listing comes as an empty `model`.
+  product_items: z.array(z.object({ amount: z.number().int(), returned_amount: z.number().int().nullish(), product: z.object({ name: z.string() }), model: z.object({ name: z.string().nullish() }).nullish() })),
   display_refund_amount: z.string(),
   display_compensation_amount: z.string().nullish(),
   request_solution_text: z.string().nullish(),
