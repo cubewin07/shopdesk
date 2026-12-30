@@ -420,6 +420,8 @@ export class ConnectorHost {
       const reads = await connector.readSettlements(due);
       if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
       if (store.record(shopId, reads) > 0) this.deps.bus.emit({ type: 'orders.synced', shopId });
+      // Asked again and nothing new is news too: a return whose money hadn't been read since it changed.
+      else if (reads.length > 0) this.deps.bus.emit({ type: 'returns.changed', shopId });
     } catch (e) {
       this.log('fees not read', { shopId, error: String(e) });
     } finally {

@@ -118,8 +118,12 @@ export interface BusinessTodo {
   notFromStock: number;
   /** Parcels cancelled or returned after they left. */
   returnsToReceive: number;
+  /** Returns the shop has to answer before a deadline. */
+  returnsToAnswer: number;
+  /** Orders whose money or goods aren't as they should be. */
+  ordersToCheck: number;
 }
-export const NO_BUSINESS_TODO: BusinessTodo = { listingsToChange: 0, notFromStock: 0, returnsToReceive: 0 };
+export const NO_BUSINESS_TODO: BusinessTodo = { listingsToChange: 0, notFromStock: 0, returnsToReceive: 0, returnsToAnswer: 0, ordersToCheck: 0 };
 
 export interface OverviewSources {
   finance: FinanceSource;

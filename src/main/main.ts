@@ -31,7 +31,11 @@ import type { OverviewSources } from '../core/stats/sources';
 import { BankStore } from '../core/finance/bank-store';
 import { SettlementReads } from '../core/finance/settlement-reads';
 import { SettlementsStore } from '../core/finance/settlements-store';
+import { Cases } from '../core/tracking/cases';
+import { Deadlines } from '../core/tracking/deadlines';
+import { Receipts } from '../core/tracking/receipts';
 import { ReturnsStore } from '../core/tracking/returns-store';
+import { Tracking } from '../core/tracking/tracking';
 import { Reconcile } from '../core/reconcile/reconcile';
 import { reconcileRules } from '../core/reconcile/rules';
 import { ReviewsStore } from '../core/reviews/reviews-store';
@@ -62,6 +66,10 @@ import { Counts } from '../core/stock/counts';
 import { Returns } from '../core/stock/returns';
 import { Parties } from '../core/trade/parties';
 import { Purchases } from '../core/trade/purchases';
+import { PHOTO_KINDS, ReturnPhotos } from './return-photos';
+import { watchDeadlines } from './return-watch';
+import { registerTrackIpc } from './track-ipc';
+import { vi } from '../renderer/i18n/vi';
 import { registerTradeIpc } from './trade-ipc';
 import { goodsToSell } from '../core/stock/to-sell';
 import { stockPage } from '../core/stock/stock-page';
@@ -267,6 +275,7 @@ app.whenReady().then(async () => {
   const sapoWiring = sapo;
   const sync = new ShopSyncStore(db);
   const chats = new ChatSyncStore(db);
+  const returnsStore = new ReturnsStore(db);
   const connectors = new ConnectorHost({
     repo,
     connectorFor: (shop) => {
@@ -275,14 +284,14 @@ app.whenReady().then(async () => {
       if (other && shop.platform !== 'tiktok') return other;
       const viaSapo = other ? null : sapoWiring.connectorFor(shop);
       if (viaSapo) return viaSapo;
-      return connectorFor(shop.platform, { other, reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) });
+      return connectorFor(shop.platform, { other, reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', demoReturns: process.env.SHOPDESK_DEMO_RETURNS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) });
     },
     inbox,
     outbox,
     orders,
     products,
     settlements: new SettlementReads(db),
-    returns: new ReturnsStore(db),
+    returns: returnsStore,
     reviews,
     sync,
     chats,
@@ -348,7 +357,9 @@ app.whenReady().then(async () => {
     badlyRatedProducts: () => service!.badlyRatedProducts(),
     business: () => {
       const page = readStock();
-      return { listingsToChange: page.toChange.length, notFromStock: page.unknown.length + page.toCheck.length, returnsToReceive: returns.waiting().length };
+      const toFollow = tracking.todo();
+      const toAnswer = toFollow.filter((o) => o.replyBy !== null).length;
+      return { listingsToChange: page.toChange.length, notFromStock: page.unknown.length + page.toCheck.length, returnsToReceive: returns.waiting().length, returnsToAnswer: toAnswer, ordersToCheck: toFollow.length - toAnswer };
     },
   };
   const overview = new Overview(db, undefined, overviewSources);
@@ -405,6 +416,33 @@ app.whenReady().then(async () => {
   const bank = new BankStore(db);
   const reconcile = new Reconcile({ db, settlements, bank, rules: () => reconcileRules(settings) });
   registerReconcileIpc(ipcMain, { db, reconcile, settlements, bank, settings, audit });
+  const receipts = new Receipts(db, stock, returns);
+  // Declared after what reads it: nothing asks before the window is there.
+  const tracking = new Tracking({ db, returns: returnsStore, settlements, reconcile, receipts, cases: new Cases(db), rules: () => reconcileRules(settings), canRead: (platform) => platform === 'shopee' || platform === 'fake' });
+  registerTrackIpc(ipcMain, {
+    db,
+    tracking,
+    receipts,
+    photos: new ReturnPhotos(path.join(app.getPath('userData'), 'return-photos')),
+    audit,
+    bus,
+    choosePhotos: async () => {
+      const r = await dialog.showOpenDialog(window, { properties: ['openFile', 'multiSelections'], filters: [{ name: vi.track.sheet.photoFiles, extensions: PHOTO_KINDS }] });
+      return r.canceled ? [] : r.filePaths;
+    },
+    openFolder: async (folder) => {
+      const problem = await shell.openPath(folder);
+      if (problem) throw new Error(problem);
+    },
+  });
+  watchDeadlines(bus, () => tracking.todo(), {
+    deadlines: new Deadlines(db),
+    shopName: (id) => repo.get(id)?.displayName ?? '',
+    notify: (title, body) => {
+      if (Notification.isSupported()) new Notification({ title, body }).show();
+    },
+    onError: (e) => log.error({ error: String(e) }, 'deadlines not watched'),
+  });
   registerExportIpc(ipcMain, {
     db,
     finance,

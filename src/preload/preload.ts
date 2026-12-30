@@ -164,6 +164,7 @@ const api: ShopDeskApi = {
   stock: area('stock'),
   trade: area('trade'),
   cash: area('cash'),
+  track: area('track'),
   backup: {
     state: () => ipcRenderer.invoke(CHANNELS.backupState),
     now: () => ipcRenderer.invoke(CHANNELS.backupNow),

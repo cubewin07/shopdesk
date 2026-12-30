@@ -36,7 +36,7 @@ export function emptyReport(query: OverviewQuery = { period: { kind: 'today' } }
       unusualOrders: 0,
       waitingTooLong: 0,
       badlyRatedProducts: 0,
-      business: { listingsToChange: 0, notFromStock: 0, returnsToReceive: 0 },
+      business: { listingsToChange: 0, notFromStock: 0, returnsToReceive: 0, returnsToAnswer: 0, ordersToCheck: 0 },
     },
     topProducts: { units: [], revenue: [], returned: [], revenueUnknown: 0, profit: [], profitUnknown: 0, falling: null },
     stock: { low: [], lowTotal: 0, variants: 0, outOfStock: 0 },
