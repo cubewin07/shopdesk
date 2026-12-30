@@ -29,7 +29,7 @@ Four things are kept apart, each with its source and time. None is filled in fro
 
 **An order closes by itself only when B is as expected and, if goods had to come back, C is done.** "Completed" or "Refunded" in A never closes anything. Until D has been checked the page says "Shopee báo đã trả", never "Đã nhận tiền".
 
-One exception: goods that came back, and were settled, before ShopDesk began to follow the shop. Nobody was asked then, so the order closes with a note that says so instead of filling Cần làm with old parcels.
+One exception: goods that came back, and were settled, before ShopDesk began to follow the shop. Nobody was asked then, so the order closes with a note that says so instead of filling Cần làm with old parcels. Shopee leaves some old failed deliveries "waiting for the shop's check" for years; one that names no day to answer by counts as settled here.
 
 ## 3. The way of an order
 

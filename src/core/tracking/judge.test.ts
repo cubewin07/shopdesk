@@ -236,6 +236,15 @@ describe('the goods', () => {
     expect(run({ money, returns: [back({ goodsBackAt: ago(25) })] })).toMatchObject({ stage: 'watching', problems: [], undecided: ['back_before'] });
   });
 
+  test('nor when Shopee never closed the case, but names no day to answer by', () => {
+    const old = back({ kind: 'failed_delivery', stage: 'check', goodsBackAt: ago(300), firstSeenAt: ago(20), changedAt: ago(20) });
+    expect(run({ created: 310, asked: null, returns: [old] })).toMatchObject({ problems: [], undecided: expect.arrayContaining(['back_before']) });
+    expect(run({ created: 310, asked: null, returns: [old] }).stage).not.toBe('to_check');
+    expect(run({ created: 60, money, returns: [{ ...old, kind: 'return' }] })).toMatchObject({ stage: 'watching', problems: [], undecided: ['back_before'] });
+    // Back since ShopDesk follows the shop: somebody has to say whether they are here.
+    expect(kinds({ money, returns: [{ ...old, goodsBackAt: ago(4) }] })).toEqual(['goods_not_received']);
+  });
+
   test('but asked about while Shopee still waits for the shop', () => {
     expect(kinds({ money: [{ at: 9, charges: PAYMENT }], returns: [back({ goodsBackAt: ago(25), stage: 'check', replyBy: ago(-1) })] })).toEqual(['goods_not_received', 'reply_due']);
   });
