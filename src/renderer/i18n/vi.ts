@@ -43,7 +43,7 @@ export const vi = {
   /** The parts of Tổng quan. */
   business: {
     label: 'Các phần của Tổng quan',
-    parts: { today: 'Hôm nay', stock: 'Kho', purchases: 'Nhập hàng', wholesale: 'Bán sỉ', money: 'Thu chi' } satisfies Record<Part, string>,
+    parts: { today: 'Hôm nay', stock: 'Kho', purchases: 'Nhập hàng', wholesale: 'Bán sỉ', track: 'Theo dõi đơn', money: 'Thu chi' } satisfies Record<Part, string>,
   },
   noShops: 'Chưa có shop nào. Bấm “+ Thêm” để bắt đầu.',
   /** First run, before any shop is added. */

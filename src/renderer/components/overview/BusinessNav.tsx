@@ -2,8 +2,8 @@ import { vi } from '../../i18n/vi';
 import { Kbd } from '../ui/Kbd';
 
 const t = vi.business;
-/** The parts of Tổng quan, as they are read: today, what there is, what comes in, what goes out, the money (stock-and-trade design §1). */
-export const PARTS = ['today', 'stock', 'purchases', 'wholesale', 'money'] as const;
+/** The parts of Tổng quan, as they are read: today, what there is, what comes in, what goes out, what became of each order, the money (stock-and-trade design §1, order-tracking design §6). */
+export const PARTS = ['today', 'stock', 'purchases', 'wholesale', 'track', 'money'] as const;
 export type Part = (typeof PARTS)[number];
 /** Thu chi had ⌘0 when it was a page of its own. */
 export const PART_KEYS: Partial<Record<Part, string>> = { money: '0' };
