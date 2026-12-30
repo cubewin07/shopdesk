@@ -331,6 +331,7 @@ export const vi = {
       },
       missing: {
         payout_file: 'Chưa có file tiền sàn trả của shop này',
+        not_read: 'ShopDesk chưa đọc được tiền sàn trả của đơn này',
         newer_file: 'File tiền sàn trả chưa có đủ từ ngày đặt đến hạn trả',
         first_payment: 'File chỉ có lần hoàn hoặc trừ sau này, chưa có lần trả đầu',
         refund: 'Đơn hủy hoặc trả hàng, nhưng file không ghi đã hoàn bao nhiêu',

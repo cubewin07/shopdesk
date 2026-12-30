@@ -12,6 +12,8 @@ export type OrderResult = (typeof ORDER_RESULTS)[number];
 export type MissingData =
   /** No payout file of this shop. */
   | 'payout_file'
+  /** ShopDesk reads this shop's payouts itself, and hasn't asked about this order since its deadline. */
+  | 'not_read'
   /** The payout files don't reach from the order to its deadline. */
   | 'newer_file'
   /** Only a later refund or charge is in the files, not the payment itself. */

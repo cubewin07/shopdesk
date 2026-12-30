@@ -1,6 +1,7 @@
 import type { OrderStatus } from '../../connectors/types';
 import type { Platform } from '../domain';
 import type { BankStore, StoredBankEntry } from '../finance/bank-store';
+import { IS_READ_KEY } from '../finance/settlement-reads';
 import type { SettlementLine, SettlementsStore, StoredPayout } from '../finance/settlements-store';
 import { SALES } from '../orders/sold';
 import { periodWindow, vnDate, type PeriodSpec } from '../stats/period';
@@ -249,20 +250,24 @@ export class Reconcile {
   private shopChecks(shopId: string, now: number): ShopChecks {
     const rules = this.d.rules();
     const files = this.filesOf('payouts', shopId);
+    const asked = this.askedAbout(shopId);
+    const filesFor = (id: string) => (asked.has(id) ? [...files, asked.get(id)!] : files);
     const lines = this.d.settlements.lines({ shopId });
     const byOrder = Map.groupBy(lines.filter((l) => l.platformOrderId !== null), (l) => l.platformOrderId!);
     const rows = this.d.db
       .prepare(`SELECT platform_order_id AS id, status, ${SALES} AS total, created_at, json_extract(raw_json, '$.deliveredAt') AS delivered_at FROM orders WHERE shop_id = ?`)
       .all(shopId) as { id: string; status: OrderStatus; total: number | null; created_at: string | null; delivered_at: string | null }[];
     const time = (v: string | null) => (v && !Number.isNaN(day(v)) ? day(v) : null);
-    const check = (id: string, facts: OrderFacts, placedAt: string | null): ReconciledOrder => ({ shopId, platformOrderId: id, status: facts.status, placedAt, settledAt: byOrder.get(id)?.[0]!.settledAt ?? null, ...checkOrder(facts, byOrder.get(id) ?? [], { rules, files, now }) });
+    const check = (id: string, facts: OrderFacts, placedAt: string | null): ReconciledOrder => ({ shopId, platformOrderId: id, status: facts.status, placedAt, settledAt: byOrder.get(id)?.[0]!.settledAt ?? null, ...checkOrder(facts, byOrder.get(id) ?? [], { rules, files: filesFor(id), now }) });
+    // Such a shop needs no file: ShopDesk asks about its orders one after the other.
+    const unread = (o: ReconciledOrder): ReconciledOrder => (asked.size > 0 && (o.missing === 'payout_file' || o.missing === 'newer_file') ? { ...o, missing: 'not_read' } : o);
     const known = new Set(rows.map((r) => r.id));
     const orders = [
       // Sources without a total store 0, and nobody sells for 0 ₫.
       ...rows.map((r) => check(r.id, { status: r.status, total: r.total || null, createdAt: time(r.created_at), deliveredAt: time(r.delivered_at) }, r.created_at || null)),
       ...[...byOrder.keys()].filter((id) => !known.has(id)).map((id) => check(id, { status: null, total: null, createdAt: null, deliveredAt: null }, null)),
-    ];
-    return { orders, fees: this.flagged(orders, byOrder, rules.tolerance), lines, hasFile: files.length > 0 };
+    ].map(unread);
+    return { orders, fees: this.flagged(orders, byOrder, rules.tolerance), lines, hasFile: files.length > 0 || asked.size > 0 };
   }
 
   private flagged(orders: readonly ReconciledOrder[], lines: ReadonlyMap<string, SettlementLine[]>, tolerance: number): FlaggedFee[] {
@@ -281,9 +286,20 @@ export class Reconcile {
     );
   }
 
-  /** The time a kind of file was read for: what each import says it covers, and at least the rows it brought. */
+  /** Orders the shop's own pages were asked about, and until when that answer holds. For each it is as good as a file. */
+  private askedAbout(shopId: string): Map<string, Span> {
+    const rows = this.d.db.prepare("SELECT platform_order_id AS id, asked_at FROM settlement_reads WHERE shop_id = ? AND answer <> 'unreadable'").all(shopId) as { id: string; asked_at: string }[];
+    return new Map(rows.map((r) => [r.id, { from: 0, to: day(r.asked_at) }]));
+  }
+
+  /**
+   * The time a kind of file was read for: what each import says it covers, and at least the rows it brought.
+   * Fees read order by order say nothing about the other orders of those days, so they don't count.
+   */
   private filesOf(kind: 'payouts' | 'bank', shopId?: string): Span[] {
-    const rows = kind === 'bank' ? 'SELECT import_id, booked_at AS at FROM bank_entries' : 'SELECT import_id, settled_at AS at FROM settlements WHERE shop_id = @shopId UNION ALL SELECT import_id, paid_at FROM payouts WHERE shop_id = @shopId';
+    const rows = kind === 'bank' ? 'SELECT import_id, booked_at AS at FROM bank_entries' : `SELECT import_id, settled_at AS at FROM settlements WHERE shop_id = @shopId
+             AND NOT (import_id IS NULL AND ${IS_READ_KEY})
+           UNION ALL SELECT import_id, paid_at FROM payouts WHERE shop_id = @shopId`;
     const found = this.d.db.prepare(`SELECT MIN(at) AS a, MAX(at) AS b FROM (${rows}) GROUP BY COALESCE(import_id, at)`).all({ shopId }) as { a: string; b: string }[];
     const said = this.d.db
       .prepare(`SELECT covers_from AS a, covers_to AS b FROM imports WHERE kind = @kind AND covers_from IS NOT NULL AND covers_to IS NOT NULL ${shopId ? 'AND shop_id = @shopId' : ''}`)
