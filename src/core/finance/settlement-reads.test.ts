@@ -107,6 +107,30 @@ describe('what was heard', () => {
     expect(settlements.feesByOrder(shop).get('a')).toMatchObject({ net: 0, total: 0, refund: 400_000, gross: 400_000 });
   });
 
+  describe('what it says about the order itself', () => {
+    const stored = () => db.prepare("SELECT total, json_extract(raw_json, '$.sales') AS sales, json_extract(raw_json, '$.sourceId') AS sourceId FROM orders").get();
+
+    test("fills in what the goods sold for and the platform's own number, so the order can be read again", () => {
+      order('a');
+      reads.record(shop, [{ ...paid('a'), sourceId: '900', lines: [line('a', { gross: 450_000 })] }]);
+      expect(stored()).toEqual({ total: 400_000, sales: 450_000, sourceId: '900' });
+      expect(new OrdersStore(db).withSource(shop, '2026-01-01').map((o) => o.sourceId)).toEqual(['900']);
+    });
+
+    test('never replaces what the order already says', () => {
+      const at = new Date(START).toISOString();
+      new OrdersStore(db).upsert(shop, { platformOrderId: 'a', sourceId: '1', sales: 420_000, buyerId: '', status: 'completed', platformStatus: '', total: 400_000, currency: 'VND', items: [], createdAt: at, updatedAt: at });
+      reads.record(shop, [{ ...paid('a'), sourceId: '900', lines: [line('a', { gross: 450_000 })] }]);
+      expect(stored()).toEqual({ total: 400_000, sales: 420_000, sourceId: '1' });
+    });
+
+    test('an order that waits has its number too, but no sales yet', () => {
+      order('a');
+      reads.record(shop, [{ ...waiting('a'), sourceId: '900' }]);
+      expect(stored()).toEqual({ total: 400_000, sales: null, sourceId: '900' });
+    });
+  });
+
   test('nothing for one that waits or could not be read', () => {
     order('a');
     order('b');

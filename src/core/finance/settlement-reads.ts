@@ -1,3 +1,4 @@
+import { OrdersStore } from '../orders/orders-store';
 import { DAY_MS } from '../stats/vn-time';
 import type { Database } from '../store/db';
 import { SettlementsStore } from './settlements-store';
@@ -6,6 +7,8 @@ import type { SettlementInput } from './types';
 /** What a platform said about one order. */
 export interface SettlementRead {
   platformOrderId: string;
+  /** The platform's own number for it, as `Order.sourceId`. */
+  sourceId?: string;
   /** Its payment and each later change. Empty: not paid out yet. Null: an answer ShopDesk doesn't understand. */
   lines: SettlementInput[] | null;
 }
@@ -57,17 +60,23 @@ export class SettlementReads {
       .all({ shopId, limit, placed: ago(PLACED_DAYS), paid: ago(PAID_AGAIN_DAYS), returns: ago(RETURN_DAYS), cancelled: ago(CANCELLED_AGAIN_DAYS), again: ago(AGAIN_DAYS) }) as string[];
   }
 
-  /** Keeps what was heard. How many new payments and changes that brought. */
+  /**
+   * Keeps what was heard, also about the orders themselves: older ones were stored with only what the buyer paid, and
+   * without the number to read them again by. Returns how many new payments and changes that brought.
+   */
   record(shopId: string, reads: readonly SettlementRead[]): number {
     const save = this.db.prepare(
       `INSERT INTO settlement_reads (shop_id, platform_order_id, answer, asked_at) VALUES (?, ?, ?, ?)
        ON CONFLICT (shop_id, platform_order_id) DO UPDATE SET answer = excluded.answer, asked_at = excluded.asked_at`,
     );
     const told = this.db.prepare(`SELECT 1 FROM settlements WHERE shop_id = ? AND platform_order_id = ? AND NOT ${IS_READ_KEY}`);
+    const orders = new OrdersStore(this.db);
     const at = this.now().toISOString();
     return this.db.transaction(() => {
       let added = 0;
-      for (const { platformOrderId, lines } of reads) {
+      for (const { platformOrderId, sourceId, lines } of reads) {
+        const sales = lines?.find((l) => l.naturalKey === readKey(platformOrderId))?.gross;
+        orders.learn(shopId, platformOrderId, { sourceId, sales });
         save.run(shopId, platformOrderId, lines === null ? 'unreadable' : lines.length > 0 ? 'paid' : 'waiting', at);
         // A file may have come in since the order was asked about.
         if (lines?.length && !told.get(shopId, platformOrderId)) added += this.settlements.add(shopId, lines).added;

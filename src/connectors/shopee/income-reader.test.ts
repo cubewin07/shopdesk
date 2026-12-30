@@ -27,6 +27,7 @@ async function read(codes: string[], answer: (code: string) => PageResponse) {
 test('asks one order after the other, with a pause between', async () => {
   const r = await read(['A', 'B'], (c) => incomeOf(c, c === 'A'));
   expect(r.reads.map((x) => [x.platformOrderId, x.lines?.length])).toEqual([['A', 2], ['B', 0]]);
+  expect(r.reads.map((x) => x.sourceId)).toEqual(['900000000000001', '900000000000001']);
   expect(r).toMatchObject({ refused: false, waits: [400], logs: [] });
 });
 
@@ -49,7 +50,7 @@ test('signed out ends it, but is no refusal', async () => {
 });
 
 test('one odd order is remembered as unreadable, by field name, and the next is read', async () => {
-  const r = await read(['A', 'B', 'C'], (c) => (c === 'A' ? ok({ code: 0, data: { order_info: { order_sn: 'A' } } }) : c === 'B' ? ok({ code: 30000 }) : incomeOf(c)));
+  const r = await read(['A', 'B', 'C'], (c) => (c === 'A' ? ok({ code: 0, data: { order_info: { order_id: 1, order_sn: 'A' } } }) : c === 'B' ? ok({ code: 30000 }) : incomeOf(c)));
   expect(r.reads.map((x) => x.lines?.length ?? null)).toEqual([null, null, 2]);
   expect(r.logs).toEqual([
     ['shopee order income not readable', { fields: ['data.seller_income_breakdown'] }],

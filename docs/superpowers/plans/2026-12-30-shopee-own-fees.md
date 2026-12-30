@@ -26,28 +26,29 @@
 
 `src/connectors/shopee/order-income.ts`, `test/fixtures/shopee/order-income.json`
 
-- [ ] `orderIncomeRequest(orderCode)`, `toSettlements(json)`: the payment and each later adjustment, one line each
+- [x] `orderIncomeRequest(orderCode)`, `toSettlements(json)`: the payment and each later adjustment, one line each
 
 ## Task 2: Which orders to ask about
 
 `src/core/store/migrations/030_settlement_reads.sql`, `src/core/finance/settlement-reads.ts`
 
-- [ ] `due(shopId, limit)`, `record(shopId, reads)`
+- [x] `due(shopId, limit)`, `record(shopId, reads)`
+- [x] An older order learns what its goods sold for and Shopee's own number, so the order reader can look at it again: with its variants, its cost is known
 
 ## Task 3: Reading
 
 `src/connectors/types.ts` (`readSettlements?`), `shopee-connector.ts`, `connector-host.ts`, `main.ts`
 
-- [ ] After each read of the orders; a failure is logged and never marks the shop
+- [x] After each read of the orders; a failure is logged and never marks the shop
 
 ## Task 4: Đối soát
 
 `src/core/reconcile/reconcile.ts`
 
-- [ ] A shop whose payouts were read needs no file
-- [ ] What was read says nothing about orders that weren't asked about
+- [x] A shop whose payouts were read needs no file
+- [x] What was read says nothing about orders that weren't asked about
 
 ## Task 5: Check on real data
 
-- [ ] Shops' figures on a private copy: Shopee's sums hold, sales equal the orders' sales
+- [x] Shops' figures on a private copy: Shopee's sums hold, sales equal the orders' sales
 - [ ] The installed app reads for a day without a verification

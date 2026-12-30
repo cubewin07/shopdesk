@@ -141,6 +141,14 @@ export class OrdersStore {
     return existing ? 'updated' : 'inserted';
   }
 
+  /** Fills in what an order lacks. What it already says stays. */
+  learn(shopId: string, platformOrderId: string, said: Pick<Order, 'sourceId' | 'sales'>): void {
+    for (const [field, value] of [['sourceId', said.sourceId], ['sales', said.sales]] as const) {
+      if (!value) continue;
+      this.db.prepare(`UPDATE orders SET raw_json = json_set(raw_json, '$.${field}', ?) WHERE shop_id = ? AND platform_order_id = ? AND json_extract(raw_json, '$.${field}') IS NULL`).run(value, shopId, platformOrderId);
+    }
+  }
+
   /** Orders the shop's source can be asked about again: placed since then, not cancelled, and read with a `sourceId`. */
   withSource(shopId: string, since: string): Order[] {
     const rows = this.db

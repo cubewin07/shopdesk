@@ -236,6 +236,7 @@ From Seller Center's public `finance` module and about 55 orders of three real s
 
 - **`POST /api/v4/accounting/pc/seller_income/income_detail/get_order_income_components`** is what the order page's "Doanh thu đơn hàng" box asks. Body: `order_id` (number) or `order_sn` (the code buyers see), and `components`: 2 is the shop's income, 5 its later adjustments. It isn't on Shopee's list of signed calls, and answers without a signature.
 - **Amounts** are đồng × 100,000, negative when taken from the shop.
+- **`order_info.order_id`** is the number the order's detail call asks for, so an order stored without it can be read again in full.
 - **`order_info.released_time`** (seconds) is when Shopee paid. 0: not yet, and the amounts are Shopee's forecast.
 - **`seller_income_breakdown.breakdown[]`** are groups with a `field_name`, each with its lines in `sub_breakdown[]`. The lines add up to their group, and the groups to `ESCROW_AMOUNT`, what Shopee pays. That held for every order that was paid out; one order still on its way back didn't add up.
 

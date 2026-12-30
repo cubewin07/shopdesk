@@ -33,11 +33,11 @@ export async function readIncomes(orderCodes: readonly string[], d: IncomeReader
     refused = REFUSED.has(r.status) || said === VERIFY;
     if (refused || r.status !== 200 || said !== 0) d.log('shopee order income not read', { status: r.status, code: said ?? null });
     if (refused) break;
-    let lines: SettlementRead['lines'] = null;
+    let read: SettlementRead = { platformOrderId: code, lines: null };
     if (r.status === 200 && said === 0) {
       try {
         const income = toSettlements(r.json);
-        if (income.orderCode === code) lines = income.lines;
+        if (income.orderCode === code) read = { platformOrderId: code, sourceId: income.sourceId, lines: income.lines };
         else d.log('shopee order income not readable', { fields: ['data.order_info.order_sn'] });
         for (const n of income.unnamed) unnamed.add(n);
       } catch (e) {
@@ -46,8 +46,8 @@ export async function readIncomes(orderCodes: readonly string[], d: IncomeReader
       }
     }
     // An outage says nothing about the order.
-    if (r.status === 200) reads.push({ platformOrderId: code, lines });
-    inARow = lines ? 0 : inARow + 1;
+    if (r.status === 200) reads.push(read);
+    inARow = read.lines ? 0 : inARow + 1;
     if (inARow >= FAILS_IN_A_ROW) break;
   }
   if (unnamed.size > 0) d.log('shopee order income has unknown lines', { names: [...unnamed].toSorted() });

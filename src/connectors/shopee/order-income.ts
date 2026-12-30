@@ -19,7 +19,7 @@ const Group = Line.extend({ sub_breakdown: z.array(Line).nullish() });
 const IncomeSchema = z.object({
   code: z.literal(0),
   data: z.object({
-    order_info: z.object({ order_sn: z.string().min(1), released_time: z.number().nullish() }),
+    order_info: z.object({ order_id: z.number().int().positive(), order_sn: z.string().min(1), released_time: z.number().nullish() }),
     // Also there while the order isn't paid.
     seller_income_breakdown: z.object({ breakdown: z.array(Group) }),
     adjustment_info: z
@@ -68,6 +68,8 @@ export class IncomeFormatError extends Error {
 export interface OrderIncome {
   /** The code buyers see. */
   orderCode: string;
+  /** Shopee's own number for it. */
+  sourceId: string;
   /** The payment, then each change after it. None: not paid yet. */
   lines: SettlementInput[];
   /** Shopee's names of the lines ShopDesk doesn't know. */
@@ -106,7 +108,7 @@ export function toSettlements(json: unknown): OrderIncome {
     const all = parts.length > 0 ? add(parts, unnamed) : { ...add([], unnamed), otherFee: 0 - c.adjustment_amount / UNIT };
     lines.push({ ...base, naturalKey: readKey(order.order_sn, `${c.date}|${n}`), settledAt: at(done), ...all, net: c.adjustment_amount / UNIT });
   }
-  return { orderCode: order.order_sn, lines, unnamed: [...unnamed].toSorted() };
+  return { orderCode: order.order_sn, sourceId: String(order.order_id), lines, unnamed: [...unnamed].toSorted() };
 }
 
 const at = (seconds: number): string => new Date(seconds * 1000).toISOString();

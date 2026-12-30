@@ -11,6 +11,10 @@ function answer(change: (d: { data: { order_info: { released_time: number }; sel
 }
 const payment = (json: unknown) => toSettlements(json).lines[0]!;
 
+test("says Shopee's own number of the order", () => {
+  expect(toSettlements(income).sourceId).toBe('900000000000001');
+});
+
 test('asks by the code buyers see, for the income and its later changes', () => {
   expect(orderIncomeRequest('261210FAKE0001')).toEqual({ method: 'POST', path: '/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components', body: { order_sn: '261210FAKE0001', components: [2, 5] } });
 });

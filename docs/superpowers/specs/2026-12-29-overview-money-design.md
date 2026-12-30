@@ -81,7 +81,7 @@ A figure ShopDesk doesn't have says so. It is never 0 and never a partial sum pa
 | Data | Source |
 |---|---|
 | Orders | connectors, files (#20), in-store sales (#37) |
-| Fees | payout files (#20); Shopee's own page for each finished order (2026-12-30) |
+| Fees | payout files (#20); Shopee's own page for each finished order (2026-12-30), which also fills in what the goods of an older order sold for |
 | Payouts | payout files (#20) |
 | Cost prices, costs | typed in, or files |
 | Bank entries | statement file |
