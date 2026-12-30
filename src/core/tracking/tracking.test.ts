@@ -86,7 +86,10 @@ describe('from shipped to money in hand', () => {
     later(0.1);
     order('A', 'shipping');
     expect(tabs()).toMatchObject({ awaiting: ['A'] });
-    later(3);
+    later(1);
+    order('A', 'completed');
+    expect(tracking.page()).toMatchObject({ counts: { awaiting: 1 }, moneyUnread: 0 });
+    later(2);
     order('A', 'completed');
     pay('A');
     expect(tabs()).toMatchObject({ awaiting: [], done: ['A'] });

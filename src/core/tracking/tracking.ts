@@ -68,6 +68,8 @@ export interface TrackPage {
   /** Shops whose returns ShopDesk can't read. */
   unchecked: string[];
   counts: Record<TrackTab, number>;
+  /** Orders in `awaiting` that ShopDesk hasn't asked the platform about yet: not known to be unpaid. */
+  moneyUnread: number;
   orders: Record<TrackTab, TrackedOrder[]>;
   /** Accepted as lost, the largest first. */
   lost: LostSum[];
@@ -117,13 +119,14 @@ export class Tracking {
       shops,
       unchecked: q.shopId ? unchecked.filter((id) => id === q.shopId) : unchecked,
       counts: { todo: lists.todo.length, returning: lists.returning.length, awaiting: lists.awaiting.length, done: lists.done.length },
+      moneyUnread: lists.awaiting.filter((o) => o.undecided.includes('not_read')).length,
       orders: { todo: lists.todo.slice(0, limit), returning: lists.returning.slice(0, limit), awaiting: lists.awaiting.slice(0, limit), done: lists.done.slice(0, limit) },
       lost: lostSums(every.filter((o) => o.case?.state === 'accepted'), q.month),
     };
   }
 
   /** What needs somebody, in every shop. */
-  todo(): TrackedOrder[] {
+  todo(): TrackDetail[] {
     return this.shops().followed.flatMap((s) => this.ofShop(s.shopId)).filter((o) => o.tab === 'todo').toSorted(urgentFirst);
   }
 
@@ -210,7 +213,7 @@ export class Tracking {
           tab: tabOf(verdict, problems, told),
           problems,
           settled: verdict.problems.filter((p) => !problems.includes(p)),
-          undecided: verdict.undecided,
+          undecided: [...new Set(verdict.undecided.map((u) => (NEEDS_A_FILE.has(u) ? 'not_read' : u)))],
           case: told && { state: told.state, note: told.note, at: told.at, recovered: told.state === 'claimed' ? recovered(told, paid, charges.get(id) ?? []) : 0 },
           replyBy: problems.flatMap((p) => p.by ?? []).toSorted()[0] ?? null,
           sales: check?.sales ?? null,
@@ -229,6 +232,8 @@ export class Tracking {
   }
 }
 
+/** What Đối soát wants a file for, ShopDesk reads itself in the shops followed here. */
+const NEEDS_A_FILE: ReadonlySet<Undecided> = new Set(['payout_file', 'newer_file']);
 const NOT_SHIPPED: ReadonlySet<OrderStatus> = new Set(['unpaid', 'to_confirm', 'to_ship', 'cancel_requested']);
 const said = (name: string, variant: string | undefined, quantity: number) => `${quantity} × ${name}${variant ? ` (${variant})` : ''}`;
 
