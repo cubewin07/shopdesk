@@ -4,6 +4,7 @@ import { skuKey } from '../finance/cost-book';
 import { CostPricesStore } from '../finance/cost-prices-store';
 import { ALWAYS } from '../finance/types';
 import type { Database } from '../store/db';
+import type { Parties } from '../trade/parties';
 import type { GoodsStore } from './goods-store';
 import type { LinksStore } from './links-store';
 import type { Stock } from './stock';
@@ -19,6 +20,7 @@ export interface TransferDeps {
   goods: GoodsStore;
   links: LinksStore;
   stock: Stock;
+  parties: Parties;
   audit: AuditLog;
   bus: EventBus;
 }
@@ -54,7 +56,7 @@ export class Transfer {
   }
 
   private write(file: TransferFile): TransferSummary {
-    const { goods, links, stock, db } = this.d;
+    const { goods, links, stock, parties, db } = this.d;
     const again = stock.openedAt() !== null;
     const ids = new Map<string, string>();
     for (const g of file.goods) ids.set(skuKey(g.sku), goods.save({ sku: g.sku, barcode: g.barcode ?? null, name: g.name, unit: g.unit, active: g.active, ...(g.minStock != null && { minStock: g.minStock }) }));
@@ -86,6 +88,14 @@ export class Transfer {
     stock.open(plain.map((g) => ({ goodsId: idOf(g.sku), sellable: g.sellable })), file.takenAt);
     stock.settle();
 
+    for (const { debt, ...p } of file.parties) {
+      const known = parties.idOfCode(p.kind, p.code);
+      // What the owner has written about them since stands; the debt is the file's.
+      parties.setDebt(known ?? parties.save(p), debt, 'opening');
+    }
+    const owed = (kind: 'supplier' | 'customer') => file.parties.filter((p) => p.kind === kind);
+    const debts = (kind: 'supplier' | 'customer') => owed(kind).reduce((n, p) => n + p.debt, 0);
+
     const levels = new Map(stock.levels().map((l) => [l.goodsId, l]));
     // The earlier system set the listings until now.
     links.checked(links.all().flatMap((l) => (l.goodsId ? [{ ...l, onSale: (levels.get(l.goodsId)?.sellable ?? 0) > 0 }] : [])));
@@ -103,6 +113,10 @@ export class Transfer {
       links: fit.length,
       linksLeftOut: file.links.length - fit.length,
       costs: costs.length,
+      suppliers: owed('supplier').length,
+      customers: owed('customer').length,
+      payable: debts('supplier'),
+      receivable: debts('customer'),
       differs: shelf
         .filter((x) => x.level.onHand !== x.g.onHand)
         .map((x) => ({ sku: x.g.sku, name: x.g.name, theirs: x.g.onHand, ours: x.level.onHand }))

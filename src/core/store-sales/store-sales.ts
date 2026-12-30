@@ -9,7 +9,9 @@ import { ShopSyncStore } from '../stats/shop-sync-store';
 import { vnDayStart } from '../stats/vn-time';
 import type { Database } from '../store/db';
 import type { ShopsRepo } from '../store/shops-repo';
-import { goodsTotal, SaleInputSchema, StockInputSchema, type Payment, type Sale, type SaleChange, type SaleInput, type SaleItem, type SaleNote, type StockChange, type StockInput, type StoreGoods } from './types';
+import type { CashBook } from '../cash/cash-book';
+import type { Parties } from '../trade/parties';
+import { saleTotal, SaleInputSchema, StockInputSchema, type Payment, type Sale, type SaleChange, type SaleInput, type SaleItem, type SaleNote, type StockChange, type StockInput, type StoreGoods, type TradeSale } from './types';
 
 export interface StoreSalesDeps {
   db: Database;
@@ -20,6 +22,9 @@ export interface StoreSalesDeps {
   bus: EventBus;
   /** The goods every shop shares, once their stock is open: the store sells from the same shelves and counts nothing itself. */
   warehouse?: () => StoreGoods[];
+  /** Where a sale's money and debt are written. */
+  cash: CashBook;
+  parties: Parties;
   now?: () => Date;
 }
 
@@ -36,7 +41,7 @@ const keyOf = (g: Named): string => `${normalizeVi(g.name)}|${normalizeVi(g.vari
 /** What the store sold last, as the shared stock has it now. */
 const recentFirst = (shared: StoreGoods[], sold: StoreGoods[]): StoreGoods[] => sold.flatMap((s) => shared.find((g) => keyOf(g) === keyOf(s)) ?? []);
 const label = (g: Named): string => (g.variant ? `${g.name} (${g.variant})` : g.name);
-const noteOf = ({ items, discount, payment, soldAt, note }: SaleInput): SaleNote => ({ items, discount, payment, soldAt, ...(note && { note }) });
+const noteOf = ({ items, discount, payment, soldAt, note, vat, paid }: SaleInput): SaleNote => ({ items, discount, payment, soldAt, ...(vat && { vat }), ...(paid !== undefined && { paid }), ...(note && { note }) });
 
 /** Sales over the counter (#37). Each is an order of the owner's own store, so every page counts it like any other. */
 export class StoreSales {
@@ -92,10 +97,25 @@ export class StoreSales {
     const shop = this.d.repo.store();
     const order = shop && this.d.orders.get(shop.id, id);
     if (!order) return null;
-    const more = this.d.db.prepare('SELECT discount, payment, note FROM store_sales WHERE shop_id = ? AND order_id = ?').get(shop.id, id) as { discount: number; payment: Payment; note: string } | undefined;
+    const more = this.d.db.prepare('SELECT discount, payment, note, customer_id AS customerId, vat, paid FROM store_sales WHERE shop_id = ? AND order_id = ?').get(shop.id, id) as { discount: number; payment: Payment; note: string; customerId: string | null; vat: number; paid: number | null } | undefined;
     if (!more) return null;
     const items = order.items.map(({ name, variant, sku, quantity, price }): SaleItem => ({ name, ...(variant && { variant }), ...(sku && { sku }), quantity, price }));
-    return { id, items, discount: more.discount, payment: more.payment, soldAt: order.createdAt, total: order.total, cancelled: order.status === 'cancelled', ...(order.buyerName && { customer: order.buyerName }), ...(more.note && { note: more.note }) };
+    return { id, items, discount: more.discount, payment: more.payment, soldAt: order.createdAt, total: order.total, cancelled: order.status === 'cancelled', ...(order.status === 'to_ship' && { undelivered: true }), ...(more.customerId && { customerId: more.customerId }), ...(more.vat && { vat: more.vat }), ...(more.paid !== null && { paid: more.paid }), ...(order.buyerName && { customer: order.buyerName }), ...(more.note && { note: more.note }) };
+  }
+
+  /** Sales to wholesale customers, the newest first. */
+  trade(): TradeSale[] {
+    const rows = this.d.db
+      .prepare(
+        `SELECT o.platform_order_id AS id, t.customer_id AS customerId, p.name AS customer, o.created_at AS soldAt, o.total, COALESCE(t.paid, o.total) AS paid, o.status, o.items_json AS items
+         FROM store_sales t JOIN orders o ON o.shop_id = t.shop_id AND o.platform_order_id = t.order_id JOIN parties p ON p.id = t.customer_id ORDER BY o.created_at DESC, o.platform_order_id DESC`,
+      )
+      .all() as (Omit<TradeSale, 'pieces' | 'status'> & { status: string; items: string })[];
+    return rows.map(({ items, status, ...r }) => ({
+      ...r,
+      pieces: (JSON.parse(items) as OrderItem[]).reduce((n, i) => n + i.quantity, 0),
+      status: status === 'cancelled' ? 'cancelled' : status === 'to_ship' ? 'undelivered' : 'delivered',
+    }));
   }
 
   /** What is counted in the store, by name. */
@@ -164,7 +184,10 @@ export class StoreSales {
   private checked(raw: SaleInput): SaleInput {
     const input = SaleInputSchema.parse(raw);
     if (Date.parse(input.soldAt) > this.now().getTime() + AHEAD_MS) throw new Error('a sale in the future');
-    const { customer, note, ...rest } = input;
+    const { customer: typed, note, ...rest } = input;
+    const party = input.customerId ? this.d.parties.get(input.customerId) : null;
+    if (party && party.kind !== 'customer') throw new Error('unknown party');
+    const customer = party?.name ?? typed;
     const items = input.items.map(({ variant, sku, ...i }): SaleItem => ({ ...i, ...(variant && { variant }), ...(sku && { sku }) }));
     return { ...rest, items, soldAt: new Date(input.soldAt).toISOString(), ...(customer && { customer }), ...(note && { note }) };
   }
@@ -196,7 +219,7 @@ export class StoreSales {
     this.d.audit.record({ actor: 'operator', action, shopId, details });
   }
 
-  private write(shopId: string, id: string, s: SaleInput, status: 'completed' | 'cancelled' = 'completed'): void {
+  private write(shopId: string, id: string, s: SaleInput, status: 'completed' | 'to_ship' | 'cancelled' = s.undelivered ? 'to_ship' : 'completed'): void {
     const updatedAt = this.now().toISOString();
     this.d.orders.upsert(shopId, {
       platformOrderId: id,
@@ -204,19 +227,31 @@ export class StoreSales {
       ...(s.customer && { buyerName: s.customer }),
       status,
       platformStatus: '',
-      total: goodsTotal(s.items) - s.discount,
+      total: saleTotal(s),
       currency: 'VND',
       items: s.items.map((i): OrderItem => i),
       createdAt: s.soldAt,
       updatedAt,
     });
+    const before = this.d.db.prepare('SELECT customer_id FROM store_sales WHERE shop_id = ? AND order_id = ?').pluck().get(shopId, id) as string | null | undefined;
     this.d.db
       .prepare(
-        `INSERT INTO store_sales (shop_id, order_id, discount, payment, note, recorded_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (shop_id, order_id) DO UPDATE SET discount = excluded.discount, payment = excluded.payment, note = excluded.note`,
+        `INSERT INTO store_sales (shop_id, order_id, discount, payment, note, recorded_at, customer_id, vat, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (shop_id, order_id) DO UPDATE SET discount = excluded.discount, payment = excluded.payment, note = excluded.note, customer_id = excluded.customer_id, vat = excluded.vat, paid = excluded.paid`,
       )
-      .run(shopId, id, s.discount, s.payment, s.note ?? '', updatedAt);
+      .run(shopId, id, s.discount, s.payment, s.note ?? '', updatedAt, s.customerId ?? null, s.vat ?? 0, s.paid ?? null);
+    // A cancelled sale is owed by nobody, and what was paid for it was given back.
+    const due = status === 'cancelled' ? 0 : saleTotal(s);
+    const paid = status === 'cancelled' ? 0 : (s.paid ?? due);
+    this.d.cash.settle('sale', id, { cash: s.payment === 'cash' ? paid : 0, bank: s.payment === 'transfer' || s.payment === 'card' ? paid : 0 }, { ...(s.customerId && { partyId: s.customerId }), at: s.soldAt });
+    if (before && before !== s.customerId) this.owes(before, id, 0, 0);
+    if (s.customerId) this.owes(s.customerId, id, due, paid);
     this.countFrom(shopId, Date.parse(s.soldAt));
+  }
+
+  private owes(customerId: string, saleId: string, due: number, paid: number): void {
+    this.d.parties.settle(customerId, 'sale', saleId, due);
+    this.d.parties.settle(customerId, 'payment', saleId, -paid);
   }
 
   /** ShopDesk holds every sale of the store from the day of its earliest one: nothing else records them. */

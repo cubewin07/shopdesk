@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { TransferSummary } from '../../../core/stock/transfer-file';
 import { vi } from '../../i18n/vi';
-import { formatCount, vnDate, vnTime } from '../overview/format';
+import { formatCount, formatVnd, vnDate, vnTime } from '../overview/format';
 import { Dialog } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
 
@@ -18,6 +18,8 @@ export function TransferDialog({ file, summary: s, onClose }: { file: string; su
     [t.rows.onHand, formatCount(s.onHand)],
     [t.rows.links, formatCount(s.links)],
     [t.rows.costs, formatCount(s.costs)],
+    ...(s.suppliers > 0 ? [[t.rows.suppliers, t.debt(formatCount(s.suppliers), formatVnd(s.payable))] satisfies [string, string]] : []),
+    ...(s.customers > 0 ? [[t.rows.customers, t.debt(formatCount(s.customers), formatVnd(s.receivable))] satisfies [string, string]] : []),
   ];
   async function run() {
     setState('busy');

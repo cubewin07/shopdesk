@@ -28,6 +28,10 @@ export const TransferFileSchema = z.object({
     )
     .min(1)
     .max(20_000),
+  parties: z
+    .array(z.object({ kind: z.enum(['supplier', 'customer']), code: Text.min(1), name: Text.min(1), phone: Text.default(''), address: Text.default(''), debt: z.number().int().default(0) }))
+    .max(20_000)
+    .default([]),
   links: z.array(z.object({ shopId: z.string().min(1), name: Text.min(1), variant: Text.default(''), sku: Text.min(1) })).max(100_000).default([]),
 });
 export type TransferFile = z.infer<typeof TransferFileSchema>;
@@ -47,6 +51,11 @@ export interface TransferSummary {
   /** Links to shops or goods that aren't there. */
   linksLeftOut: number;
   costs: number;
+  suppliers: number;
+  customers: number;
+  /** What the shop owes, and what it is owed. */
+  payable: number;
+  receivable: number;
   /** Goods whose shelf count differs from the file's, because the two systems know different open orders. */
   differs: { sku: string; name: string; theirs: number; ours: number }[];
   /** Stock had been opened before: these numbers replace it. */

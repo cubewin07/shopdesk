@@ -52,6 +52,13 @@ import { GoodsStore } from '../core/stock/goods-store';
 import { keepStock } from '../core/stock/keeper';
 import { LinksStore } from '../core/stock/links-store';
 import { Stock } from '../core/stock/stock';
+import { CashBook } from '../core/cash/cash-book';
+import { CostPricesStore } from '../core/finance/cost-prices-store';
+import { Counts } from '../core/stock/counts';
+import { Returns } from '../core/stock/returns';
+import { Parties } from '../core/trade/parties';
+import { Purchases } from '../core/trade/purchases';
+import { registerTradeIpc } from './trade-ipc';
 import { goodsToSell } from '../core/stock/to-sell';
 import { stockPage } from '../core/stock/stock-page';
 import { Transfer } from '../core/stock/transfer';
@@ -313,6 +320,9 @@ app.whenReady().then(async () => {
   const goods = new GoodsStore(db);
   const links = new LinksStore(db);
   const stock = new Stock({ db, settings, goods, links });
+  const cash = new CashBook(db);
+  const parties = new Parties(db, cash);
+  const returns = new Returns(db, stock);
   const readStock = () => stockPage({ db, goods, links, stock }, Date.now());
   // `service` is wired further down, before the window can ask for anything.
   const overviewSources: OverviewSources = {
@@ -323,7 +333,7 @@ app.whenReady().then(async () => {
     badlyRatedProducts: () => service!.badlyRatedProducts(),
     business: () => {
       const page = readStock();
-      return { listingsToChange: page.toChange.length, notFromStock: page.unknown.length + page.toCheck.length };
+      return { listingsToChange: page.toChange.length, notFromStock: page.unknown.length + page.toCheck.length, returnsToReceive: returns.waiting().length };
     },
   };
   const overview = new Overview(db, undefined, overviewSources);
@@ -348,7 +358,7 @@ app.whenReady().then(async () => {
     goods,
     links,
     stock,
-    transfer: new Transfer({ db, goods, links, stock, audit, bus }),
+    transfer: new Transfer({ db, goods, links, stock, parties, audit, bus }),
     audit,
     bus,
     choosePath: async () => {
@@ -356,7 +366,9 @@ app.whenReady().then(async () => {
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
   });
-  registerStoreSalesIpc(ipcMain, new StoreSales({ db, repo, orders, products, audit, bus, warehouse: () => goodsToSell(readStock()) }));
+  const storeSales = new StoreSales({ db, repo, orders, products, audit, bus, cash, parties, warehouse: () => goodsToSell(readStock()) });
+  registerStoreSalesIpc(ipcMain, storeSales);
+  registerTradeIpc(ipcMain, { db, parties, returns, cash, audit, bus, store: storeSales, counts: new Counts(db, stock), purchases: new Purchases({ db, goods, stock, parties, prices: new CostPricesStore(db) }) });
   registerOrdersIpc(ipcMain, { orders, unusual });
   watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });
   registerImportIpc(ipcMain, {

@@ -25,7 +25,7 @@ function open(p: StockPage, startAt?: StockSection, api: Partial<StockApi> = {})
 }
 
 test('a closed stock opens with a file, after its figures were shown', async () => {
-  const summary = { from: 'Sapo', takenAt: '2026-12-31T14:00:00.000Z', goods: 3, combos: 1, stocked: 2, sellable: 10, onHand: 12, held: 2, links: 5, linksLeftOut: 0, costs: 2, differs: [], again: false };
+  const summary = { from: 'Sapo', takenAt: '2026-12-31T14:00:00.000Z', goods: 3, combos: 1, stocked: 2, sellable: 10, onHand: 12, held: 2, links: 5, linksLeftOut: 0, costs: 2, suppliers: 1, customers: 0, payable: 500_000, receivable: 0, differs: [], again: false };
   const { stock } = open(page({ openedAt: null }), 'goods', { chooseTransfer: async () => ({ file: 'sapo.json', summary }) });
   click(await screen.findByTestId('transfer-choose'));
   const dialog = await screen.findByTestId('transfer-dialog');

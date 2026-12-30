@@ -71,6 +71,7 @@ function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare, onOp
     { id: 'unusualOrders', n: todo.unusualOrders, urgent: true, open: () => onOpenOrders('unusual') },
     { id: 'badlyRatedProducts', n: todo.badlyRatedProducts, urgent: true, open: () => onOpenCare('ratings') },
     { id: 'listingsToChange', n: todo.business.listingsToChange, urgent: true, open: () => onOpenStock('listings') },
+    { id: 'returnsToReceive', n: todo.business.returnsToReceive, urgent: false, open: () => onOpenStock('returns') },
     { id: 'notFromStock', n: todo.business.notFromStock, urgent: false, open: () => onOpenStock('links') },
     { id: 'needsReply', n: todo.needsReply, urgent: false, open: () => onOpenTab('inbox') },
     { id: 'toConfirm', n: todo.toConfirm, urgent: false, open: () => onOpenOrders('to_confirm') },

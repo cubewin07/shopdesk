@@ -9,6 +9,8 @@ import { GoodsStore } from '../core/stock/goods-store';
 import { LinksStore } from '../core/stock/links-store';
 import { Stock } from '../core/stock/stock';
 import type { StockPage } from '../core/stock/stock-page';
+import { CashBook } from '../core/cash/cash-book';
+import { Parties } from '../core/trade/parties';
 import { Transfer } from '../core/stock/transfer';
 import { openDb } from '../core/store/db';
 import { ShopsRepo } from '../core/store/shops-repo';
@@ -35,7 +37,7 @@ beforeEach(() => {
   const links = new LinksStore(db);
   const stock = new Stock({ db, settings: new Settings(db, bus), goods, links });
   const handlers = new Map<string, (e: unknown, ...a: unknown[]) => unknown>();
-  registerStockIpc({ handle: (c, fn) => void handlers.set(c, fn), on: () => {} } as Parameters<typeof registerStockIpc>[0], { db, goods, links, stock, audit, bus, transfer: new Transfer({ db, goods, links, stock, audit, bus }), choosePath: async () => chosen });
+  registerStockIpc({ handle: (c, fn) => void handlers.set(c, fn), on: () => {} } as Parameters<typeof registerStockIpc>[0], { db, goods, links, stock, audit, bus, transfer: new Transfer({ db, goods, links, stock, audit, bus, parties: new Parties(db, new CashBook(db)) }), choosePath: async () => chosen });
   call = async (m, ...a) => handlers.get(`stock:${m}`)!({}, ...a);
 });
 const page = () => call('page') as Promise<StockPage>;

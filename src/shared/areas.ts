@@ -1,14 +1,24 @@
 import type { StockApi } from './stock';
+import type { CashApi, TradeApi } from './trade';
 
 /** Parts of the app whose calls all go the same way: one channel per method, `stock:page`. */
 export interface Areas {
   stock: StockApi;
+  trade: TradeApi;
+  cash: CashApi;
 }
 export type AreaName = keyof Areas;
 type Methods = { [A in AreaName]: Record<keyof Areas[A], true> };
 
 const METHODS: Methods = {
   stock: { page: true, openedAt: true, history: true, save: true, count: true, link: true, unlink: true, links: true, checked: true, decide: true, chooseTransfer: true, runTransfer: true },
+  trade: {
+    parties: true, entries: true, saveParty: true, pay: true, setDebt: true,
+    purchases: true, savePurchase: true, receive: true, giveBack: true, cancelPurchase: true,
+    sales: true, counts: true, startCount: true, putCount: true, finishCount: true, dropCount: true,
+    returns: true, findReturn: true, receiveReturn: true,
+  },
+  cash: { page: true, add: true, move: true, count: true, undo: true },
 };
 export const areaMethods = <A extends AreaName>(area: A): (keyof Areas[A] & string)[] => Object.keys(METHODS[area]) as (keyof Areas[A] & string)[];
 export const areaChannel = (area: AreaName, method: string): string => `${area}:${method}`;

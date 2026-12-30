@@ -1,0 +1,72 @@
+import { beforeEach, expect, test } from 'vitest';
+import { AuditLog } from '../core/audit';
+import { CashBook } from '../core/cash/cash-book';
+import { EventBus } from '../core/events';
+import { CostPricesStore } from '../core/finance/cost-prices-store';
+import { OrdersStore } from '../core/orders/orders-store';
+import { ProductsStore } from '../core/orders/products-store';
+import { Settings } from '../core/settings';
+import { Counts } from '../core/stock/counts';
+import { GoodsStore } from '../core/stock/goods-store';
+import { LinksStore } from '../core/stock/links-store';
+import { Returns } from '../core/stock/returns';
+import { Stock } from '../core/stock/stock';
+import { StoreSales } from '../core/store-sales/store-sales';
+import { openDb } from '../core/store/db';
+import { ShopsRepo } from '../core/store/shops-repo';
+import { Parties } from '../core/trade/parties';
+import { Purchases } from '../core/trade/purchases';
+import type { Party, Purchase } from '../core/trade/types';
+import { registerTradeIpc } from './trade-ipc';
+
+let call: (channel: string, ...args: unknown[]) => Promise<unknown>;
+let audit: AuditLog;
+let goodsId: string;
+
+beforeEach(() => {
+  const db = openDb(':memory:');
+  const bus = new EventBus();
+  audit = new AuditLog(db);
+  const goods = new GoodsStore(db);
+  const stock = new Stock({ db, settings: new Settings(db, bus), goods, links: new LinksStore(db) });
+  const cash = new CashBook(db);
+  const parties = new Parties(db, cash);
+  goodsId = goods.save({ sku: 'CHAO', name: 'Chảo' });
+  stock.open([]);
+  const handlers = new Map<string, (e: unknown, ...a: unknown[]) => unknown>();
+  registerTradeIpc({ handle: (c, fn) => void handlers.set(c, fn), on: () => {} } as Parameters<typeof registerTradeIpc>[0], {
+    db, bus, audit, cash, parties,
+    purchases: new Purchases({ db, goods, stock, parties, prices: new CostPricesStore(db) }),
+    counts: new Counts(db, stock),
+    returns: new Returns(db, stock),
+    store: new StoreSales({ db, bus, audit, cash, parties, repo: new ShopsRepo(db), orders: new OrdersStore(db), products: new ProductsStore(db) }),
+  });
+  call = async (c, ...a) => handlers.get(c)!({}, ...a);
+});
+
+test('a purchase from supplier to payment, with codes and no names in Nhật ký', async () => {
+  const supplier = (await call('trade:saveParty', { kind: 'supplier', name: 'Xưởng Bí Mật' })) as string;
+  const id = await call('trade:savePurchase', { supplierId: supplier, lines: [{ goodsId, quantity: 5, price: 10_000 }] });
+  await call('trade:receive', id, { account: 'cash', amount: 20_000 });
+  await call('trade:pay', supplier, { account: 'bank', amount: 10_000 }, '');
+  expect(((await call('trade:parties', 'supplier')) as Party[])[0]!.debt).toBe(20_000);
+  await call('trade:giveBack', id, [{ goodsId, quantity: 1 }]);
+  await call('trade:cancelPurchase', id);
+  expect(((await call('trade:purchases')) as Purchase[])[0]!.status).toBe('cancelled');
+  const log = audit.recent(20);
+  expect(log.map((a) => a.action)).toEqual(['purchase.cancelled', 'purchase.given_back', 'party.paid', 'purchase.received', 'party.added']);
+  expect(JSON.stringify(log)).not.toContain('Bí Mật');
+});
+
+test('counts, returns and cash answer; what makes no sense is refused', async () => {
+  const count = await call('trade:startCount');
+  await call('trade:putCount', count, goodsId, 3);
+  expect(await call('trade:finishCount', count, '')).toBe(1);
+  expect(await call('trade:returns')).toEqual({ waiting: [], received: [] });
+  expect(await call('trade:findReturn', 'x')).toBeNull();
+  await call('cash:count', 'cash', 500_000, '');
+  await call('cash:add', { account: 'cash', amount: -30_000, note: 'băng keo' });
+  expect(await call('cash:page', '2020-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z')).toMatchObject({ balances: { cash: 470_000 }, out: 30_000 });
+  for (const bad of [['trade:parties', 'x'], ['trade:putCount', count, goodsId, -1], ['cash:add', { account: 'cash', amount: 0, note: 'x' }], ['cash:move', 'cash', 0, ''], ['trade:pay', 'x', { account: 'cash', amount: 1 }, '']] as [string, ...unknown[]][])
+    await expect(call(...bad)).rejects.toThrow();
+});

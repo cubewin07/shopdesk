@@ -160,6 +160,8 @@ const api: ShopDeskApi = {
     showInFolder: (downloadId) => ipcRenderer.invoke(CHANNELS.browserShowInFolder, downloadId),
   },
   stock: area('stock'),
+  trade: area('trade'),
+  cash: area('cash'),
   backup: {
     state: () => ipcRenderer.invoke(CHANNELS.backupState),
     now: () => ipcRenderer.invoke(CHANNELS.backupNow),

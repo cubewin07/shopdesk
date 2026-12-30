@@ -120,6 +120,8 @@ beforeEach(() => {
     replies: { holdingDelay: vi.fn(async () => '10' as const), setHoldingDelay: vi.fn(async () => {}) },
     sapo: { info: vi.fn(async () => ({ enabled: true, port: 47820, dryRun: true, token: 'st' })) },
     stock: { openedAt: vi.fn(async () => null), page: vi.fn(() => new Promise<never>(() => {})) } as unknown as ShopDeskApi['stock'],
+    trade: {} as ShopDeskApi['trade'],
+    cash: {} as ShopDeskApi['cash'],
     backup: { state: vi.fn(async () => ({ folder: null, last: null, failed: false })), now: vi.fn(), choose: vi.fn(), show: vi.fn() },
     update: {
       state: vi.fn(async () => ({ current: { commit: null, date: null }, unsupported: 'dev' as const, phase: { kind: 'idle' as const, checkedAt: null } })),

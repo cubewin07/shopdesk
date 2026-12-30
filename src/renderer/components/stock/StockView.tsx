@@ -5,13 +5,15 @@ import { vi } from '../../i18n/vi';
 import { useStock } from '../../state/useStock';
 import { formatCount } from '../overview/format';
 import { SegmentedControl } from '../ui/SegmentedControl';
+import { CountsPage } from './CountsPage';
 import { GoodsPage } from './GoodsPage';
 import { LinksPage } from './LinksPage';
 import { ListingsPage } from './ListingsPage';
+import { ReturnsPage } from './ReturnsPage';
 import { TransferDialog } from './TransferDialog';
 
 const t = vi.stock;
-export const STOCK_SECTIONS = ['goods', 'listings', 'links'] as const;
+export const STOCK_SECTIONS = ['goods', 'listings', 'counts', 'returns', 'links'] as const;
 export type StockSection = (typeof STOCK_SECTIONS)[number];
 
 /** Kho: one stock for every shop. */
@@ -31,7 +33,7 @@ export function StockView({ shops, startAt = 'goods', onOpenShop }: { shops: Sho
       setProblem(t.failed);
     }
   }
-  const counts = { goods: 0, listings: page?.toChange.length ?? 0, links: (page?.unknown.length ?? 0) + (page?.toCheck.length ?? 0) };
+  const counts = { goods: 0, counts: 0, returns: 0, listings: page?.toChange.length ?? 0, links: (page?.unknown.length ?? 0) + (page?.toCheck.length ?? 0) };
   const options = STOCK_SECTIONS.map((value) => ({ value, label: counts[value] > 0 ? `${t.sections[value]} ${formatCount(counts[value])}` : t.sections[value] }));
   return (
     <div data-testid="stock" className="mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-10 pt-7 pb-12 max-xl:px-7">
@@ -67,6 +69,8 @@ export function StockView({ shops, startAt = 'goods', onOpenShop }: { shops: Sho
         <>
           {section === 'goods' && <GoodsPage page={page} shops={shops} />}
           {section === 'listings' && <ListingsPage page={page} shops={shops} onOpenShop={onOpenShop} />}
+          {section === 'counts' && <CountsPage page={page} />}
+          {section === 'returns' && <ReturnsPage page={page} shops={shops} />}
           {section === 'links' && <LinksPage page={page} shops={shops} />}
           {section === 'goods' && (
             <button type="button" className="self-start text-note font-semibold text-muted underline decoration-control underline-offset-4 hover:text-cobalt" onClick={() => void choose()}>

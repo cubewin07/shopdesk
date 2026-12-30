@@ -7,6 +7,8 @@ import { OrdersStore } from '../orders/orders-store';
 import { Settings } from '../settings';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
+import { CashBook } from '../cash/cash-book';
+import { Parties } from '../trade/parties';
 import { GoodsStore } from './goods-store';
 import { LinksStore } from './links-store';
 import { Stock } from './stock';
@@ -17,13 +19,14 @@ let goods: GoodsStore;
 let links: LinksStore;
 let stock: Stock;
 let transfer: Transfer;
+let parties: Parties;
 let shopId: string;
 let now: number;
 
 const pan = { sku: 'CHAO', name: 'Chảo 24cm', unit: 'Cái', barcode: '893', cost: 80_000, prices: { 'Giá sỉ': 110_000, 'Giá lẻ': 0 }, sellable: 7, onHand: 9 };
 const lid = { sku: 'NAP', name: 'Nắp 24cm', sellable: 3, onHand: 3, cost: 20_000 };
 const set = { sku: 'CHAO+NAP', name: 'Chảo kèm nắp', sellable: 3, onHand: 3, parts: [{ sku: 'chao', quantity: 1 }, { sku: 'NAP', quantity: 1 }] };
-const file = (over: object = {}) => ({ format: 'shopdesk-transfer', version: 1, from: 'Sapo', takenAt: '2026-12-31T14:00:00.000Z', goods: [set, pan, lid], links: [{ shopId, name: 'Chảo xịn', variant: '24cm', sku: 'CHAO' }, { shopId: 'gone', name: 'x', sku: 'CHAO' }, { shopId, name: 'y', sku: 'KHONG-CO' }], ...over });
+const file = (over: object = {}) => ({ format: 'shopdesk-transfer', version: 1, from: 'Sapo', takenAt: '2026-12-31T14:00:00.000Z', goods: [set, pan, lid], parties: [{ kind: 'supplier', code: 'S1', name: 'Xưởng', debt: 500_000 }, { kind: 'customer', code: 'K1', name: 'Đại lý', debt: -20_000 }], links: [{ shopId, name: 'Chảo xịn', variant: '24cm', sku: 'CHAO' }, { shopId: 'gone', name: 'x', sku: 'CHAO' }, { shopId, name: 'y', sku: 'KHONG-CO' }], ...over });
 const levels = () => Object.fromEntries(stock.levels().map((l) => [goods.all().find((g) => g.id === l.goodsId)!.sku, [l.onHand, l.held, l.sellable]]));
 const openOrder = () =>
   new OrdersStore(db).upsert(shopId, { platformOrderId: 'A', buyerId: '', status: 'to_ship', platformStatus: '', total: 1, currency: 'VND', items: [{ name: 'Chảo xịn', variant: '24cm', quantity: 2, price: 1 }], createdAt: '2026-12-31T10:00:00.000Z', updatedAt: '2026-12-31T10:00:00.000Z' });
@@ -37,13 +40,14 @@ beforeEach(() => {
   links = new LinksStore(db, clock);
   const bus = new EventBus();
   stock = new Stock({ db, settings: new Settings(db, bus), goods, links, now: clock });
-  transfer = new Transfer({ db, goods, links, stock, audit: new AuditLog(db), bus });
+  parties = new Parties(db, new CashBook(db, clock), clock);
+  transfer = new Transfer({ db, goods, links, stock, parties, audit: new AuditLog(db), bus });
 });
 
 test('a preview says what will happen and changes nothing', () => {
   openOrder();
   const p = transfer.preview(file());
-  expect(p).toEqual({ from: 'Sapo', takenAt: '2026-12-31T14:00:00.000Z', goods: 3, combos: 1, stocked: 2, sellable: 10, onHand: 12, held: 2, links: 1, linksLeftOut: 2, costs: 2, differs: [], again: false });
+  expect(p).toEqual({ from: 'Sapo', takenAt: '2026-12-31T14:00:00.000Z', goods: 3, combos: 1, stocked: 2, sellable: 10, onHand: 12, held: 2, links: 1, linksLeftOut: 2, costs: 2, suppliers: 1, customers: 1, payable: 500_000, receivable: -20_000, differs: [], again: false });
   expect([goods.all(), links.all(), stock.openedAt()]).toEqual([[], [], null]);
   expect(transfer.run(file())).toEqual(p);
 });
@@ -59,6 +63,14 @@ test('stock, prices, costs and links start as the file says; open orders are hel
 
 test('orders the two systems see differently are named', () => {
   expect(transfer.preview(file()).differs).toEqual([{ sku: 'CHAO', name: 'Chảo 24cm', theirs: 9, ours: 7 }]);
+});
+
+test('debts are what the last file says', () => {
+  transfer.run(file());
+  const s1 = parties.idOfCode('supplier', 'S1')!;
+  parties.pay(s1, { account: 'cash', amount: 100_000 });
+  transfer.run(file({ parties: [{ kind: 'supplier', code: 'S1', name: 'Xưởng', debt: 450_000 }] }));
+  expect([parties.get(s1).debt, parties.all('customer')[0]!.debt]).toEqual([450_000, -20_000]);
 });
 
 test('the final file replaces an earlier one; what the owner said meanwhile stands', () => {
