@@ -38,7 +38,7 @@ beforeEach(() => {
   const goods = new GoodsStore(db, clock);
   stock = new Stock({ db, settings: new Settings(db, new EventBus()), goods, links: new LinksStore(db, clock), now: clock });
   returns = new Returns(db, stock, clock);
-  receipts = new Receipts(db, stock, returns, clock);
+  receipts = new Receipts(db, returns, clock);
   pan = goods.save({ sku: 'CHAO', name: 'Chảo' });
   stock.open([{ goodsId: pan, sellable: 10 }]);
   now += 10 * HOUR;
@@ -106,4 +106,28 @@ test('received in Kho counts here, by the worst that was found', () => {
   const of = receipts.of(shop);
   expect(['A', 'B', 'C'].map((id) => of.get(id)!.outcome)).toEqual(['good', 'damaged', 'missing']);
   expect(of.get('B')!.note).toBe('móp');
+});
+
+test('back before the count: Kho does not add it either, whoever receives it there', () => {
+  order('EARLY', 'completed', OPENED - 90 * HOUR);
+  back('EARLY', OPENED - HOUR);
+  expect(returns.find('EARLY')).toMatchObject({ received: false, counted: true });
+  returns.receive(shop, 'EARLY', [{ goodsId: pan, sellable: 2, damaged: 0, missing: 0 }]);
+  expect(onHand()).toBe(10);
+  expect(receipts.of(shop).get('EARLY')).toMatchObject({ outcome: 'good' });
+});
+
+test('received in Theo dõi đơn, and so not again in Kho', () => {
+  order('EARLY', 'completed', OPENED - 90 * HOUR);
+  back('EARLY', OPENED - HOUR);
+  receipts.mark(shop, 'EARLY', 'good');
+  expect(returns.find('EARLY')).toMatchObject({ received: true });
+});
+
+test('stock opened again with a newer count: what was back by then is in that count, though it left after the first', () => {
+  order('A', 'completed', OPENED + HOUR);
+  back('A', OPENED + 5 * HOUR);
+  stock.open([{ goodsId: pan, sellable: 10 }]);
+  receipts.mark(shop, 'A', 'good');
+  expect(onHand()).toBe(10);
 });

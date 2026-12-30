@@ -1,5 +1,4 @@
 import type { Returns } from '../stock/returns';
-import type { Stock } from '../stock/stock';
 import type { Database } from '../store/db';
 
 export const RECEIPT_OUTCOMES = ['good', 'damaged', 'missing'] as const;
@@ -18,7 +17,6 @@ export interface Receipt {
 export class Receipts {
   constructor(
     private readonly db: Database,
-    private readonly stock: Stock,
     private readonly returns: Returns,
     private readonly now: () => Date = () => new Date(),
   ) {}
@@ -27,7 +25,7 @@ export class Receipts {
     this.db.transaction(() => {
       const known = this.returns.find(platformOrderId, shopId);
       if (known?.received || this.outcomeOf(shopId, platformOrderId) === 'good') throw new Error('already received');
-      if (outcome !== 'missing' && known && this.countsIn(shopId, platformOrderId)) {
+      if (outcome !== 'missing' && known && this.returns.growsStock(shopId, platformOrderId)) {
         this.returns.receive(shopId, platformOrderId, known.lines.map((l) => ({ goodsId: l.goodsId, sellable: outcome === 'good' ? l.quantity : 0, damaged: outcome === 'damaged' ? l.quantity : 0, missing: 0 })), note);
       }
       this.db
@@ -53,14 +51,5 @@ export class Receipts {
 
   private outcomeOf(shopId: string, platformOrderId: string): ReceiptOutcome | null {
     return (this.db.prepare('SELECT outcome FROM order_receipts WHERE shop_id = ? AND platform_order_id = ?').pluck().get(shopId, platformOrderId) as ReceiptOutcome | undefined) ?? null;
-  }
-
-  /** Goods that left before the stock was counted were in no count, unless they were back by then. */
-  private countsIn(shopId: string, platformOrderId: string): boolean {
-    const opened = this.stock.openedAt();
-    if (!opened) return false;
-    const left = this.db.prepare("SELECT 1 FROM stock_moves WHERE kind = 'order' AND shop_id = ? AND ref = ? GROUP BY goods_id HAVING SUM(quantity) < 0").get(shopId, platformOrderId);
-    const back = this.db.prepare('SELECT 1 FROM returns WHERE shop_id = ? AND platform_order_id = ? AND goods_back_at > ?').get(shopId, platformOrderId, opened);
-    return left !== undefined || back !== undefined;
   }
 }

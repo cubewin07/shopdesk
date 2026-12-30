@@ -174,7 +174,7 @@ test('each scan counts one more, and a pasted sheet says what it couldn’t read
 });
 
 test('a parcel comes back whole with one press, or piece by piece', async () => {
-  const { trade } = setUp({ trade: { returns: async () => ({ waiting: [{ shopId: 's1', platformOrderId: 'A1', status: 'cancelled', updatedAt: '', lines: [{ goodsId: 'chao', quantity: 3 }] }], received: [] }) } });
+  const { trade } = setUp({ trade: { returns: async () => ({ waiting: [{ shopId: 's1', platformOrderId: 'A1', status: 'cancelled', updatedAt: '', counted: false, lines: [{ goodsId: 'chao', quantity: 3 }] }], received: [] }) } });
   show(<ReturnsPage page={stockPage} shops={[]} />);
   click(await screen.findByRole('button', { name: 'Về đủ, bán lại được' }));
   await waitFor(() => expect(trade.receiveReturn).toHaveBeenCalledWith('s1', 'A1', [{ goodsId: 'chao', sellable: 3, damaged: 0, missing: 0 }], ''));

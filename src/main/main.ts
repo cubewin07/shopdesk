@@ -416,7 +416,7 @@ app.whenReady().then(async () => {
   const bank = new BankStore(db);
   const reconcile = new Reconcile({ db, settlements, bank, rules: () => reconcileRules(settings) });
   registerReconcileIpc(ipcMain, { db, reconcile, settlements, bank, settings, audit });
-  const receipts = new Receipts(db, stock, returns);
+  const receipts = new Receipts(db, returns);
   // Declared after what reads it: nothing asks before the window is there.
   const tracking = new Tracking({ db, returns: returnsStore, settlements, reconcile, receipts, cases: new Cases(db), rules: () => reconcileRules(settings), canRead: (platform) => platform === 'shopee' || platform === 'fake' });
   registerTrackIpc(ipcMain, {

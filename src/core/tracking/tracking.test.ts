@@ -40,7 +40,7 @@ beforeEach(() => {
   const settlements = new SettlementsStore(db, clock);
   const goods = new GoodsStore(db, clock);
   const stock = new Stock({ db, settings: new Settings(db, new EventBus()), goods, links: new LinksStore(db, clock), now: clock });
-  receipts = new Receipts(db, stock, new Returns(db, stock, clock), clock);
+  receipts = new Receipts(db, new Returns(db, stock, clock), clock);
   const rules = () => ({ tolerance: 1_000, overdueDays: 14 });
   const reconcile = new Reconcile({ db, settlements, bank: new BankStore(db, clock), rules, now: clock });
   tracking = new Tracking({ db, returns, settlements, reconcile, receipts, cases: new Cases(db, clock), rules, canRead: (p) => p === 'shopee', now: clock });

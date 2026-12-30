@@ -1585,6 +1585,7 @@ export const vi = {
       open: 'Mở đơn',
       notFound: (id: string) => `Không thấy đơn ${id}, hoặc sản phẩm của đơn chưa được liên kết với kho.`,
       already: (id: string) => `Đơn ${id} đã nhận hàng hoàn rồi.`,
+      counted: 'Hàng về shop trước khi mở kho nên đã nằm trong số đếm lúc đó. Bấm nhận thì kho không cộng thêm.',
       waiting: (n: string) => `Chờ nhận: ${n}`,
       none: 'Không có đơn hoàn nào đang chờ.',
       why: { cancelled: 'hủy sau khi gửi', return_refund: 'trả hàng' },
