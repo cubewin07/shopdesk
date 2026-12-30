@@ -242,10 +242,11 @@ export class ConnectorHost {
 
   /** Resolves when they were read a first time, so that the fees of those orders are asked for first. */
   private async keepReturnsFresh(shopId: string, connector: PlatformConnector): Promise<void> {
-    if (!connector.listReturns || !this.deps.returns || this.returnTimers.has(shopId) || this.connectors.get(shopId) !== connector) return;
+    if (!connector.listReturns || !this.deps.returns || this.connectors.get(shopId) !== connector) return;
     const every = this.deps.every ?? defaultEvery;
     const run = () => (this.returnQueue = this.returnQueue.then(() => this.syncReturns(shopId, connector)));
-    this.returnTimers.set(shopId, every(() => void run().then(() => this.syncFees(shopId, connector)), RETURN_RESYNC_MS));
+    // Already running after a new login: only the reading that the login had stopped is due.
+    if (!this.returnTimers.has(shopId)) this.returnTimers.set(shopId, every(() => void run().then(() => this.syncFees(shopId, connector)), RETURN_RESYNC_MS));
     await run();
   }
 

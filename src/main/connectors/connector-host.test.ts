@@ -417,6 +417,19 @@ describe('ConnectorHost', () => {
       expect(s.list).toHaveBeenCalledTimes(2);
     });
 
+    test('after the owner logs in again they are read at once, without a second timer', async () => {
+      const s = withReturns(async () => ({ returns: [ret('R')], complete: true }));
+      await s.host.attach(s.shop);
+      const emit = s.attachSpy.mock.calls[0]![0].emit;
+      const timers = s.half().length;
+      emit({ type: 'session.changed', state: 'logged_out' });
+      emit({ type: 'session.changed', state: 'ok' });
+      await flush();
+      await flush();
+      expect(s.list).toHaveBeenCalledTimes(2);
+      expect(s.half()).toHaveLength(timers);
+    });
+
     test('a removed shop is not read again', async () => {
       const s = withReturns(async () => ({ returns: [], complete: true }));
       await s.host.attach(s.shop);
