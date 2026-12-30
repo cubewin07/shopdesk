@@ -113,8 +113,8 @@ export class OrdersStore {
 
   /** Newer data wins; an older update arriving late is ignored. */
   upsert(shopId: string, read: Order): 'inserted' | 'updated' | 'ignored' {
-    const existing = this.db.prepare("SELECT updated_at, buyer_id, buyer_name, total, items_json, json_extract(raw_json, '$.deliveredAt') AS delivered_at, json_extract(raw_json, '$.sourceId') AS source_id FROM orders WHERE shop_id = ? AND platform_order_id = ?").get(shopId, read.platformOrderId) as
-      | (Pick<Row, 'updated_at' | 'buyer_id' | 'buyer_name' | 'total' | 'items_json'> & { delivered_at: string | null; source_id: string | null })
+    const existing = this.db.prepare("SELECT updated_at, buyer_id, buyer_name, total, items_json, json_extract(raw_json, '$.deliveredAt') AS delivered_at, json_extract(raw_json, '$.sourceId') AS source_id, json_extract(raw_json, '$.sales') AS sales FROM orders WHERE shop_id = ? AND platform_order_id = ?").get(shopId, read.platformOrderId) as
+      | (Pick<Row, 'updated_at' | 'buyer_id' | 'buyer_name' | 'total' | 'items_json'> & { delivered_at: string | null; source_id: string | null; sales: number | null })
       | undefined;
     if (existing?.updated_at && existing.updated_at > read.updatedAt) return 'ignored';
     const held = { items: JSON.parse(existing?.items_json ?? '[]') as Order['items'], total: existing?.total ?? 0 };
@@ -122,7 +122,9 @@ export class OrdersStore {
     const deliveredAt = read.deliveredAt ?? existing?.delivered_at;
     // The platform's own number never changes either: with it the order can be asked about again.
     const sourceId = read.sourceId ?? existing?.source_id;
-    const o: Order = { ...read, ...(sourceId && { sourceId }), ...(saysLess(read, held) && { items: held.items }), ...(deliveredAt && { deliveredAt }) };
+    // Nor does a source that knows only what the buyer pays change what the goods sold for.
+    const sales = read.sales ?? existing?.sales;
+    const o: Order = { ...read, ...(sourceId && { sourceId }), ...(sales && { sales }), ...(saysLess(read, held) && { items: held.items }), ...(deliveredAt && { deliveredAt }) };
     // An order's buyer never changes, so a source that doesn't name them forgets nothing.
     const buyerId = o.buyerId || existing?.buyer_id || null;
     const buyerName = o.buyerName || existing?.buyer_name || null;

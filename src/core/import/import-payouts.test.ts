@@ -9,8 +9,8 @@ beforeEach(() => void (f = importFixture()));
 
 const rows = () => f.db.prepare('SELECT platform_order_id AS id, payout_ref AS ref, settled_at AS at, gross, refund, commission, payment_fee AS pay, shipping_fee AS ship, tax, other_fee AS other, net FROM settlements ORDER BY settled_at, rowid').all();
 const payouts = () => f.db.prepare('SELECT ref, paid_at, amount FROM payouts ORDER BY ref').raw().all();
-const order = (id: string, total: number) =>
-  new OrdersStore(f.db).upsert(f.shop.id, { platformOrderId: id, buyerId: '', status: 'completed', platformStatus: '', total, currency: 'VND', items: [], createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' });
+const order = (id: string, total: number, sales?: number) =>
+  new OrdersStore(f.db).upsert(f.shop.id, { platformOrderId: id, buyerId: '', status: 'completed', platformStatus: '', total, ...(sales && { sales }), currency: 'VND', items: [], createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' });
 
 describe('one row per order', () => {
   const HEAD = 'Mã đơn hàng;Xem theo;Ngày hoàn thành thanh toán;Giá sản phẩm;Số tiền hoàn lại;Phí cố định;Phí Dịch Vụ;Phí thanh toán;Phí vận chuyển Người mua trả;Phí vận chuyển thực tế;Thuế;Tổng tiền đã thanh toán\n';
@@ -49,6 +49,13 @@ describe('one row per order', () => {
   test('a deduction the file doesn’t have stays unknown, and is not 0', () => {
     f.run('Mã đơn hàng;Ngày thanh toán;Phí cố định;Thực nhận\nA1;10/12/2026;0;164.000\nA2;10/12/2026;;164.000\n', P);
     expect(rows()).toMatchObject([{ commission: 0, tax: null, gross: null }, { commission: null }]);
+  });
+
+  test('the file counts what the goods sold for, and so does ShopDesk where it knows', () => {
+    ['A1', 'A2', 'A3'].forEach((id) => order(id, 180000, 200000));
+    const p = f.run(`${HEAD}${A1}${A1.replace('A1', 'A2')}${A1.replace('A1', 'A3')}`, P);
+    expect(p.notes).toEqual([]);
+    expect(rows()).toMatchObject([{ gross: 200000 }, { gross: 200000 }, { gross: 200000 }]);
   });
 
   test('sales that are not what ShopDesk has as order totals are left out, and it says so', () => {

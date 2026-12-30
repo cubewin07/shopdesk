@@ -213,6 +213,16 @@ describe('OrdersStore.page', () => {
     expect(store.withSource(a, '2026-12-01T00:00:00.000Z').find((o) => o.platformOrderId === 'A9')).toMatchObject({ sourceId: '900', status: 'shipping' });
   });
 
+  test('what the goods sold for stays when another source knows only the total', () => {
+    const at = (updatedAt: string) => ({ platformOrderId: 'A9', createdAt: '2026-12-05T00:00:00.000Z', updatedAt });
+    const sales = () => db.prepare("SELECT json_extract(raw_json, '$.sales') FROM orders WHERE platform_order_id = 'A9'").pluck().get();
+    store.upsert(a, order({ ...at('2026-12-05T00:00:00.000Z'), total: 80_000, sales: 100_000 }));
+    store.upsert(a, order({ ...at('2026-12-06T00:00:00.000Z'), total: 80_000 }));
+    expect(sales()).toBe(100_000);
+    store.upsert(a, order({ ...at('2026-12-07T00:00:00.000Z'), total: 80_000, sales: 90_000 }));
+    expect(sales()).toBe(90_000);
+  });
+
   test("a later read that doesn't name the buyer forgets nothing", () => {
     store.upsert(a, order({ platformOrderId: 'A2', buyerId: '', status: 'completed', updatedAt: '2026-12-06T00:00:00.000Z' }));
     expect(store.page({ search: 'tran duc' }).orders).toMatchObject([{ platformOrderId: 'A2', buyerId: 'u2' }]);

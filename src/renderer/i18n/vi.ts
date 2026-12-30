@@ -617,7 +617,7 @@ export const vi = {
       readUntil: (names: string, date: string) => `Đơn của ${names} mới đọc đến ${date}, nên doanh thu ở đây chưa đủ.`,
       readUntilMany: (names: string) => `Đơn của ${names} đã ngừng cập nhật, nên doanh thu ở đây chưa đủ.`,
       missingAll: 'Chưa đọc được doanh thu của shop nào, nên chưa có số tiền ở đây.',
-      rule: 'Tính theo ngày khách đặt, giờ Việt Nam. Không tính đơn chờ thanh toán, đã hủy và trả hàng.',
+      rule: 'Tính theo ngày khách đặt, giờ Việt Nam. Không tính đơn chờ thanh toán, đã hủy và trả hàng. Shopee tính theo giá bán, chưa trừ mã giảm giá; TikTok tính theo số khách trả, gồm phí giao.',
     },
     /** The money path: from sales to what is kept. */
     money: {

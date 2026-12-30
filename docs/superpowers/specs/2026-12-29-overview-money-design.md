@@ -55,7 +55,7 @@ A comparison is shown only when ShopDesk holds every order of the earlier stretc
 
 Amounts are whole đồng.
 
-- **Doanh thu** (sales before fees): the total of orders placed in the period, except unpaid, cancelled and returned. Unchanged.
+- **Doanh thu** (sales before fees): the total of orders placed in the period, except unpaid, cancelled and returned. For Shopee orders that ShopDesk reads itself this is the price of the goods, not what the buyer pays: Shopee pays the shop for its own vouchers, and the delivery fee isn't the shop's. *(2026-12-30, so that it matches Sapo)* The order list, buyers' chats and Claude keep what the buyer pays.
 - **Giá vốn** (cost of goods): for each sold line, quantity × the cost price valid **on the day the order was placed**. Changing a cost price later never changes older orders. A price typed for a product also takes over from the prices a file gave for one shop or one code of it. Returned goods that go back to stock are not charged.
 - **Phí sàn** (platform fees): what the platform deducted from those orders, from its payout files: commission (with service fees), payment fee, shipping fee, affiliate commission, return cost, tax withheld and other. In-store sales have none.
 - **Phí ước tính**: an order the platform hasn't settled yet has no known fees. If the same shop has at least 20 settled orders in the last 90 days, ShopDesk uses their share of sales, marks the figure **≈** and says for how many orders. Otherwise the fees are unknown. An order of which the files hold only a later refund or charge, and not the payment itself, isn't settled yet. *(open to change)*

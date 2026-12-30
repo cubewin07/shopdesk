@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { OrderItem, OrderStatus, ProductVariant } from '../../connectors/types';
 import { ORDERS_STALE_MS } from './shop-sync-store';
 import { hasDataConnector, PLATFORMS, type Platform, type ShopSource } from '../domain';
-import { isSold } from '../orders/sold';
+import { isSold, SALES } from '../orders/sold';
 import { normalizeVi } from '../policy/normalize';
 import type { Database } from '../store/db';
 import { BUCKETS, PeriodSpecSchema, periodWindow, type Bucket, type PeriodSpec, type PeriodWindow } from './period';
@@ -380,7 +380,7 @@ export class Overview {
 
   private ordersSince(from: number): OrderRow[] {
     const rows = this.db
-      .prepare('SELECT o.shop_id, o.status, o.total, o.items_json, o.created_at FROM orders o JOIN shops s ON s.id = o.shop_id AND s.deleted_at IS NULL WHERE o.created_at >= ? ORDER BY o.created_at')
+      .prepare(`SELECT o.shop_id, o.status, ${SALES} AS total, o.items_json, o.created_at FROM orders o JOIN shops s ON s.id = o.shop_id AND s.deleted_at IS NULL WHERE o.created_at >= ? ORDER BY o.created_at`)
       .all(iso(from)) as { shop_id: string; status: OrderStatus; total: number | null; items_json: string | null; created_at: string }[];
     return rows.map((r) => ({ shopId: r.shop_id, status: r.status, total: r.total ?? 0, items: r.items_json ? (JSON.parse(r.items_json) as OrderItem[]) : [], at: Date.parse(r.created_at) }));
   }

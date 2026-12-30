@@ -60,6 +60,9 @@ Seen on the order page of a real shop with 22 old orders, reading field names an
   `fulfillUnitList[].deliveryInfo.trackingNumber` and `skuList[]`: `productName`, `skuName` (the size),
   `sellerSkuName` (the shop's own SKU), `quantity`, `price.price` (one piece), `totalPrice.price` (the line),
   `orderStatus.skuDisplayStatus`. `price × quantity = totalPrice` in all 23 lines.
+- `totalFee` includes the buyer's delivery fee, and the line prices of such an order add up to it too, so the page
+  doesn't say what the goods alone sold for (2026-12-30). Revenue counts that fee. TikTok's own discounts are
+  already off, so Sapo, which gets the price before them, shows more.
 - `skuDisplayStatus` uses TikTok Shop's published order states: 100 unpaid, 105 on hold, 111 awaiting shipment,
   112 awaiting collection, 114 partially shipping, 121 in transit, 122 delivered, 130 completed, 140 cancelled.
   111, 121, 122, 130 and 140 were seen on real orders and agree with Shop Manager's status for them.

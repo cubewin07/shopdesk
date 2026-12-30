@@ -2,6 +2,7 @@ import type { OrderStatus } from '../../connectors/types';
 import type { Platform } from '../domain';
 import type { BankStore, StoredBankEntry } from '../finance/bank-store';
 import type { SettlementLine, SettlementsStore, StoredPayout } from '../finance/settlements-store';
+import { SALES } from '../orders/sold';
 import { periodWindow, vnDate, type PeriodSpec } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
 import type { Database } from '../store/db';
@@ -251,7 +252,7 @@ export class Reconcile {
     const lines = this.d.settlements.lines({ shopId });
     const byOrder = Map.groupBy(lines.filter((l) => l.platformOrderId !== null), (l) => l.platformOrderId!);
     const rows = this.d.db
-      .prepare("SELECT platform_order_id AS id, status, total, created_at, json_extract(raw_json, '$.deliveredAt') AS delivered_at FROM orders WHERE shop_id = ?")
+      .prepare(`SELECT platform_order_id AS id, status, ${SALES} AS total, created_at, json_extract(raw_json, '$.deliveredAt') AS delivered_at FROM orders WHERE shop_id = ?`)
       .all(shopId) as { id: string; status: OrderStatus; total: number | null; created_at: string | null; delivered_at: string | null }[];
     const time = (v: string | null) => (v && !Number.isNaN(day(v)) ? day(v) : null);
     const check = (id: string, facts: OrderFacts, placedAt: string | null): ReconciledOrder => ({ shopId, platformOrderId: id, status: facts.status, placedAt, settledAt: byOrder.get(id)?.[0]!.settledAt ?? null, ...checkOrder(facts, byOrder.get(id) ?? [], { rules, files, now }) });

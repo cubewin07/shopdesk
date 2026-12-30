@@ -43,6 +43,13 @@ beforeEach(() => {
 });
 
 describe('orders', () => {
+  test("the platform pays for the goods, its own voucher included", () => {
+    covered();
+    order('voucher', { total: 400_000, sales: 500_000 });
+    settle('voucher');
+    expect(report().counts).toMatchObject({ match: 1, differs: 0 });
+  });
+
   test('every order has one result, and the wrong ones are totalled, largest first', () => {
     covered();
     for (const id of ['ok', 'short', 'shorter', 'over', 'late', 'nototal', 'new']) order(id, id === 'new' ? { createdAt: at('12-28') } : id === 'nototal' ? { total: 0 } : {});

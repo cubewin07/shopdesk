@@ -54,6 +54,7 @@ describe("one order's detail", () => {
       status: 'shipping',
       platformStatus: 'Đang giao',
       total: 1040000,
+      sales: 1040000,
       currency: 'VND',
       items: [
         { name: 'Chảo chống dính vân đá', variant: '28cm', quantity: 2, price: 450000 },
@@ -68,6 +69,17 @@ describe("one order's detail", () => {
     const o = toShopeeOrder(withData({ order_items: [{ amount: 1, order_price: '450000', product: { name: 'Chảo' }, item_model: { name: '28cm', sku: ' CVD-28 ' } }], buyer_user: { user_id: 3000001 } }), AT);
     expect(o.items).toEqual([{ name: 'Chảo', variant: '28cm', sku: 'CVD-28', quantity: 1, price: 450000 }]);
     expect(o).not.toHaveProperty('buyerName');
+  });
+
+  test("what the goods sold for stands beside what the buyer pays: Shopee's own vouchers cost the shop nothing", () => {
+    const items = [{ amount: 2, order_price: '450000', product: { name: 'Chảo' } }, { amount: 1, order_price: '0', product: { name: 'Vá tặng kèm' } }];
+    expect(toShopeeOrder(withData({ total_price: '700000', order_items: items }), AT)).toMatchObject({ total: 700000, sales: 900000 });
+    // The buyer's delivery fee is in the total, and is nobody's sale.
+    expect(toShopeeOrder(withData({ total_price: '930000', order_items: items }), AT)).toMatchObject({ total: 930000, sales: 900000 });
+  });
+
+  test('an order without any price keeps its total alone', () => {
+    expect(toShopeeOrder(withData({ order_items: [{ amount: 1, order_price: '0', product: { name: 'Vá' } }] }), AT)).not.toHaveProperty('sales');
   });
 
   test('a product without variants has its SKU on the product; with variants that SKU names no size, so it is left out', () => {

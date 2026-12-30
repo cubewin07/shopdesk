@@ -364,3 +364,10 @@ test('in-store sales have no platform fees, which is known and not estimated', (
   const x = f.finance.judge({ total: 200_000, items: [{ name: PAN, quantity: 1, price: 200_000 }], day: '2026-12-10', shopId: 'counter', platform: 'store', id: 's1' });
   expect(x).toEqual({ goods: 95_000, costs: [95_000], fees: { total: 0, parts: {}, estimated: false } });
 });
+
+test("a voucher the platform paid for is no loss: sales, fees' share and profit count what the goods sold for", () => {
+  price(PAN, 95_000);
+  const o = f.order(a, '2026-12-10', 170_000, [{ quantity: 1, price: 200_000 }], { sales: 200_000 });
+  f.settle(a, o, { commission: 32_000, net: 168_000 });
+  expect(f.finance.figures(december())).toMatchObject({ sales: 200_000, goods: 95_000, fees: 32_000, net: 73_000 });
+});

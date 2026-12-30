@@ -57,7 +57,10 @@ export interface Order {
   buyerName?: string;
   status: OrderStatus;
   platformStatus: string;
+  /** What the buyer pays. */
   total: number;
+  /** What the goods sold for, before vouchers and without delivery. Only where the source says, and never told to buyers. */
+  sales?: number;
   currency: string;
   items: OrderItem[];
   trackingNo?: string;

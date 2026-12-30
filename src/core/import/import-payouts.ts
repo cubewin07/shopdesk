@@ -1,5 +1,6 @@
 import { FEE_PARTS, type PayoutInput, type SettlementInput } from '../finance/types';
 import { SettlementsStore } from '../finance/settlements-store';
+import { SALES } from '../orders/sold';
 import { vnDate, vnDateStart } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
 import { daysCovered, SAMPLES, type ImportJob, type Outcome } from './outcome';
@@ -107,7 +108,7 @@ type Db = ImportJob['db'];
  * shipping, and their files don't say which: the orders do. Null: no sales in the file, or too few orders to tell, so they are left out.
  */
 function salesAreOrderTotals(db: Db, shopId: string, settlements: readonly FileSettlement[]): boolean | null {
-  const total = db.prepare("SELECT total FROM orders WHERE shop_id = ? AND platform_order_id = ? AND status NOT IN ('cancelled', 'return_refund') AND total > 0").pluck();
+  const total = db.prepare(`SELECT ${SALES} FROM orders WHERE shop_id = ? AND platform_order_id = ? AND status NOT IN ('cancelled', 'return_refund') AND ${SALES} > 0`).pluck();
   let [same, all] = [0, 0];
   for (const s of settlements) {
     if (s.gross === undefined || !s.platformOrderId || s.refund) continue;
