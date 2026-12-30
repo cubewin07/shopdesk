@@ -1,0 +1,62 @@
+# Stock, purchases, wholesale and cash: design
+
+**Status:** approved by the owner on 2026-12-30. Defaults marked *(open to change)* are Claude's.
+**Extends:** `2026-12-05-shopdesk-design.md` and `2026-12-29-overview-money-design.md`. **Replaces** §8 "its own stock count" of the latter: the store sells from the shared stock.
+**Why:** ShopDesk takes over from Sapo on 2026-12-31. Decided by the owner: no renewal, everything under Tổng quan, and nothing new that depends on ShopManager or Sapo.
+
+## 1. Pages
+
+Tổng quan has five parts: **Hôm nay** (the page as it was), **Kho**, **Nhập hàng**, **Bán sỉ**, **Thu chi**. Thu chi leaves the rail and keeps ⌘0.
+
+| Part | Holds |
+|---|---|
+| Kho | Tồn kho, Cần sửa trên sàn, Kiểm kho, Hàng hoàn, Liên kết |
+| Nhập hàng | purchases, suppliers, what the shop owes |
+| Bán sỉ | wholesale orders, customers, price lists, what they owe |
+| Thu chi | its four parts, and Sổ quỹ |
+
+## 2. Stock
+
+- **Goods** are what lies in the warehouse, one row per SKU. A **combo** has parts and no stock of its own: it has as many as its scarcest part allows.
+- **Every change is a line in `stock_moves`.** Stock on hand is the sum of the lines. Nothing overwrites it; a count adds the difference.
+- **On hand** falls when an order ships. **Sellable** = on hand − what orders not shipped yet need. *(open to change)*
+
+### What an order takes
+
+For each order ShopDesk works out what it *should* have taken, compares that with the lines already written for it, and writes only the difference. So reading an order twice changes nothing, and linking a product later corrects the past.
+
+| Order status | Takes |
+|---|---|
+| unpaid, to_confirm, to_ship, cancel_requested | nothing yet, but it is held back from sellable |
+| shipping, delivered, completed, return_refund | its goods |
+| cancelled | nothing more. What had already left stays out until it is received |
+| other (the platform no longer lists it, and how it ended isn't known) | as before; held back, and listed to check |
+
+Goods that come back go in only when someone receives them: sellable, damaged or never arrived. Only sellable ones return to stock.
+
+### From when
+
+Stock starts at the **opening**, with the numbers of a file. Orders placed before it count only if they were still open then and every line was known. Their goods are held back at once, and the opening figure is raised by the same amount, so **sellable equals the file's sellable**. Every other order from before the opening is already in the file's numbers and never moves stock.
+
+### Which goods a line is
+
+By link (shop, product name and variant), else by SKU when it is exactly one of the goods. Never by a similar name; that is only suggested. A line that fits nothing takes nothing and is listed under **Chưa trừ kho**.
+
+## 3. Listings to change
+
+ShopDesk doesn't write to the platforms. **Cần sửa trên sàn** lists each linked listing whose platform stock is above sellable, those that can oversell soonest first, and those at zero that could sell again. Each opens the shop's page in ShopDesk. The figure is as old as the last read of the shop, and says so.
+
+## 4. Purchases and debts
+
+- A purchase is a draft, received or cancelled. Receiving writes stock lines and what is owed to the supplier; cancelling writes the opposite lines and never deletes any.
+- Discount and extra costs are shared over the lines by value. The cost price becomes the moving average of what is on hand and what came in, from that day on. *(open to change)*
+- **A debt is the sum of its entries** in `party_entries`, for suppliers and customers alike. A payment is an entry too, and a line in Sổ quỹ.
+
+## 5. Wholesale and cash
+
+- A wholesale order is an in-store sale with a customer, a price list, VAT and what was paid. The rest is owed. It prints as a delivery slip.
+- **Sổ quỹ** has two accounts, cash and bank. Lines come from purchases, sales, debts paid, platform payouts and what is typed in. Bank statement lines are for matching only and are never added.
+
+## 6. Not here
+
+Stock written to platforms (needs official API access), e-invoices, more than one warehouse, a second user (#32, #36).
