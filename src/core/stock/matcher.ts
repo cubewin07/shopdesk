@@ -1,5 +1,5 @@
 import type { OrderItem } from '../../connectors/types';
-import { listingKey, skuKey } from '../finance/cost-book';
+import { listingKey, skuKey, type Warehouse } from '../finance/cost-book';
 import type { Link } from './links-store';
 import type { Goods, Part } from './types';
 
@@ -7,7 +7,7 @@ import type { Goods, Part } from './types';
 export type Matched = { goods: Goods } | 'ignored' | 'unknown';
 
 /** Which goods an order's line is: by link, else by an SKU that is exactly one of ours. Never by a similar name. */
-export class Matcher {
+export class Matcher implements Warehouse {
   private readonly byId: Map<string, Goods>;
   private readonly bySku: Map<string, Goods>;
   private readonly links: Map<string, string | null>;
@@ -20,10 +20,22 @@ export class Matcher {
 
   match(shopId: string, line: Pick<OrderItem, 'name' | 'variant' | 'sku' | 'unnamed'>): Matched {
     if (line.unnamed) return 'unknown';
-    const linked = this.links.get(`${shopId}|${listingKey(line)}`);
+    const linked = this.linked(shopId, line);
     if (linked === null) return 'ignored';
-    const goods = linked !== undefined ? this.byId.get(linked) : this.bySku.get(skuKey(line.sku));
+    const goods = linked ?? this.ofSku(line.sku);
     return goods ? { goods } : 'unknown';
+  }
+
+  /** Undefined: not linked. Null: the owner said that it isn't kept in stock. */
+  linked(shopId: string, line: Pick<OrderItem, 'name' | 'variant'>): Goods | null | undefined {
+    const id = this.links.get(`${shopId}|${listingKey(line)}`);
+    return typeof id === 'string' ? this.byId.get(id) : id;
+  }
+  ofSku(sku: string | null | undefined): Goods | undefined {
+    return this.bySku.get(skuKey(sku));
+  }
+  get(id: string): Goods | undefined {
+    return this.byId.get(id);
   }
 
   /** What `quantity` of these goods takes from the shelves: a combo takes its parts. */

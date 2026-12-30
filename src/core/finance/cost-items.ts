@@ -30,6 +30,8 @@ export interface CostItem {
   costs: number[];
   /** More than one price fits and nothing says which. */
   several: boolean;
+  /** The goods in the warehouse whose price it is. Null: it has its own, or none. */
+  fromStock: string | null;
   /** Every price typed or imported for it, the newest first. */
   prices: CostRow[];
 }
@@ -77,7 +79,7 @@ export function costItems(db: Database, finance: Finance, days: number, now: num
     const key = apart.has(id.full) && g.sku ? `${id.full}|${skuKey(g.sku)}` : id.full;
     let item = by.get(key);
     if (!item) {
-      item = { key, product: id.product, name: g.name, variant: id.variant && g.variant ? g.variant : '', sku: null, shopIds: [], sold: 0, stock: null, heldOrders: 0, heldSales: 0, costs: [], several: false, prices: [], skus: new Set(), sample: new Map() };
+      item = { key, product: id.product, name: g.name, variant: id.variant && g.variant ? g.variant : '', sku: null, shopIds: [], sold: 0, stock: null, heldOrders: 0, heldSales: 0, costs: [], several: false, fromStock: null, prices: [], skus: new Set(), sample: new Map() };
       by.set(key, item);
     }
     if (g.sku) item.skus.add(g.sku.trim());
@@ -121,6 +123,7 @@ export function costItems(db: Database, finance: Finance, days: number, now: num
       shopIds: shopIds.filter((id) => sample.has(id)),
       costs: [...new Set(found.flatMap((f) => (f.cost === null ? [] : [f.cost])))],
       several: found.some((f) => f.cost === null && f.why === 'several'),
+      fromStock: found.flatMap((f) => (f.cost !== null && f.goods) || [])[0] ?? null,
       prices: prices.filter((p) => (p.sku !== '' && codesOf.has(p.sku)) || (p.full === item.key.split('|')[0] && (!p.sku || codesOf.size === 0 || codesOf.has(p.sku) || item.variant !== ''))).map((p) => p.row),
     };
   });

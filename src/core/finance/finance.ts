@@ -4,6 +4,9 @@ import { isSold, productKey, salesPerLine, split } from '../orders/sold';
 import { vnDate, type VnDate } from '../stats/period';
 import type { FigureScope, FinanceFigures, FinanceGap, FinanceSource, ProductProfit } from '../stats/sources';
 import { DAY_MS, HOUR_MS } from '../stats/vn-time';
+import { GoodsStore } from '../stock/goods-store';
+import { LinksStore } from '../stock/links-store';
+import { Matcher } from '../stock/matcher';
 import type { Database } from '../store/db';
 import { CostBook, type KnownProduct } from './cost-book';
 import { CostPricesStore } from './cost-prices-store';
@@ -104,6 +107,7 @@ class Books {
     this.cost = new CostBook(
       new CostPricesStore(db).all(),
       products.map((p): KnownProduct => ({ name: p.name, variants: p.variants ? (JSON.parse(p.variants) as { name: string }[]).map((v) => v.name) : [] })),
+      new Matcher(new GoodsStore(db).all(), new LinksStore(db).all()),
     );
   }
 
