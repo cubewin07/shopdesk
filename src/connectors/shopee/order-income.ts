@@ -65,6 +65,8 @@ export class IncomeFormatError extends Error {
 }
 
 export interface OrderIncome {
+  /** The code buyers see. */
+  orderCode: string;
   /** The payment, then each change after it. None: not paid yet. */
   lines: SettlementInput[];
   /** Shopee's names of the lines ShopDesk doesn't know. */
@@ -103,7 +105,7 @@ export function toSettlements(json: unknown): OrderIncome {
     const all = parts.length > 0 ? add(parts, unnamed) : { ...add([], unnamed), otherFee: 0 - c.adjustment_amount / UNIT };
     lines.push({ ...base, naturalKey: `${base.naturalKey}|${c.date}|${n}`, settledAt: at(done), ...all, net: c.adjustment_amount / UNIT });
   }
-  return { lines, unnamed: [...unnamed].toSorted() };
+  return { orderCode: order.order_sn, lines, unnamed: [...unnamed].toSorted() };
 }
 
 const at = (seconds: number): string => new Date(seconds * 1000).toISOString();

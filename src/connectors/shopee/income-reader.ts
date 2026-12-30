@@ -1,0 +1,55 @@
+import { z } from 'zod';
+import type { SettlementRead } from '../../core/finance/settlement-reads';
+import { IncomeFormatError, orderIncomeRequest, toSettlements } from './order-income';
+import type { PageRequest, PageResponse } from './page-api';
+
+/** As between order details. */
+const GAP_MS = 400;
+/** One order can fail on its own. This many in a row means that Shopee isn't answering. */
+const FAILS_IN_A_ROW = 3;
+const REFUSED: ReadonlySet<number> = new Set([403, 418, 429]);
+/** Shopee's "need captcha" (docs/platforms/shopee.md → Phase 10 findings). */
+const VERIFY = 90309999;
+
+const Coded = z.object({ code: z.number() });
+
+export interface IncomeReaderDeps {
+  fetch: (req: PageRequest) => Promise<PageResponse>;
+  sleep: (ms: number) => Promise<void>;
+  log: (msg: string, details: Record<string, unknown>) => void;
+}
+
+/** What each order brought in, one after the other. `refused`: Shopee doesn't want to be asked any more. */
+export async function readIncomes(orderCodes: readonly string[], d: IncomeReaderDeps): Promise<{ reads: SettlementRead[]; refused: boolean }> {
+  const reads: SettlementRead[] = [];
+  const unnamed = new Set<string>();
+  let refused = false;
+  let inARow = 0;
+  for (const [i, code] of orderCodes.entries()) {
+    if (i > 0) await d.sleep(GAP_MS);
+    const r = await d.fetch(orderIncomeRequest(code));
+    if (r.redirect || r.status === 401) break; // signed out: the session check says so
+    const said = Coded.safeParse(r.json).data?.code;
+    refused = REFUSED.has(r.status) || said === VERIFY;
+    if (refused || r.status !== 200 || said !== 0) d.log('shopee order income not read', { status: r.status, code: said ?? null });
+    if (refused) break;
+    let lines: SettlementRead['lines'] = null;
+    if (r.status === 200 && said === 0) {
+      try {
+        const income = toSettlements(r.json);
+        if (income.orderCode === code) lines = income.lines;
+        else d.log('shopee order income not readable', { fields: ['data.order_info.order_sn'] });
+        for (const n of income.unnamed) unnamed.add(n);
+      } catch (e) {
+        if (!(e instanceof IncomeFormatError)) throw e;
+        d.log('shopee order income not readable', { fields: e.fields }); // names only, never values
+      }
+    }
+    // An outage says nothing about the order.
+    if (r.status === 200) reads.push({ platformOrderId: code, lines });
+    inARow = lines ? 0 : inARow + 1;
+    if (inARow >= FAILS_IN_A_ROW) break;
+  }
+  if (unnamed.size > 0) d.log('shopee order income has unknown lines', { names: [...unnamed].toSorted() });
+  return { reads, refused };
+}

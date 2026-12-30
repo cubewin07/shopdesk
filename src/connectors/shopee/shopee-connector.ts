@@ -1,8 +1,10 @@
+import type { SettlementRead } from '../../core/finance/settlement-reads';
 import { NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../registry';
 import type { ClosablePage, Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, SendResult, SessionState, ShopContext, ShopReads, ShopToday } from '../types';
 import { chatFetch, type ChatRequest, type ChatResponse } from './chat-api';
 import { sendViaChatBox } from './chat-box';
 import { mapConversationList, mapHistory } from './history';
+import { readIncomes } from './income-reader';
 import { decodePush } from './map';
 import { OrderPageError, readOrderIds, within, type OrderSort, type OrderTab } from './order-page';
 import { OrderDetailError, ShopeeOrderReader } from './order-reader';
@@ -106,6 +108,8 @@ export class ShopeeConnector implements PlatformConnector {
   private orderReader: ShopeeOrderReader | null = null;
   /** Shopee asked for verification on the order page: opening it again and again would look like a bot. Until the next login. */
   private ordersRefused = false;
+  /** The same for what finished orders brought in. */
+  private incomeRefused = false;
 
   constructor(opts: ShopeeConnectorOptions = {}) {
     this.reads = opts.reads;
@@ -298,7 +302,7 @@ export class ShopeeConnector implements PlatformConnector {
     if (this.ordersRefused) throw new SourceUnavailableError('shopee order page asked for verification earlier');
     this.orderReader ??= new ShopeeOrderReader({
       ids: (tab, sort) => this.orderIds(open, tab, sort),
-      fetch: async (req) => (await within(this.fetch(req), 30_000)) ?? { status: 0, redirected: false, error: 'network', finalUrl: '', json: null },
+      fetch: (req) => this.fetchInTime(req),
       sleep: this.sleep,
       now: this.now,
       log: this.log,
@@ -342,6 +346,14 @@ export class ShopeeConnector implements PlatformConnector {
     }
   }
 
+  async readSettlements(platformOrderIds: readonly string[]): Promise<SettlementRead[]> {
+    this.requireLoggedIn('readSettlements');
+    if (this.incomeRefused || this.ordersRefused) throw new SourceUnavailableError('shopee refused or asked for verification earlier');
+    const { reads, refused } = await readIncomes(platformOrderIds, { fetch: (req) => this.fetchInTime(req), sleep: this.sleep, log: this.log });
+    this.incomeRefused = refused;
+    return reads;
+  }
+
   async getShopToday(): Promise<ShopToday> {
     const shopId = this.requireLoggedIn('getShopToday');
     const fetch = (req: PageRequest) => this.fetch(req);
@@ -379,6 +391,10 @@ export class ShopeeConnector implements PlatformConnector {
 
   private fetch(req: PageRequest): Promise<PageResponse> {
     return pageFetch(this.worker(), req);
+  }
+
+  private async fetchInTime(req: PageRequest): Promise<PageResponse> {
+    return (await within(this.fetch(req), 30_000)) ?? { status: 0, redirected: false, error: 'network', finalUrl: '', json: null };
   }
 
   private loggedInShopId(): string | null {
@@ -545,7 +561,7 @@ export class ShopeeConnector implements PlatformConnector {
       return;
     }
     if (state === this.lastState && !(state === 'ok' && this.ctx?.syncFailed?.())) return;
-    if (state === 'ok' && this.lastState !== 'ok') this.ordersRefused = false; // the owner logged in, so any verification is done
+    if (state === 'ok' && this.lastState !== 'ok') this.ordersRefused = this.incomeRefused = false; // the owner logged in, so any verification is done
     this.lastState = state;
     this.emit({ type: 'session.changed', state });
   }
