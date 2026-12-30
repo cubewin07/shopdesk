@@ -189,6 +189,21 @@ describe('TikTok orders without Shop Manager', () => {
     expect(h.states()).toEqual(['ok']);
   });
 
+  test('a page it does not know is not loaded again for two hours', async () => {
+    const h = harness();
+    h.st.all = table([], { orders: null, paging: null });
+    await h.attach();
+    for (let i = 0; i < 12; i++) {
+      h.st.now += 10 * MIN;
+      expect((await h.read()).partial).toBe(true);
+    }
+    expect(h.st.loads).toHaveLength(1);
+    h.st.now += 10 * MIN;
+    await h.read();
+    expect(h.st.loads).toHaveLength(2);
+    expect(h.states()).toEqual([]);
+  });
+
   test('one order in another format is reported by its fields, and the others are kept', async () => {
     const h = harness();
     h.st.all = table([pageOrder(1), pageOrder(2, 111, { total: '1.000₫' })]);
@@ -222,6 +237,32 @@ describe("the owner's own order page", () => {
     await h.watch();
     expect(h.updated().at(-1)).toEqual(['2', 'shipping']);
     expect(h.st.loads).toEqual([]);
+  });
+
+  test('left open for hours it is old news: it neither sets an order back nor lifts a stop', async () => {
+    const h = harness({ workspace: { url: ORDERS, table: table([pageOrder(1, 111)], { tab: 'to_ship' }) } });
+    await h.attach();
+    await h.watch();
+    h.st.now += 10 * MIN;
+    h.st.all = table([pageOrder(1, 121)]);
+    await h.read();
+    await h.watch();
+    expect((await h.read()).orders).toMatchObject([{ status: 'shipping' }]);
+    expect(h.updated()).toEqual([['1', 'to_ship']]);
+    // Another old tab: what it adds counts, what it says about an order further on doesn't.
+    h.st.workspace.table = table([pageOrder(1, 111), pageOrder(2, 111)], { tab: 'to_ship' });
+    await h.watch();
+    expect(h.updated()).toEqual([['1', 'to_ship'], ['2', 'to_ship']]);
+
+    h.st.all = table([], { verification: true });
+    h.st.now += 20 * MIN;
+    await h.read();
+    expect(h.states().at(-1)).toBe('verification_required');
+    await h.watch();
+    expect(h.states().at(-1)).toBe('verification_required');
+    h.st.workspace.table = table([pageOrder(3)], { tab: 'to_ship' });
+    await h.watch();
+    expect(h.states().at(-1)).toBe('ok');
   });
 
   test('other pages are left alone', async () => {

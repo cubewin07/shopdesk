@@ -52,6 +52,8 @@ export class TikTokConnector implements PlatformConnector {
   private allAt = -Infinity;
   private otherTabAt = -Infinity;
   private nextTab = 0;
+  /** The owner's order page as it was last looked at. */
+  private lastLook = '';
   private signedOut = false;
   /** Where the owner's page stood when the shop turned out to be logged out. */
   private signedOutUrl = '';
@@ -190,7 +192,7 @@ export class TikTokConnector implements PlatformConnector {
     const page: ClosablePage = this.ctx!.openOrders!();
     try {
       const t = await readOrderPage(page, tab, { sleep: this.sleep });
-      const { read, unreadable } = this.take(t);
+      const { read, unreadable } = this.take(t, true);
       if (unreadable.length > 0) opts.onUnreadable?.(`tiktok order: ${unreadable.join(', ')}`);
       const oldest = read.reduce<string | null>((min, o) => (min === null || o.createdAt < min ? o.createdAt : min), null);
       const everything = t.paging!.total <= t.orders.length && unreadable.length === 0;
@@ -200,6 +202,8 @@ export class TikTokConnector implements PlatformConnector {
       this.log('tiktok order page not read', { tab, reason: e.reason });
       if (e.reason === 'signed_out') this.loggedOut();
       if (e.reason === 'verification') this.checked = true;
+      // Perhaps a check that looks different, or a slow page: either way, not again soon.
+      if (e.reason === 'layout') this.loadFrom = this.now() + REST_EVERY_MS;
       return null;
     } finally {
       page.close();
@@ -207,7 +211,7 @@ export class TikTokConnector implements PlatformConnector {
   }
 
   /** Remembers the orders of a table. Newest first, so after one that can't be read nothing older is promised. */
-  private take(t: Pick<OrderTable, 'orders'>): { read: Order[]; changed: Order[]; unreadable: string[] } {
+  private take(t: Pick<OrderTable, 'orders'>, fresh: boolean): { read: Order[]; changed: Order[]; unreadable: string[] } {
     const readAt = new Date(this.now()).toISOString();
     const read: Order[] = [];
     const changed: Order[] = [];
@@ -216,6 +220,8 @@ export class TikTokConnector implements PlatformConnector {
       try {
         const o = toTikTokOrder(raw, readAt);
         const before = this.known.get(o.platformOrderId);
+        // A page that has been open for a while may show an order as it was.
+        if (!fresh && before && RANK.indexOf(o.status) < RANK.indexOf(before.status)) continue;
         if (!before || before.status !== o.status || before.trackingNo !== o.trackingNo || JSON.stringify(before.items) !== JSON.stringify(o.items)) changed.push(o);
         this.known.set(o.platformOrderId, o);
         if (fields.size === 0) read.push(o);
@@ -228,7 +234,7 @@ export class TikTokConnector implements PlatformConnector {
     return { read, changed, unreadable: [...fields] };
   }
 
-  /** The owner's own page: free to look at, so it is read whenever it shows orders. */
+  /** The owner's own page: free to look at, so it is read whenever it shows something new. */
   private async watch(): Promise<void> {
     if (!this.ctx) return;
     this.lookAtSession();
@@ -236,10 +242,13 @@ export class TikTokConnector implements PlatformConnector {
     if (page && ORDER_PAGE.test(page.url())) {
       const t = await lookAt(page);
       if (!this.ctx) return; // detached while the page answered
-      if (t && !t.verification && t.orders && t.orders.length > 0) {
+      const look = JSON.stringify([page.url(), t?.orders]);
+      // The same as last time is a page left open: it says nothing about now.
+      if (t && !t.loading && !t.verification && t.orders && t.orders.length > 0 && look !== this.lastLook) {
+        this.lastLook = look;
         this.checked = false;
         this.tellSession(false, true);
-        for (const order of this.take(t).changed) this.ctx.emit({ type: 'order.updated', order });
+        for (const order of this.take(t, false).changed) this.ctx.emit({ type: 'order.updated', order });
       }
     }
     if (this.needsOwner() && !this.signedOut && !this.checked) this.tell('ok');
