@@ -9,19 +9,26 @@ import { formatCount, vnDate } from '../overview/format';
 import { List } from '../overview/List';
 import { PlatformBadge } from '../PlatformBadge';
 import { GoodsFinder } from './GoodsFinder';
+import { MatchDialog } from './MatchDialog';
 import { More, PAGE } from './parts';
 
 const t = vi.stock.links;
+const DAY_MS = 86_400_000;
+/** While what the platforms show is still what the old stock app wrote there. Later an equal number is a coincidence. */
+const SAME_NUMBERS_DAYS = 3;
 /** What sources call the only variant of a product: it says nothing. */
 const NO_VARIANT = /^(mặc định|default)$/i;
 type Listing = ToPlace & { shopId: string; variant: string };
 
 /** Kho → Liên kết: what was sold and took nothing from stock, because nothing says which goods it is. */
 export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
+  const [now] = useState(Date.now);
   const [shown, setShown] = useState(PAGE);
   const [shownUnlinked, setShownUnlinked] = useState(PAGE);
   const [query, setQuery] = useState('');
   const [failed, setFailed] = useState(false);
+  const [matching, setMatching] = useState(false);
+  const justOpened = page.openedAt !== null && now - Date.parse(page.openedAt) < SAME_NUMBERS_DAYS * DAY_MS;
   const suggest = useMemo(() => suggester(page.rows), [page.rows]);
   const shopOf = (id: string) => shops.find((s) => s.id === id);
   const act = async (fn: () => Promise<void>) => {
@@ -108,11 +115,20 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
               />
               <span className="min-w-0 flex-1 text-note text-muted">{t.unlinkedWhy}</span>
             </li>
+            {justOpened && (
+              <li className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line py-3">
+                <span className="min-w-0 flex-1">{vi.stock.match.offer}</span>
+                <button type="button" data-testid="match-find" className="btn-primary min-h-10" onClick={() => setMatching(true)}>
+                  {vi.stock.match.find}
+                </button>
+              </li>
+            )}
             {unlinked.slice(0, shownUnlinked).map((u) => ask(u, [u.sold > 0 ? t.soldLately(formatCount(u.sold)) : u.soldInAll > 0 && t.soldInAll(formatCount(u.soldInAll)), t.listed(formatCount(u.listed))].filter(Boolean).join(' · '), 'unlinked-listing'))}
           </List>
           <More left={unlinked.length - shownUnlinked} onMore={() => setShownUnlinked((n) => n + PAGE)} />
         </div>
       )}
+      {matching && <MatchDialog unlinked={page.unlinked} suggest={suggest} shops={shops} onClose={() => setMatching(false)} />}
       {page.toCheck.length > 0 && (
         <div className="flex flex-col gap-3">
           <List title={t.toCheck(formatCount(page.toCheck.length))} empty={null}>

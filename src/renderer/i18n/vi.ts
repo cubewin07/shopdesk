@@ -1431,6 +1431,18 @@ export const vi = {
       note: 'Ghi chú',
       save: 'Nhận hàng',
     },
+    match: {
+      offer: 'Kho vừa mở nên số trên sàn vẫn trùng với số tồn. ShopDesk có thể tìm giúp những sản phẩm khớp cả tên, cỡ và số tồn để liên kết một lần.',
+      find: 'Tìm sản phẩm khớp',
+      title: (n: string) => `${n} sản phẩm khớp với kho`,
+      why: 'Khớp cả tên, cỡ và số tồn. Những dòng ít chắc chắn hơn nằm trên cùng, bỏ chọn dòng nào chưa đúng.',
+      none: 'Chưa tìm thấy sản phẩm nào khớp chắc chắn. Có thể chọn từng sản phẩm trong danh sách.',
+      listed: (n: string) => `sàn để ${n}`,
+      stock: (n: string) => `kho còn ${n}`,
+      run: (n: string) => `Liên kết ${n} sản phẩm`,
+      done: (n: string) => `Đã liên kết ${n} sản phẩm`,
+      undo: 'Hoàn tác',
+    },
     links: {
       intro: 'Những sản phẩm này đã bán nhưng chưa trừ kho, vì ShopDesk chưa biết là mã hàng nào. Chọn mã hàng một lần, các đơn cũ và mới đều được trừ.',
       unknown: (n: string) => `Chưa trừ kho: ${n}`,

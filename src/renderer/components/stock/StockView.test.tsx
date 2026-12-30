@@ -110,6 +110,28 @@ test('a listing gets up to three goods to choose from; without its size it gets 
   await waitFor(() => expect(stock.link).toHaveBeenCalledWith({ shopId: 's1', name: u.name, variant: '16cm' }, 'n16'));
 });
 
+test('listings that show the very stock of their goods are linked together, once the owner says so, and can be undone', async () => {
+  const pan = (id: string, name: string, sellable: number) => row(id, { name, sellable });
+  const l = { shopId: 's1', name: 'Chảo inox 304 có nắp kính 20cm / 24cm', sku: null, price: null, sold: 0, soldInAll: 0 };
+  const p = page({ openedAt: new Date().toISOString(), rows: [pan('a', 'Chảo 20 304 nk', 12), pan('b', 'Chảo 24 304 nk', 7)], unlinked: [{ ...l, variant: '20cm', listed: 12 }, { ...l, variant: '24cm', listed: 7 }, { ...l, name: 'Chảo inox 304 nắp kính', variant: '24cm', listed: 3 }] });
+  const { stock } = open(p, 'links');
+  click(await screen.findByTestId('match-find'));
+  const dialog = screen.getByTestId('match-dialog');
+  expect(within(dialog).getAllByTestId('match-row')).toHaveLength(2);
+  expect(stock.linkMany).not.toHaveBeenCalled();
+  click(within(dialog).getAllByRole('checkbox')[0]!);
+  click(within(dialog).getByRole('button', { name: 'Liên kết 1 sản phẩm' }));
+  await waitFor(() => expect(stock.linkMany).toHaveBeenCalledWith([{ shopId: 's1', name: l.name, variant: '20cm', goodsId: 'a' }]));
+  click(await screen.findByTestId('match-undo'));
+  expect(stock.unlinkMany).toHaveBeenCalledWith([{ shopId: 's1', name: l.name, variant: '20cm' }]);
+});
+
+test('days after the start an equal number proves nothing, so the offer is gone', async () => {
+  open(page({ openedAt: '2026-01-01T00:00:00.000Z', unlinked: [{ shopId: 's1', name: 'Vá', variant: '', sku: null, price: null, listed: 5, sold: 0, soldInAll: 0 }] }), 'links');
+  await screen.findByTestId('unlinked-listing');
+  expect(screen.queryByTestId('match-find')).toBeNull();
+});
+
 test('an unknown listing is linked to goods found by name; an unclear order is settled', async () => {
   const { stock } = open(page({ unknown: [{ shopId: 's1', name: 'Chảo lạ', variant: '', sku: null, price: null, quantity: 4, orders: 3, lastOrderAt: '' }], toCheck: [{ shopId: 's1', platformOrderId: 'A1', createdAt: '2027-01-01T01:00:00.000Z', items: [{ goodsId: 'chao', quantity: 1 }] }] }), 'links');
   const finder = await screen.findByRole('combobox', { name: 'Mã hàng của Chảo lạ' });
