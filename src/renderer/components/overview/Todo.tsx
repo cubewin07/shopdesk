@@ -15,10 +15,11 @@ interface TodoProps {
   onOpenShop: (shopId: string) => void;
   onOpenCare: (section: CareSection) => void;
   onOpenStock: (section: StockSection) => void;
+  onOpenTracking: () => void;
 }
 
 /** Open work over every shop, whatever period and shops the rest of the page shows. */
-export function Todo({ todo, onOpenTab, onOpenOrders, onOpenShop, onOpenCare, onOpenStock }: TodoProps) {
+export function Todo({ todo, onOpenTab, onOpenOrders, onOpenShop, onOpenCare, onOpenStock, onOpenTracking }: TodoProps) {
   // Đơn hàng lists only orders ShopDesk holds. When it can just count them, they are on the shop's own page.
   const openToShip = () => {
     if (todo.toShipAt && todo.toShipOnPlatform === todo.toShip) onOpenShop(todo.toShipAt);
@@ -26,7 +27,7 @@ export function Todo({ todo, onOpenTab, onOpenOrders, onOpenShop, onOpenCare, on
   };
   return (
     <section aria-label={t.label} className="flex flex-col gap-3">
-      <Waiting todo={todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenToShip={openToShip} onOpenCare={onOpenCare} onOpenStock={onOpenStock} />
+      <Waiting todo={todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenToShip={openToShip} onOpenCare={onOpenCare} onOpenStock={onOpenStock} onOpenTracking={onOpenTracking} />
       <UnderWay todo={todo} onOpenOrders={onOpenOrders} />
     </section>
   );
@@ -63,11 +64,13 @@ function UnderWay({ todo, onOpenOrders }: { todo: OverviewTodo; onOpenOrders: To
 }
 
 /** Only what is really waiting, each the way to where it is done. Nothing waiting is said in words, not as zeros. */
-function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare, onOpenStock }: Omit<TodoProps, 'onOpenShop'> & { onOpenToShip: () => void }) {
+function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare, onOpenStock, onOpenTracking }: Omit<TodoProps, 'onOpenShop'> & { onOpenToShip: () => void }) {
   const items = [
     { id: 'waitingOwner', n: todo.waitingOwner, urgent: true, open: () => onOpenTab('approvals') },
     { id: 'waitingTooLong', n: todo.waitingTooLong, urgent: true, open: () => onOpenCare('replies') },
     { id: 'cancelRequested', n: todo.cancelRequested, urgent: true, open: () => onOpenOrders('cancel_requested') },
+    { id: 'returnsToAnswer', n: todo.business.returnsToAnswer, urgent: true, open: onOpenTracking },
+    { id: 'ordersToCheck', n: todo.business.ordersToCheck, urgent: true, open: onOpenTracking },
     { id: 'unusualOrders', n: todo.unusualOrders, urgent: true, open: () => onOpenOrders('unusual') },
     { id: 'badlyRatedProducts', n: todo.badlyRatedProducts, urgent: true, open: () => onOpenCare('ratings') },
     { id: 'listingsToChange', n: todo.business.listingsToChange, urgent: true, open: () => onOpenStock('listings') },

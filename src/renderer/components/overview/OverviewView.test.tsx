@@ -21,7 +21,7 @@ function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bế
   let emit: (e: AppEvent) => void = () => {};
   const get = vi.fn(async (q: OverviewQuery) => emptyReport(q, report));
   window.shopdesk = { overview: { get }, onEvent: (fn: typeof emit) => ((emit = fn), () => {}) } as unknown as ShopDeskApi;
-  const on = { onOpenTab: vi.fn(), onOpenOrders: vi.fn(), onOpenShop: vi.fn(), onOpenMoney: vi.fn(), onOpenStock: vi.fn(), onOpenCare: vi.fn() };
+  const on = { onOpenTab: vi.fn(), onOpenOrders: vi.fn(), onOpenShop: vi.fn(), onOpenMoney: vi.fn(), onOpenStock: vi.fn(), onOpenCare: vi.fn(), onOpenTracking: vi.fn() };
   const { rerender } = render(<OverviewView shops={shops} {...on} />, { wrapper: ToastProvider });
   return { ...on, get, rerender: (now: Shop[]) => rerender(<OverviewView shops={now} {...on} />), emit: (e: AppEvent) => act(() => emit(e)) };
 }
@@ -438,7 +438,7 @@ test('low stock names the product, the variant and what is left', async () => {
 
 test('when the figures cannot be read it says so, instead of an empty page', async () => {
   window.shopdesk = { overview: { get: vi.fn(async () => Promise.reject(new Error('no handler'))) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
-  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} onOpenMoney={vi.fn()} onOpenStock={vi.fn()} onOpenCare={vi.fn()} />, { wrapper: ToastProvider });
+  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} onOpenMoney={vi.fn()} onOpenStock={vi.fn()} onOpenCare={vi.fn()} onOpenTracking={vi.fn()} />, { wrapper: ToastProvider });
   expect((await screen.findByRole('alert')).textContent).toContain('Không đọc được số liệu mới');
 });
 

@@ -36,10 +36,11 @@ interface Props {
   onOpenMoney: (section: MoneySection) => void;
   onOpenStock: (section: StockSection) => void;
   onOpenCare: (section: CareSection) => void;
+  onOpenTracking: () => void;
 }
 
 /** The whole business, one platform or one shop, over any period: what was sold, what is waiting, what is kept (overview-money design §2). */
-export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpenMoney, onOpenStock, onOpenCare }: Props) {
+export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpenMoney, onOpenStock, onOpenCare, onOpenTracking }: Props) {
   const [period, setPeriod] = useState<PeriodSpec>({ kind: 'today' });
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [picked, setScope] = useState<ShopScope>('all');
@@ -87,7 +88,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
               <SalesWords report={report} shops={shops} />
               {charted && <SalesChart report={report} bucket={buckets} />}
             </div>
-            <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} onOpenStock={onOpenStock} />
+            <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} onOpenStock={onOpenStock} onOpenTracking={onOpenTracking} />
           </div>
           <div className="mt-11">
             <MoneyPath report={report} everything={scope === 'all'} onOpenMoney={onOpenMoney} />
