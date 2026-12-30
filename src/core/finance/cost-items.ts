@@ -105,7 +105,7 @@ export function costItems(db: Database, finance: Finance, days: number, now: num
       if (i.unnamed) return;
       const item = itemOf({ ...i, shopId: o.shopId });
       item.sold += i.quantity;
-      if (costs[n] === null) holding.add(item);
+      if (goods === null && costs[n] === null) holding.add(item);
     });
     for (const item of holding) {
       item.heldOrders += 1;

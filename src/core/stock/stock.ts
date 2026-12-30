@@ -5,6 +5,7 @@ import type { Database } from '../store/db';
 import type { GoodsStore } from './goods-store';
 import type { LinksStore } from './links-store';
 import { Matcher } from './matcher';
+import { someOf, type SomeOf } from './some-of';
 import type { Level, Move, MoveKind, OrderOutcome, OrderToCheck, Part, UnknownListing } from './types';
 
 const OPENED = 'stock.opened_at';
@@ -30,12 +31,6 @@ const sumUp = (parts: readonly Part[]): Map<string, number> => {
   return out;
 };
 
-/** Pieces of an order, by the name the shop sells them under. */
-export interface SomeOf {
-  name: string;
-  variant: string;
-  quantity: number;
-}
 /** Which pieces of an order are meant. Null: all of them. */
 type PiecesOf = (o: { shopId: string; platformOrderId: string }) => readonly SomeOf[] | null;
 interface OrderGoods {
@@ -43,16 +38,6 @@ interface OrderGoods {
   platformOrderId: string;
   updatedAt: string;
   lines: Part[];
-}
-/** The order's own lines, which carry the SKU, with only the pieces that are meant. */
-function someOf(items: readonly OrderItem[], some: readonly SomeOf[]): OrderItem[] {
-  const left = new Map<string, number>();
-  for (const s of some) left.set(listingKey(s), (left.get(listingKey(s)) ?? 0) + s.quantity);
-  return items.flatMap((i) => {
-    const quantity = Math.min(i.quantity, left.get(listingKey(i)) ?? 0);
-    left.set(listingKey(i), (left.get(listingKey(i)) ?? 0) - quantity);
-    return quantity > 0 ? [{ ...i, quantity }] : [];
-  });
 }
 
 export interface StockDeps {

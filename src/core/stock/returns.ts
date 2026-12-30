@@ -1,5 +1,6 @@
 import type { PlatformReturn } from '../../connectors/types';
 import type { Database } from '../store/db';
+import type { SomeOf } from './some-of';
 import type { Stock } from './stock';
 
 export interface ReturnLine {
@@ -31,6 +32,14 @@ export interface ReturnReceived extends Omit<ReturnToReceive, 'status' | 'lines'
 /** SQL, of a row in `returns`: its goods are on their way back, or the carrier says they are here. */
 const COMES_BACK = "t.stage NOT IN ('withdrawn', 'rejected') AND (t.goods_back_at IS NOT NULL OR t.stage IN ('coming', 'check') OR t.kind = 'failed_delivery')";
 
+/** What should come back of an order. Null: all of it, unless the buyer sends back only some and keeps the rest. */
+export function returnedPieces(db: Database, shopId: string, platformOrderId: string): SomeOf[] | null {
+  const rows = db.prepare(`SELECT kind, items_json AS items FROM returns WHERE shop_id = ? AND platform_order_id = ? AND stage NOT IN ('withdrawn', 'rejected')`).all(shopId, platformOrderId) as { kind: string; items: string }[];
+  if (rows.length === 0 || rows.some((r) => r.kind === 'failed_delivery')) return null;
+  const items = rows.flatMap((r) => JSON.parse(r.items) as PlatformReturn['items']);
+  return items.map((i) => ({ name: i.name, variant: i.variant, quantity: i.returned }));
+}
+
 /** Hàng hoàn: goods come back to stock when somebody has them in hand, never because a platform says so. */
 export class Returns {
   constructor(
@@ -56,7 +65,7 @@ export class Returns {
       )
       .all() as Omit<ReturnToReceive, 'lines' | 'counted'>[];
     if (rows.length === 0) return [];
-    const dueOf = this.stock.goodsLookup((o) => this.piecesOf(o));
+    const dueOf = this.stock.goodsLookup((o) => returnedPieces(this.db, o.shopId, o.platformOrderId));
     return rows.flatMap((r) => {
       const due = dueOf(r.platformOrderId, r.shopId);
       return due ? [{ ...r, lines: due.lines, counted: this.countedAtOpening(r.shopId, r.platformOrderId) }] : [];
@@ -91,16 +100,8 @@ export class Returns {
     return this.db.prepare('SELECT MAX(goods_back_at) FROM returns WHERE shop_id = ? AND platform_order_id = ?').pluck().get(shopId, platformOrderId) as string | null;
   }
 
-  /** What should come back: the whole order, unless the buyer sends back only some of it and keeps the rest. */
   private dueOf(platformOrderId: string, shopId?: string) {
-    return this.stock.goodsOf(platformOrderId, shopId, (o) => this.piecesOf(o));
-  }
-
-  private piecesOf(o: { shopId: string; platformOrderId: string }): { name: string; variant: string; quantity: number }[] | null {
-    const rows = this.db.prepare(`SELECT kind, items_json AS items FROM returns WHERE shop_id = ? AND platform_order_id = ? AND stage NOT IN ('withdrawn', 'rejected')`).all(o.shopId, o.platformOrderId) as { kind: string; items: string }[];
-    if (rows.length === 0 || rows.some((r) => r.kind === 'failed_delivery')) return null;
-    const items = rows.flatMap((r) => JSON.parse(r.items) as PlatformReturn['items']);
-    return items.map((i) => ({ name: i.name, variant: i.variant, quantity: i.returned }));
+    return this.stock.goodsOf(platformOrderId, shopId, (o) => returnedPieces(this.db, o.shopId, o.platformOrderId));
   }
 
   receive(shopId: string, platformOrderId: string, lines: readonly ReceivedLine[], note = ''): void {
