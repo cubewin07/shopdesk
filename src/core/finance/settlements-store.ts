@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../store/db';
-import { FEE_PARTS, type Added, type FeePart, type OrderFees, type PayoutInput, type SettlementInput } from './types';
+import { FEE_PARTS, type Added, type Charge, type FeePart, type OrderFees, type PayoutInput, type SettlementInput } from './types';
 
 const COLUMN: Record<FeePart, string> = {
   commission: 'commission',
@@ -22,6 +22,13 @@ export interface SettlementLine {
   refund: number | null;
   fees: Partial<Record<FeePart, number>>;
   net: number;
+}
+
+/** A line of the platform's own, of the payment or of the change it belongs to. */
+export interface StoredCharge extends Charge {
+  platformOrderId: string;
+  settlementKey: string;
+  settledAt: string;
 }
 
 export interface StoredPayout {
@@ -52,10 +59,13 @@ export class SettlementsStore {
       `INSERT INTO settlements (id, shop_id, platform_order_id, payout_ref, settled_at, gross, refund, ${FEE_PARTS.map((p) => COLUMN[p]).join(', ')}, net, import_id, natural_key, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ${FEE_PARTS.map(() => '?').join(', ')}, ?, ?, ?, ?) ON CONFLICT (shop_id, natural_key) DO NOTHING`,
     );
+    // Also for a line that is already there: it may have been read before its names were kept.
+    const name = this.db.prepare('INSERT INTO settlement_charges (shop_id, settlement_key, position, part, name, label, amount) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING');
     const at = this.now().toISOString();
     let added = 0;
     this.db.transaction(() => {
       for (const l of lines) {
+        for (const [i, c] of (l.charges ?? []).entries()) name.run(shopId, l.naturalKey, i, c.part, c.name, c.label, c.amount);
         const fees = FEE_PARTS.map((p) => l[p] ?? null);
         added += insert.run(randomUUID(), shopId, l.platformOrderId ?? null, l.payoutRef ?? null, l.settledAt, l.gross ?? null, l.refund ?? null, ...fees, l.net, importId ?? null, l.naturalKey, at).changes;
       }
@@ -95,6 +105,19 @@ export class SettlementsStore {
       }),
     );
   }
+
+  /** The platform's own names for what it paid and took, by order, oldest first. Only for orders it was asked about. */
+  charges(shopId: string): Map<string, StoredCharge[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT s.platform_order_id AS platformOrderId, s.natural_key AS settlementKey, s.settled_at AS settledAt, c.part, c.name, c.label, c.amount
+         FROM settlement_charges c JOIN settlements s ON s.shop_id = c.shop_id AND s.natural_key = c.settlement_key
+         WHERE c.shop_id = ? AND s.platform_order_id IS NOT NULL ORDER BY s.settled_at, s.rowid, c.position`,
+      )
+      .all(shopId) as StoredCharge[];
+    return Map.groupBy(rows, (r) => r.platformOrderId);
+  }
+
   /** Every line, or those of one order or one payout, oldest first. */
   lines(of: { shopId: string; platformOrderId?: string; payoutRef?: string }): SettlementLine[] {
     const where = ['shop_id = ?', ...(of.platformOrderId === undefined ? [] : ['platform_order_id = ?']), ...(of.payoutRef === undefined ? [] : ['payout_ref = ?'])];

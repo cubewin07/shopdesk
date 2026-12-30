@@ -38,6 +38,15 @@ export interface CostPriceInput {
 export const FEE_PARTS = ['commission', 'paymentFee', 'shippingFee', 'affiliate', 'returnCost', 'tax', 'otherFee'] as const;
 export type FeePart = (typeof FEE_PARTS)[number];
 
+/** One line as the platform itself writes it, signed as there: negative was taken from the shop. */
+export interface Charge {
+  part: FeePart | 'gross' | 'refund';
+  /** The platform's own name for it, and what its page calls it (empty: it doesn't). */
+  name: string;
+  label: string;
+  amount: number;
+}
+
 export interface SettlementInput extends Partial<Record<FeePart, number>> {
   /** Missing for an adjustment that belongs to no order. */
   platformOrderId?: string;
@@ -49,6 +58,8 @@ export interface SettlementInput extends Partial<Record<FeePart, number>> {
   net: number;
   /** The same line read again has the same key. */
   naturalKey: string;
+  /** What it is made of, where the platform names it. Adds up to `net`. */
+  charges?: Charge[];
 }
 
 export interface PayoutInput {

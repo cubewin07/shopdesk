@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FEE_PARTS, type FeePart, type SettlementInput } from '../../core/finance/types';
+import { FEE_PARTS, type Charge, type SettlementInput } from '../../core/finance/types';
 import { readKey } from '../../core/finance/settlement-reads';
 import type { PageRequest } from './page-api';
 
@@ -13,7 +13,7 @@ export function orderIncomeRequest(orderCode: string): PageRequest {
   return { method: 'POST', path: '/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components', body: { order_sn: orderCode, components: COMPONENTS } };
 }
 
-const Line = z.object({ field_name: z.string().min(1), amount: z.number().int() });
+const Line = z.object({ field_name: z.string().min(1), display_name: z.string().nullish(), amount: z.number().int() });
 type Line = z.infer<typeof Line>;
 const Group = Line.extend({ sub_breakdown: z.array(Line).nullish() });
 const IncomeSchema = z.object({
@@ -25,14 +25,14 @@ const IncomeSchema = z.object({
     adjustment_info: z
       .object({
         components: z
-          .array(z.object({ date: z.number(), adj_complete_date: z.union([z.string(), z.number()]).nullish(), adjustment_amount: z.number().int(), adjustment_breakdown: z.array(Line).nullish() }))
+          .array(z.object({ date: z.number(), description: z.string().nullish(), adj_complete_date: z.union([z.string(), z.number()]).nullish(), adjustment_amount: z.number().int(), adjustment_breakdown: z.array(Line).nullish() }))
           .nullish(),
       })
       .nullish(),
   }),
 });
 
-type Part = FeePart | 'gross' | 'refund';
+type Part = Charge['part'];
 /** Shopee's names, with what its page calls them in docs/platforms/shopee.md. */
 const PART: Partial<Record<string, Part>> = {
   PRODUCT_PRICE: 'gross',
@@ -57,6 +57,8 @@ const PART: Partial<Record<string, Part>> = {
   TAX_SUBTOTAL: 'tax',
 };
 const PAID = 'ESCROW_AMOUNT';
+/** Names a change that has no lines, only a description. */
+const CHANGE = 'ADJUSTMENT';
 
 /** The answer isn't what ShopDesk knows, or doesn't add up. `fields`: where, never the amounts. */
 export class IncomeFormatError extends Error {
@@ -105,7 +107,7 @@ export function toSettlements(json: unknown): OrderIncome {
     if (!(done > 0)) continue; // no money has moved yet
     const parts = c.adjustment_breakdown ?? [];
     if (parts.length > 0 && sum(parts) !== c.adjustment_amount) throw new IncomeFormatError(['adjustment_amount']);
-    const all = parts.length > 0 ? add(parts, unnamed) : { ...add([], unnamed), otherFee: 0 - c.adjustment_amount / UNIT };
+    const all = parts.length > 0 ? add(parts, unnamed) : { ...add([], unnamed), otherFee: 0 - c.adjustment_amount / UNIT, charges: [{ part: 'otherFee' as const, name: CHANGE, label: c.description ?? '', amount: c.adjustment_amount / UNIT }] };
     lines.push({ ...base, naturalKey: readKey(order.order_sn, `${c.date}|${n}`), settledAt: at(done), ...all, net: c.adjustment_amount / UNIT });
   }
   return { orderCode: order.order_sn, sourceId: String(order.order_id), lines, unnamed: [...unnamed].toSorted() };
@@ -114,14 +116,16 @@ export function toSettlements(json: unknown): OrderIncome {
 const at = (seconds: number): string => new Date(seconds * 1000).toISOString();
 
 /** Shopee states every deduction, so a kind that isn't there is 0. `gross` only where the goods are among the lines. */
-function add(lines: readonly (Line & { group?: string })[], unnamed: Set<string>): Pick<SettlementInput, Part> {
+function add(lines: readonly (Line & { group?: string })[], unnamed: Set<string>): Pick<SettlementInput, Part> & { charges: Charge[] } {
   const out: Partial<Record<Part, number>> & { refund: number } = { refund: 0, ...Object.fromEntries(FEE_PARTS.map((p) => [p, 0])) };
+  const charges: Charge[] = [];
   for (const l of lines) {
     if (l.amount === 0) continue;
     const known = PART[l.field_name];
     if (!known) unnamed.add(l.field_name);
     const part = known ?? PART[l.group ?? ''] ?? 'otherFee';
     out[part] = (out[part] ?? 0) + (part === 'gross' ? l.amount : 0 - l.amount) / UNIT;
+    charges.push({ part, name: l.field_name, label: l.display_name ?? '', amount: l.amount / UNIT });
   }
-  return out;
+  return { ...out, charges };
 }

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { OrderStatus } from '../../connectors/types';
+import type { OrderStatus, ReturnStage } from '../../connectors/types';
 import { OrdersStore } from '../orders/orders-store';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
+import { ReturnsStore } from '../tracking/returns-store';
 import { readKey, SettlementReads } from './settlement-reads';
 import { SettlementsStore } from './settlements-store';
 import type { SettlementInput } from './types';
@@ -97,7 +98,70 @@ file('f');
   });
 });
 
+describe('orders with a return', () => {
+  const back = (id: string, stage: ReturnStage = 'coming', key = `return|${id}`) =>
+    new ReturnsStore(db, () => new Date(now)).record(shop, [{ key, kind: 'return', platformOrderId: id, code: '', stage, stageRaw: stage, hint: '', reason: '', solution: '', refund: 1, compensation: null, delivered: true, goodsBackAt: null, replyBy: null, items: [] }], { full: false, complete: true });
+
+  test('come first, whatever their status says, and also when ShopDesk has no such order', () => {
+    order('sold', 'completed', 1);
+    order('way', 'shipping', 3);
+    back('way');
+    back('older');
+    expect(reads.due(shop, 10).toSorted()).toEqual(['older', 'sold', 'way']);
+    expect(reads.due(shop, 2)).not.toContain('sold');
+  });
+
+  test('are asked about the moment the return changes, and daily while it is open', () => {
+    order('a');
+    back('a');
+    later(0.01);
+    reads.record(shop, [paid('a')]);
+    expect(reads.due(shop, 10)).toEqual([]);
+    later(0.01);
+    back('a', 'check');
+    expect(reads.due(shop, 10)).toEqual(['a']);
+    reads.record(shop, [paid('a')]);
+    later(1);
+    expect(reads.due(shop, 10)).toEqual(['a']);
+  });
+
+  test('are watched for 30 days after the last change, also when the payment is older', () => {
+    order('a');
+    reads.record(shop, [paid('a')]);
+    later(25);
+    back('a', 'refunded');
+    later(0.01);
+    reads.record(shop, [paid('a')]);
+    later(10);
+    expect(reads.due(shop, 10)).toEqual(['a']);
+    reads.record(shop, [paid('a')]);
+    later(21);
+    expect(reads.due(shop, 10)).toEqual([]);
+  });
+
+  test('that is never paid out, is looked at weekly, not twice a day', () => {
+    order('a', 'other');
+    back('a', 'refunded');
+    later(0.01);
+    reads.record(shop, [waiting('a')]);
+    later(1);
+    expect(reads.due(shop, 10)).toEqual([]);
+    later(6);
+    expect(reads.due(shop, 10)).toEqual(['a']);
+  });
+});
+
 describe('what was heard', () => {
+  test("the platform's own names, also for a payment that was read before they were kept", () => {
+    order('a');
+    reads.record(shop, [paid('a')]);
+    expect(settlements.charges(shop).size).toBe(0);
+    const charges = [{ part: 'gross' as const, name: 'PRICE', label: 'Giá', amount: 400_000 }, { part: 'commission' as const, name: 'FEE', label: 'Phí', amount: -60_000 }];
+    expect(reads.record(shop, [{ platformOrderId: 'a', lines: [line('a', { charges })] }])).toBe(0);
+    reads.record(shop, [{ platformOrderId: 'a', lines: [line('a', { charges })] }]);
+    expect(settlements.charges(shop).get('a')).toEqual(charges.map((c) => ({ ...c, platformOrderId: 'a', settlementKey: readKey('a'), settledAt: line('a').settledAt })));
+  });
+
   test('the fees of an order, and later what changed, each once', () => {
     order('a');
     expect(reads.record(shop, [paid('a')])).toBe(1);

@@ -4,7 +4,7 @@ import { IncomeFormatError, orderIncomeRequest, toSettlements } from './order-in
 
 type Line = { field_name: string; amount: number; sub_breakdown?: Line[] };
 /** The fixture with something changed. */
-function answer(change: (d: { data: { order_info: { released_time: number }; seller_income_breakdown: { breakdown: Line[] } | null; adjustment_info: { components: { adj_complete_date: unknown; date: number; adjustment_amount: number; adjustment_breakdown: Line[] | null }[] } | null } }, group: (name: string) => Line) => void): unknown {
+function answer(change: (d: { data: { order_info: { released_time: number }; seller_income_breakdown: { breakdown: Line[] } | null; adjustment_info: { components: { description?: string; adj_complete_date: unknown; date: number; adjustment_amount: number; adjustment_breakdown: Line[] | null }[] } | null } }, group: (name: string) => Line) => void): unknown {
   const d = structuredClone(income) as unknown as Parameters<typeof change>[0];
   change(d, (name) => d.data.seller_income_breakdown!.breakdown.find((g) => g.field_name === name)!);
   return d;
@@ -21,7 +21,7 @@ test('asks by the code buyers see, for the income and its later changes', () => 
 
 describe('what Shopee took off an order', () => {
   test('the payment, by kind of fee, in đồng', () => {
-    expect(payment(income)).toEqual({
+    expect(payment(income)).toMatchObject({
       platformOrderId: '261210FAKE0001',
       settledAt: '2026-12-18T13:20:00.000Z',
       naturalKey: 'read|261210FAKE0001',
@@ -41,7 +41,7 @@ describe('what Shopee took off an order', () => {
   test('a return after the payment is a line of its own, and gives fees back', () => {
     const { lines } = toSettlements(income);
     expect(lines).toHaveLength(2);
-    expect(lines[1]).toEqual({
+    expect(lines[1]).toMatchObject({
       platformOrderId: '261210FAKE0001',
       settledAt: '2026-12-23T04:26:40.000Z',
       naturalKey: 'read|261210FAKE0001|1798000000|0',
@@ -73,6 +73,21 @@ describe('what Shopee took off an order', () => {
   test('a change without lines is another fee, or money given', () => {
     const json = answer((d) => (d.data.adjustment_info!.components = [{ date: 1798000000, adj_complete_date: '1798000000', adjustment_amount: 5_000 * 100_000, adjustment_breakdown: null }]));
     expect(toSettlements(json).lines[1]).toMatchObject({ otherFee: -5_000, net: 5_000 });
+  });
+});
+
+describe("Shopee's own names", () => {
+  test('are kept with every amount that is not 0, and add up to the line', () => {
+    const { lines } = toSettlements(income);
+    expect(lines[0]!.charges).toContainEqual({ part: 'affiliate', name: 'AMS_COMMISSION_FEE', label: 'Phí hoa hồng Tiếp thị liên kết', amount: -20_000 });
+    expect(lines[1]!.charges![0]).toEqual({ part: 'refund', name: 'REFUND_AMOUNT', label: 'Số tiền hoàn lại', amount: -200_000 });
+    for (const l of lines) expect(l.charges!.reduce((n, c) => n + c.amount, 0)).toBe(l.net);
+    expect(lines.flatMap((l) => l.charges!).every((c) => c.amount !== 0)).toBe(true);
+  });
+
+  test("a change without lines has only Shopee's description", () => {
+    const json = answer((d) => (d.data.adjustment_info!.components = [{ description: 'Chương trình thử', date: 1798000000, adj_complete_date: '1798000000', adjustment_amount: -5_000 * 100_000, adjustment_breakdown: null }]));
+    expect(toSettlements(json).lines[1]!.charges).toEqual([{ part: 'otherFee', name: 'ADJUSTMENT', label: 'Chương trình thử', amount: -5_000 }]);
   });
 });
 
