@@ -3,7 +3,7 @@ import type { OrderStatus } from '../../connectors/types';
 import { OrdersStore } from '../orders/orders-store';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
-import { SettlementReads } from './settlement-reads';
+import { readKey, SettlementReads } from './settlement-reads';
 import { SettlementsStore } from './settlements-store';
 import type { SettlementInput } from './types';
 
@@ -19,7 +19,7 @@ const order = (id: string, status: OrderStatus = 'completed', daysAgo = 10) => {
   const at = new Date(START - daysAgo * DAY).toISOString();
   new OrdersStore(db).upsert(shop, { platformOrderId: id, buyerId: '', status, platformStatus: '', total: 400_000, currency: 'VND', items: [], createdAt: at, updatedAt: at });
 };
-const line = (id: string, over: Partial<SettlementInput> = {}): SettlementInput => ({ platformOrderId: id, settledAt: new Date(now).toISOString(), naturalKey: `shopee|${id}`, gross: 400_000, commission: 60_000, net: 340_000, ...over });
+const line = (id: string, over: Partial<SettlementInput> = {}): SettlementInput => ({ platformOrderId: id, settledAt: new Date(now).toISOString(), naturalKey: readKey(id), gross: 400_000, commission: 60_000, net: 340_000, ...over });
 const paid = (id: string) => ({ platformOrderId: id, lines: [line(id)] });
 const waiting = (id: string) => ({ platformOrderId: id, lines: [] });
 const file = (id: string) => {
@@ -102,7 +102,7 @@ describe('what was heard', () => {
     order('a');
     expect(reads.record(shop, [paid('a')])).toBe(1);
     later(7);
-    const back = line('a', { naturalKey: 'shopee|a|1|0', gross: undefined, refund: 400_000, commission: -60_000, net: -340_000 });
+    const back = line('a', { naturalKey: readKey('a', '1'), gross: undefined, refund: 400_000, commission: -60_000, net: -340_000 });
     expect(reads.record(shop, [{ platformOrderId: 'a', lines: [line('a'), back] }])).toBe(1);
     expect(settlements.feesByOrder(shop).get('a')).toMatchObject({ net: 0, total: 0, refund: 400_000, gross: 400_000 });
   });

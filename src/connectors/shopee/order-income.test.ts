@@ -20,7 +20,7 @@ describe('what Shopee took off an order', () => {
     expect(payment(income)).toEqual({
       platformOrderId: '261210FAKE0001',
       settledAt: '2026-12-18T13:20:00.000Z',
-      naturalKey: 'shopee|261210FAKE0001',
+      naturalKey: 'read|261210FAKE0001',
       gross: 400_000,
       refund: 0,
       commission: 72_000,
@@ -40,7 +40,7 @@ describe('what Shopee took off an order', () => {
     expect(lines[1]).toEqual({
       platformOrderId: '261210FAKE0001',
       settledAt: '2026-12-23T04:26:40.000Z',
-      naturalKey: 'shopee|261210FAKE0001|1798000000|0',
+      naturalKey: 'read|261210FAKE0001|1798000000|0',
       refund: 200_000,
       commission: -36_000,
       paymentFee: -12_000,

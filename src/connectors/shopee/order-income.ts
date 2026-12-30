@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FEE_PARTS, type FeePart, type SettlementInput } from '../../core/finance/types';
+import { readKey } from '../../core/finance/settlement-reads';
 import type { PageRequest } from './page-api';
 
 /** Shopee's numbers for the parts of the answer: the shop's income, and what changed after it was paid. */
@@ -81,7 +82,7 @@ export function toSettlements(json: unknown): OrderIncome {
   if (!parsed.success) throw new IncomeFormatError(parsed.error.issues.map((i) => i.path.join('.')));
   const { order_info: order, seller_income_breakdown: income, adjustment_info: changes } = parsed.data.data;
   const unnamed = new Set<string>();
-  const base = { platformOrderId: order.order_sn, naturalKey: `shopee|${order.order_sn}` };
+  const base = { platformOrderId: order.order_sn, naturalKey: readKey(order.order_sn) };
   const lines: SettlementInput[] = [];
 
   if (order.released_time) {
@@ -103,7 +104,7 @@ export function toSettlements(json: unknown): OrderIncome {
     const parts = c.adjustment_breakdown ?? [];
     if (parts.length > 0 && sum(parts) !== c.adjustment_amount) throw new IncomeFormatError(['adjustment_amount']);
     const all = parts.length > 0 ? add(parts, unnamed) : { ...add([], unnamed), otherFee: 0 - c.adjustment_amount / UNIT };
-    lines.push({ ...base, naturalKey: `${base.naturalKey}|${c.date}|${n}`, settledAt: at(done), ...all, net: c.adjustment_amount / UNIT });
+    lines.push({ ...base, naturalKey: readKey(order.order_sn, `${c.date}|${n}`), settledAt: at(done), ...all, net: c.adjustment_amount / UNIT });
   }
   return { orderCode: order.order_sn, lines, unnamed: [...unnamed].toSorted() };
 }
