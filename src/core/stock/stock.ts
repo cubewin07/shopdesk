@@ -54,24 +54,27 @@ export class Stock {
 
   /**
    * Starts the count with what a file says can still be sold. Orders open now are held back from the first minute and
-   * the shelves hold that much more, so that "có thể bán" is exactly the file's. Again: starts over.
+   * the shelves hold that much more, so that "có thể bán" is exactly the file's. `since` is when the file was made:
+   * orders placed after it aren't in its numbers. Again: starts over.
    */
-  open(levels: readonly { goodsId: string; sellable: number }[]): void {
+  open(levels: readonly { goodsId: string; sellable: number }[], since = this.now().toISOString()): void {
     const at = this.now().toISOString();
+    if (since > at) throw new Error('an opening in the future');
     this.d.db.transaction(() => {
       const before = this.onHand();
       this.d.db.prepare('DELETE FROM stock_open_orders').run();
-      this.d.settings.set(OPENED, at);
+      this.d.settings.set(OPENED, since);
       const matcher = this.matcher();
       const keep = this.d.db.prepare('INSERT INTO stock_open_orders (shop_id, platform_order_id) VALUES (?, ?)');
       const held: Part[] = [];
-      const waiting = this.d.db.prepare(`${ORDERS} WHERE o.status IN (${[...WAITING].map(() => '?').join(', ')}) AND o.created_at < ?`).all(...WAITING, at) as OrderRow[];
+      const waiting = this.d.db.prepare(`${ORDERS} WHERE o.status IN (${[...WAITING].map(() => '?').join(', ')}) AND o.created_at < ?`).all(...WAITING, since) as OrderRow[];
+      const taken = this.takenByOrder();
       for (const o of waiting) {
         const { parts, known } = this.needs(matcher, o);
         if (!known) continue;
         keep.run(o.shop_id, o.id);
         // Lines of an earlier opening: this order starts afresh.
-        for (const [goodsId, quantity] of this.takenBy(o)) this.move(goodsId, quantity, 'order', { shopId: o.shop_id, ref: o.id, at });
+        for (const [goodsId, quantity] of taken.get(orderKey(o.shop_id, o.id)) ?? []) this.move(goodsId, quantity, 'order', { shopId: o.shop_id, ref: o.id, at });
         held.push(...parts);
       }
       const extra = sumUp(held);
@@ -139,6 +142,21 @@ export class Stock {
     this.move(goodsId, quantity, kind, more);
   }
 
+  /** Pieces that left with orders placed since then, whether or not the count had started: combos count for their parts and themselves. */
+  sold(since: string): Map<string, number> {
+    const matcher = this.matcher();
+    const rows = this.d.db.prepare(`${ORDERS} WHERE o.created_at >= ? AND o.status NOT IN ('unpaid', 'cancelled', 'return_refund')`).all(since) as OrderRow[];
+    return sumUp(
+      rows.flatMap((o) =>
+        itemsOf(o).flatMap((i) => {
+          const m = matcher.match(o.shop_id, i);
+          if (typeof m === 'string') return [];
+          return m.goods.parts.length > 0 ? [{ goodsId: m.goods.id, quantity: i.quantity }, ...matcher.taken(m.goods, i.quantity)] : matcher.taken(m.goods, i.quantity);
+        }),
+      ),
+    );
+  }
+
   /** Newest first. */
   history(goodsId: string, limit = 200): Move[] {
     return this.d.db
@@ -195,7 +213,7 @@ export class Stock {
     this.settle(shopId);
   }
 
-  private matcher(): Matcher {
+  matcher(): Matcher {
     return new Matcher(this.d.goods.all(), this.d.links.all());
   }
 
@@ -249,10 +267,6 @@ export class Stock {
       out.set(key, (out.get(key) ?? new Map<string, number>()).set(r.goods_id, r.n));
     }
     return out;
-  }
-
-  private takenBy(o: OrderRow): Map<string, number> {
-    return this.takenByOrder(o.shop_id).get(orderKey(o.shop_id, o.id)) ?? new Map();
   }
 
   private onHand(): Map<string, number> {
