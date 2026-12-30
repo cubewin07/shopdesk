@@ -12,6 +12,7 @@ import { CostBook, type KnownProduct } from './cost-book';
 import { CostPricesStore } from './cost-prices-store';
 import { daysOf, shareOfCost } from './cost-share';
 import { CostsStore, type StoredCost } from './costs-store';
+import { GoodsBack } from './goods-back';
 import { SettlementsStore } from './settlements-store';
 import { FEE_PARTS, type FeePart, type OrderFees } from './types';
 
@@ -39,9 +40,9 @@ export interface SoldOrder {
   items: OrderItem[];
 }
 export interface Judged {
-  /** Null when a line's cost isn't known. */
+  /** Without what came back to be sold again. Null when a line's cost isn't known. */
   goods: number | null;
-  /** Per line, all its pieces together. */
+  /** Per line, all its pieces together, also those that came back. */
   costs: (number | null)[];
   /** Null when the platform hasn't said and there is too little to estimate from. */
   fees: { total: number; parts: FeeParts; estimated: boolean } | null;
@@ -95,6 +96,8 @@ class Books {
   private readonly fees = new Map<string, Map<string, OrderFees>>();
   private readonly shares = new Map<string, number | null>();
   private readonly settlements: SettlementsStore;
+  private readonly matcher: Matcher;
+  private readonly back = new Map<string, GoodsBack>();
 
   constructor(
     private readonly db: Database,
@@ -103,11 +106,12 @@ class Books {
     const shops = db.prepare('SELECT s.id, s.platform, r.shop_id IS NOT NULL AS read FROM shops s LEFT JOIN order_sync r ON r.shop_id = s.id WHERE s.deleted_at IS NULL').all() as { id: string; platform: Platform; read: number }[];
     this.shops = new Map(shops.map((s) => [s.id, { ...s, read: s.read === 1 }]));
     this.settlements = new SettlementsStore(db);
+    this.matcher = new Matcher(new GoodsStore(db).all(), new LinksStore(db).all());
     const products = db.prepare('SELECT p.name, p.variants_json AS variants FROM products p JOIN shops s ON s.id = p.shop_id AND s.deleted_at IS NULL').all() as { name: string; variants: string | null }[];
     this.cost = new CostBook(
       new CostPricesStore(db).all(),
       products.map((p): KnownProduct => ({ name: p.name, variants: p.variants ? (JSON.parse(p.variants) as { name: string }[]).map((v) => v.name) : [] })),
-      new Matcher(new GoodsStore(db).all(), new LinksStore(db).all()),
+      this.matcher,
     );
   }
 
@@ -115,6 +119,17 @@ class Books {
     const known = this.fees.get(shopId) ?? this.settlements.feesByOrder(shopId);
     this.fees.set(shopId, known);
     return known;
+  }
+
+  /**
+   * Of each line, the pieces that are back to be sold again and so cost nothing. Only once the refund is known: until
+   * then the order's sales still count, and without their cost they would look like profit.
+   */
+  piecesBack(o: SoldOrder): number[] {
+    if (!((this.feesOf(o.shopId).get(o.id)?.refund ?? 0) > 0)) return o.items.map(() => 0);
+    const back = this.back.get(o.shopId) ?? new GoodsBack(this.db, o.shopId, this.matcher);
+    this.back.set(o.shopId, back);
+    return back.piecesOf(o.id, o.items);
   }
 
   /** Given back to the buyer and still in the order's sales. */
@@ -246,11 +261,14 @@ export class Finance implements FinanceSource {
   judge(o: SoldOrder, books = this.books()): Judged {
     const known = books.judged.get(o);
     if (known) return known;
-    const costs = o.items.map((i) => {
-      const found = books.cost.costOf(o.shopId, i, o.day);
-      return found.cost === null ? null : found.cost * i.quantity;
+    const each = o.items.map((i) => books.cost.costOf(o.shopId, i, o.day).cost);
+    const costs = each.map((cost, n) => (cost === null ? null : cost * o.items[n]!.quantity));
+    const back = books.piecesBack(o);
+    const gone = each.map((cost, n) => {
+      const pieces = o.items[n]!.quantity - back[n]!;
+      return pieces === 0 ? 0 : cost === null ? null : cost * pieces;
     });
-    const goods = costs.length === 0 || costs.includes(null) ? null : costs.reduce<number>((n, c) => n + c!, 0);
+    const goods = gone.length === 0 || gone.includes(null) ? null : gone.reduce<number>((n, c) => n + c!, 0);
     const judged = { goods, costs, fees: this.feesOf(books, o) };
     books.judged.set(o, judged);
     return judged;
