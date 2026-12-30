@@ -40,6 +40,8 @@ export interface StoreGoods {
   /** Empty when it has none. */
   variant: string;
   sku: string | null;
+  /** Only goods of the shared stock have one. */
+  barcode?: string;
   /** What it was last sold for in the store, else its price online. */
   price: number | null;
   /** In the store. Below 0: more was sold than was counted. Null: not counted. */

@@ -8,7 +8,7 @@ export type AreaName = keyof Areas;
 type Methods = { [A in AreaName]: Record<keyof Areas[A], true> };
 
 const METHODS: Methods = {
-  stock: { page: true, history: true, save: true, count: true, link: true, unlink: true, links: true, checked: true, decide: true, chooseTransfer: true, runTransfer: true },
+  stock: { page: true, openedAt: true, history: true, save: true, count: true, link: true, unlink: true, links: true, checked: true, decide: true, chooseTransfer: true, runTransfer: true },
 };
 export const areaMethods = <A extends AreaName>(area: A): (keyof Areas[A] & string)[] => Object.keys(METHODS[area]) as (keyof Areas[A] & string)[];
 export const areaChannel = (area: AreaName, method: string): string => `${area}:${method}`;

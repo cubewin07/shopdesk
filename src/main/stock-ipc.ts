@@ -56,6 +56,7 @@ export function registerStockIpc(ipc: IpcMainLike, d: StockIpcDeps): void {
 
   const api: AreaHandlers<'stock'> = {
     page: () => stockPage(d, now()),
+    openedAt: () => d.stock.openedAt(),
     history: (id) => d.stock.history(Id.parse(id)),
     save: (raw) => {
       const { id, parts, prices, ...goods } = Form.parse(raw);

@@ -52,6 +52,7 @@ import { GoodsStore } from '../core/stock/goods-store';
 import { keepStock } from '../core/stock/keeper';
 import { LinksStore } from '../core/stock/links-store';
 import { Stock } from '../core/stock/stock';
+import { goodsToSell } from '../core/stock/to-sell';
 import { stockPage } from '../core/stock/stock-page';
 import { Transfer } from '../core/stock/transfer';
 import { registerBackupIpc } from './backup-ipc';
@@ -355,7 +356,7 @@ app.whenReady().then(async () => {
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
   });
-  registerStoreSalesIpc(ipcMain, new StoreSales({ db, repo, orders, products, audit, bus }));
+  registerStoreSalesIpc(ipcMain, new StoreSales({ db, repo, orders, products, audit, bus, warehouse: () => goodsToSell(readStock()) }));
   registerOrdersIpc(ipcMain, { orders, unusual });
   watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });
   registerImportIpc(ipcMain, {

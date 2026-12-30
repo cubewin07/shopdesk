@@ -17,6 +17,8 @@ export interface GoodsForm extends GoodsInput {
 /** Tổng quan → Kho. */
 export interface StockApi {
   page(): Promise<StockPage>;
+  /** When the count started. Null: not yet. */
+  openedAt(): Promise<string | null>;
   history(goodsId: string): Promise<Move[]>;
   save(goods: GoodsForm): Promise<string>;
   /** What lies on the shelf now. Returns the difference written. */

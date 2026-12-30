@@ -18,6 +18,8 @@ export interface StoreSalesDeps {
   products: ProductsStore;
   audit: AuditLog;
   bus: EventBus;
+  /** The goods every shop shares, once their stock is open: the store sells from the same shelves and counts nothing itself. */
+  warehouse?: () => StoreGoods[];
   now?: () => Date;
 }
 
@@ -31,6 +33,8 @@ const RECENT_SALES = 500;
 type Counted = ProductVariant & { countedAt?: string };
 type Named = { name: string; variant?: string | null };
 const keyOf = (g: Named): string => `${normalizeVi(g.name)}|${normalizeVi(g.variant ?? '')}`;
+/** What the store sold last, as the shared stock has it now. */
+const recentFirst = (shared: StoreGoods[], sold: StoreGoods[]): StoreGoods[] => sold.flatMap((s) => shared.find((g) => keyOf(g) === keyOf(s)) ?? []);
 const label = (g: Named): string => (g.variant ? `${g.name} (${g.variant})` : g.name);
 const noteOf = ({ items, discount, payment, soldAt, note }: SaleInput): SaleNote => ({ items, discount, payment, soldAt, ...(note && { note }) });
 
@@ -133,16 +137,23 @@ export class StoreSales {
       const known = found.get(key);
       found.set(key, known ? { ...known, sku: known.sku ?? g.sku, price: known.price ?? g.price, stock: known.stock ?? g.stock } : g);
     };
-    if (shop) [...this.sold(shop.id), ...this.stock()].forEach(add);
+    const shared = this.d.warehouse?.() ?? [];
+    const sold = shop ? this.sold(shop.id) : [];
+    if (shared.length > 0) return this.fitting(query, [...shared, ...sold.filter((s) => !shared.some((g) => keyOf(g) === keyOf(s)))], () => recentFirst(shared, sold));
+    if (shop) [...sold, ...this.stock()].forEach(add);
     const own = found.size;
     const online = this.d.db.prepare("SELECT p.name, p.variants_json AS variants FROM products p JOIN shops s ON s.id = p.shop_id AND s.deleted_at IS NULL AND s.platform <> 'store' ORDER BY p.name_norm").all() as { name: string; variants: string | null }[];
     for (const p of online)
       for (const v of p.variants ? (JSON.parse(p.variants) as ProductVariant[]) : []) add({ name: p.name, variant: v.name === p.name ? '' : v.name, sku: v.sku || null, price: v.price || null, stock: null });
 
-    const words = normalizeVi(query.trim()).split(/\s+/).filter(Boolean);
     const all = [...found.values()];
-    if (words.length === 0) return all.slice(0, Math.min(own, SUGGESTED));
-    const scanned = all.filter((g) => g.sku && normalizeVi(g.sku) === words.join(' '));
+    return this.fitting(query, all, () => all.slice(0, own));
+  }
+
+  private fitting(query: string, all: StoreGoods[], suggested: () => StoreGoods[]): StoreGoods[] {
+    const words = normalizeVi(query.trim()).split(/\s+/).filter(Boolean);
+    if (words.length === 0) return suggested().slice(0, SUGGESTED);
+    const scanned = all.filter((g) => [g.sku, g.barcode].some((code) => code && normalizeVi(code) === words.join(' ')));
     if (scanned.length > 0) return scanned.slice(0, SUGGESTED);
     return all.filter((g) => {
       const text = normalizeVi(`${g.name} ${g.variant} ${g.sku ?? ''}`);

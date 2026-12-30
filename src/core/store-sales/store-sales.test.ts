@@ -91,6 +91,19 @@ describe('a sale', () => {
   });
 });
 
+test('once the shared stock is open, the store sells from it: found by name, SKU or barcode', () => {
+  const online = repo.create({ platform: 'tiktok', displayName: 'Sàn' }).id;
+  const shared = [{ name: 'Chảo 24cm', variant: '', sku: 'CHAO', barcode: '8935', price: 150_000, stock: 7 }, { name: 'Nồi 20cm', variant: '', sku: 'NOI', price: 90_000, stock: 2 }];
+  const s = new StoreSales({ db, repo, orders, products, audit, bus: new EventBus(), now: () => new Date(now), warehouse: () => shared });
+  products.upsert(online, { platformProductId: '1', name: 'Chảo trên sàn', variants: [{ name: '', price: 1, stock: 1 }] });
+  expect(s.goods('8935')).toEqual([shared[0]]);
+  expect(s.goods('noi 20')).toEqual([shared[1]]);
+  expect(s.goods('chao')).toEqual([shared[0]]);
+  expect(s.goods('')).toEqual([]);
+  s.record(sale({ items: [{ name: 'Nồi 20cm', sku: 'NOI', quantity: 1, price: 85_000 }] }));
+  expect(s.goods('')).toEqual([shared[1]]);
+});
+
 describe('the store’s own stock', () => {
   test('goes down with a sale, follows a correction, and comes back when it is cancelled', () => {
     store.count({ name: 'Chảo vân đá', variant: '24cm', stock: 10 });

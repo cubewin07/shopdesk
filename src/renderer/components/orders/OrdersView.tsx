@@ -104,6 +104,9 @@ export function OrdersView({
   const [selectedOrderKey, setSelectedOrderKey] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
   const [counting, setCounting] = useState(false);
+  /** Once the shared stock is open, the store sells from it and has no count of its own. */
+  const [ownStock, setOwnStock] = useState(false);
+  useEffect(() => void window.shopdesk.stock.openedAt().then((at) => setOwnStock(at === null)), []);
   const toast = useToast();
   const overlays = useOverlayStore();
   useHotkeys({
@@ -216,9 +219,11 @@ export function OrdersView({
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="order-last ml-auto flex items-center gap-2.5">
           <ExportButton request={{ what: 'orders', filter }} />
-          <button type="button" data-testid="store-stock-open" onClick={() => setCounting(true)} className="btn-quiet">
-            {vi.store.stock}
-          </button>
+          {ownStock && (
+            <button type="button" data-testid="store-stock-open" onClick={() => setCounting(true)} className="btn-quiet">
+              {vi.store.stock}
+            </button>
+          )}
           <button type="button" data-testid="store-sale-open" title={vi.store.recordHint} onClick={() => setSelling(true)} className="btn-secondary">
             {vi.store.record}
           </button>
