@@ -13,9 +13,10 @@ import { ChatSyncStore } from '../../core/stats/chat-sync-store';
 import { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
+import { ReturnsStore } from '../../core/tracking/returns-store';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
 import { connectorFor, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
-import type { PageHandle } from '../../connectors/types';
+import type { PageHandle, PlatformReturn } from '../../connectors/types';
 import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
 const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {}, onDomReady: () => () => {} };
@@ -37,6 +38,7 @@ function setup(platform: OnlinePlatform = 'fake', extra: Partial<ConnectorHostDe
   const reviews = new ReviewsStore(db);
   const host = new ConnectorHost({
     settlements: new SettlementReads(db),
+    returns: new ReturnsStore(db),
     repo,
     inbox,
     outbox,
@@ -369,6 +371,59 @@ describe('ConnectorHost', () => {
       done([]);
       await flush();
       expect(s.reviews.summary().reads).toEqual([]);
+    });
+  });
+
+  describe('returns', () => {
+    const RETURNS = 30 * 60_000;
+    const ret = (id: string): PlatformReturn => ({ key: `return|${id}`, kind: 'return', platformOrderId: id, code: '', stage: 'coming', stageRaw: 'x', hint: '', reason: '', solution: '', refund: 1, compensation: null, delivered: true, goodsBackAt: null, replyBy: null, items: [] });
+    const withReturns = (answer: () => Promise<{ returns: PlatformReturn[]; complete: boolean }>) => {
+      const timers: { fn: () => void; ms: number; stop: () => void }[] = [];
+      const s = setup('fake', { every: (fn, ms) => (timers.push({ fn, ms, stop: vi.fn() }), timers.at(-1)!.stop) });
+      const list = vi.fn<(o: { full: boolean }) => ReturnType<typeof answer>>(answer);
+      const fees = vi.fn<(ids: readonly string[]) => Promise<never[]>>(async () => []);
+      Object.assign(s.fake, { listReturns: list, readSettlements: fees });
+      // Products are read again as often: both timers run.
+      const half = () => timers.filter((t) => t.ms === RETURNS);
+      return { ...s, list, fees, half, store: new ReturnsStore(s.db), tick: async () => (half().forEach((t) => t.fn()), await flush()) };
+    };
+
+    test('are read whole once a day and otherwise shortly; their orders are the first whose money is asked about', async () => {
+      const s = withReturns(async () => ({ returns: [ret('R')], complete: true }));
+      await s.host.attach(s.shop);
+      expect(s.list.mock.calls).toEqual([[{ full: true }]]);
+      expect(s.fees.mock.calls[0]![0][0]).toBe('R');
+      expect(s.events).toContainEqual({ type: 'returns.changed', shopId: s.shop.id });
+      await s.tick();
+      expect(s.list).toHaveBeenLastCalledWith({ full: false });
+    });
+
+    test('a read that was cut short keeps what came, and the next one is whole again', async () => {
+      const s = withReturns(async () => ({ returns: [ret('R')], complete: false }));
+      await s.host.attach(s.shop);
+      expect(s.store.of(s.shop.id)).toHaveLength(1);
+      expect(s.store.readsOf(s.shop.id)).toBeNull();
+      await s.tick();
+      expect(s.list).toHaveBeenLastCalledWith({ full: true });
+    });
+
+    test('a failure is only logged: the shop stays as it is', async () => {
+      const s = withReturns(async () => {
+        throw new SourceUnavailableError('verification');
+      });
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      await s.tick();
+      expect(s.list).toHaveBeenCalledTimes(2);
+    });
+
+    test('a removed shop is not read again', async () => {
+      const s = withReturns(async () => ({ returns: [], complete: true }));
+      await s.host.attach(s.shop);
+      await s.host.detach(s.shop.id);
+      for (const t of s.half()) expect(t.stop).toHaveBeenCalled();
+      await s.tick();
+      expect(s.list).toHaveBeenCalledTimes(1);
     });
   });
 

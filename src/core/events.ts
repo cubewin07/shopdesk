@@ -32,6 +32,8 @@ export type AppEvent =
   /** Which orders are unusual changed, or what is said about them. */
   | { type: 'orders.unusual_changed' }
   | { type: 'reviews.synced'; shopId: string }
+  /** A shop's returns were read, or what was done about one of its orders changed. */
+  | { type: 'returns.changed'; shopId: string }
   /** Buyers nobody has answered within the limit. One per wait; several together after quiet hours or a restart. */
   | { type: 'buyer.waiting'; minutes: number; waits: { shopId: string; conversationId: string; since: string }[] }
   /** Products that have just collected too many low ratings. Once until they recover and get worse again. */

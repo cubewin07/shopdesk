@@ -31,6 +31,7 @@ import type { OverviewSources } from '../core/stats/sources';
 import { BankStore } from '../core/finance/bank-store';
 import { SettlementReads } from '../core/finance/settlement-reads';
 import { SettlementsStore } from '../core/finance/settlements-store';
+import { ReturnsStore } from '../core/tracking/returns-store';
 import { Reconcile } from '../core/reconcile/reconcile';
 import { reconcileRules } from '../core/reconcile/rules';
 import { ReviewsStore } from '../core/reviews/reviews-store';
@@ -281,6 +282,7 @@ app.whenReady().then(async () => {
     orders,
     products,
     settlements: new SettlementReads(db),
+    returns: new ReturnsStore(db),
     reviews,
     sync,
     chats,

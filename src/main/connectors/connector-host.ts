@@ -11,6 +11,7 @@ import { REVIEW_DAYS, type ReviewsStore } from '../../core/reviews/reviews-store
 import type { ChatSyncStore } from '../../core/stats/chat-sync-store';
 import type { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import type { ShopsRepo } from '../../core/store/shops-repo';
+import type { ReturnsStore } from '../../core/tracking/returns-store';
 import { connectorFor as defaultConnectorFor, NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
 import type { ConnectorEvent, PlatformConnector } from '../../connectors/types';
 import type { ViewHost } from '../shops/view-host';
@@ -23,6 +24,8 @@ export interface ConnectorHostDeps {
   products: ProductsStore;
   /** Which orders' fees to ask for, where a connector can read them. */
   settlements?: SettlementReads;
+  /** Where returns are kept, for connectors that can read them. */
+  returns?: ReturnsStore;
   reviews: ReviewsStore;
   /** What each shop's figures in Tổng quan are based on. */
   sync: ShopSyncStore;
@@ -63,6 +66,10 @@ const REVIEW_RESYNC_DAYS = 7;
 const REVIEW_RESYNC_MS = 45 * 60_000;
 const REVIEW_FULL_EVERY_MS = 24 * 60 * 60_000;
 
+/** Some returns must be answered within two days. Once a day the last months are read, so that none is missed. */
+const RETURN_RESYNC_MS = 30 * 60_000;
+const RETURN_FULL_EVERY_MS = 24 * 60 * 60_000;
+
 /** The orders that could be read are stored; the others came in a format ShopDesk doesn't know. */
 class UnreadableOrdersError extends Error {}
 
@@ -82,9 +89,11 @@ export class ConnectorHost {
   private readonly productTimers = new Map<string, () => void>();
   private readonly orderTimers = new Map<string, () => void>();
   private readonly reviewTimers = new Map<string, () => void>();
+  private readonly returnTimers = new Map<string, () => void>();
   private readonly readingFees = new WeakSet<PlatformConnector>();
   /** One shop at a time, so several shops never page through Seller Center at once. */
   private reviewQueue: Promise<void> = Promise.resolve();
+  private returnQueue: Promise<void> = Promise.resolve();
   /** Shops degraded by failed syncs, with the parts that failed; not by an error the connector reported. They recover when each part works again, or with the next ok session. */
   private readonly syncFailed = new Map<string, Set<SyncPart>>();
   private readonly log: (msg: string, details?: unknown) => void;
@@ -156,6 +165,7 @@ export class ConnectorHost {
     this.keepReviewsFresh(shop.id, connector);
     await this.syncToday(shop.id, connector);
     this.deps.bus.emit({ type: 'orders.synced', shopId: shop.id });
+    await this.keepReturnsFresh(shop.id, connector);
     await this.syncFees(shop.id, connector);
   }
 
@@ -230,6 +240,31 @@ export class ConnectorHost {
     }
   }
 
+  /** Resolves when they were read a first time, so that the fees of those orders are asked for first. */
+  private async keepReturnsFresh(shopId: string, connector: PlatformConnector): Promise<void> {
+    if (!connector.listReturns || !this.deps.returns || this.returnTimers.has(shopId) || this.connectors.get(shopId) !== connector) return;
+    const every = this.deps.every ?? defaultEvery;
+    const run = () => (this.returnQueue = this.returnQueue.then(() => this.syncReturns(shopId, connector)));
+    this.returnTimers.set(shopId, every(() => void run().then(() => this.syncFees(shopId, connector)), RETURN_RESYNC_MS));
+    await run();
+  }
+
+  /** Like ratings: a failure is logged, and the page says since when nothing was read. */
+  private async syncReturns(shopId: string, connector: PlatformConnector): Promise<void> {
+    const store = this.deps.returns;
+    if (!connector.listReturns || !store || this.connectors.get(shopId) !== connector) return;
+    const lastFull = store.readsOf(shopId)?.fullAt;
+    const full = !lastFull || Date.now() - Date.parse(lastFull) >= RETURN_FULL_EVERY_MS;
+    try {
+      const { returns, complete } = await connector.listReturns({ full });
+      if (this.connectors.get(shopId) !== connector) return; // removed meanwhile
+      store.record(shopId, returns, { full, complete });
+      this.deps.bus.emit({ type: 'returns.changed', shopId });
+    } catch (e) {
+      this.log('returns not read', { shopId, error: String(e) });
+    }
+  }
+
   async detach(shopId: string): Promise<void> {
     // Synchronously first: nothing queued for this shop may reach the platform any more.
     this.deps.outbox.dropShop(shopId, 'shop_removed');
@@ -239,6 +274,8 @@ export class ConnectorHost {
     this.orderTimers.delete(shopId);
     this.reviewTimers.get(shopId)?.();
     this.reviewTimers.delete(shopId);
+    this.returnTimers.get(shopId)?.();
+    this.returnTimers.delete(shopId);
     const connector = this.connectors.get(shopId);
     this.connectors.delete(shopId);
     this.syncFailed.delete(shopId);
