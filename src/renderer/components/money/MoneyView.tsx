@@ -28,7 +28,7 @@ export function MoneyView({ shops, startAt }: { shops: Shop[]; startAt: MoneySec
   return (
     <div data-testid="money" className="mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-10 pt-7 pb-12 max-xl:px-7">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h1 className="page-title">{vi.tabs.money}</h1>
+        <h1 className="page-title">{vi.business.parts.money}</h1>
         <SegmentedControl testId="money-section" ariaLabel={t.sectionLabel} value={section} options={OPTIONS} onChange={setSection} />
       </header>
       <Page shops={ONLINE_ONLY.has(section) ? shops.filter(isOnline) : shops} onOpenSection={setSection} />

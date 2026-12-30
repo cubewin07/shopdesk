@@ -8,7 +8,7 @@ const shotsDir = path.join(root, 'test-results', 'screens');
 const LISTS = [
   { tab: 'tab-orders', button: 'export-orders', name: /don-hang-[\d-]+\.xlsx/, sheet: 'Đơn hàng' },
   { tab: 'tab-reviews', button: 'export-reviews', name: /danh-gia-[\d-]+\.xlsx/, sheet: 'Đánh giá' },
-  { tab: 'tab-money', button: 'export-costs', name: /chi-phi-.+\.xlsx/, sheet: 'Chi phí' },
+  { tab: 'part-money', button: 'export-costs', name: /chi-phi-.+\.xlsx/, sheet: 'Chi phí' },
 ] as const;
 
 /** Answers the system's save dialog, which a test can't reach: into `dir`, under the suggested name; or it is closed. */
@@ -62,6 +62,7 @@ test('the report and every list are saved where the owner says, and hold what th
 
   // 3. the lists
   for (const { tab, button, name, sheet } of LISTS) {
+    if (tab === 'part-money') await page.getByTestId('tab-overview').click();
     await page.getByTestId(tab).click();
     const file = await saved(page, button, name);
     expect(readSheets(readFileSync(path.join(dir, file))).map((s) => s.name)).toContain(sheet);

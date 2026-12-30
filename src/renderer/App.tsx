@@ -11,6 +11,7 @@ import { HandbooksView } from './components/handbooks/HandbooksView';
 import { HistoryView } from './components/history/HistoryView';
 import { InboxView } from './components/inbox/InboxView';
 import { OrdersView, type OrdersStart } from './components/orders/OrdersView';
+import { BusinessNav, PART_KEYS, PARTS, type Part } from './components/overview/BusinessNav';
 import { OverviewView } from './components/overview/OverviewView';
 import { RemoveShopDialog } from './components/RemoveShopDialog';
 import { SettingsView } from './components/SettingsView';
@@ -63,6 +64,8 @@ function AppShell() {
   }, [api]);
   /** Which orders Đơn hàng starts with: those asked for from Tổng quan, or all of them from the rail. */
   const [ordersStart, setOrdersStart] = useState<{ filter: OrdersStart; shopId?: string; seq: number }>({ filter: '', seq: 0 });
+  /** The part of Tổng quan that is open. */
+  const [part, setPart] = useState<Part>('today');
   /** The part Thu chi opens at, when a link asked for one. */
   const [moneyStart, setMoneyStart] = useState<{ section: MoneySection; seq: number }>({ section: 'costs', seq: 0 });
   /** The part of Đánh giá a link asked for. */
@@ -120,7 +123,7 @@ function AppShell() {
     setActiveShopId(null);
     setSettingsStart(null);
     if (t === 'orders') setOrdersStart((cur) => (cur.filter === '' && !cur.shopId ? cur : { filter: '', seq: cur.seq + 1 }));
-    if (t === 'money') setMoneyStart((cur) => (cur.section === 'costs' ? cur : { section: 'costs', seq: cur.seq + 1 }));
+    if (t === 'overview') setPart('today');
     if (t === 'reviews') setCareStart((cur) => (cur.section === 'ratings' ? cur : { section: 'ratings', seq: cur.seq + 1 }));
   };
   const openUpdate = () => {
@@ -135,8 +138,13 @@ function AppShell() {
     openTab('orders');
     setOrdersStart((cur) => ({ filter: '', shopId, seq: cur.seq + 1 }));
   };
+  const openPart = (p: Part) => {
+    openTab('overview');
+    setPart(p);
+    if (p === 'money') setMoneyStart((cur) => (cur.section === 'costs' ? cur : { section: 'costs', seq: cur.seq + 1 }));
+  };
   const openMoney = (section: MoneySection) => {
-    openTab('money');
+    openPart('money');
     setMoneyStart((cur) => ({ section, seq: cur.seq + 1 }));
   };
   const openCare = (section: CareSection) => {
@@ -161,12 +169,12 @@ function AppShell() {
       setPaletteOpen((v) => !v);
     },
     ...Object.fromEntries(
-      TAB_IDS.map((tabId) => [
-        `mod+${tabKey(tabId)}`,
+      [...TAB_IDS.map((id) => [tabKey(id), () => openTab(id)] as const), ...PARTS.flatMap((p) => (PART_KEYS[p] ? [[PART_KEYS[p], () => openPart(p)] as const] : []))].map(([key, open]) => [
+        `mod+${key}`,
         (e: KeyboardEvent) => {
           if (overlayStore.isOpen()) return;
           e.preventDefault();
-          openTab(tabId);
+          open();
         },
       ]),
     ),
@@ -195,7 +203,8 @@ function AppShell() {
         <div ref={contentRef} className="relative flex-1 overflow-auto">
           {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} startAt={settingsStart} />}
           {firstRun && (tab === 'overview' || tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
-          {tab === 'overview' && loaded && !firstRun && <OverviewView shops={everyShop} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} onOpenMoney={openMoney} onOpenCare={openCare} />}
+          {tab === 'overview' && loaded && !firstRun && <BusinessNav part={part} onPart={openPart} />}
+          {tab === 'overview' && part === 'today' && loaded && !firstRun && <OverviewView shops={everyShop} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} onOpenMoney={openMoney} onOpenCare={openCare} />}
           {tab === 'inbox' && loaded && !firstRun && (
             <InboxView
               shopManagerDryRun={shopManagerDryRun}
@@ -207,7 +216,7 @@ function AppShell() {
           )}
           {tab === 'orders' && <OrdersView key={ordersStart.seq} initialFilter={ordersStart.filter} initialShopId={ordersStart.shopId} shops={everyShop} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
           {tab === 'reviews' && loaded && <ReviewsView key={`care-${careStart.seq}`} startAt={careStart.section} shops={shops} onOpenShop={openShop} onOpenConversation={openConversationInInbox} />}
-          {tab === 'money' && loaded && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={everyShop} />}
+          {tab === 'overview' && part === 'money' && loaded && !firstRun && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={everyShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}
           {tab === 'handbooks' && <HandbooksView shops={shops} />}
@@ -224,6 +233,7 @@ function AppShell() {
         onClose={() => setPaletteOpen(false)}
         shops={shops}
         onSelectTab={openTab}
+        onSelectPart={openPart}
         onSelectShop={openShop}
         onSelectConversation={openConversationInInbox}
       />

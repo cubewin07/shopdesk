@@ -198,7 +198,7 @@ test('orders to ship open from Tổng quan already filtered; the rail opens them
   expect(screen.getByTestId('status-chip-all').getAttribute('aria-pressed')).toBe('true');
 });
 
-test('a link from Tổng quan opens its part of Thu chi; the rail opens the first', async () => {
+test('a link from Tổng quan opens its part of Thu chi; opened by itself it starts at the first', async () => {
   shops = [shop];
   api.overview.get = vi.fn(async (period) => emptyReport(period, { totals: { ...emptyReport().totals, revenue: 1, orders: 1 }, finance: finance({ net: null, gaps: ['goods'] }) }));
   render(<App />);
@@ -206,7 +206,7 @@ test('a link from Tổng quan opens its part of Thu chi; the rail opens the firs
   const part = (name: string) => screen.getByRole('radio', { name }).getAttribute('aria-checked');
   expect(part('Giá vốn')).toBe('true');
   fireEvent.click(screen.getByTestId('tab-overview'));
-  fireEvent.click(screen.getByTestId('tab-money'));
+  fireEvent.click(screen.getByTestId('part-money'));
   expect(part('Chi phí')).toBe('true');
 });
 

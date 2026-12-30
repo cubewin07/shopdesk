@@ -46,7 +46,7 @@ test('files of orders and payouts are looked at first, then imported', async ({ 
   );
 
   // 1. nothing imported yet; the file is chosen in the system's dialog
-  await page.getByTestId('tab-money').click();
+  await page.keyboard.press('Meta+0');
   await page.getByRole('radio', { name: 'Nhập file' }).click();
   await expect(page.getByText('Chưa nhập file nào.')).toBeVisible();
   await page.screenshot({ path: path.join(shotsDir, 'import-1-empty.png') });

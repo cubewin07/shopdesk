@@ -10,6 +10,7 @@ import type { OrderSort } from '../../core/orders/orders-store';
 import type { ExportKind } from '../../shared/exports';
 import type { Payment } from '../../core/store-sales/types';
 import type { MoneySection } from '../components/money/MoneyView';
+import type { Part } from '../components/overview/BusinessNav';
 import type { GuardReason } from '../../core/policy/guard';
 
 import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
@@ -25,12 +26,16 @@ export const vi = {
     inbox: 'Hộp thư',
     orders: 'Đơn hàng',
     reviews: 'Đánh giá',
-    money: 'Thu chi',
     approvals: 'Cần duyệt',
     history: 'Lịch sử trả lời',
     handbooks: 'Sổ tay',
     activity: 'Nhật ký',
     settings: 'Cài đặt',
+  },
+  /** The parts of Tổng quan. */
+  business: {
+    label: 'Các phần của Tổng quan',
+    parts: { today: 'Hôm nay', money: 'Thu chi' } satisfies Record<Part, string>,
   },
   noShops: 'Chưa có shop nào. Bấm “+ Thêm” để bắt đầu.',
   /** First run, before any shop is added. */
