@@ -153,6 +153,8 @@ export interface ShopContext {
   openSender?: () => InputPage;
   /** Opens a hidden page of its own for reading orders. Absent where the host has none. */
   openOrders?: () => ClosablePage;
+  /** The page the owner works in, to look at only: it is never navigated or clicked. Absent where the host has none. */
+  workspace?: () => Pick<PageHandle, 'url' | 'executeJavaScript'>;
   /** The shop is marked degraded only because a sync failed: a session that is still ok may announce itself again. */
   syncFailed?: () => boolean;
   emit: (e: ConnectorEvent) => void;
@@ -193,6 +195,8 @@ export interface PlatformConnector {
     stored?: readonly Order[];
     /** Some orders came in a format ShopDesk doesn't know; the others are returned. */
     onUnreadable?: (error: string) => void;
+    /** The orders are right, but newer ones may be missing (the source is cut off from the shop): the shop doesn't count as read. */
+    onPartial?: () => void;
     /** The codes of every order the platform still lists as unfinished, when it showed all of them. */
     onOpen?: (platformOrderIds: string[]) => void;
   }): Promise<Order[]>;

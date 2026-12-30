@@ -9,6 +9,8 @@ export interface ViewHost {
   destroyShopViews(shopId: string): Promise<void>;
   clearPartition(partition: string): Promise<void>;
   workerPage(shopId: string): PageHandle;
+  /** The page the owner works in, only to look at. */
+  workspacePage?(shopId: string): Pick<PageHandle, 'url' | 'executeJavaScript'>;
   /** The shop's hidden sender page, created on first use (Shopee sends; Phase 10). */
   senderPage?(shopId: string): InputPage;
   /** A new hidden page for reading the shop's orders; the caller closes it. */

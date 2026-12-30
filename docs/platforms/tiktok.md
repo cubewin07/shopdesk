@@ -44,6 +44,30 @@ debugger). Real captures stay in `spikes/tiktok-recon/captures/` (git-ignored).
 - Products: `GET /api/v1/product/tab/count/get` (count per tab). The shop has 0 live products ("Trên kệ 0") and
   66 under "Cần chú ý", so the product list call was not seen with data.
 
+## Orders, read by ShopDesk (2026-12-30)
+
+Seen on the order page of a real shop with 22 old orders, reading field names and codes only.
+
+- Order page: `/order?tab=<tab>&selected_sort=6` (6: newest first). Tabs: `all`, `to_ship`, `shipped`, `completed`,
+  `pending`, `cancellation`, `fail_delivery`. 20 orders a page; the address takes no page size or page number.
+- Order detail: `/order/detail?order_no=<id>&shop_region=VN`.
+- Logged out: the page goes to `/account/login` or `/account/register`.
+- The first `POST /api/fulfillment/order/list` leaves before the page is ready, so a wrapper installed then
+  would miss it. Nothing needs wrapping: the drawn table keeps its orders. From any `tr[data-log_order_status]`,
+  the React fibre a few levels up has `memoizedProps.data` (the orders) and, higher, `memoizedProps.pagination`
+  (`current`, `size`, `total`).
+- One order: `mainOrderId`, `createTime` (seconds, as text), `totalFee.price`, `orderStatus.skuDisplayStatus`,
+  `fulfillUnitList[].deliveryInfo.trackingNumber` and `skuList[]`: `productName`, `skuName` (the size),
+  `sellerSkuName` (the shop's own SKU), `quantity`, `price.price` (one piece), `totalPrice.price` (the line),
+  `orderStatus.skuDisplayStatus`. `price × quantity = totalPrice` in all 23 lines.
+- `skuDisplayStatus` uses TikTok Shop's published order states: 100 unpaid, 105 on hold, 111 awaiting shipment,
+  112 awaiting collection, 114 partially shipping, 121 in transit, 122 delivered, 130 completed, 140 cancelled.
+  111, 121, 122, 130 and 140 were seen on real orders and agree with Shop Manager's status for them.
+- `reverseInfo` (returns and cancellations) has `reverseType` 3 and 4 and `isPartialReverse`. What a finished
+  return looks like is not settled, so returns are not read yet.
+- **The slider check came on the second page load**, four minutes after the first, in a page driven by Shop
+  Manager. Not solved, not retried. ShopDesk loads one page per read, rarely, and stops at a check.
+
 ## Signing (not settled)
 
 The probe saw no signature parameters (`X-Bogus`, `msToken`, `_signature`) and no signature headers. That is

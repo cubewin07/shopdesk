@@ -1,9 +1,9 @@
 import { NotImplementedError } from '../registry';
-import type { Conversation, ConnectorEvent, Message, Order, PlatformConnector, Product, Review, SendResult, SessionState, ShopContext } from '../types';
+import type { Conversation, ConnectorEvent, Message, Order, OrderItem, PlatformConnector, Product, Review, SendResult, SessionState, ShopContext } from '../types';
 import { ShopManagerError, type ShopManagerClient } from './client';
-import { toConversation, toMessage, toOrder, toProduct, toReview } from './map';
-import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmReviewListSchema, SmSearchResultSchema, type SmSearchRow } from './schema';
-
+import { tiktokItems, toConversation, toMessage, toOrder, toProduct, toReview } from './map';
+import { available } from './reads';
+import { SmMessageListSchema, SmOrderSearchSchema, SmProductSearchSchema, SmReplyResultSchema, SmReviewListSchema, SmSearchResultSchema, SmSellersSchema, SmTiktokOrderSchema, type SmSearchRow } from './schema';
 
 /** Failures that say nothing about whether ShopManager sent the reply. */
 const UNCERTAIN = new Set<ShopManagerError['code']>(['unreachable', 'bad_response', 'http_error']);
@@ -35,6 +35,8 @@ const HEALTH_MS = 60_000;
 /** Sapo and ShopManager may stamp the same message a little apart. */
 const CLOCK_SLACK_MS = 60_000;
 const MAX_ROWS = 100;
+/** TikTok's compact order rows name one product and no size. This many orders are asked about one by one per read. */
+const SIZES_PER_READ = 60;
 /** ShopManager shows at most 20 product rows per call, whatever the limit. */
 const PRODUCT_PAGE = 20;
 /** Ratings are read live from Seller Center: at most this many pages at once, with a breath in between. */
@@ -62,6 +64,8 @@ export class ShopManagerConnector implements PlatformConnector {
   private readonly lastSeenTime = new Map<string, string>();
   private readonly seen = new Set<string>();
   private readonly known = new Set<string>();
+  /** TikTok orders whose products were read one by one. */
+  private readonly sizes = new Map<string, OrderItem[]>();
   private baselined = false;
   private healthy = true;
   private pollFailed = false;
@@ -265,7 +269,41 @@ export class ShopManagerConnector implements PlatformConnector {
     return { ok: true, platformMessageId: `sm-card:${Date.now()}` };
   }
 
-  async listOrders(opts: { since?: Date; limit?: number; onTruncated?: () => void }): Promise<Order[]> {
+  /** What ShopManager has stored. While it is logged out of the shop that stops growing: `onPartial` says so. */
+  async listOrders(opts: { since?: Date; limit?: number; onTruncated?: () => void; onPartial?: () => void }): Promise<Order[]> {
+    return available(async () => {
+      const orders = await this.storedOrders(opts);
+      if (opts.onPartial && !(await this.connected())) opts.onPartial();
+      if (this.platform === 'tiktok') await this.addSizes(orders);
+      return orders;
+    });
+  }
+
+  private async connected(): Promise<boolean> {
+    const { sellers } = (await this.client.call('sm_system_context', { sections: ['sellers'] }, SmSellersSchema)).data;
+    return sellers.items.find((s) => s.id === this.shop.smShopId)?.connected ?? false;
+  }
+
+  /** Newest first, some per read. An order that can't be read keeps what its compact row says. */
+  private async addSizes(orders: Order[]): Promise<void> {
+    let left = SIZES_PER_READ;
+    for (const o of orders) {
+      let items = this.sizes.get(o.platformOrderId);
+      if (!items && o.status !== 'cancelled' && left > 0) {
+        left -= 1;
+        try {
+          items = tiktokItems(await this.client.call('sm_tiktok_order_get', { orderId: o.platformOrderId }, SmTiktokOrderSchema));
+          this.sizes.set(o.platformOrderId, items);
+        } catch (e) {
+          if (!(e instanceof ShopManagerError)) throw e;
+          if (e.code === 'unreachable') left = 0;
+        }
+      }
+      if (items) o.items = items;
+    }
+  }
+
+  private async storedOrders(opts: { since?: Date; limit?: number; onTruncated?: () => void }): Promise<Order[]> {
     const filter: Record<string, unknown> = { shopDoc: this.shop.smShopId };
     if (opts.since) filter.timeOrder = { $gte: opts.since.toISOString() };
     const want = opts.limit ?? MAX_ROWS;

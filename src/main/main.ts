@@ -265,7 +265,14 @@ app.whenReady().then(async () => {
   const chats = new ChatSyncStore(db);
   const connectors = new ConnectorHost({
     repo,
-    connectorFor: (shop) => sm.connectorFor(shop) ?? sapoWiring.connectorFor(shop) ?? connectorFor(shop.platform, { reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) }),
+    connectorFor: (shop) => {
+      const other = sm.connectorFor(shop);
+      // TikTok's orders are ShopDesk's own reading; the rest of the shop still comes from ShopManager.
+      if (other && shop.platform !== 'tiktok') return other;
+      const viaSapo = other ? null : sapoWiring.connectorFor(shop);
+      if (viaSapo) return viaSapo;
+      return connectorFor(shop.platform, { other, reads: sm.readsFor(shop), demoOrders: process.env.SHOPDESK_DEMO_ORDERS === '1', log: (msg, details) => log.info({ shopId: shop.id, ...details }, msg) });
+    },
     inbox,
     outbox,
     orders,
