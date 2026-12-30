@@ -18,14 +18,14 @@ export interface OrderCase {
 /** What identifies a problem from one look to the next. */
 export const problemKey = (p: Problem): string => `${p.kind}|${p.name ?? ''}|${p.label ?? ''}`;
 
-/** Problems the case doesn't cover: new ones, and ones that got worse. A deadline is never covered by a claim. */
+/** Problems the case doesn't cover: new ones, and ones that got worse. A claim never covers a deadline: only the platform's page can say that it was answered. */
 export function uncovered(problems: readonly Problem[], c: OrderCase | null, tolerance: number): Problem[] {
   if (!c) return [...problems];
   const known = new Map(c.problems.map((p) => [problemKey(p), p]));
   return problems.filter((p) => {
     const was = known.get(problemKey(p));
     if (!was) return true;
-    if (p.kind === 'reply_due' && p.by !== was.by) return true;
+    if (p.kind === 'reply_due' && (c.state === 'claimed' || p.by !== was.by)) return true;
     return Math.abs(p.amount ?? 0) - Math.abs(was.amount ?? 0) > tolerance;
   });
 }

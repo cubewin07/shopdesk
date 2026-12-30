@@ -157,6 +157,16 @@ describe('what the owner does about a problem', () => {
     expect(tracking.page().orders.todo).toMatchObject([{ platformOrderId: 'A', problems: [{ label: 'Chương trình thử', amount: 43_000 }], settled: [{ label: 'Hoa hồng' }] }]);
   });
 
+  test('a claim never hides that Shopee still waits for an answer', () => {
+    keptCommission();
+    back('A', { stage: 'review', goodsBackAt: null, replyBy: iso(now + DAY) });
+    tracking.settle(shop, 'A', 'claimed');
+    expect(tracking.page().orders.todo).toMatchObject([{ platformOrderId: 'A', problems: [{ kind: 'reply_due' }], replyBy: iso(now + DAY) }]);
+    // Letting it go is another matter: then nobody answers.
+    tracking.settle(shop, 'A', 'accepted');
+    expect(tabs()).toMatchObject({ done: ['A'] });
+  });
+
   test('undone, it needs doing again; an order without a problem cannot be claimed', () => {
     keptCommission();
     tracking.settle(shop, 'A', 'accepted');
