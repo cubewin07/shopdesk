@@ -25,6 +25,8 @@ export interface StockApi {
   link(listing: ListingRef, goodsId: string | null): Promise<void>;
   unlink(listing: ListingRef): Promise<void>;
   links(goodsId: string): Promise<ListingRef[]>;
+  /** The owner has set the listing on the platform: what can be sold now is what it shows. */
+  checked(listing: ListingRef, onSale: boolean): Promise<void>;
   decide(shopId: string, platformOrderId: string, outcome: OrderOutcome): Promise<void>;
   /** Asks for a file in the system's dialog and says what it would do. Null: the dialog was closed. */
   chooseTransfer(): Promise<{ file: string; summary: TransferSummary } | { file: string; problem: string } | null>;

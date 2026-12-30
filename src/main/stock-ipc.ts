@@ -99,6 +99,7 @@ export function registerStockIpc(ipc: IpcMainLike, d: StockIpcDeps): void {
       const goodsId = Id.parse(id);
       return d.links.all().filter((l) => l.goodsId === goodsId).map(({ shopId, name, variant }) => ({ shopId, name, variant }));
     },
+    checked: (raw, onSale) => change(() => d.links.checked([{ ...Listing.parse(raw), onSale: z.boolean().parse(onSale) }])),
     decide: (shopId, orderId, raw) => {
       const outcome = z.enum(ORDER_OUTCOMES).parse(raw);
       change(() => {

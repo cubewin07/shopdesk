@@ -37,6 +37,21 @@ export class LinksStore {
     this.db.prepare('DELETE FROM listing_links WHERE shop_id = ? AND listing_key = ?').run(shopId, listingKey(listing));
   }
 
+  /** The shop now shows these listings as they should be: on sale, or sold out. */
+  checked(listings: readonly { shopId: string; name: string; variant: string; onSale: boolean }[]): void {
+    const at = this.now().toISOString();
+    const keep = this.db.prepare(
+      `INSERT INTO listing_checks (shop_id, listing_key, on_sale, checked_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (shop_id, listing_key) DO UPDATE SET on_sale = excluded.on_sale, checked_at = excluded.checked_at`,
+    );
+    for (const l of listings) keep.run(l.shopId, listingKey(l), l.onSale ? 1 : 0, at);
+  }
+
+  checks(): Map<string, { onSale: boolean; at: string }> {
+    const rows = this.db.prepare('SELECT shop_id AS shopId, listing_key AS key, on_sale AS onSale, checked_at AS at FROM listing_checks').all() as { shopId: string; key: string; onSale: number; at: string }[];
+    return new Map(rows.map((r) => [`${r.shopId}|${r.key}`, { onSale: r.onSale === 1, at: r.at }]));
+  }
+
   all(): Link[] {
     return this.db.prepare('SELECT shop_id AS shopId, listing_key AS key, name, variant, goods_id AS goodsId FROM listing_links').all() as Link[];
   }

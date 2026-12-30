@@ -2,7 +2,7 @@ import { DAY_MS } from '../stats/vn-time';
 import type { Database } from '../store/db';
 import type { GoodsStore } from './goods-store';
 import type { LinksStore } from './links-store';
-import { listingsToChange, type ListingToChange } from './listings';
+import { listingsToChange, shopsWithoutProducts, type ListingToChange } from './listings';
 import type { Stock } from './stock';
 import type { Goods, Level, OrderToCheck, PriceList, UnknownListing } from './types';
 
@@ -28,6 +28,8 @@ export interface StockPage {
   rows: StockRow[];
   priceLists: PriceList[];
   toChange: ListingToChange[];
+  /** Shops whose listings can't be compared, only watched for goods that sell out or come back. */
+  unread: string[];
   unknown: UnknownListing[];
   toCheck: OrderToCheck[];
 }
@@ -53,7 +55,8 @@ export function stockPage(d: { db: Database; goods: GoodsStore; links: LinksStor
       return { ...g, ...level, sold: sold.get(g.id) ?? 0, daysLeft: days, low: g.active && (g.minStock !== null ? level.sellable <= g.minStock : days !== null && days <= LOW_DAYS), prices: prices.get(g.id) ?? {}, listings: listings.get(g.id) ?? 0 };
     }),
     priceLists: d.goods.priceLists(),
-    toChange: openedAt ? listingsToChange(d.db, d.stock.matcher(), levels, daysLeft) : [],
+    toChange: openedAt ? listingsToChange(d.db, d.links, d.stock.matcher(), levels, daysLeft) : [],
+    unread: openedAt ? shopsWithoutProducts(d.db) : [],
     unknown: d.stock.unknown(),
     toCheck: d.stock.toCheck(),
   };

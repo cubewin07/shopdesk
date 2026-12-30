@@ -79,6 +79,20 @@ test('listings that promise too much come first, then those that show none; the 
   expect(row(pot).listings).toBe(3);
 });
 
+test('a shop without a product list is watched for goods that sell out or come back', () => {
+  const tiktok = new ShopsRepo(db).create({ platform: 'tiktok', displayName: 'Bếp Tóp' }).id;
+  links.set(tiktok, { name: 'Chảo T' }, pan, 'file');
+  links.set(tiktok, { name: 'Nồi T' }, pot, 'file');
+  stock.open([{ goodsId: pan, sellable: 0 }, { goodsId: pot, sellable: 3 }]);
+  const listing = { shopId: tiktok, name: 'Chảo T', variant: '' };
+  expect(page().unread).toContain(tiktok);
+  expect(page().toChange).toMatchObject([{ name: 'Chảo T', listed: null, sellable: 0, why: 'oversell' }]);
+  links.checked([{ ...listing, onSale: false }]);
+  expect(page().toChange).toEqual([]);
+  stock.count(pan, 4);
+  expect(page().toChange).toMatchObject([{ name: 'Chảo T', sellable: 4, why: 'sold_out' }]);
+});
+
 test('stock follows the orders as they are read, and says that it changed', () => {
   stock.open([{ goodsId: pan, sellable: 5 }]);
   let changed = 0;

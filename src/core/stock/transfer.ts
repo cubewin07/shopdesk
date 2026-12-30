@@ -87,6 +87,8 @@ export class Transfer {
     stock.settle();
 
     const levels = new Map(stock.levels().map((l) => [l.goodsId, l]));
+    // The earlier system set the listings until now.
+    links.checked(links.all().flatMap((l) => (l.goodsId ? [{ ...l, onSale: (levels.get(l.goodsId)?.sellable ?? 0) > 0 }] : [])));
     const shelf = plain.map((g) => ({ g, level: levels.get(idOf(g.sku))! }));
     const sum = (of: (x: (typeof shelf)[number]) => number) => shelf.reduce((n, x) => n + of(x), 0);
     return {
