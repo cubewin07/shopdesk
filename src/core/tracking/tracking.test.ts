@@ -234,6 +234,16 @@ describe('the page', () => {
     expect(tracking.page({ month: '2026-12' }).counts).toMatchObject({ todo: 1, done: 1 });
   });
 
+  test('a long list is cut, but never what needs doing', () => {
+    for (const id of ['A', 'B']) back(id, { goodsBackAt: null });
+    for (const id of ['C', 'D']) {
+      order(id);
+      pay(id);
+    }
+    const { orders } = tracking.page({}, 1);
+    expect([orders.todo.length, orders.done.length]).toEqual([2, 1]);
+  });
+
   test('one order with everything known about it', () => {
     keptCommission();
     const o = tracking.order(shop, 'A')!;

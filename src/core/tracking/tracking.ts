@@ -120,7 +120,8 @@ export class Tracking {
       unchecked: q.shopId ? unchecked.filter((id) => id === q.shopId) : unchecked,
       counts: { todo: lists.todo.length, returning: lists.returning.length, awaiting: lists.awaiting.length, done: lists.done.length },
       moneyUnread: lists.awaiting.filter((o) => o.undecided.includes('not_read')).length,
-      orders: { todo: lists.todo.slice(0, limit), returning: lists.returning.slice(0, limit), awaiting: lists.awaiting.slice(0, limit), done: lists.done.slice(0, limit) },
+      // What needs somebody is never left out.
+      orders: { todo: lists.todo, returning: lists.returning.slice(0, limit), awaiting: lists.awaiting.slice(0, limit), done: lists.done.slice(0, limit) },
       lost: lostSums(every.filter((o) => o.case?.state === 'accepted'), q.month),
     };
   }

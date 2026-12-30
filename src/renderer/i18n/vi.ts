@@ -1199,6 +1199,7 @@ export const vi = {
       readAt: (when: string) => `Đọc lúc ${when}`,
       goods: 'Hàng đã về',
       goodsNone: 'Đơn này không có hàng phải trả về.',
+      goodsUnknown: 'Chưa rõ hàng có đang trả về hay không.',
       carrier: 'Đơn vị vận chuyển báo giao về',
       carrierNo: 'chưa',
       shopSays: 'Shop',

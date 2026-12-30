@@ -1,5 +1,5 @@
 import type { OrderStatus, ReturnStage } from '../../connectors/types';
-import { isReadKey } from '../finance/settlement-reads';
+import { isReadKey, readKey } from '../finance/settlement-reads';
 import type { SettlementLine, StoredCharge } from '../finance/settlements-store';
 import { OWN_VOUCHER, type FeePart } from '../finance/types';
 import type { MissingData, OrderCheck } from '../reconcile/order-check';
@@ -146,15 +146,18 @@ function leftOver(charges: readonly StoredCharge[]): Map<string, Kept> {
 
 /** The charges behind the lines. Lines read before names were kept, or from a file, have only their kind. */
 function chargesOf(f: TrackFacts): StoredCharge[] {
-  if (f.charges.length > 0) return [...f.charges];
-  return f.lines.flatMap((l, i) => {
-    const base = { platformOrderId: l.platformOrderId ?? '', settlementKey: `line|${i}`, settledAt: l.settledAt, name: '', label: '' };
+  const named = new Set(f.charges.map((c) => c.settledAt));
+  const first = f.charges[0]?.settledAt;
+  const others = f.lines.filter((l) => !named.has(l.settledAt)).flatMap((l, i) => {
+    const id = l.platformOrderId ?? '';
+    const base = { platformOrderId: id, settlementKey: first === undefined ? `line|${i}` : readKey(id, l.settledAt > first ? `line|${i}` : undefined), settledAt: l.settledAt, name: '', label: '' };
     return [
       ...(l.gross ? [{ ...base, part: 'gross' as const, amount: l.gross }] : []),
       ...(l.refund ? [{ ...base, part: 'refund' as const, amount: -l.refund }] : []),
       ...Object.entries(l.fees).map(([part, amount]) => ({ ...base, part: part as FeePart, amount: -amount })),
     ].filter((c) => c.amount !== 0);
   });
+  return [...f.charges, ...others];
 }
 
 /** Whether an order went as it should, from what the platform says, what it paid and took, and what the shop has in hand (design §4). */
@@ -351,7 +354,7 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
     if (c.result === 'differs' && !problems.some((p) => p.kind === 'later_charge')) problems.push({ kind: 'paid_wrong', amount: c.difference });
     if (c.result === 'unknown' && c.missing) undecided.add(c.missing);
     for (const u of f.unusual) problems.push({ kind: 'unusual_fee', amount: u.charged - u.usual, name: u.part, part: u.part });
-    return c.paid === null ? 'open' : 'final';
+    return c.paid === null || c.result === 'waiting' ? 'open' : 'final';
   }
 
   /** Files tell of payouts by themselves: nobody has to ask. */

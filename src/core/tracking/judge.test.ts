@@ -79,6 +79,17 @@ describe('sold, and nobody asked for anything back', () => {
     expect(run({ created: 15 }).problems).toEqual([{ kind: 'not_paid', amount: 200_000, since: ago(1) }]);
   });
 
+  test('paid only in part before the deadline: the rest is still waited for', () => {
+    const part = [c('gross', 'PRODUCT_PRICE', 120_000), c('commission', 'COMMISSION_FEE', -12_000)];
+    expect(run({ created: 10, money: [{ at: 1, charges: part }] })).toMatchObject({ stage: 'to_be_paid', problems: [] });
+  });
+
+  test('a deduction that only a payout file tells of counts beside the charges that were read', () => {
+    const f = facts({ money: [{ at: 8, charges: PAYMENT }] });
+    const line: SettlementLine = { ...f.lines[0]!, settledAt: ago(2), gross: null, refund: 0, fees: { otherFee: 43_000 }, net: -43_000 };
+    expect(judge({ ...f, lines: [...f.lines, line], returns: [], check: { ...f.check } }, RULES, NOW).problems).toMatchObject([{ kind: 'later_charge', amount: 43_000 }]);
+  });
+
   test('on its way: a problem after 10 days without news', () => {
     expect(run({ status: 'shipping', created: 9 })).toMatchObject({ stage: 'shipping', problems: [] });
     expect(kinds({ status: 'shipping', created: 11 })).toEqual(['no_news']);

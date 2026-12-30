@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { AppEvent } from '../../../core/events';
-import type { CaseState } from '../../../core/tracking/cases';
+import { problemKey, type CaseState } from '../../../core/tracking/cases';
 import type { ReceiptOutcome } from '../../../core/tracking/receipts';
 import { RETURN_PAGE, type OrderSheetData } from '../../../shared/track';
 import { vi } from '../../i18n/vi';
@@ -67,7 +67,7 @@ function Wrong({ order: o }: { order: OrderSheetData }) {
       <Part title={title}>
         <ul className="border-t border-line">
           {problems.map((p) => (
-            <li key={`${p.kind}|${p.name}|${p.label}|${p.by}`} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
+            <li key={problemKey(p)} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
               <span className={bad ? 'font-semibold' : 'text-quiet'}>
                 {problemText(p)}
                 {p.by && <span className="block text-note font-normal text-muted">{`${s.by(moment(p.by))}, ${leftUntil(p.by, Date.now())}`}</span>}
@@ -154,7 +154,7 @@ function Goods({ order: o, onDone }: { order: OrderSheetData; onDone: () => Prom
   if (!o.returned) {
     return (
       <Part title={s.goods}>
-        <p className="border-t border-line pt-2.5 text-quiet">{s.goodsNone}</p>
+        <p className="border-t border-line pt-2.5 text-quiet">{o.undecided.includes('return_unknown') ? s.goodsUnknown : s.goodsNone}</p>
       </Part>
     );
   }
