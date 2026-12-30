@@ -49,8 +49,8 @@ function lazadaConnector(): PlatformConnector {
 }
 
 /** `reads`, `other`: Shop Manager as the second source of a Shopee shop, and of a TikTok shop. */
-export function connectorFor(platform: OnlinePlatform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void; demoOrders?: boolean; reads?: ShopReads | null; other?: PlatformConnector | null } = {}): PlatformConnector {
-  if (platform === 'fake') return new FakeConnector({ demoOrders: opts.demoOrders });
+export function connectorFor(platform: OnlinePlatform, opts: { log?: (msg: string, details?: Record<string, unknown>) => void; demoOrders?: boolean; demoReturns?: boolean; reads?: ShopReads | null; other?: PlatformConnector | null } = {}): PlatformConnector {
+  if (platform === 'fake') return new FakeConnector({ demoOrders: opts.demoOrders, demoReturns: opts.demoReturns });
   if (platform === 'shopee') return new ShopeeConnector({ log: opts.log, reads: opts.reads ?? undefined });
   if (platform === 'tiktok') return new TikTokConnector({ log: opts.log, other: opts.other ?? undefined });
   return lazadaConnector();
