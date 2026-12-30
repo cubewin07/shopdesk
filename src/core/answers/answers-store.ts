@@ -3,7 +3,7 @@ import type { Database } from '../store/db';
 
 /** How an answer reached the buyer: directly, the owner approved the draft, edited it, or Claude followed his instruction. */
 export type AnswerKind = 'auto' | 'approved' | 'edited' | 'instructed';
-export type AnswerStatus = 'sending' | 'sent' | 'failed';
+export type AnswerStatus = 'sending' | 'sent' | 'failed' | 'superseded';
 
 export interface Answer {
   id: string;
@@ -15,7 +15,7 @@ export interface Answer {
   text: string;
   escalationId: string | null;
   outboxIds: string[];
-  /** From the outbox items: any failed or blocked → failed, all sent → sent, otherwise sending. */
+  /** From the outbox items: any failed or blocked → failed, any dropped for a person's reply → superseded, all sent → sent, otherwise sending. */
   status: AnswerStatus;
   createdAt: string;
 }
@@ -42,6 +42,7 @@ const SELECT = `SELECT a.*, c.shop_id,
 function statusOf(statuses: string | null): AnswerStatus {
   const all = statuses ? statuses.split(',') : [];
   if (all.some((s) => s === 'failed' || s === 'blocked')) return 'failed';
+  if (all.includes('superseded')) return 'superseded';
   return all.length > 0 && all.every((s) => s === 'sent') ? 'sent' : 'sending';
 }
 

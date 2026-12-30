@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { AnswersStore } from '../core/answers/answers-store';
 import { AuditLog } from '../core/audit';
+import { EscalationsStore } from '../core/escalations/escalations-store';
 import { EventBus } from '../core/events';
+import { HandbookStore } from '../core/handbooks/handbook-store';
 import { InboxStore, type InboxItem } from '../core/inbox/inbox-store';
 import { OrdersStore } from '../core/orders/orders-store';
 import { ProductsStore } from '../core/orders/products-store';
 import { Outbox } from '../core/outbox/outbox';
+import { ChatHolds } from '../core/replies/chat-holds';
+import { ReplyService } from '../core/replies/reply-service';
+import { Settings } from '../core/settings';
 import { MemorySecretStore } from '../core/secrets';
 import { Overview, type OverviewReport } from '../core/stats/overview';
 import { ReviewsStore } from '../core/reviews/reviews-store';
@@ -49,6 +55,7 @@ let sent: { channel: string; payload: unknown }[];
 let bounds: unknown[];
 let db: ReturnType<typeof openDb>;
 let downloads: DownloadRegistry;
+let holds: ChatHolds;
 let revealed: string[];
 let opened: string[] = [];
 
@@ -64,6 +71,22 @@ beforeEach(() => {
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
   const host = new ConnectorHost({ repo, inbox, outbox, orders, products, reviews: new ReviewsStore(db), sync: new ShopSyncStore(db), bus, views: noopViews, sleep: () => new Promise(() => {}) });
+  const settings = new Settings(db, bus);
+  holds = new ChatHolds({ bus, inbox, outbox });
+  const replies = new ReplyService({
+    inbox,
+    escalations: new EscalationsStore(db, inbox),
+    handbooks: new HandbookStore(db),
+    settings,
+    orders,
+    answers: new AnswersStore(db),
+    audit,
+    bus,
+    shopOf: (id) => repo.get(id),
+    send: (req) => host.send(req),
+    outbox,
+    holds,
+  });
   const manager = new ShopManager({
     repo,
     bus,
@@ -80,7 +103,7 @@ beforeEach(() => {
   registerIpc(ipc, manager, bus, {
     send: (channel, payload) => sent.push({ channel, payload }),
     setContentBounds: (b) => bounds.push(b),
-  }, { inbox, host, downloads, showItemInFolder: (p) => void revealed.push(p), openPath: async (p) => (opened.push(p), ''), orders, products, overview: new Overview(db), sync: new ShopSyncStore(db), reviews: new ReviewsStore(db) });
+  }, { inbox, host, replies, holds, downloads, showItemInFolder: (p) => void revealed.push(p), openPath: async (p) => (opened.push(p), ''), orders, products, overview: new Overview(db), sync: new ShopSyncStore(db), reviews: new ReviewsStore(db) });
 });
 
 describe('registerIpc', () => {
@@ -189,6 +212,20 @@ describe('inbox and outbox ipc', () => {
       status: 'blocked',
       reasons: ['phone'],
     });
+  });
+
+  test('inbox:typing holds the chat, clearing releases it, and garbage is refused', async () => {
+    await ipc.invoke(CHANNELS.shopsAdd, { platform: 'fake', displayName: 'S' });
+    const [item] = (await vi.waitFor(async () => {
+      const list = (await ipc.invoke(CHANNELS.inboxList, { view: 'all' })) as InboxItem[];
+      expect(list.length).toBeGreaterThan(0);
+      return list;
+    }))!;
+    await ipc.invoke(CHANNELS.inboxTyping, item!.id, true);
+    expect(holds.active(item!.id)).toBe(true);
+    await ipc.invoke(CHANNELS.inboxTyping, item!.id, false);
+    expect(holds.active(item!.id)).toBe(false);
+    await expect(ipc.invoke(CHANNELS.inboxTyping, item!.id, 'yes')).rejects.toThrow();
   });
 
   test('an invalid payload is invalid', async () => {

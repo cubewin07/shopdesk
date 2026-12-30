@@ -10,7 +10,7 @@ export type ActivityKind = 'sent' | 'escalated' | 'problem' | 'money' | 'setting
 export const ACTIVITY_KINDS: readonly ActivityKind[] = ['sent', 'escalated', 'problem', 'money', 'settings'];
 
 const SENT = new Set(['outbox.sent', 'outbox.enqueue', 'escalation.sent_draft', 'escalation.sent_edited', 'reply', 'send_now']);
-const ESCALATED = new Set(['escalate', 'deny', 'escalation.opened', 'escalation.updated', 'escalation.instructed', 'escalation.ignored', 'escalation.holding', 'escalation.expired']);
+const ESCALATED = new Set(['escalate', 'deny', 'escalation.opened', 'escalation.updated', 'escalation.instructed', 'escalation.ignored', 'escalation.holding', 'escalation.expired', 'escalation.answered']);
 const PROBLEM = new Set(['outbox.blocked', 'outbox.stale', 'outbox.failed', 'shop.ready_failed', 'proxy.credentials_unavailable']);
 /** Thu chi: costs, cost prices, payouts matched by hand and imported files; and what is sold over the counter. */
 const MONEY_PREFIXES = ['cost.', 'cost_price.', 'import.', 'reconcile.', 'store_', 'stock.', 'goods.', 'party.', 'purchase.', 'cash.'];
@@ -43,6 +43,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   holder: vi.autopilot.holders,
   model: vi.autopilot.models,
   value: vi.approvalSettings.options,
+  why: vi.activity.superseded,
 };
 
 /** Codes in plain words; a key this app version doesn't know stays `key: value`, so nothing is lost. */

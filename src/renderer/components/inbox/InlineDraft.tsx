@@ -17,7 +17,7 @@ export function InlineDraft({
 }: {
   item: EscalationView;
   onActed: () => void;
-  /** The owner would rather answer in their own words; the draft keeps waiting. */
+  /** The owner would rather answer in their own words; the draft waits until they send, which closes it. */
   onWriteOwn: () => void;
 }) {
   const toast = useToast();

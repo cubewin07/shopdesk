@@ -12,7 +12,8 @@ import type { ReviewsStore } from '../core/reviews/reviews-store';
 import { COMPLAINT_TOPICS } from '../core/stats/topic-names';
 import type { ShopSyncStore } from '../core/stats/shop-sync-store';
 import type { ProductsStore } from '../core/orders/products-store';
-import type { EnqueueResult } from '../core/outbox/outbox';
+import type { ChatHolds } from '../core/replies/chat-holds';
+import type { AnswerResult, ReplyService } from '../core/replies/reply-service';
 import { FakeConnector } from '../connectors/fake/fake-connector';
 import type { ConnectorHost } from './connectors/connector-host';
 import { DuplicateShopNameError } from '../core/store/shops-repo';
@@ -81,6 +82,8 @@ const ProductQuery = z.object({ shopId: Id.optional(), query: z.string().max(100
 export interface InboxIpcDeps {
   inbox: InboxStore;
   host: ConnectorHost;
+  replies: Pick<ReplyService, 'answer'>;
+  holds: Pick<ChatHolds, 'hold' | 'release'>;
   downloads: DownloadRegistry;
   showItemInFolder: (filePath: string) => void;
   /** Says what went wrong; empty when it opened. */
@@ -92,7 +95,7 @@ export interface InboxIpcDeps {
   reviews: ReviewsStore;
 }
 
-export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, downloads, showItemInFolder, openPath, orders, products, overview, sync, reviews }: InboxIpcDeps): () => void {
+export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBus, renderer: RendererBridge, { inbox, host, replies, holds, downloads, showItemInFolder, openPath, orders, products, overview, sync, reviews }: InboxIpcDeps): () => void {
   ipc.handle(CHANNELS.shopsList, () => manager.list());
 
   ipc.handle(CHANNELS.shopsAdd, async (_e, raw): Promise<AddShopResult> => {
@@ -133,13 +136,18 @@ export function registerIpc(ipc: IpcMainLike, manager: ShopManager, bus: EventBu
     const id = Id.parse(raw);
     readChanged(id, inbox.markUnread(id));
   });
-  ipc.handle(CHANNELS.inboxSend, (_e, raw): EnqueueResult => {
+  ipc.handle(CHANNELS.inboxSend, (_e, raw): AnswerResult => {
     const req = SendReq.safeParse(raw);
     if (!req.success) return { status: 'invalid', error: 'bad_request' };
-    return host.send({ ...req.data, origin: 'human_app' });
+    return replies.answer(req.data);
   });
   ipc.handle(CHANNELS.inboxUnsent, (_e, id) => host.unsent(Id.parse(id)));
   ipc.handle(CHANNELS.inboxDismiss, (_e, id) => host.dismiss(Id.parse(id)));
+  ipc.handle(CHANNELS.inboxTyping, (_e, rawId, rawActive) => {
+    const id = Id.parse(rawId);
+    if (z.boolean().parse(rawActive)) holds.hold(id);
+    else holds.release(id);
+  });
   ipc.handle(CHANNELS.devSimulateBuyer, async (_e, shopId, text, conversationId) => {
     const connector = host.connectorOf(Id.parse(shopId));
     if (!(connector instanceof FakeConnector)) throw new Error('simulateBuyer only works for fake shops');

@@ -49,6 +49,10 @@ export type AppEvent =
       /** Who the reply was from (OutboxOrigin); lets the owner hear about his own shadow-week approvals. */
       origin?: 'ai_auto' | 'ai_after_instruction' | 'human_app' | 'owner_telegram';
     }
+  /** A person beat Claude to it: this reply of Claude's is never sent, and nothing failed. */
+  | { type: 'outbox.superseded'; shopId: string; conversationId: string; outboxId: string }
+  /** Nobody is typing in this chat any more: Claude may take it if it still needs a reply. `dropped`: Claude's queued texts the typing stopped. */
+  | { type: 'chat.hold_ended'; shopId: string; conversationId: string; dropped: string[] }
   | { type: 'outbox.dismissed'; shopId: string; conversationId: string; outboxId: string }
   | { type: 'claude.paused'; paused: boolean }
   | { type: 'escalation.changed'; escalationId: string; conversationId: string; status: EscalationStatus }

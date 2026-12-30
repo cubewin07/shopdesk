@@ -69,6 +69,65 @@ describe('Autopilot', () => {
     expect(f.model.requests).toHaveLength(2);
   });
 
+  test('a person answers while Claude thinks: no draft, and no second paid run', async () => {
+    f = autopilotFixture();
+    f.ap.start();
+    f.model.push(() => {
+      f.inbox.ingestMessage(f.shop.id, f.message({ sender: 'seller_human', text: 'còn em nhé' }));
+      return decided({ action: 'escalate', text: 'nháp', category: 'x', reason: 'y', confidence: 'high' });
+    });
+    const { conversationId } = f.incoming('còn hàng không');
+    await settle();
+    await settle(0);
+    expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['stale']);
+    expect(f.escalations.pendingFor(conversationId)).toBeNull();
+  });
+
+  test('no paid run while a person is typing; the chat is taken up when they stop', async () => {
+    f = autopilotFixture();
+    f.model.push(decided(REPLY));
+    f.ap.start();
+    const { conversationId } = f.incoming('còn hàng không');
+    f.holds.hold(conversationId);
+    await settle();
+    f.ap.tick();
+    await settle(0);
+    expect(f.model.requests).toHaveLength(0);
+    f.holds.release(conversationId);
+    await settle(0);
+    expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['sent']);
+  });
+
+  test("no run is paid for while a person's sent reply waits for its copy", async () => {
+    f = autopilotFixture();
+    f.ap.start();
+    const { conversationId, messageId } = f.incoming('còn hàng không');
+    f.replies.answer({ conversationId, text: 'BO', basedOnMessageId: messageId });
+    const item = f.outbox.next(f.shop.id)!;
+    f.outbox.markSending(item.id);
+    f.outbox.markSent(item.id, 'sm-send:1');
+    await settle();
+    f.ap.tick();
+    await settle(0);
+    expect(f.model.requests).toHaveLength(0);
+  });
+
+  test('a person starts typing while Claude thinks: held, then asked again', async () => {
+    f = autopilotFixture();
+    f.ap.start();
+    const { conversationId } = f.incoming('còn hàng không');
+    f.model.push(() => {
+      f.holds.hold(conversationId);
+      return decided(REPLY);
+    }, decided(REPLY));
+    await settle();
+    expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['held']);
+    expect(f.outbox.pendingCount(conversationId)).toBe(0);
+    f.holds.release(conversationId);
+    await settle(0);
+    expect(f.runs.recent(5).map((r) => r.outcome)).toEqual(['sent', 'held']);
+  });
+
   test('escalate decision opens an escalation with draft', async () => {
     f = autopilotFixture();
     f.model.push(decided({ action: 'escalate', text: 'Dạ shop giảm 5% ạ', category: 'discounts', reason: 'haggling', confidence: 'high' }));

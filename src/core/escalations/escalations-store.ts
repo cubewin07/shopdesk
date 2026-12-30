@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ConversationState, InboxStore } from '../inbox/inbox-store';
 import type { Database } from '../store/db';
 
-export type EscalationStatus = 'pending' | 'sent_draft' | 'sent_edited' | 'instructed' | 'ignored' | 'expired';
+export type EscalationStatus = 'pending' | 'sent_draft' | 'sent_edited' | 'instructed' | 'ignored' | 'expired' | 'answered';
 
 export interface Escalation {
   id: string;
@@ -64,6 +64,7 @@ const STATE_AFTER: Record<Exclude<EscalationStatus, 'pending'>, ConversationStat
   instructed: 'open',
   ignored: 'handled',
   expired: 'open',
+  answered: 'open',
 };
 
 /** Escalations hand a conversation to the owner. At most one is pending per conversation. */

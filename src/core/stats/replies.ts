@@ -1,4 +1,5 @@
 import type { MessageKind, Sender } from '../../connectors/types';
+import { MAY_HAVE_REACHED } from '../outbox/outbox';
 import type { Database } from '../store/db';
 import type { ChatSyncStore } from './chat-sync-store';
 import { authorsOf, type ReplyAuthor, type SentRow, type ShopMessage } from './reply-authors';
@@ -221,7 +222,7 @@ export class ReplyStats {
              AND EXISTS (SELECT 1 FROM escalations e WHERE e.conversation_id = o.conversation_id AND e.holding_sent = 1 AND e.created_at <= o.created_at AND (e.resolved_at IS NULL OR e.resolved_at >= o.created_at))
              AND NOT EXISTS (SELECT 1 FROM answers a, json_each(a.outbox_ids_json) j WHERE a.conversation_id = o.conversation_id AND j.value = o.id) AS holding
          FROM outbox o
-         WHERE o.conversation_id IN (${chats}) AND (o.status IN ('sending', 'sent') OR (o.status = 'failed' AND o.error IN ('unconfirmed', 'interrupted')))
+         WHERE o.conversation_id IN (${chats}) AND ${MAY_HAVE_REACHED}
          ORDER BY o.created_at, o.rowid`,
       )
       .iterate(...args) as Iterable<{ chat: string; id: string | null; text: string; origin: string; created_at: string; sent_at: string | null; holding: number }>;

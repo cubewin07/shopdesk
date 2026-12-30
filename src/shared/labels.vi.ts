@@ -70,6 +70,7 @@ export const escalationCategories: Record<string, string> = {
   autopilot_unsure: 'Claude tự động chưa chắc',
   owner_decides: 'Chủ shop quyết',
   urgent: 'Khách bức xúc',
+  cut_short: 'Tin gửi dở',
 };
 
 /** Gate and guard reason codes. */
@@ -79,6 +80,7 @@ export const escalationReasons: Record<string, string> = {
   order_status: 'Đơn của khách đang đổi trả/hủy',
   low_confidence: 'Claude chưa chắc câu trả lời',
   already_waiting_owner: 'Đang chờ chủ shop',
+  cut_short: 'Claude dừng giữa chừng vì có người gõ tin',
   phone: 'Có số điện thoại',
   url: 'Có đường link',
   email: 'Có email',

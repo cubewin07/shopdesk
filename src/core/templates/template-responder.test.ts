@@ -92,6 +92,16 @@ describe('TemplateResponder', () => {
     expect(f.escalations.pendingFor(b.conversationId)).toEqual(first);
   });
 
+  test('a chat a person is typing in gets no quick reply, and none is logged', () => {
+    const b = f.buyer('alo');
+    f.holds.hold(b.conversationId);
+    arrive('bảo hành bao lâu');
+    f.holds.release(b.conversationId);
+    expect(f.sent).toEqual([]);
+    expect(responder.handled(b.conversationId)).toBe(false);
+    expect(f.audit.recent(10).filter((e) => e.action === 'template.drafted')).toEqual([]);
+  });
+
   test('records the draft with its platform', () => {
     arrive('bảo hành bao lâu');
     const row = f.db.prepare("SELECT details_json FROM audit_log WHERE action = 'template.drafted'").get() as { details_json: string };

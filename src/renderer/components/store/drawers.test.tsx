@@ -62,3 +62,25 @@ test('counting: a new product, a corrected count, and one no longer counted', as
   await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Số đang có của Nắp kính' })).toBeNull());
   expect(count).toHaveBeenLastCalledWith({ name: 'Nắp kính', stock: null });
 });
+
+test('what is typed the moment a row appears stays', async () => {
+  const goods: StoreGoods[] = [{ name: 'Nắp kính', variant: '', sku: null, price: 45_000, stock: 5 }];
+  const count = vi.fn<(c: StockInput) => Promise<void>>(async () => {});
+  window.shopdesk = { store: { goods: async () => [], stock: async () => goods, count } } as unknown as ShopDeskApi;
+  // Called as soon as the row is in the page, before React runs its effects.
+  const typed = new Promise<HTMLInputElement>((resolve) => {
+    const watch = new MutationObserver(() => {
+      const left = document.getElementById('stock-Nắp kính|') as HTMLInputElement | null;
+      if (!left) return;
+      watch.disconnect();
+      fireEvent.change(left, { target: { value: '7' } });
+      resolve(left);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+  });
+  render(<StockDrawer onClose={() => {}} />);
+  const left = await typed;
+  expect(left.value).toBe('7');
+  fireEvent.blur(left);
+  await waitFor(() => expect(count).toHaveBeenLastCalledWith({ name: 'Nắp kính', stock: 7 }));
+});

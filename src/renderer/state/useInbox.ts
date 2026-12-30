@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InboxItem, InboxView, StoredMessage } from '../../core/inbox/inbox-store';
 import type { UnsentMessage } from '../../core/outbox/outbox';
 
-const REFRESH_ON = new Set(['inbox.updated', 'inbox.read', 'outbox.sent', 'outbox.failed', 'outbox.dismissed', 'escalation.changed', 'shop.removed', 'shop.updated']);
+const REFRESH_ON = new Set(['inbox.updated', 'inbox.read', 'outbox.sent', 'outbox.failed', 'outbox.superseded', 'outbox.dismissed', 'escalation.changed', 'shop.removed', 'shop.updated']);
 
 /** What was loaded for one chat, and nothing until it is: another buyer's messages must never stand under this one's name. */
 function useOfConversation<T>(conversationId: string | null, load: (id: string) => Promise<T>, nothing: T) {

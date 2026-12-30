@@ -20,7 +20,7 @@ export function registerWriteTools(server: McpServer, d: McpDeps): void {
         'Reply to a buyer. Goes through the safety pipeline: sensitive topics, risky orders, draft-only shops and low confidence are escalated to the owner instead of sent; phone numbers, links and banned words are blocked. ' +
         'State prices, stock, promotions or policies only from search_products or get_handbook; if they are missing, call escalate. ' +
         'based_on_message_id = latestMessageId you read. split_lines (default true) sends one message per line. ' +
-        'Returns sent | escalated | blocked | stale (re-read the conversation, then retry) | paused (stop) | invalid.',
+        'Returns sent | escalated | blocked | stale (re-read the conversation, then retry) | held (the owner is typing there: skip it, a buyer_message or owner_instruction event follows if it still needs a reply) | paused (stop) | invalid.',
       inputSchema: {
         conversation_id: Id,
         text: z.string().min(1).max(5000),
@@ -37,7 +37,8 @@ export function registerWriteTools(server: McpServer, d: McpDeps): void {
     'escalate',
     {
       description:
-        'Hand the conversation to the owner with your suggested reply (draft_reply) when you are unsure, a fact is missing, or the buyer wants something only the owner decides (discounts, returns, refunds, complaints). If the owner does not answer within the holding delay set for the shop, the buyer gets a short holding message (none when send_holding_message is false).',
+        'Hand the conversation to the owner with your suggested reply (draft_reply) when you are unsure, a fact is missing, or the buyer wants something only the owner decides (discounts, returns, refunds, complaints). If the owner does not answer within the holding delay set for the shop, the buyer gets a short holding message (none when send_holding_message is false). ' +
+        'Returns escalated | stale (a person already answered: nothing to do) | held (the owner is typing there: skip it) | paused (stop) | invalid.',
       inputSchema: {
         conversation_id: Id,
         category: z.string().min(1).max(40),

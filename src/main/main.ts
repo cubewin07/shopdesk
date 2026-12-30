@@ -14,6 +14,7 @@ import { HandbookStore } from '../core/handbooks/handbook-store';
 import { DutyRoster } from '../core/duty';
 import { EventFeed } from '../core/replies/event-feed';
 import { TemplateResponder } from '../core/templates/template-responder';
+import { ChatHolds } from '../core/replies/chat-holds';
 import { ReplyService } from '../core/replies/reply-service';
 import { Settings } from '../core/settings';
 import { EventBus } from '../core/events';
@@ -230,6 +231,7 @@ app.whenReady().then(async () => {
   protocol.handle(PHOTO_SCHEME, (req) => servePhoto(req.url, { messageMedia: (id) => inbox.messageMedia(id), fetchAs: (shopId, url) => photoHost.fetchAs(shopId, url) }));
   const outbox = new Outbox({ db, inbox, bus, audit, platformOf: (id) => repo.get(id)?.platform ?? null });
   outbox.failInterrupted();
+  const holds = new ChatHolds({ bus, inbox, outbox });
   const orders = new OrdersStore(db);
   const products = new ProductsStore(db);
   const reviews = new ReviewsStore(db);
@@ -281,6 +283,7 @@ app.whenReady().then(async () => {
     sync,
     chats,
     bus,
+    holds,
     views: viewHost,
     log: (msg, details) => log.info(details ?? {}, msg),
     fastPacing: process.env.SHOPDESK_FAST_PACING === '1',
@@ -289,10 +292,10 @@ app.whenReady().then(async () => {
   const handbooks = new HandbookStore(db);
   handbooks.ensureDefaults(globalHandbook, { shopee: shopeeHandbook, tiktok: tiktokHandbook, lazada: lazadaHandbook });
   const answers = new AnswersStore(db);
-  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), pendingCount: (id) => outbox.pendingCount(id) });
+  const replies = new ReplyService({ inbox, escalations, handbooks, settings, orders, answers, audit, bus, shopOf: (id) => repo.get(id), send: (req) => connectors.send(req), outbox, holds });
   // Quick replies run first (they listen by event type); the feed then skips what they answered.
   const templates = new TemplateResponder(bus, { inbox, escalations, orders, replies, audit, shopOf: (id) => repo.get(id), pendingCount: (id) => outbox.pendingCount(id) });
-  const feed = new EventFeed(bus, { inbox, escalations, skipBuyerMessage: (id) => templates.handled(id), outbox });
+  const feed = new EventFeed(bus, { inbox, escalations, skipBuyerMessage: (id) => templates.handled(id), outbox, holds });
   const roster = new DutyRoster(settings, bus);
   mcp = new McpHost({
     secrets,
@@ -350,7 +353,7 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed()) window.webContents.send(channel, payload);
     },
     setContentBounds: (b) => viewHost?.setContentBounds(b),
-  }, { inbox, host: connectors, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), openPath: (p) => shell.openPath(p), orders, products, overview, sync, reviews });
+  }, { inbox, host: connectors, replies, holds, downloads, showItemInFolder: (p) => shell.showItemInFolder(p), openPath: (p) => shell.openPath(p), orders, products, overview, sync, reviews });
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerFinanceIpc(ipcMain, { db, finance, audit });
@@ -432,7 +435,7 @@ app.whenReady().then(async () => {
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
   alertOwner = (text) => void tg.notifier.alert(text);
-  autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
+  autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, holds, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
   const pilot = autopilot;
   const work = workHold({
     claude: { stop: () => pilot.stop(), idle: () => pilot.autopilot.idle(), start: () => pilot.start() },

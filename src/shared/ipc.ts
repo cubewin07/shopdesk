@@ -3,7 +3,7 @@ import type { NavCommand, NavState } from '../core/browser';
 import type { NewShopInput, Platform, Shop, ShopMode, ShopStage } from '../core/domain';
 import type { AppEvent } from '../core/events';
 import type { InboxFilter, InboxItem, InboxView, StoredMessage } from '../core/inbox/inbox-store';
-import type { EnqueueResult, UnsentMessage } from '../core/outbox/outbox';
+import type { UnsentMessage } from '../core/outbox/outbox';
 import type { BuyerGap, OrderFilter, OrdersPage, StoredOrder } from '../core/orders/orders-store';
 import type { UnusualLimits, UnusualReason } from '../core/orders/unusual';
 import type { OverviewQuery, OverviewReport } from '../core/stats/overview';
@@ -30,7 +30,7 @@ import type { Escalation } from '../core/escalations/escalations-store';
 import type { Handbook, HandbookProposal, HandbookScope } from '../core/handbooks/handbook-store';
 import type { Answer, AnswerKind } from '../core/answers/answers-store';
 import type { HoldingDelay } from '../core/replies/holding-delay';
-import type { ActResult, OperatorAction } from '../core/replies/reply-service';
+import type { ActResult, AnswerResult, OperatorAction } from '../core/replies/reply-service';
 import type { AutopilotModel } from '../autopilot/model';
 import type { DutyHolder } from '../core/duty';
 import type { AutopilotAlert } from '../core/events';
@@ -56,6 +56,7 @@ export const CHANNELS = {
   inboxSend: 'inbox:send',
   inboxUnsent: 'inbox:unsent',
   inboxDismiss: 'inbox:dismiss',
+  inboxTyping: 'inbox:typing',
   devSimulateBuyer: 'dev:simulateBuyer',
   browserNavigate: 'browser:navigate',
   browserState: 'browser:state',
@@ -294,12 +295,14 @@ export interface ShopDeskApi extends Areas {
     messages(conversationId: string): Promise<StoredMessage[]>;
     markRead(conversationId: string): Promise<void>;
     markUnread(conversationId: string): Promise<void>;
-    /** Always sent as a human reply (origin `human_app`), through the outbox. */
-    send(req: SendReplyRequest): Promise<EnqueueResult>;
+    /** Always sent as a human reply (origin `human_app`), through the outbox. It beats Claude's reply and closes its draft. */
+    send(req: SendReplyRequest): Promise<AnswerResult>;
     /** Replies not delivered yet (on their way, or failed and not dismissed). */
     unsent(conversationId: string): Promise<UnsentMessage[]>;
     /** Put a failed reply aside. */
     dismiss(outboxId: string): Promise<void>;
+    /** The person typed in this chat (true), or cleared the text (false). Claude keeps out meanwhile. */
+    typing(conversationId: string, active: boolean): Promise<void>;
   };
   /** Fake shops only: lets a tester play the buyer. */
   dev: {

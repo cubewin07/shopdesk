@@ -8,6 +8,7 @@ import type { InboxStore } from '../core/inbox/inbox-store';
 import { ordersForClaude } from '../core/orders/orders-for-claude';
 import type { OrdersStore } from '../core/orders/orders-store';
 import type { ProductsStore } from '../core/orders/products-store';
+import type { Outbox } from '../core/outbox/outbox';
 import type { ReplyService } from '../core/replies/reply-service';
 import type { Settings } from '../core/settings';
 import { AUTOPILOT_INSTRUCTIONS, buildContext, type RunContext } from './context';
@@ -24,7 +25,9 @@ export interface AutopilotDeps {
   runs: RunsStore;
   replies: ReplyService;
   /** A reply still waiting to be sent means the conversation is answered: running again would only come back stale. */
-  outbox: { pendingCount(conversationId: string): number };
+  outbox: Pick<Outbox, 'pendingCount' | 'personSent'>;
+  /** Chats a person is typing in: a run there would be paid for nothing. */
+  holds: { active(conversationId: string): boolean };
   inbox: InboxStore;
   orders: OrdersStore;
   products: ProductsStore;
@@ -94,6 +97,10 @@ export class Autopilot {
       }),
       this.d.bus.on('escalation.changed', (e) => {
         if (e.status === 'instructed') this.enqueue({ conversationId: e.conversationId, trigger: 'instruction' });
+      }),
+      this.d.bus.on('chat.hold_ended', (e) => {
+        const shop = this.d.shops.get(e.shopId);
+        if (shop && !this.answeredInDryRun(e.conversationId, shop)) this.enqueue({ conversationId: e.conversationId, trigger: 'buyer' });
       }),
       this.d.bus.on('outbox.failed', (e) => {
         if (e.reason === 'dry_run') this.dryRunAnswered.set(e.conversationId, { messageId: this.latestBuyerMessage(e.conversationId), shopDryRun: this.d.shops.get(e.shopId)?.dryRun ?? false });
@@ -212,9 +219,10 @@ export class Autopilot {
     const shop = item ? this.d.shops.get(item.shopId) : null;
     if (!item || !shop || shop.mode === 'off' || this.d.roster.holder(shop.id) !== 'autopilot') return false;
     if ((this.cooling.get(conversationId) ?? 0) > this.now()) return false;
-    if (this.d.outbox.pendingCount(conversationId) > 0) return false;
+    if (this.d.outbox.pendingCount(conversationId) > 0 || this.d.holds.active(conversationId)) return false;
     if (this.d.escalations.unusedInstruction(conversationId)) return true;
-    return item.needsReply && !this.d.escalations.pendingFor(conversationId);
+    // A person's reply can be sent before its copy is in the inbox: until then the chat still looks unanswered.
+    return item.needsReply && !this.d.escalations.pendingFor(conversationId) && !this.d.outbox.personSent(conversationId);
   }
 
   private overDailyLimit(): boolean {
@@ -284,7 +292,7 @@ export class Autopilot {
   private act(ctx: RunContext, outcome: DecideOutcome): { result: RunOutcome; error: string | null } {
     const unsure = (reason: string, result: RunOutcome, draft: string | null = null, category = 'autopilot_unsure') => {
       const r = this.d.replies.escalate({ conversationId: ctx.conversationId, category, reason, draftReply: draft });
-      if (r.status === 'paused') return { result: 'paused' as const, error: null };
+      if (r.status === 'paused' || r.status === 'stale' || r.status === 'held') return { result: r.status, error: null };
       if (r.status === 'invalid') return { result: 'invalid' as const, error: r.error };
       return { result, error: null };
     };

@@ -156,6 +156,20 @@ describe('the "please wait" message', () => {
 });
 
 describe('Claude and people apart', () => {
+  test.each([
+    ['send_failed', "status = 'failed', error = 'send_failed'"],
+    ['verification_required', "status = 'failed', error = 'verification_required'"],
+    ['superseded between two tries', "status = 'superseded'"],
+  ])('Claude’s reply that reached the buyer though it ended as %s', (_name, ended) => {
+    const chat = say('buyer');
+    expect(f.outbox.enqueue({ conversationId: chat, text: 'Dạ dùng được ạ', origin: 'ai_auto', basedOnMessageId: `x${n}` })).toMatchObject({ status: 'queued' });
+    later(2 * MIN);
+    const item = f.outbox.next(f.shop.id)!;
+    f.db.exec(`UPDATE outbox SET ${ended}, attempts = 1 WHERE id = '${item.id}'`);
+    say('seller_human', item.text);
+    expect(figures()).toMatchObject({ claude: { answered: 1 }, people: { answered: 0 } });
+  });
+
   test('Claude’s own reply, though the platform calls it a person’s', () => {
     const chat = say('buyer');
     later(MIN);

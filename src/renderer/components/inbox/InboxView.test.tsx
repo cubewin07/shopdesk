@@ -51,7 +51,7 @@ beforeEach(() => {
       markRead: vi.fn(async () => {}),
       send: vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] })),
       unsent: vi.fn(async () => []),
-      dismiss: vi.fn(async () => {}),
+      dismiss: vi.fn(async () => {}), typing: vi.fn(async () => {}),
     },
     escalations: {
       list: vi.fn(async () => [...escalationsList]),
@@ -231,6 +231,21 @@ test("one reply box: this chat's draft takes its place, Tự viết and Xem bả
   expect(window.shopdesk.inbox.send).toHaveBeenCalledWith({ conversationId: 'c1', text: 'Mình nhắn trực tiếp', basedOnMessageId: null });
 });
 
+test('answering in their own words closes the draft: its notice goes, and the box stays theirs', async () => {
+  await draftArrives();
+  renderInbox();
+  fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
+  fireEvent.click(await screen.findByTestId('inline-draft-write-own'));
+  fireEvent.change(box()!, { target: { value: 'Dạ shop hoàn cho mình ạ' } });
+  expect(window.shopdesk.inbox.typing).toHaveBeenLastCalledWith('c1', true);
+  await act(async () => fireEvent.click(screen.getByTestId('composer-send')));
+  escalationsList = [];
+  await act(async () => emit({ type: 'escalation.changed', escalationId: 'e1', conversationId: 'c1', status: 'answered' }));
+  expect(screen.queryByTestId('composer-show-draft')).toBeNull();
+  expect(screen.queryByTestId('inline-draft')).toBeNull();
+  expect(box()!.value).toBe('');
+});
+
 test('a draft that arrives while the owner is typing leaves their box alone, and says it is there', async () => {
   renderInbox();
   fireEvent.click(await screen.findByTestId('conversation-Khách Hà'));
@@ -266,6 +281,8 @@ test('Chèn vào tin while a draft is shown puts the line in the owner\'s own bo
   fireEvent.change(screen.getByTestId('product-search'), { target: { value: 'chao' } });
   fireEvent.click(await screen.findByTestId('insert-p1-24cm'));
   expect(box()!.value).toBe('CHẢO 24cm: 189.000đ, còn hàng');
+  // Their reply has begun, so Claude keeps out as if they had typed it.
+  expect(window.shopdesk.inbox.typing).toHaveBeenCalledWith('c1', true);
 });
 
 test('shadow week: the reply box of a ShopManager conversation says replies are only recorded', async () => {

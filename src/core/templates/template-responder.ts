@@ -84,6 +84,7 @@ export class TemplateResponder {
     } else {
       outcome = replies.sendReply({ conversationId, text: match.text, basedOnMessageId: basedOn, confidence: 'high' }).status;
     }
+    if (outcome === 'stale' || outcome === 'held') return; // a person has this chat: nothing was drafted
     if (outcome === 'escalated' || outcome === 'sent' || outcome === 'blocked') this.answered.set(conversationId, basedOn);
     this.d.audit.record({ actor: 'system', action: 'template.drafted', shopId: shop.id, conversationId, details: { platform: shop.platform, templateId: match.id, outcome, topics } });
   }

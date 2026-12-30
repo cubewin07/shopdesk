@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import type { EnqueueResult } from '../../../core/outbox/outbox';
+import type { AnswerResult } from '../../../core/replies/reply-service';
 import { vi } from '../../i18n/vi';
 import { refusalLines } from './send-result';
 
@@ -15,7 +15,7 @@ export interface ComposerHandle {
 interface Props {
   /** Newest message the user can see; the reply is checked against it (freshness). */
   latestMessageId: string | null;
-  send: (text: string, basedOnMessageId: string | null) => Promise<EnqueueResult>;
+  send: (text: string, basedOnMessageId: string | null) => Promise<AnswerResult>;
   maxLength?: number | null;
   /** Says which shop the reply goes out from. */
   placeholder?: string;
@@ -25,10 +25,12 @@ interface Props {
   /** What was typed here before the owner left this chat. */
   initialText?: string;
   onTextChange?: (text: string) => void;
+  /** The person edited the text: true while there is some, false once cleared. Never for a restored text, nor on sending. */
+  onTyping?: (active: boolean) => void;
   ref?: Ref<ComposerHandle>;
 }
 
-export function Composer({ latestMessageId, send, maxLength, placeholder, onShowDraft, autoFocus, initialText = '', onTextChange, ref }: Props) {
+export function Composer({ latestMessageId, send, maxLength, placeholder, onShowDraft, autoFocus, initialText = '', onTextChange, onTyping, ref }: Props) {
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);
@@ -60,6 +62,7 @@ export function Composer({ latestMessageId, send, maxLength, placeholder, onShow
   useImperativeHandle(ref, () => ({
     focus: () => textareaRef.current?.focus(),
     insert(line: string) {
+      onTyping?.(true);
       setText((prev) => {
         if (!prev) return line;
         return prev.endsWith('\n') ? `${prev}${line}` : `${prev}\n${line}`;
@@ -127,7 +130,10 @@ export function Composer({ latestMessageId, send, maxLength, placeholder, onShow
           value={text}
           placeholder={placeholder ?? vi.inbox.placeholder}
           title={vi.inbox.composerHint}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            onTyping?.(e.target.value.trim() !== '');
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();

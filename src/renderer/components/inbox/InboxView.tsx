@@ -234,6 +234,7 @@ export function InboxView({
                 latestMessageId={latestMessageId}
                 initialText={typedReply(selected.id)}
                 onTextChange={(text) => keepTypedReply(selected.id, text)}
+                onTyping={(active) => void api.inbox.typing(selected.id, active)}
                 maxLength={maxLength}
                 placeholder={shop && vi.inbox.placeholderFrom(shop.displayName, vi.platform[shop.platform])}
                 onShowDraft={pendingEscalation ? () => setReply({ draftId, own: false, focus: false }) : undefined}
@@ -259,6 +260,7 @@ export function InboxView({
                 if (!showDraft) return composerRef.current?.insert(line);
                 const typed = typedReply(selected.id);
                 keepTypedReply(selected.id, typed ? `${typed}\n${line}` : line);
+                void api.inbox.typing(selected.id, true);
                 setReply({ draftId, own: true, focus: true });
               }}
               onOpenShop={onOpenShop}

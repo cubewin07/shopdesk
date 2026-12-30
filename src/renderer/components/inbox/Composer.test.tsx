@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import type { EnqueueResult } from '../../../core/outbox/outbox';
+import type { AnswerResult } from '../../../core/replies/reply-service';
 import { Composer } from './Composer';
 
 afterEach(cleanup);
 
-function setup(result: EnqueueResult) {
+function setup(result: AnswerResult) {
   const send = vi.fn(async (_text: string, _basedOn: string | null) => result);
   render(<Composer latestMessageId="m-7" send={send} />);
   fireEvent.change(screen.getByTestId('composer-input'), { target: { value: 'Dạ còn ạ' } });
@@ -34,6 +34,13 @@ test('a block notice goes away when a newer message arrives, keeping the typed t
 test('shows the stale message', async () => {
   setup({ status: 'stale' });
   expect(await screen.findByText('Khách vừa nhắn thêm, vui lòng đọc lại trước khi gửi')).toBeTruthy();
+});
+
+test("shows what Claude is sending right now and keeps the typed text", async () => {
+  setup({ status: 'claude_sending', text: 'Dạ size M còn ạ' });
+  expect(await screen.findByText('Claude đang gửi câu này cho khách. Xem lại rồi bấm Gửi nếu vẫn cần:')).toBeTruthy();
+  expect(screen.getByText('Dạ size M còn ạ')).toBeTruthy();
+  expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value).toBe('Dạ còn ạ');
 });
 
 test('clears on queued and sends based on the latest rendered message', async () => {
@@ -94,10 +101,10 @@ test('Shift+Enter does not send and Enter sends; hint and max 6 rows are applied
 });
 
 test('double-clicking send while pending fires send only once', async () => {
-  let resolve!: (r: EnqueueResult) => void;
+  let resolve!: (r: AnswerResult) => void;
   const send = vi.fn(
     () =>
-      new Promise<EnqueueResult>((r) => {
+      new Promise<AnswerResult>((r) => {
         resolve = r;
       }),
   );
@@ -112,4 +119,19 @@ test('double-clicking send while pending fires send only once', async () => {
 
   resolve({ status: 'queued', outboxId: 'o1', outboxIds: ['o1'] });
   await waitFor(() => expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value).toBe(''));
+});
+
+test('says when the person types or clears, not when a saved text is restored or sent', async () => {
+  const onTyping = vi.fn();
+  const send = vi.fn(async () => ({ status: 'queued' as const, outboxId: 'o1', outboxIds: ['o1'] }));
+  render(<Composer latestMessageId="m-1" send={send} initialText="đang gõ dở" onTyping={onTyping} />);
+  expect(onTyping).not.toHaveBeenCalled();
+  const input = screen.getByTestId('composer-input') as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: 'Dạ' } });
+  fireEvent.change(input, { target: { value: '' } });
+  fireEvent.change(input, { target: { value: 'Dạ còn ạ' } });
+  expect(onTyping.mock.calls).toEqual([[true], [false], [true]]);
+  fireEvent.click(screen.getByTestId('composer-send'));
+  await waitFor(() => expect(input.value).toBe(''));
+  expect(onTyping).toHaveBeenCalledTimes(3);
 });
