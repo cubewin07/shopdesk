@@ -8,7 +8,7 @@ function detail({ items, total }: Bought): number {
   if (items.some((i) => i.unnamed)) return 1;
   // All prices 0 in an order that cost something: the prices aren't known.
   if (total === 0 || items.some((i) => i.price > 0)) return 4;
-  return items.some((i) => i.sku) ? 3 : 2;
+  return items.some((i) => i.sku || i.variant) ? 3 : 2;
 }
 
 /** Whether `a` says less about the products than `b`. Then it never replaces it, however new it is. */

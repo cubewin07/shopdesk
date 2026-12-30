@@ -1,6 +1,7 @@
+import type { z } from 'zod';
 import { normalizeVi } from '../../core/policy/normalize';
 import type { Conversation, Message, MessageKind, Order, OrderItem, OrderStatus, Product, Review, Sender } from '../types';
-import type { SmMessage, SmOrderRow, SmProductRow, SmReviewRow, SmSearchRow } from './schema';
+import type { SmMessage, SmOrderRow, SmProductRow, SmReviewRow, SmSearchRow, SmTiktokOrderSchema } from './schema';
 
 const SENDERS: Record<string, Sender> = { customer: 'buyer', shop: 'seller_human', system: 'platform_bot' };
 const KINDS: Record<string, MessageKind> = { text: 'text', image: 'image', file_image: 'image', video: 'video', sticker: 'sticker', product: 'product_card', order: 'order_card' };
@@ -56,6 +57,10 @@ function itemsOf(summary: string | null | undefined, totalQty: number | null | u
       const named = { name: m[1]!, quantity: Number(m[2]), price: 0 };
       return m[3] ? [named, { name: `+${m[3]} món khác`, quantity: Math.max(1, (totalQty ?? 0) - named.quantity), price: 0, unnamed: true }] : [named];
     });
+}
+
+export function tiktokItems(r: z.infer<typeof SmTiktokOrderSchema>): OrderItem[] {
+  return r.data.listItem.map((l) => ({ name: l.productName, ...(l.modelName && { variant: l.modelName }), ...(l.sku && { sku: l.sku }), quantity: l.quantity, price: 0 }));
 }
 
 export function toOrder(platform: 'shopee' | 'tiktok', r: SmOrderRow): Order {
