@@ -8,7 +8,7 @@ import { OverlayProvider } from '../ui/overlay';
 import { CostPricesPage } from './CostPricesPage';
 
 const PAN = 'Chảo vân đá';
-const item = (name: string, over: Partial<CostItem> = {}): CostItem => ({ key: `${name}${over.variant ?? ''}`, product: name, name, variant: '', sku: null, shopIds: ['s1'], sold: 1, stock: null, heldOrders: 1, heldSales: 200_000, costs: [], several: false, prices: [], ...over });
+const item = (name: string, over: Partial<CostItem> = {}): CostItem => ({ key: `${name}${over.variant ?? ''}`, product: name, name, variant: '', sku: null, shopIds: ['s1'], sold: 1, stock: null, heldOrders: 1, heldSales: 200_000, costs: [], several: false, prices: [], fromStock: null, ...over });
 let items: CostItem[];
 let setCostPrice: ReturnType<typeof vi.fn<(p: SetCostPrice) => Promise<void>>>;
 const finance = { correctCostPrice: vi.fn(async () => {}), removeCostPrice: vi.fn(async () => {}) };
@@ -145,4 +145,13 @@ test('search finds a product without its accents', async () => {
   expect(screen.getAllByTestId('missing-price')).toHaveLength(1);
   fireEvent.change(screen.getByTestId('cost-prices-search'), { target: { value: 'bếp' } });
   expect(screen.getByText('Không có sản phẩm nào khớp với “bếp”.')).toBeTruthy();
+});
+
+test('a price that comes from the stock says so, instead of "Chưa có giá nào"', async () => {
+  items = [item(PAN, { heldOrders: 0, heldSales: 0, costs: [150_000], fromStock: 'Chảo 3 lớp 26' }), item('Nồi inox')];
+  await show();
+  fireEvent.click(screen.getByRole('button', { name: `Đổi giá vốn của ${PAN}` }));
+  const drawer = screen.getByTestId('cost-price-drawer');
+  expect(drawer.textContent).toContain('Đang dùng 150.000 ₫, giá vốn của “Chảo 3 lớp 26” trong kho');
+  expect(drawer.textContent).not.toContain('Chưa có giá nào');
 });

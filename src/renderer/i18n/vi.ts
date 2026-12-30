@@ -184,6 +184,7 @@ export const vi = {
       save: 'Lưu giá',
       history: 'Các giá đã nhập',
       noHistory: 'Chưa có giá nào.',
+      fromStock: (price: string, goods: string) => `Đang dùng ${price}, giá vốn của “${goods}” trong kho. Giá bạn nhập ở trên sẽ được dùng thay, cho đến khi kho có giá mới hơn.`,
       always: 'cho mọi đơn từ trước tới nay',
       since: (d: string) => `từ ${d}`,
       onlyShop: (name: string) => `chỉ ở ${name}`,

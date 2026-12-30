@@ -8,7 +8,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Drawer } from '../ui/Drawer';
 import { AmountField } from './AmountField';
 import { readAmount } from './amount';
-import { itemName, priceTarget, sinceText, vnToday } from './cost-item';
+import { itemName, priceTarget, pricesText, sinceText, vnToday } from './cost-item';
 
 const t = vi.money.costPrices;
 
@@ -73,8 +73,9 @@ export function CostPriceDrawer({ item, shops, siblings, onChanged, onClose }: P
 
       <section className="flex flex-col gap-2">
         <h3 className="section-title text-[19px]">{t.history}</h3>
+        {item.fromStock && <p className="text-muted">{t.fromStock(pricesText(item), item.fromStock)}</p>}
         {item.prices.length === 0 ? (
-          <p className="text-muted">{t.noHistory}</p>
+          !item.fromStock && <p className="text-muted">{t.noHistory}</p>
         ) : (
           <ul className="border-t border-line">
             {item.prices.map((p) => (
