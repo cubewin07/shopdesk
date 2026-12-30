@@ -35,6 +35,7 @@ import type { AutopilotModel } from '../autopilot/model';
 import type { DutyHolder } from '../core/duty';
 import type { AutopilotAlert } from '../core/events';
 import type { FeedbackContext, FeedbackInput, FeedbackResult } from '../core/feedback/feedback';
+import type { Areas } from './areas';
 import type { BackupState } from './backup';
 import type { UpdateNotice, UpdateState } from '../core/update/update-flow';
 
@@ -274,7 +275,7 @@ export type MatchResult = { ok: true } | { ok: false; error: MatchError };
 export type AddShopResult = { ok: true; shop: Shop } | { ok: false; error: string };
 
 /** Exposed to the app's renderer as `window.shopdesk` (never to shop views). */
-export interface ShopDeskApi {
+export interface ShopDeskApi extends Areas {
   shops: {
     list(): Promise<Shop[]>;
     add(input: NewShopInput): Promise<AddShopResult>;

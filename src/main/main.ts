@@ -46,6 +46,12 @@ import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
 import { registerImportIpc } from './import-ipc';
 import { DailyBackup } from './backup/daily-backup';
+import { registerStockIpc } from './stock-ipc';
+import { GoodsStore } from '../core/stock/goods-store';
+import { keepStock } from '../core/stock/keeper';
+import { LinksStore } from '../core/stock/links-store';
+import { Stock } from '../core/stock/stock';
+import { Transfer } from '../core/stock/transfer';
 import { registerBackupIpc } from './backup-ipc';
 import { registerExportIpc } from './export-ipc';
 import { printPdf } from './export/print-pdf';
@@ -319,6 +325,23 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerFinanceIpc(ipcMain, { db, finance, audit });
+  const goods = new GoodsStore(db);
+  const links = new LinksStore(db);
+  const stock = new Stock({ db, settings, goods, links });
+  keepStock(bus, stock, { onError: (e) => log.error({ error: String(e) }, 'stock not settled') });
+  registerStockIpc(ipcMain, {
+    db,
+    goods,
+    links,
+    stock,
+    transfer: new Transfer({ db, goods, links, stock, audit, bus }),
+    audit,
+    bus,
+    choosePath: async () => {
+      const r = await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+  });
   registerStoreSalesIpc(ipcMain, new StoreSales({ db, repo, orders, products, audit, bus }));
   registerOrdersIpc(ipcMain, { orders, unusual });
   watchUnusualOrders(bus, unusual, { onError: (e) => log.error({ error: String(e) }, 'unusual orders not checked') });

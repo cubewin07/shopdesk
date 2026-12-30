@@ -39,6 +39,11 @@ export class GoodsStore {
     return id;
   }
 
+  /** The goods keep their stock, links and prices under another code. */
+  renameSku(id: string, sku: string): void {
+    this.db.prepare('UPDATE goods SET sku = ?, sku_key = ? WHERE id = ?').run(sku.trim(), skuKey(sku), id);
+  }
+
   setMinStock(id: string, minStock: number | null): void {
     this.db.prepare('UPDATE goods SET min_stock = ?, updated_at = ? WHERE id = ?').run(minStock, this.now().toISOString(), id);
   }
