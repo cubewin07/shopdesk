@@ -42,7 +42,9 @@ Stock starts at the **opening**, with the numbers of a file. Orders placed befor
 
 By link (shop, product name and variant), else by SKU when it is exactly one of the goods. Never by a similar name; that is only suggested. A line that fits nothing takes nothing and is listed under **Chưa trừ kho**.
 
-**Liên kết** offers up to three goods for each listing (`src/core/stock/suggest.ts`), and the owner presses the right one. It weighs the words both share against what tells kitchenware apart: size, steel, layers, with or without a lid, coating, price, SKU. Goods of another size are never offered. A product sold in several sizes gets no suggestion while its order doesn't say which one. Pieces that a source only counts ("+2 món khác") can't be linked, so the page says how many there are.
+**Liên kết** offers up to three goods for each listing (`src/core/stock/suggest.ts`), and the owner presses the right one. It weighs the words both share against what tells kitchenware apart: size, steel, layers, with or without a lid, coating, price, SKU. Goods of another size are never offered. A product sold in several sizes gets no suggestion while its order doesn't say which one. Pieces that a source only counts ("+2 món khác") can't be linked, so the page says how many there are. Best sellers come first.
+
+**Tìm sản phẩm khớp** links many at once, for the first 3 days after the start. Until then the shops still show the numbers that the old stock app wrote, so a listing and its goods show the same stock. It lists the goods that fit by words and have exactly that stock, where no other comes close and nothing the listing says speaks against it (lid, pieces, size, steel, coating, an extra pan or steamer, a price that is far off). With 3 or fewer left, equal numbers are common, so the words must point to the same goods. The owner sees each pair, the least certain first, takes out what is wrong, and presses once; one press undoes it. Nothing is linked without that press, and a link the owner made by hand stands.
 
 ## 3. Listings to change
 
