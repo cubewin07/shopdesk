@@ -143,6 +143,14 @@ describe('everything came back', () => {
     expect(run({ money: later, returns: [back({ changedAt: ago(0.5) })], receipt: 'good' })).toMatchObject({ stage: 'coming_back', problems: [], undecided: ['money_not_read'] });
   });
 
+  test('marked returned, and Shopee was never asked what it paid: open, never done', () => {
+    expect(judge(facts({ status: 'return_refund', asked: null }), RULES, NOW)).toMatchObject({ stage: 'to_be_paid', problems: [], undecided: ['return_unknown', 'not_read'] });
+  });
+
+  test('marked returned without a return to be found: it says so', () => {
+    expect(judge(facts({ status: 'return_refund' }), RULES, NOW).undecided).toEqual(['return_unknown']);
+  });
+
   test("a cancelled order that was still charged for, without any return", () => {
     expect(run({ status: 'cancelled', money: [{ at: 3, charges: [c('commission', 'COMMISSION_FEE', -5_000)] }] }).problems).toMatchObject([{ kind: 'kept_charge', amount: 5_000 }]);
   });

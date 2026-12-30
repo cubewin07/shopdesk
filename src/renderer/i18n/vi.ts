@@ -1155,6 +1155,7 @@ export const vi = {
     /** What keeps an order from being called right. */
     undecided: {
       money_not_read: 'Chưa đọc tiền của đơn này từ khi đơn trả hàng thay đổi',
+      return_unknown: 'Sàn ghi đơn này đã trả hàng, nhưng ShopDesk không thấy đơn trả hàng nào của nó',
       returns_not_read: 'Có khoản trừ từ trước khi ShopDesk theo dõi đơn trả hàng, nên không rõ vì sao',
       back_before: 'Hàng về trước khi ShopDesk bắt đầu theo dõi, nên shop không được hỏi đã nhận chưa',
       piece_prices: 'Không biết giá của từng món được trả, nên chưa so được số tiền sàn trừ',

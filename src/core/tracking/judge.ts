@@ -59,6 +59,8 @@ export type Undecided =
   | 'returns_not_read'
   /** The goods came back before ShopDesk began to follow, so nobody was asked. */
   | 'back_before'
+  /** The order says it was returned, and the shop's list of returns has nothing of it. */
+  | 'return_unknown'
   /** What the returned pieces cost isn't known. */
   | 'piece_prices';
 
@@ -216,6 +218,12 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
     const underWay = refunds.some((x) => UNDER_WAY.has(x.stage));
     if (f.returns.length > 0 && (f.moneyAskedAt === null || f.moneyAskedAt < changed) && !fromFile()) {
       undecided.add('money_not_read');
+      return 'open';
+    }
+    if (f.returns.length === 0 && f.status === 'return_refund') undecided.add('return_unknown');
+    // No lines prove nothing as long as nobody asked.
+    if (f.lines.length === 0 && f.moneyAskedAt === null) {
+      undecided.add('not_read');
       return 'open';
     }
     if (f.lines.length === 0) return underWay ? 'open' : 'final'; // nothing was paid, and nothing taken
