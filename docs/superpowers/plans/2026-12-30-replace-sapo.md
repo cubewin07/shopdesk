@@ -30,6 +30,6 @@
 - [ ] The final numbers, evening of 31/12, with the owner
 
 ## Later, each with its own plan
-- ShopDesk reads TikTok and Lazada orders itself
+- ShopDesk reads TikTok orders itself ([plan](2026-12-30-tiktok-own-orders.md)); Lazada after that
 - Official API access and stock push (#21)
 - A second user (#32, #36)
