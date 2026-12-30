@@ -41,6 +41,7 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
   const byMoney = db.prepare(`SELECT ${SELECT} FROM settlements WHERE shop_id = ? AND platform_order_id = ? AND net = ? AND settled_at >= ? AND settled_at < ?`);
   // An order read from the shop's own page has all its lines, by the day of release. Files may name another day, or tell several as one.
   const byRead = db.prepare(`SELECT ${SELECT} FROM settlements WHERE shop_id = ? AND platform_order_id = ? AND ${IS_READ_KEY} ORDER BY settled_at`);
+  const askedAt = db.prepare("SELECT asked_at FROM settlement_reads WHERE shop_id = ? AND platform_order_id = ? AND answer = 'paid'").pluck();
   const remove = db.prepare('DELETE FROM settlements WHERE id = ?');
   const rename = db.prepare('UPDATE settlements SET natural_key = ? WHERE id = ?');
 
@@ -53,7 +54,7 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
     let s: SettlementInput = f.lines ? { ...f, ...withLines(db, shopId, f.naturalKey, f.lines) } : f;
     if (!grossHolds) s = { ...s, gross: undefined };
     const there = (byKey.get(shopId, s.naturalKey) ?? sameMoney(s)) as Stored | undefined;
-    if (!there && toldAsOne(s)) {
+    if (!there && toldByRead(s)) {
       n.known += 1;
       continue;
     }
@@ -90,9 +91,10 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
     if (other) matched.add(other.id);
     return other;
   }
-  /** What was read of this order comes to the file's one amount. */
-  function toldAsOne(s: SettlementInput): boolean {
+  /** The platform was asked after that day, or what it said comes to the file's one amount. */
+  function toldByRead(s: SettlementInput): boolean {
     const rows = s.platformOrderId ? (byRead.all(shopId, s.platformOrderId) as Stored[]) : [];
+    if (rows.length > 0 && s.settledAt <= ((askedAt.get(shopId, s.platformOrderId) as string | undefined) ?? '')) return true;
     return rows.length > 1 && rows.reduce((sum, r) => sum + r.net!, 0) === s.net;
   }
 

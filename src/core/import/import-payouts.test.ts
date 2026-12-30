@@ -119,6 +119,12 @@ describe("orders whose fees were read from the shop's own page", () => {
     expect(total().net).toBe(-5000);
   });
 
+  test('nor does one whose amounts are rounded another way: Shopee was asked after that day', () => {
+    new SettlementReads(f.db, () => new Date('2026-12-20T03:00:00.000Z')).record(f.shop.id, [{ platformOrderId: 'A1', lines: [payment] }]);
+    expect(f.run(`${HEAD}A1;2026-12-12;200.000;-21.000;0;-3.001;175.999\n`, P).counts).toMatchObject({ added: 0, known: 1 });
+    expect(total()).toMatchObject({ net: 176000, total: 24000 });
+  });
+
   test('a file read while Shopee was being asked keeps the order', () => {
     f.run(`${HEAD}A1;2026-12-10;200.000;-21.000;0;-3.000;176.000\n`, P);
     expect(reads().record(f.shop.id, [{ platformOrderId: 'A1', lines: [payment] }])).toBe(0);
