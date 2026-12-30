@@ -88,7 +88,7 @@ describe('from shipped to money in hand', () => {
     expect(tabs()).toMatchObject({ awaiting: ['A'] });
     later(1);
     order('A', 'completed');
-    expect(tracking.page()).toMatchObject({ counts: { awaiting: 1 }, moneyUnread: 0 });
+    expect(tracking.page()).toMatchObject({ counts: { awaiting: 1 }, moneyUnread: 1 });
     later(2);
     order('A', 'completed');
     pay('A');
@@ -224,6 +224,14 @@ describe('the page', () => {
     expect(page.unchecked).toEqual([tiktok]);
     expect(page.shops).toMatchObject([{ shopId: shop, readAt: iso(now) }, { shopId: unread, readAt: null }]);
     expect(page.counts).toEqual({ todo: 0, returning: 0, awaiting: 0, done: 0 });
+  });
+
+  test('says how many orders it has not asked Shopee about, also before they are late', () => {
+    order('A');
+    order('B');
+    order('C', 'shipping');
+    reads.record(shop, [{ platformOrderId: 'B', lines: [] }]);
+    expect(tracking.page()).toMatchObject({ counts: { awaiting: 3 }, moneyUnread: 1 });
   });
 
   test('a month hides other orders, never what needs doing', () => {

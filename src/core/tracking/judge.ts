@@ -353,6 +353,8 @@ export function judge(f: TrackFacts, r: JudgeRules, now: number): Verdict {
     if (c.result === 'overdue') problems.push({ kind: 'not_paid', amount: c.sales, ...(c.dueAt !== null ? { since: new Date(c.dueAt).toISOString() } : {}) });
     if (c.result === 'differs' && !problems.some((p) => p.kind === 'later_charge')) problems.push({ kind: 'paid_wrong', amount: c.difference });
     if (c.result === 'unknown' && c.missing) undecided.add(c.missing);
+    // Before its deadline too: it may have been paid long ago.
+    if (f.status === 'completed' && f.lines.length === 0 && f.moneyAskedAt === null) undecided.add('not_read');
     for (const u of f.unusual) problems.push({ kind: 'unusual_fee', amount: u.charged - u.usual, name: u.part, part: u.part });
     return c.paid === null || c.result === 'waiting' ? 'open' : 'final';
   }
