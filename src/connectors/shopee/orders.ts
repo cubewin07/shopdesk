@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Order, OrderStatus } from '../types';
+import type { Order, OrderItem, OrderStatus } from '../types';
 import type { PageRequest, PageResponse } from './page-api';
 
 /**
@@ -51,6 +51,20 @@ const Vnd = z
   .regex(/^\d+(\.\d+)?$/, 'not a price')
   .transform(Number);
 
+const OrderLine = z.object({
+  amount: z.number(),
+  order_price: Vnd,
+  product: z.object({ name: z.string(), sku: z.string().nullish() }),
+  item_model: z.object({ name: z.string(), sku: z.string().nullish() }).nullish(),
+});
+
+function toItem(i: z.infer<typeof OrderLine>): OrderItem {
+  const variant = i.item_model?.name;
+  // The product's own SKU says which goods it is only where there is a single variant.
+  const sku = i.item_model?.sku?.trim() || (variant ? '' : i.product.sku?.trim());
+  return { name: i.product.name, ...(variant && { variant }), ...(sku && { sku }), quantity: i.amount, price: i.order_price };
+}
+
 const DetailSchema = z.object({
   code: z.literal(0),
   data: z.object({
@@ -58,9 +72,10 @@ const DetailSchema = z.object({
     total_price: Vnd,
     list_type: z.number(),
     logistics_status: z.number(),
-    status_info: z.object({ status: z.string() }),
+    // Left out of orders that wait for shipping or were cancelled (docs/platforms/shopee.md). `list_type` says what they are.
+    status_info: z.object({ status: z.string().nullish() }).nullish(),
     create_time: z.number().positive(),
-    order_items: z.array(z.object({ amount: z.number(), order_price: Vnd, product: z.object({ name: z.string() }), item_model: z.object({ name: z.string(), sku: z.string().nullish() }).nullish() })),
+    order_items: z.array(OrderLine),
     buyer_user: z.object({ user_id: z.union([z.number(), z.string()]), user_name: z.string().nullish() }),
   }),
 });
@@ -78,10 +93,10 @@ export function toShopeeOrder(json: unknown, readAt: string): Order {
     buyerId: String(d.buyer_user.user_id),
     ...(d.buyer_user.user_name?.trim() && { buyerName: d.buyer_user.user_name.trim() }),
     status: listed === 'shipping' && d.logistics_status === DELIVERY_DONE ? 'delivered' : listed,
-    platformStatus: d.status_info.status,
+    platformStatus: d.status_info?.status ?? '',
     total: d.total_price,
     currency: 'VND',
-    items: d.order_items.map((i) => ({ name: i.product.name, ...(i.item_model?.name && { variant: i.item_model.name }), ...(i.item_model?.sku?.trim() && { sku: i.item_model.sku.trim() }), quantity: i.amount, price: i.order_price })),
+    items: d.order_items.map(toItem),
     createdAt: new Date(d.create_time * 1000).toISOString(),
     updatedAt: readAt,
   };

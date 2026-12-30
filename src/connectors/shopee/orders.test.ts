@@ -70,6 +70,21 @@ describe("one order's detail", () => {
     expect(o).not.toHaveProperty('buyerName');
   });
 
+  test('a product without variants has its SKU on the product; with variants that SKU names no size, so it is left out', () => {
+    const line = (item_model: unknown) => toShopeeOrder(withData({ order_items: [{ amount: 1, order_price: '450000', product: { name: 'Chảo', sku: ' CVD ' }, item_model }] }), AT).items[0]!;
+    expect(line({ name: '', sku: '' }).sku).toBe('CVD');
+    expect(line(null).sku).toBe('CVD');
+    expect(line({ name: '28cm', sku: '' })).not.toHaveProperty('sku');
+    expect(line({ name: '28cm', sku: 'CVD-28' }).sku).toBe('CVD-28');
+  });
+
+  test('Shopee leaves its label out of orders that wait for shipping or were cancelled', () => {
+    for (const status_info of [undefined, null, {}, { status: null }]) {
+      expect(toShopeeOrder(withData({ status_info, list_type: 7 }), AT)).toMatchObject({ status: 'to_ship', platformStatus: '' });
+      expect(toShopeeOrder(withData({ status_info, list_type: 4 }), AT)).toMatchObject({ status: 'cancelled', platformStatus: '' });
+    }
+  });
+
   test.each([
     [9, 0, 'unpaid'],
     [7, 0, 'to_ship'],
