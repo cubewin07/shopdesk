@@ -1,4 +1,5 @@
 import type { Platform, SessionState } from '../core/domain';
+import type { SettlementRead } from '../core/finance/settlement-reads';
 
 export type { Platform, SessionState };
 
@@ -209,4 +210,9 @@ export interface PlatformConnector {
   listReviews?(opts: { since: Date; onTruncated?: () => void }): Promise<Review[]>;
   /** The platform's own counts for today, where it has some ShopDesk can read. */
   getShopToday?(): Promise<ShopToday>;
+  /**
+   * What the platform took off these finished orders and paid for them, in the order asked. Stops early when the platform
+   * stops answering, so orders can be missing from the end. Absent where ShopDesk can't read it.
+   */
+  readSettlements?(platformOrderIds: readonly string[]): Promise<SettlementRead[]>;
 }
