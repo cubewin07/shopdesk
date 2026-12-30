@@ -12,7 +12,7 @@ import { More, PAGE, readCount } from './parts';
 
 const t = vi.stock.returns;
 const readReturns = () => window.shopdesk.trade.returns();
-type Due = Pick<ReturnToReceive, 'shopId' | 'platformOrderId' | 'lines'>;
+type Due = Pick<ReturnToReceive, 'shopId' | 'platformOrderId' | 'lines' | 'counted'>;
 
 /** Kho → Hàng hoàn: goods are stock again only once somebody holds them. */
 export function ReturnsPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
@@ -72,6 +72,7 @@ export function ReturnsPage({ page, shops }: { page: StockPage; shops: Shop[] })
                     #{r.platformOrderId} <span className="font-normal text-muted">{t.why[r.status]}</span>
                   </span>
                   <span className="text-note text-muted">{[shop?.displayName, r.updatedAt && vnDate(r.updatedAt), whatOf(r)].filter(Boolean).join(' · ')}</span>
+                  {r.counted && <span className="text-note text-muted">{t.counted}</span>}
                 </span>
                 <button type="button" className="btn-secondary min-h-9 px-4 text-sm" onClick={() => void all(r).catch(() => setSaid(vi.stock.failed))}>
                   {t.allGood}
@@ -151,6 +152,7 @@ function ReceiveDialog({ due, nameOf, onReceive, onClose }: { due: Due; nameOf: 
       }
     >
       <form id="return-form" onSubmit={(e) => void submit(e)} className="flex flex-col gap-4 pb-1">
+        {due.counted && <p>{t.counted}</p>}
         <div className="grid grid-cols-[minmax(0,1fr)_84px_84px_84px] items-center gap-x-3 gap-y-2">
           <span className="label-sm">{vi.stock.goods.columns.goods}</span>
           <span className="label-sm text-right">{t.sellable}</span>

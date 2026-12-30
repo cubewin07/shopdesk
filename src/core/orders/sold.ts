@@ -5,6 +5,12 @@ import { normalizeVi } from '../policy/normalize';
 export const NOT_SOLD: ReadonlySet<OrderStatus> = new Set(['unpaid', 'cancelled', 'return_refund']);
 export const isSold = (o: Pick<Order, 'status'>): boolean => !NOT_SOLD.has(o.status);
 
+/**
+ * SQL: what an order brings in before fees. Shopee's `total` is what the buyer pays, and Shopee pays the shop for its own
+ * vouchers, so what the goods sold for counts where the source says it (overview-money design §4).
+ */
+export const SALES = "COALESCE(json_extract(raw_json, '$.sales'), total)";
+
 /** The same product under the same key, whatever its capitals and accents. */
 export const productKey = (name: string): string => normalizeVi(name);
 

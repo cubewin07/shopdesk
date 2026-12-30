@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Order } from '../../connectors/types';
 import { BankStore } from '../finance/bank-store';
+import { readKey, SettlementReads } from '../finance/settlement-reads';
 import { SettlementsStore } from '../finance/settlements-store';
 import type { SettlementInput } from '../finance/types';
 import { OrdersStore } from '../orders/orders-store';
@@ -42,7 +43,46 @@ beforeEach(() => {
   reconcile = new Reconcile({ db, settlements, bank, rules: () => DEFAULT_RULES, now: () => NOW });
 });
 
+describe("fees read from the shop's own page", () => {
+  const ask = (id: string, at: string, lines: SettlementInput[] = []) => new SettlementReads(db, () => new Date(at)).record(shop, [{ platformOrderId: id, lines }]);
+  const paid = (id: string, day = '12-12'): SettlementInput[] => [{ platformOrderId: id, settledAt: at(day), gross: 500_000, commission: 60_000, net: 440_000, naturalKey: readKey(id) }];
+
+  test('a shop with them needs no file', () => {
+    order('ok');
+    ask('ok', at('12-13'), paid('ok'));
+    expect(report({ shopId: shop })).toMatchObject({ noFile: false, shopsWithoutFile: [], counts: { match: 1 } });
+  });
+
+  test("say nothing about an order that wasn't asked about", () => {
+    for (let d = 1; d <= 28; d += 3) ask(`p${d}`, at('12-29'), paid(`p${d}`, `12-${String(d).padStart(2, '0')}`));
+    order('late', { createdAt: at('12-02') });
+    expect(report().orders.overdue).toEqual([]);
+    expect(report().orders.unknown.filter((o) => o.platformOrderId === 'late')).toMatchObject([{ missing: 'not_read' }]);
+  });
+
+  test('an order still unpaid when asked after its deadline is overdue', () => {
+    order('late', { createdAt: at('11-02') });
+    order('early', { createdAt: at('11-02') });
+    ask('late', at('12-28'));
+    ask('early', at('11-03'));
+    expect(ids(report({ period: { kind: 'custom', from: '2026-11-01', to: '2026-12-29' } }).orders.overdue)).toEqual(['late']);
+  });
+
+  test('an answer nobody understands makes nothing overdue', () => {
+    order('odd', { createdAt: at('11-02') });
+    new SettlementReads(db, () => NOW).record(shop, [{ platformOrderId: 'odd', lines: null }]);
+    expect(report({ period: { kind: 'custom', from: '2026-11-01', to: '2026-12-29' } }).orders.overdue).toEqual([]);
+  });
+});
+
 describe('orders', () => {
+  test("the platform pays for the goods, its own voucher included", () => {
+    covered();
+    order('voucher', { total: 400_000, sales: 500_000 });
+    settle('voucher');
+    expect(report().counts).toMatchObject({ match: 1, differs: 0 });
+  });
+
   test('every order has one result, and the wrong ones are totalled, largest first', () => {
     covered();
     for (const id of ['ok', 'short', 'shorter', 'over', 'late', 'nototal', 'new']) order(id, id === 'new' ? { createdAt: at('12-28') } : id === 'nototal' ? { total: 0 } : {});
@@ -127,6 +167,15 @@ describe('orders', () => {
       { order: { platformOrderId: 'dear' }, kind: 'high', charged: 150_000, usual: 60_000 },
       { order: { platformOrderId: 'cancelled' }, kind: 'cancelled', part: 'returnCost', charged: 15_000 },
     ]);
+  });
+
+  test("the shop's own voucher is a discount, not an unusual fee", () => {
+    for (let i = 0; i <= 20; i++) {
+      const voucher = i === 0 ? 30_000 : 0;
+      order(`o${i}`);
+      settle(`o${i}`, { otherFee: 2_700 + voucher, net: 437_300 - voucher, charges: [{ part: 'otherFee', name: 'SELLER_PROTECTION_FEE', label: '', amount: -2_700 }, ...(voucher ? [{ part: 'otherFee' as const, name: 'VOUCHER_DISCOUNT_FROM_SELLER', label: '', amount: -voucher }] : [])] });
+    }
+    expect(report().fees).toEqual([]);
   });
 });
 

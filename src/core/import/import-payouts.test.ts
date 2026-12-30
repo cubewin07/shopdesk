@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import { readKey, SettlementReads } from '../finance/settlement-reads';
 import { SettlementsStore } from '../finance/settlements-store';
 import { OrdersStore } from '../orders/orders-store';
 import { importFixture } from './test-helpers';
@@ -9,8 +10,8 @@ beforeEach(() => void (f = importFixture()));
 
 const rows = () => f.db.prepare('SELECT platform_order_id AS id, payout_ref AS ref, settled_at AS at, gross, refund, commission, payment_fee AS pay, shipping_fee AS ship, tax, other_fee AS other, net FROM settlements ORDER BY settled_at, rowid').all();
 const payouts = () => f.db.prepare('SELECT ref, paid_at, amount FROM payouts ORDER BY ref').raw().all();
-const order = (id: string, total: number) =>
-  new OrdersStore(f.db).upsert(f.shop.id, { platformOrderId: id, buyerId: '', status: 'completed', platformStatus: '', total, currency: 'VND', items: [], createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' });
+const order = (id: string, total: number, sales?: number) =>
+  new OrdersStore(f.db).upsert(f.shop.id, { platformOrderId: id, buyerId: '', status: 'completed', platformStatus: '', total, ...(sales && { sales }), currency: 'VND', items: [], createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' });
 
 describe('one row per order', () => {
   const HEAD = 'Mã đơn hàng;Xem theo;Ngày hoàn thành thanh toán;Giá sản phẩm;Số tiền hoàn lại;Phí cố định;Phí Dịch Vụ;Phí thanh toán;Phí vận chuyển Người mua trả;Phí vận chuyển thực tế;Thuế;Tổng tiền đã thanh toán\n';
@@ -51,6 +52,13 @@ describe('one row per order', () => {
     expect(rows()).toMatchObject([{ commission: 0, tax: null, gross: null }, { commission: null }]);
   });
 
+  test('the file counts what the goods sold for, and so does ShopDesk where it knows', () => {
+    ['A1', 'A2', 'A3'].forEach((id) => order(id, 180000, 200000));
+    const p = f.run(`${HEAD}${A1}${A1.replace('A1', 'A2')}${A1.replace('A1', 'A3')}`, P);
+    expect(p.notes).toEqual([]);
+    expect(rows()).toMatchObject([{ gross: 200000 }, { gross: 200000 }, { gross: 200000 }]);
+  });
+
   test('sales that are not what ShopDesk has as order totals are left out, and it says so', () => {
     ['A1', 'A2', 'A3'].forEach((id) => order(id, 180000));
     const p = f.run(`${HEAD}${A1}${A1.replace('A1', 'A2')}${A1.replace('A1', 'A3')}`, P);
@@ -85,6 +93,42 @@ describe('one row per order', () => {
     const p = f.preview(`${HEAD}${A1};Order;2026-12-10;;;;;;;;;1\nA3;Order;;;;;;;;;;1\nA4;Order;2026-12-10;;;;;;;;;\nA5;Order;2026-12-10;;;x;;;;;;5\nTổng cộng;;;;;;;;;;;999\n`, P);
     expect(p.counts).toEqual({ added: 1, known: 0, updated: 0, skipped: 5 });
     expect(p.skipped.map((s) => [s.line, s.reason])).toEqual([[3, 'no_id'], [4, 'no_date'], [5, 'no_amount'], [6, 'bad_amount'], [7, 'total_row']]);
+  });
+});
+
+describe("orders whose fees were read from the shop's own page", () => {
+  const HEAD = 'Mã đơn hàng;Ngày hoàn thành thanh toán;Giá sản phẩm;Phí cố định;Phí Dịch Vụ;Thuế;Tổng tiền đã thanh toán\n';
+  const reads = () => new SettlementReads(f.db);
+  const payment = { platformOrderId: 'A1', settledAt: '2026-12-10T03:00:00.000Z', naturalKey: readKey('A1'), gross: 200000, refund: 0, commission: 16000, paymentFee: 0, shippingFee: 0, affiliate: 0, returnCost: 0, tax: 3000, otherFee: 5000, net: 176000 };
+  const back = { ...payment, settledAt: '2026-12-15T03:00:00.000Z', naturalKey: readKey('A1', '1'), gross: undefined, refund: 200000, commission: -16000, tax: -3000, otherFee: 0, net: -181000 };
+  const total = () => new SettlementsStore(f.db).feesByOrder(f.shop.id).get('A1')!;
+
+  test('a file that tells the same payment on another day adds nothing, and its fewer names change nothing', () => {
+    order('A1', 200000);
+    reads().record(f.shop.id, [{ platformOrderId: 'A1', lines: [payment] }]);
+    const csv = `${HEAD}A1;2026-12-12;200.000;-21.000;0;-3.000;176.000\n`;
+    expect(f.run(csv, P).counts).toMatchObject({ added: 0, known: 1 });
+    expect(total()).toMatchObject({ net: 176000, total: 24000, parts: { commission: 16000, otherFee: 5000 } });
+    expect(f.run(csv, P).counts).toMatchObject({ added: 0, known: 1 });
+    expect(total().net).toBe(176000);
+  });
+
+  test('nor does one that tells the payment and the return as one amount', () => {
+    reads().record(f.shop.id, [{ platformOrderId: 'A1', lines: [payment, back] }]);
+    expect(f.run(`${HEAD}A1;2026-12-16;0;0;0;0;-5.000\n`, P).counts).toMatchObject({ added: 0, known: 1 });
+    expect(total().net).toBe(-5000);
+  });
+
+  test('nor does one whose amounts are rounded another way: Shopee was asked after that day', () => {
+    new SettlementReads(f.db, () => new Date('2026-12-20T03:00:00.000Z')).record(f.shop.id, [{ platformOrderId: 'A1', lines: [payment] }]);
+    expect(f.run(`${HEAD}A1;2026-12-12;200.000;-21.000;0;-3.001;175.999\n`, P).counts).toMatchObject({ added: 0, known: 1 });
+    expect(total()).toMatchObject({ net: 176000, total: 24000 });
+  });
+
+  test('a file read while Shopee was being asked keeps the order', () => {
+    f.run(`${HEAD}A1;2026-12-10;200.000;-21.000;0;-3.000;176.000\n`, P);
+    expect(reads().record(f.shop.id, [{ platformOrderId: 'A1', lines: [payment] }])).toBe(0);
+    expect(total().net).toBe(176000);
   });
 });
 

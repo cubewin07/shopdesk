@@ -2,6 +2,8 @@ import { describe, expect, test, vi } from 'vitest';
 import { AuditLog } from '../../core/audit';
 import type { OnlinePlatform } from '../../core/domain';
 import { EventBus, type AppEvent } from '../../core/events';
+import { readKey, SettlementReads } from '../../core/finance/settlement-reads';
+import { SettlementsStore } from '../../core/finance/settlements-store';
 import { InboxStore } from '../../core/inbox/inbox-store';
 import { OrdersStore } from '../../core/orders/orders-store';
 import { ProductsStore } from '../../core/orders/products-store';
@@ -11,9 +13,10 @@ import { ChatSyncStore } from '../../core/stats/chat-sync-store';
 import { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
+import { ReturnsStore } from '../../core/tracking/returns-store';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
 import { connectorFor, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
-import type { PageHandle } from '../../connectors/types';
+import type { PageHandle, PlatformReturn } from '../../connectors/types';
 import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
 const page: PageHandle = { executeJavaScript: async () => undefined as never, url: () => 'about:blank', loadURL: async () => {}, onDomReady: () => () => {} };
@@ -34,6 +37,8 @@ function setup(platform: OnlinePlatform = 'fake', extra: Partial<ConnectorHostDe
   const products = new ProductsStore(db);
   const reviews = new ReviewsStore(db);
   const host = new ConnectorHost({
+    settlements: new SettlementReads(db),
+    returns: new ReturnsStore(db),
     repo,
     inbox,
     outbox,
@@ -366,6 +371,131 @@ describe('ConnectorHost', () => {
       done([]);
       await flush();
       expect(s.reviews.summary().reads).toEqual([]);
+    });
+  });
+
+  describe('returns', () => {
+    const RETURNS = 30 * 60_000;
+    const ret = (id: string): PlatformReturn => ({ key: `return|${id}`, kind: 'return', platformOrderId: id, code: '', stage: 'coming', stageRaw: 'x', hint: '', reason: '', solution: '', refund: 1, compensation: null, delivered: true, goodsMoving: false, goodsBackAt: null, replyBy: null, items: [] });
+    const withReturns = (answer: () => Promise<{ returns: PlatformReturn[]; complete: boolean }>) => {
+      const timers: { fn: () => void; ms: number; stop: () => void }[] = [];
+      const s = setup('fake', { every: (fn, ms) => (timers.push({ fn, ms, stop: vi.fn() }), timers.at(-1)!.stop) });
+      const list = vi.fn<(o: { full: boolean }) => ReturnType<typeof answer>>(answer);
+      const fees = vi.fn<(ids: readonly string[]) => Promise<never[]>>(async () => []);
+      Object.assign(s.fake, { listReturns: list, readSettlements: fees });
+      // Products are read again as often: both timers run.
+      const half = () => timers.filter((t) => t.ms === RETURNS);
+      return { ...s, list, fees, half, store: new ReturnsStore(s.db), tick: async () => (half().forEach((t) => t.fn()), await flush()) };
+    };
+
+    test('are read whole once a day and otherwise shortly; their orders are the first whose money is asked about', async () => {
+      const s = withReturns(async () => ({ returns: [ret('R')], complete: true }));
+      await s.host.attach(s.shop);
+      expect(s.list.mock.calls).toEqual([[{ full: true }]]);
+      expect(s.fees.mock.calls[0]![0][0]).toBe('R');
+      expect(s.events).toContainEqual({ type: 'returns.changed', shopId: s.shop.id });
+      await s.tick();
+      expect(s.list).toHaveBeenLastCalledWith({ full: false });
+    });
+
+    test('a read that was cut short keeps what came, and the next one is whole again', async () => {
+      const s = withReturns(async () => ({ returns: [ret('R')], complete: false }));
+      await s.host.attach(s.shop);
+      expect(s.store.of(s.shop.id)).toHaveLength(1);
+      expect(s.store.readsOf(s.shop.id)).toBeNull();
+      await s.tick();
+      expect(s.list).toHaveBeenLastCalledWith({ full: true });
+    });
+
+    test('a failure is only logged: the shop stays as it is', async () => {
+      const s = withReturns(async () => {
+        throw new SourceUnavailableError('verification');
+      });
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      await s.tick();
+      expect(s.list).toHaveBeenCalledTimes(2);
+    });
+
+    test('after the owner logs in again they are read at once, without a second timer', async () => {
+      const s = withReturns(async () => ({ returns: [ret('R')], complete: true }));
+      await s.host.attach(s.shop);
+      const emit = s.attachSpy.mock.calls[0]![0].emit;
+      const timers = s.half().length;
+      emit({ type: 'session.changed', state: 'logged_out' });
+      emit({ type: 'session.changed', state: 'ok' });
+      await flush();
+      await flush();
+      expect(s.list).toHaveBeenCalledTimes(2);
+      expect(s.half()).toHaveLength(timers);
+    });
+
+    test('a removed shop is not read again', async () => {
+      const s = withReturns(async () => ({ returns: [], complete: true }));
+      await s.host.attach(s.shop);
+      await s.host.detach(s.shop.id);
+      for (const t of s.half()) expect(t.stop).toHaveBeenCalled();
+      await s.tick();
+      expect(s.list).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('fees of finished orders', () => {
+    const at = new Date(Date.now() - 86_400_000).toISOString();
+    const finished = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ platformOrderId: `D${i}`, buyerId: '', status: 'completed' as const, platformStatus: '', total: 400_000, currency: 'VND', items: [], createdAt: at, updatedAt: at }));
+    const paid = (id: string) => ({ platformOrderId: id, lines: [{ platformOrderId: id, naturalKey: readKey(id), settledAt: at, gross: 400_000, commission: 60_000, net: 340_000 }] });
+    const withFees = (orders: number, answer: (ids: readonly string[]) => Promise<ReturnType<typeof paid>[]>) => {
+      const timers: { fn: () => void; ms: number }[] = [];
+      const s = setup('fake', { every: (fn, ms) => (timers.push({ fn, ms }), () => {}) });
+      vi.spyOn(s.fake, 'listOrders').mockResolvedValue(finished(orders));
+      const ask = vi.fn(answer);
+      Object.assign(s.fake, { readSettlements: ask });
+      const known = () => new SettlementsStore(s.db).feesByOrder(s.shop.id).size;
+      return { ...s, ask, known, tick: async () => (timers.find((t) => t.ms === ORDER_RESYNC)!.fn(), await flush()) };
+    };
+
+    test('are read after the orders, 50 at a time, and the figures are told', async () => {
+      const s = withFees(60, async (ids) => ids.map(paid));
+      await s.host.attach(s.shop);
+      expect(s.ask.mock.calls.map(([ids]) => ids.length)).toEqual([50]);
+      expect(s.known()).toBe(50);
+      expect(s.events.filter((e) => e.type === 'orders.synced')).toHaveLength(2);
+      await s.tick();
+      expect(s.known()).toBe(60);
+      await s.tick();
+      expect(s.ask).toHaveBeenCalledTimes(2); // nothing left to ask
+    });
+
+    test('a failure is only logged: the shop stays as it is, and the next read asks again', async () => {
+      const s = withFees(1, async () => {
+        throw new Error('Seller Center busy');
+      });
+      await s.host.attach(s.shop);
+      expect(s.repo.get(s.shop.id)!.status).toBe('active');
+      await s.tick();
+      expect(s.ask).toHaveBeenCalledTimes(2);
+    });
+
+    test('a slow read is never joined by a second one', async () => {
+      let done!: (r: ReturnType<typeof paid>[]) => void;
+      const s = withFees(1, () => new Promise((r) => (done = r)));
+      await s.host.attach(s.shop);
+      await s.tick();
+      expect(s.ask).toHaveBeenCalledTimes(1);
+      done([paid('D0')]);
+      await flush();
+      expect(s.known()).toBe(1);
+    });
+
+    test('a shop removed meanwhile gets none', async () => {
+      let done!: (r: ReturnType<typeof paid>[]) => void;
+      const s = withFees(1, () => new Promise((r) => (done = r)));
+      await s.host.attach(s.shop);
+      await s.host.detach(s.shop.id);
+      done([paid('D0')]);
+      await flush();
+      expect(s.known()).toBe(0);
     });
   });
 

@@ -1,10 +1,12 @@
 import { describe, expect, test, vi } from 'vitest';
 import list from '../../../test/fixtures/shopee/conversation-list.json';
 import history from '../../../test/fixtures/shopee/history.json';
+import income from '../../../test/fixtures/shopee/order-income.json';
 import metrics from '../../../test/fixtures/shopee/key-metrics.json';
 import detail from '../../../test/fixtures/shopee/order-detail.json';
 import meta from '../../../test/fixtures/shopee/order-list-meta.json';
 import product from '../../../test/fixtures/shopee/product-list.json';
+import returnList from '../../../test/fixtures/shopee/return-list.json';
 import text from '../../../test/fixtures/shopee/push-message-text.json';
 import { NotLoggedInError, SourceUnavailableError } from '../registry';
 import type { ClosablePage, ConnectorEvent, InputPage, Order, PageHandle, ShopReads } from '../types';
@@ -502,6 +504,13 @@ describe('ShopeeConnector', () => {
       expect(o.st).toMatchObject({ opened: 1, closed: 1 });
     });
 
+    test('nor does it ask for fees then', async () => {
+      const h = harness();
+      await h.connector.attach({ ...h.ctx, openOrders: ordersPage({ verification: true }).openOrders });
+      await expect(h.connector.listOrders({})).rejects.toThrow(/verification/);
+      await expect(h.connector.readSettlements(['A'])).rejects.toBeInstanceOf(SourceUnavailableError);
+    });
+
     test('after the owner logged in again the page is opened again', async () => {
       const h = harness();
       h.api[DETAIL] = ok(detail);
@@ -622,6 +631,99 @@ describe('ShopeeConnector', () => {
       await expect(h.connector.getShopToday()).rejects.toBeInstanceOf(NotLoggedInError);
       expect(h.scripts.some((s) => s.includes('key-metrics'))).toBe(false);
     });
+  });
+
+  describe('fees of finished orders', () => {
+    const INCOME = '/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components';
+    const CODE = '261210FAKE0001';
+    const asked = (h: ReturnType<typeof harness>) => h.scripts.filter((s) => s.includes(INCOME)).length;
+
+    test("are read in the shop's own page", async () => {
+      const h = harness();
+      h.api[INCOME] = { status: 200, redirected: false, finalUrl: '', json: income };
+      await h.attach();
+      expect((await h.connector.readSettlements([CODE])).map((r) => r.lines?.map((l) => l.net))).toEqual([[265_300, -149_000]]);
+    });
+
+    test('after a refusal Shopee is left alone until the owner logs in again', async () => {
+      const h = harness();
+      h.api[INCOME] = { status: 403, redirected: false, finalUrl: '', json: null };
+      await h.attach();
+      expect(await h.connector.readSettlements([CODE])).toEqual([]);
+      await expect(h.connector.readSettlements([CODE])).rejects.toBeInstanceOf(SourceUnavailableError);
+      expect(asked(h)).toBe(1);
+      h.api['/api/selleraccount/shop_info/'] = { status: 401, redirected: false, finalUrl: '', json: null };
+      await h.tick(5 * 60_000);
+      h.api['/api/selleraccount/shop_info/'] = SHOP_INFO;
+      await h.tick(5 * 60_000);
+      await h.connector.readSettlements([CODE]);
+      expect(asked(h)).toBe(2);
+    });
+
+    test('logged out, nothing is asked', async () => {
+      const h = harness({ url: 'https://accounts.shopee.vn/seller/login' });
+      await h.attach();
+      await expect(h.connector.readSettlements([CODE])).rejects.toBeInstanceOf(NotLoggedInError);
+      expect(asked(h)).toBe(0);
+    });
+  });
+
+  describe('returns', () => {
+    const RETURNS = '/api/v4/seller_center/return/return_list/get_exceptional_case_list';
+    const asked = (h: ReturnType<typeof harness>) => h.scripts.filter((s) => s.includes(RETURNS)).length;
+
+    test("are read in the shop's own page", async () => {
+      const h = harness();
+      h.api[RETURNS] = { status: 200, redirected: false, finalUrl: '', json: returnList };
+      await h.attach();
+      const { returns, complete } = await h.connector.listReturns({ full: false });
+      expect(complete).toBe(true);
+      expect(returns.map((r) => r.platformOrderId)).toEqual(['261220FAKE0001', '261218FAKE0002', '261215FAKE0003']);
+    });
+
+    test('after a refusal Shopee is left alone until the owner logs in again', async () => {
+      const h = harness();
+      h.api[RETURNS] = { status: 418, redirected: false, finalUrl: '', json: null };
+      await h.attach();
+      expect(await h.connector.listReturns({ full: true })).toEqual({ returns: [], complete: false });
+      await expect(h.connector.listReturns({ full: true })).rejects.toBeInstanceOf(SourceUnavailableError);
+      expect(asked(h)).toBe(1);
+      h.api['/api/selleraccount/shop_info/'] = { status: 401, redirected: false, finalUrl: '', json: null };
+      await h.tick(5 * 60_000);
+      h.api['/api/selleraccount/shop_info/'] = SHOP_INFO;
+      await h.tick(5 * 60_000);
+      await h.connector.listReturns({ full: false });
+      expect(asked(h)).toBe(2);
+    });
+
+    test('logged out, nothing is asked', async () => {
+      const h = harness({ url: 'https://accounts.shopee.vn/seller/login' });
+      await h.attach();
+      await expect(h.connector.listReturns({ full: false })).rejects.toBeInstanceOf(NotLoggedInError);
+      expect(asked(h)).toBe(0);
+    });
+  });
+
+  test('a verification asked for by one kind of read stops the other too; a refusal stops only its own', async () => {
+    const INCOME = '/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components';
+    const RETURNS = '/api/v4/seller_center/return/return_list/get_exceptional_case_list';
+    const answer = (status: number, json: unknown = null) => ({ status, redirected: false, finalUrl: '', json });
+    const asked = (h: ReturnType<typeof harness>, path: string) => h.scripts.filter((s) => s.includes(path)).length;
+    for (const [bad, stops] of [[answer(200, { code: 90309999 }), true], [answer(429), true], [answer(403), false]] as const) {
+      const h = harness();
+      h.api[INCOME] = bad;
+      h.api[RETURNS] = answer(200, returnList);
+      await h.attach();
+      await h.connector.readSettlements(['A']);
+      await h.connector.listReturns({ full: false }).catch(() => undefined);
+      expect(asked(h, RETURNS) === 0).toBe(stops);
+    }
+    const h = harness();
+    h.api[RETURNS] = answer(200, { error: 90309999 });
+    await h.attach();
+    await h.connector.listReturns({ full: false });
+    await expect(h.connector.readSettlements(['A'])).rejects.toBeInstanceOf(SourceUnavailableError);
+    expect(asked(h, INCOME)).toBe(0);
   });
 
   test('identity and products', async () => {

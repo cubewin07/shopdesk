@@ -1,4 +1,5 @@
 import type { Platform, SessionState } from '../core/domain';
+import type { SettlementRead } from '../core/finance/settlement-reads';
 
 export type { Platform, SessionState };
 
@@ -57,7 +58,10 @@ export interface Order {
   buyerName?: string;
   status: OrderStatus;
   platformStatus: string;
+  /** What the buyer pays. */
   total: number;
+  /** What the goods sold for, before vouchers and without delivery. Only where the source says, and never told to buyers. */
+  sales?: number;
   currency: string;
   items: OrderItem[];
   trackingNo?: string;
@@ -164,6 +168,55 @@ export interface ShopContext {
 export type ShopReads = Pick<PlatformConnector, 'listOrders' | 'getOrder' | 'listReviews'>;
 
 /** Spec §6.2. */
+/** Where a return stands, as the platform says it. `unknown`: a stage ShopDesk hasn't seen before. */
+export type ReturnStage =
+  /** The buyer is sending it back. */
+  | 'coming'
+  /** The goods are back, and the shop has to say how they are. */
+  | 'check'
+  /** The shop has to answer the platform's decision. */
+  | 'review'
+  | 'shopee'
+  | 'disputed'
+  | 'refunded'
+  | 'withdrawn'
+  | 'ended'
+  | 'rejected'
+  /** The shop's dispute was turned down, or upheld. */
+  | 'lost'
+  | 'won'
+  | 'claiming'
+  | 'claim_won'
+  | 'claim_lost'
+  | 'compensated'
+  | 'unknown';
+
+/** A return, or a parcel that couldn't be delivered: what the platform says about it, which is not proof of anything. */
+export interface PlatformReturn {
+  key: string;
+  kind: 'return' | 'failed_delivery';
+  platformOrderId: string;
+  /** The return's own code. Empty: it has none. */
+  code: string;
+  stage: ReturnStage;
+  stageRaw: string;
+  hint: string;
+  reason: string;
+  solution: string;
+  /** What the buyer gets back. Null: not said. */
+  refund: number | null;
+  compensation: number | null;
+  /** The buyer had received the parcel. */
+  delivered: boolean;
+  /** The carrier has the goods, on their way back. */
+  goodsMoving: boolean;
+  /** When the carrier says it brought the goods back to the shop. */
+  goodsBackAt: string | null;
+  /** Until when the shop has to answer. */
+  replyBy: string | null;
+  items: { name: string; variant: string; quantity: number; returned: number }[];
+}
+
 export interface PlatformConnector {
   readonly platform: Platform;
   readonly urls: { login: string; home: string; chat: string };
@@ -206,4 +259,11 @@ export interface PlatformConnector {
   listReviews?(opts: { since: Date; onTruncated?: () => void }): Promise<Review[]>;
   /** The platform's own counts for today, where it has some ShopDesk can read. */
   getShopToday?(): Promise<ShopToday>;
+  /**
+   * What the platform took off these finished orders and paid for them, in the order asked. Stops early when the platform
+   * stops answering, so orders can be missing from the end. Absent where ShopDesk can't read it.
+   */
+  readSettlements?(platformOrderIds: readonly string[]): Promise<SettlementRead[]>;
+  /** Returns and failed deliveries: those that wait for the shop and the newest, or with `full` the last months. `complete`: nothing was cut short. */
+  listReturns?(opts: { full: boolean }): Promise<{ returns: PlatformReturn[]; complete: boolean }>;
 }

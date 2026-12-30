@@ -69,7 +69,7 @@ export function ColumnChart({ columns, marks, height, format, spot, onSpot, test
             {i === peak && c.value !== null && c.value > 0 && (
               <span
                 data-testid="column-peak"
-                className={`absolute rounded-sm bg-sheet px-1 font-semibold whitespace-nowrap text-ink ${i < n * 0.08 ? 'left-0' : i >= n * 0.92 ? 'right-0' : 'left-1/2 -translate-x-1/2'}`}
+                className={`absolute z-10 rounded-sm bg-sheet px-1 font-semibold whitespace-nowrap text-ink ${i < n * 0.08 ? 'left-0' : i >= n * 0.92 ? 'right-0' : 'left-1/2 -translate-x-1/2'}`}
                 style={{ bottom: Math.max(px(c.value), px(c.before)) + 2 }}
               >
                 {format(c.value)}

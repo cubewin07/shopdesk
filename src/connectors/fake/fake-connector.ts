@@ -6,6 +6,7 @@ interface SeedMessage {
   payload?: unknown;
 }
 import { demoOrders } from './demo-orders';
+import { DemoReturns } from './demo-returns';
 import { demoReviews } from './demo-reviews';
 import { FAKE_SELLER_ORIGIN } from './fake-origin';
 
@@ -77,7 +78,11 @@ export class FakeConnector implements PlatformConnector {
     fakeOrder('2795', 'buyer_3', 'unpaid', 0.1, [{ name: 'BỘ NỒI INOX 5 MÓN', variant: 'Mặc định', quantity: 1, price: 1290000 }]),
   ];
 
-  constructor(private readonly opts: { demoOrders?: boolean } = {}) {
+  /** Only with `demoReturns`: without them this platform has no page of returns, like TikTok. */
+  listReturns?: PlatformConnector['listReturns'];
+  readSettlements?: PlatformConnector['readSettlements'];
+
+  constructor(private readonly opts: { demoOrders?: boolean; demoReturns?: boolean } = {}) {
     this.seedConversation('buyer_1', 'Khách Hà', 'Chảo vân đá 28cm dùng được bếp từ không shop?');
     this.seedConversation('buyer_2', 'Khách Minh', 'Nồi inox 3 đáy rửa máy rửa bát được không ạ');
     this.seedConversation('buyer_3', 'Chị Lan', 'Shop ơi đơn của chị bao giờ giao vậy?');
@@ -101,6 +106,10 @@ export class FakeConnector implements PlatformConnector {
   async attach(ctx: ShopContext): Promise<void> {
     this.ctx = ctx;
     if (this.opts.demoOrders) this.orders.push(...demoOrders(ctx.shopId, this.products));
+    if (!this.opts.demoReturns) return;
+    const returns = new DemoReturns(this.orders);
+    this.listReturns = async () => ({ returns: returns.list(), complete: true });
+    this.readSettlements = async (ids) => returns.payments(ids);
   }
 
   async detach(): Promise<void> {

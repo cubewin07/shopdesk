@@ -1,0 +1,167 @@
+{
+  "error": 0,
+  "error_msg": "success",
+  "data": {
+    "exceptional_case_list": [
+      {
+        "entity_type": 2,
+        "buyer": {
+          "id": 1,
+          "name": "nguoi_mua_thu"
+        },
+        "order_id": 900000000000001,
+        "return_id": 900000000000101,
+        "order_sn": "261220FAKE0001",
+        "return_sn": "261225FAKERET01",
+        "product_items": [
+          {
+            "amount": 1,
+            "returned_amount": 1,
+            "product": {
+              "id": 1,
+              "sku": "",
+              "name": "Nồi thử"
+            },
+            "model": {
+              "id": 1,
+              "sku": "",
+              "name": "20cm"
+            }
+          }
+        ],
+        "display_refund_amount": "150000.00",
+        "display_compensation_amount": "-",
+        "request_solution_text": "Trả hàng & Hoàn tiền",
+        "request_reason_text": "Lý do thử",
+        "forward_logistics_info": {
+          "aggregated_logistics_status": 4,
+          "aggregated_logistics_status_text": "x",
+          "latest_logistics_status_update_time": 1798300000
+        },
+        "reverse_logistics_info": {
+          "aggregated_logistics_status": 4,
+          "aggregated_logistics_status_text": "x",
+          "latest_logistics_status_update_time": 1798600000
+        },
+        "header": {
+          "status_text_key": "return_status_text-v2-seller_request_status-seller_request_status_validation",
+          "status_text": "Chờ bạn xác nhận hàng trả về",
+          "hint_text_key": "",
+          "hint_text": "Vui lòng phản hồi trước 01-01-2027."
+        },
+        "seller_action_due_date": 1798772800
+      },
+      {
+        "entity_type": 2,
+        "buyer": {
+          "id": 1,
+          "name": "nguoi_mua_thu"
+        },
+        "order_id": 900000000000001,
+        "return_id": 900000000000102,
+        "order_sn": "261218FAKE0002",
+        "return_sn": "261223FAKERET02",
+        "product_items": [
+          {
+            "amount": 3,
+            "returned_amount": 1,
+            "product": {
+              "id": 1,
+              "sku": "",
+              "name": "Chảo thử"
+            },
+            "model": {
+              "id": 1,
+              "sku": "",
+              "name": "24cm"
+            }
+          },
+          {
+            "amount": 1,
+            "returned_amount": 0,
+            "product": {
+              "id": 1,
+              "sku": "",
+              "name": "Nắp thử"
+            },
+            "model": {
+              "id": 1,
+              "sku": "",
+              "name": ""
+            }
+          }
+        ],
+        "display_refund_amount": "80000.00",
+        "display_compensation_amount": "-",
+        "request_solution_text": "Trả hàng & Hoàn tiền",
+        "request_reason_text": "Lý do thử",
+        "forward_logistics_info": {
+          "aggregated_logistics_status": 4,
+          "aggregated_logistics_status_text": "x",
+          "latest_logistics_status_update_time": 1798300000
+        },
+        "reverse_logistics_info": {
+          "aggregated_logistics_status": 4,
+          "aggregated_logistics_status_text": "x",
+          "latest_logistics_status_update_time": 1798400000
+        },
+        "header": {
+          "status_text_key": "return_status_text-v2-seller_request_status-seller_request_status_dispute_rejected",
+          "status_text": "Khiếu nại của bạn bị từ chối",
+          "hint_text_key": "",
+          "hint_text": ""
+        },
+        "seller_action_due_date": 0
+      },
+      {
+        "entity_type": 3,
+        "buyer": {
+          "id": 1,
+          "name": "nguoi_mua_thu"
+        },
+        "order_id": 900000000000001,
+        "return_id": 0,
+        "order_sn": "261215FAKE0003",
+        "return_sn": "",
+        "product_items": [
+          {
+            "amount": 1,
+            "returned_amount": 1,
+            "product": {
+              "id": 1,
+              "sku": "",
+              "name": "Quánh thử"
+            },
+            "model": {
+              "id": 1,
+              "sku": "",
+              "name": "16cm"
+            }
+          }
+        ],
+        "display_refund_amount": "0.00",
+        "display_compensation_amount": "-",
+        "request_solution_text": "Hoàn tiền ngay",
+        "request_reason_text": "Giao hàng không thành công",
+        "forward_logistics_info": {
+          "aggregated_logistics_status": 5,
+          "aggregated_logistics_status_text": "x",
+          "latest_logistics_status_update_time": 1798300000
+        },
+        "reverse_logistics_info": {
+          "aggregated_logistics_status": 0,
+          "aggregated_logistics_status_text": "x",
+          "latest_logistics_status_update_time": 0
+        },
+        "header": {
+          "status_text_key": "return_status_text-v2-seller_request_status-seller_request_status_request_refunded",
+          "status_text": "Đã hoàn tiền cho Người mua",
+          "hint_text_key": "",
+          "hint_text": ""
+        },
+        "seller_action_due_date": 0
+      }
+    ],
+    "total": 3
+  }
+}

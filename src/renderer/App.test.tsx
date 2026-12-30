@@ -122,6 +122,7 @@ beforeEach(() => {
     stock: { openedAt: vi.fn(async () => null), page: vi.fn(() => new Promise<never>(() => {})) } as unknown as ShopDeskApi['stock'],
     trade: {} as ShopDeskApi['trade'],
     cash: {} as ShopDeskApi['cash'],
+    track: {} as ShopDeskApi['track'],
     backup: { state: vi.fn(async () => ({ folder: null, last: null, failed: false })), now: vi.fn(), choose: vi.fn(), show: vi.fn() },
     update: {
       state: vi.fn(async () => ({ current: { commit: null, date: null }, unsupported: 'dev' as const, phase: { kind: 'idle' as const, checkedAt: null } })),

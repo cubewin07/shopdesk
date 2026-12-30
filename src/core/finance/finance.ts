@@ -1,6 +1,6 @@
 import type { OrderItem, OrderStatus } from '../../connectors/types';
 import type { Platform } from '../domain';
-import { isSold, productKey, salesPerLine, split } from '../orders/sold';
+import { isSold, productKey, SALES, salesPerLine, split } from '../orders/sold';
 import { vnDate, type VnDate } from '../stats/period';
 import type { FigureScope, FinanceFigures, FinanceGap, FinanceSource, ProductProfit } from '../stats/sources';
 import { DAY_MS, HOUR_MS } from '../stats/vn-time';
@@ -128,9 +128,9 @@ class Books {
     if (known !== undefined) return known;
     const rows = this.db
       .prepare(
-        `SELECT o.platform_order_id AS id, o.status, o.total FROM orders o
+        `SELECT o.platform_order_id AS id, o.status, ${SALES} AS total FROM orders o
          JOIN (SELECT platform_order_id AS id, MIN(settled_at) AS at FROM settlements WHERE shop_id = ? AND platform_order_id IS NOT NULL GROUP BY platform_order_id) s ON s.id = o.platform_order_id
-         WHERE o.shop_id = ? AND s.at >= ? AND o.total > 0`,
+         WHERE o.shop_id = ? AND s.at >= ? AND ${SALES} > 0`,
       )
       .all(shopId, shopId, new Date(this.now - ESTIMATE_DAYS * DAY_MS).toISOString()) as { id: string; status: OrderStatus; total: number }[];
     const fees = this.feesOf(shopId);
@@ -317,7 +317,7 @@ export class Finance implements FinanceSource {
 
   private readOrders(shop: ShopInfo, { from, to }: Pick<FigureScope, 'from' | 'to'>): StoredOrderRow[] {
     const rows = this.db
-      .prepare('SELECT platform_order_id AS id, status, total, items_json AS items, created_at AS at FROM orders WHERE shop_id = ? AND created_at >= ? AND created_at < ?')
+      .prepare(`SELECT platform_order_id AS id, status, ${SALES} AS total, items_json AS items, created_at AS at FROM orders WHERE shop_id = ? AND created_at >= ? AND created_at < ?`)
       .all(shop.id, new Date(from).toISOString(), new Date(to).toISOString()) as { id: string; status: OrderStatus; total: number | null; items: string | null; at: string }[];
     return rows.map((r) => ({
       id: r.id,

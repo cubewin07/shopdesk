@@ -88,6 +88,8 @@ const DELIVERY_DONE = 5;
 export function toShopeeOrder(json: unknown, readAt: string): Order {
   const d = DetailSchema.parse(json).data;
   const listed = LIST_TYPE[d.list_type] ?? 'other';
+  // Shopee pays the shop for its own vouchers, so `total_price` is not what the shop sold for (docs/platforms/shopee.md).
+  const sales = d.order_items.reduce((n, i) => n + i.order_price * i.amount, 0);
   return {
     platformOrderId: d.order_sn,
     buyerId: String(d.buyer_user.user_id),
@@ -95,6 +97,7 @@ export function toShopeeOrder(json: unknown, readAt: string): Order {
     status: listed === 'shipping' && d.logistics_status === DELIVERY_DONE ? 'delivered' : listed,
     platformStatus: d.status_info?.status ?? '',
     total: d.total_price,
+    ...(sales > 0 && { sales }),
     currency: 'VND',
     items: d.order_items.map(toItem),
     createdAt: new Date(d.create_time * 1000).toISOString(),

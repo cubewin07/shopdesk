@@ -1,5 +1,7 @@
 import { FEE_PARTS, type PayoutInput, type SettlementInput } from '../finance/types';
+import { IS_READ_KEY, isReadKey } from '../finance/settlement-reads';
 import { SettlementsStore } from '../finance/settlements-store';
+import { SALES } from '../orders/sold';
 import { vnDate, vnDateStart } from '../stats/period';
 import { DAY_MS } from '../stats/vn-time';
 import { daysCovered, SAMPLES, type ImportJob, type Outcome } from './outcome';
@@ -37,6 +39,9 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
   const byKey = db.prepare(`SELECT ${SELECT} FROM settlements WHERE shop_id = ? AND natural_key = ?`);
   // The same money told by another report, which names the payout differently or not at all.
   const byMoney = db.prepare(`SELECT ${SELECT} FROM settlements WHERE shop_id = ? AND platform_order_id = ? AND net = ? AND settled_at >= ? AND settled_at < ?`);
+  // An order read from the shop's own page has all its lines, by the day of release. Files may name another day, or tell several as one.
+  const byRead = db.prepare(`SELECT ${SELECT} FROM settlements WHERE shop_id = ? AND platform_order_id = ? AND ${IS_READ_KEY} ORDER BY settled_at`);
+  const askedAt = db.prepare("SELECT asked_at FROM settlement_reads WHERE shop_id = ? AND platform_order_id = ? AND answer = 'paid'").pluck();
   const remove = db.prepare('DELETE FROM settlements WHERE id = ?');
   const rename = db.prepare('UPDATE settlements SET natural_key = ? WHERE id = ?');
 
@@ -49,19 +54,25 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
     let s: SettlementInput = f.lines ? { ...f, ...withLines(db, shopId, f.naturalKey, f.lines) } : f;
     if (!grossHolds) s = { ...s, gross: undefined };
     const there = (byKey.get(shopId, s.naturalKey) ?? sameMoney(s)) as Stored | undefined;
+    if (!there && toldByRead(s)) {
+      n.known += 1;
+      continue;
+    }
     if (!there) {
       store.add(shopId, [s], importId);
       n.added += 1;
       continue;
     }
     n.known += 1;
+    const wasRead = isReadKey(there.naturalKey);
     // Its lines are kept under this file's key, where the next file with lines of it looks.
-    if (f.lines && there.naturalKey !== s.naturalKey) {
+    if (f.lines && !wasRead && there.naturalKey !== s.naturalKey) {
       rename.run(s.naturalKey, there.id);
       there.naturalKey = s.naturalKey;
     }
+    // What was read adds up and names every fee, so a file only names its payout.
     // What this file leaves out stays as it was; what it says otherwise counts only when it is newer. Lines always add up.
-    const merged: Values = Object.fromEntries(VALUES.map((v) => [v, s[v] ?? there[v]]));
+    const merged: Values = Object.fromEntries(VALUES.map((v) => [v, wasRead ? there[v] : (s[v] ?? there[v])]));
     const contradicts = VALUES.some((v) => there[v] !== null && merged[v] !== there[v]);
     const names = { platformOrderId: s.platformOrderId ?? there.platformOrderId ?? undefined, payoutRef: s.payoutRef ?? there.payoutRef ?? undefined };
     const changed = VALUES.some((v) => merged[v] !== there[v]) || (there.payoutRef === null && names.payoutRef !== undefined);
@@ -75,9 +86,16 @@ export function importPayouts({ db, table, options, shop, fileAt, now, importId 
     if (!s.platformOrderId) return undefined;
     const day = vnDateStart(vnDate(Date.parse(s.settledAt)));
     const rows = byMoney.all(shopId, s.platformOrderId, s.net, new Date(day).toISOString(), new Date(day + DAY_MS).toISOString()) as Stored[];
+    rows.push(...(byRead.all(shopId, s.platformOrderId) as Stored[]).filter((r) => r.net === s.net && !rows.some((x) => x.id === r.id)));
     const other = rows.find((r) => r.importId !== importId && !inFile.has(r.naturalKey) && !matched.has(r.id));
     if (other) matched.add(other.id);
     return other;
+  }
+  /** The platform was asked after that day, or what it said comes to the file's one amount. */
+  function toldByRead(s: SettlementInput): boolean {
+    const rows = s.platformOrderId ? (byRead.all(shopId, s.platformOrderId) as Stored[]) : [];
+    if (rows.length > 0 && s.settledAt <= ((askedAt.get(shopId, s.platformOrderId) as string | undefined) ?? '')) return true;
+    return rows.length > 1 && rows.reduce((sum, r) => sum + r.net!, 0) === s.net;
   }
 
   const totals = options.wholePayouts ? wholePayouts(read.settlements, read.broken) : [];
@@ -107,7 +125,7 @@ type Db = ImportJob['db'];
  * shipping, and their files don't say which: the orders do. Null: no sales in the file, or too few orders to tell, so they are left out.
  */
 function salesAreOrderTotals(db: Db, shopId: string, settlements: readonly FileSettlement[]): boolean | null {
-  const total = db.prepare("SELECT total FROM orders WHERE shop_id = ? AND platform_order_id = ? AND status NOT IN ('cancelled', 'return_refund') AND total > 0").pluck();
+  const total = db.prepare(`SELECT ${SALES} FROM orders WHERE shop_id = ? AND platform_order_id = ? AND status NOT IN ('cancelled', 'return_refund') AND ${SALES} > 0`).pluck();
   let [same, all] = [0, 0];
   for (const s of settlements) {
     if (s.gross === undefined || !s.platformOrderId || s.refund) continue;

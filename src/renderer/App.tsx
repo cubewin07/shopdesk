@@ -21,6 +21,7 @@ import { UpdateToast } from './components/UpdateSettings';
 import { WelcomeView } from './components/WelcomeView';
 import { StockView, type StockSection } from './components/stock/StockView';
 import { PurchasesView } from './components/trade/PurchasesView';
+import { TrackView } from './components/track/TrackView';
 import { WholesaleView } from './components/trade/WholesaleView';
 import { MoneyView, type MoneySection } from './components/money/MoneyView';
 import { TAB_IDS, tabKey, type TabId } from './components/PageNav';
@@ -212,7 +213,7 @@ function AppShell() {
           {tab === 'settings' && <SettingsView shops={shops} onSetStage={(id, stage) => api.shops.setStage(id, stage)} onRemove={setRemoving} startAt={settingsStart} />}
           {firstRun && (tab === 'overview' || tab === 'inbox' || (tab === null && !activeShopId)) && <WelcomeView onAddShop={() => setAdding(true)} />}
           {tab === 'overview' && loaded && !firstRun && <BusinessNav part={part} onPart={openPart} />}
-          {tab === 'overview' && part === 'today' && loaded && !firstRun && <OverviewView shops={everyShop} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} onOpenMoney={openMoney} onOpenStock={openStock} onOpenCare={openCare} />}
+          {tab === 'overview' && part === 'today' && loaded && !firstRun && <OverviewView shops={everyShop} onOpenTab={openTab} onOpenOrders={openOrders} onOpenShop={openShop} onOpenMoney={openMoney} onOpenStock={openStock} onOpenCare={openCare} onOpenTracking={() => openPart('track')} />}
           {tab === 'inbox' && loaded && !firstRun && (
             <InboxView
               shopManagerDryRun={shopManagerDryRun}
@@ -227,6 +228,7 @@ function AppShell() {
           {tab === 'overview' && part === 'stock' && loaded && !firstRun && <StockView key={`stock-${stockStart.seq}`} startAt={stockStart.section} shops={everyShop} onOpenShop={openShop} />}
           {tab === 'overview' && part === 'purchases' && loaded && !firstRun && <PurchasesView onOpenStock={() => openStock('goods')} />}
           {tab === 'overview' && part === 'wholesale' && loaded && !firstRun && <WholesaleView onOpenStock={() => openStock('goods')} />}
+          {tab === 'overview' && part === 'track' && loaded && !firstRun && <TrackView shops={everyShop} onOpenShop={openShop} />}
           {tab === 'overview' && part === 'money' && loaded && !firstRun && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={everyShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}

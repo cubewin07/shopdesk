@@ -1,3 +1,4 @@
+import type { PlatformReturn } from '../../connectors/types';
 import type { Database } from '../store/db';
 import type { Stock } from './stock';
 
@@ -12,6 +13,8 @@ export interface ReturnToReceive {
   status: 'cancelled' | 'return_refund';
   updatedAt: string;
   lines: ReturnLine[];
+  /** Back at the shop before stock was opened, so already among the goods counted then. */
+  counted: boolean;
 }
 export interface ReceivedLine {
   goodsId: string;
@@ -19,11 +22,14 @@ export interface ReceivedLine {
   damaged: number;
   missing: number;
 }
-export interface ReturnReceived extends Omit<ReturnToReceive, 'status' | 'lines' | 'updatedAt'> {
+export interface ReturnReceived extends Omit<ReturnToReceive, 'status' | 'lines' | 'updatedAt' | 'counted'> {
   receivedAt: string;
   note: string;
   lines: ReceivedLine[];
 }
+
+/** SQL, of a row in `returns`: its goods are on their way back, or the carrier says they are here. */
+const COMES_BACK = "t.stage NOT IN ('withdrawn', 'rejected') AND (t.goods_back_at IS NOT NULL OR t.stage IN ('coming', 'check') OR t.kind = 'failed_delivery')";
 
 /** Hàng hoàn: goods come back to stock when somebody has them in hand, never because a platform says so. */
 export class Returns {
@@ -33,40 +39,83 @@ export class Returns {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  /** Orders cancelled or returned after their goods left, the longest under way first. */
+  /**
+   * Orders whose goods left and should come back, the longest under way first: cancelled or returned as a whole, or on
+   * the platform's list of returns, whatever the order itself says.
+   */
   waiting(): ReturnToReceive[] {
-    return this.db
+    const rows = this.db
       .prepare(
-        `SELECT m.shop_id AS shopId, m.ref AS platformOrderId, o.status, COALESCE(o.updated_at, '') AS updatedAt, json_group_array(json_object('goodsId', m.goods_id, 'quantity', m.n)) AS lines
-         FROM (SELECT shop_id, ref, goods_id, -SUM(quantity) AS n FROM stock_moves WHERE kind = 'order' GROUP BY shop_id, ref, goods_id HAVING n > 0) m
-         JOIN orders o ON o.shop_id = m.shop_id AND o.platform_order_id = m.ref AND o.status IN ('cancelled', 'return_refund')
-         WHERE NOT EXISTS (SELECT 1 FROM stock_returns r WHERE r.shop_id = m.shop_id AND r.platform_order_id = m.ref)
-         GROUP BY m.shop_id, m.ref ORDER BY updatedAt`,
+        `SELECT m.shop_id AS shopId, m.ref AS platformOrderId, CASE o.status WHEN 'cancelled' THEN o.status ELSE 'return_refund' END AS status, COALESCE(o.updated_at, '') AS updatedAt
+         FROM (SELECT DISTINCT shop_id, ref FROM (SELECT shop_id, ref, SUM(quantity) AS n FROM stock_moves WHERE kind = 'order' GROUP BY shop_id, ref, goods_id HAVING n < 0)) m
+         JOIN orders o ON o.shop_id = m.shop_id AND o.platform_order_id = m.ref
+         WHERE (o.status IN ('cancelled', 'return_refund')
+             OR EXISTS (SELECT 1 FROM returns t WHERE t.shop_id = m.shop_id AND t.platform_order_id = m.ref AND ${COMES_BACK}))
+           AND NOT EXISTS (SELECT 1 FROM stock_returns r WHERE r.shop_id = m.shop_id AND r.platform_order_id = m.ref)
+         ORDER BY updatedAt`,
       )
-      .all()
-      .map((r) => ({ ...(r as ReturnToReceive), lines: JSON.parse((r as { lines: string }).lines) as ReturnLine[] }));
+      .all() as Omit<ReturnToReceive, 'lines' | 'counted'>[];
+    if (rows.length === 0) return [];
+    const dueOf = this.stock.goodsLookup((o) => this.piecesOf(o));
+    return rows.flatMap((r) => {
+      const due = dueOf(r.platformOrderId, r.shopId);
+      return due ? [{ ...r, lines: due.lines, counted: this.countedAtOpening(r.shopId, r.platformOrderId) }] : [];
+    });
   }
 
   /** Any order ShopDesk holds, for a parcel that left before the count started. Null: not found, or its goods aren't known. */
-  find(orderId: string): (Omit<ReturnToReceive, 'status'> & { received: boolean }) | null {
-    const found = this.stock.goodsOf(orderId.trim());
+  find(orderId: string, shopId?: string): (Omit<ReturnToReceive, 'status'> & { received: boolean }) | null {
+    const found = this.dueOf(orderId.trim(), shopId);
     if (!found) return null;
-    const received = this.db.prepare('SELECT 1 FROM stock_returns WHERE shop_id = ? AND platform_order_id = ?').get(found.shopId, found.platformOrderId) !== undefined;
-    return { ...found, received };
+    const { shopId: shop, platformOrderId: id } = found;
+    const inKho = this.db.prepare('SELECT 1 FROM stock_returns WHERE shop_id = ? AND platform_order_id = ?').get(shop, id) !== undefined;
+    // Marked in Theo dõi đơn. Goods that should be stock again and aren't had no link then, and can still be received.
+    const marked = this.db.prepare("SELECT 1 FROM order_receipts WHERE shop_id = ? AND platform_order_id = ? AND outcome = 'good'").get(shop, id) !== undefined;
+    return { ...found, counted: this.countedAtOpening(shop, id), received: inKho || (marked && !this.growsStock(shop, id)) };
+  }
+
+  /** Whether stock is short of these goods: they left it, or the carrier brought them back after it was opened. */
+  growsStock(shopId: string, platformOrderId: string): boolean {
+    if (!this.stock.openedAt() || this.countedAtOpening(shopId, platformOrderId)) return false;
+    const left = this.db.prepare("SELECT 1 FROM stock_moves WHERE kind = 'order' AND shop_id = ? AND ref = ? GROUP BY goods_id HAVING SUM(quantity) < 0").get(shopId, platformOrderId);
+    return left !== undefined || this.backAt(shopId, platformOrderId) !== null;
+  }
+
+  private countedAtOpening(shopId: string, platformOrderId: string): boolean {
+    const [opened, back] = [this.stock.openedAt(), this.backAt(shopId, platformOrderId)];
+    return opened !== null && back !== null && back <= opened;
+  }
+
+  /** When the carrier last brought goods of this order back. Null: it says nothing. */
+  private backAt(shopId: string, platformOrderId: string): string | null {
+    return this.db.prepare('SELECT MAX(goods_back_at) FROM returns WHERE shop_id = ? AND platform_order_id = ?').pluck().get(shopId, platformOrderId) as string | null;
+  }
+
+  /** What should come back: the whole order, unless the buyer sends back only some of it and keeps the rest. */
+  private dueOf(platformOrderId: string, shopId?: string) {
+    return this.stock.goodsOf(platformOrderId, shopId, (o) => this.piecesOf(o));
+  }
+
+  private piecesOf(o: { shopId: string; platformOrderId: string }): { name: string; variant: string; quantity: number }[] | null {
+    const rows = this.db.prepare(`SELECT kind, items_json AS items FROM returns WHERE shop_id = ? AND platform_order_id = ? AND stage NOT IN ('withdrawn', 'rejected')`).all(o.shopId, o.platformOrderId) as { kind: string; items: string }[];
+    if (rows.length === 0 || rows.some((r) => r.kind === 'failed_delivery')) return null;
+    const items = rows.flatMap((r) => JSON.parse(r.items) as PlatformReturn['items']);
+    return items.map((i) => ({ name: i.name, variant: i.variant, quantity: i.returned }));
   }
 
   receive(shopId: string, platformOrderId: string, lines: readonly ReceivedLine[], note = ''): void {
-    const due = this.stock.goodsOf(platformOrderId, shopId);
+    const due = this.dueOf(platformOrderId, shopId);
     if (!due) throw new Error('unknown order');
     const sum = (l: ReceivedLine) => l.sellable + l.damaged + l.missing;
     // Every piece is accounted for: that is what the page asks.
     if (lines.length !== due.lines.length || due.lines.some((d) => lines.filter((l) => l.goodsId === d.goodsId).reduce((n, l) => n + sum(l), 0) !== d.quantity)) throw new Error('pieces left over');
+    const counted = this.countedAtOpening(shopId, platformOrderId);
     this.db.transaction(() => {
       const at = this.now().toISOString();
       const add = this.db.prepare('INSERT INTO stock_returns (shop_id, platform_order_id, goods_id, sellable, damaged, missing, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
       for (const l of lines) {
         add.run(shopId, platformOrderId, l.goodsId, l.sellable, l.damaged, l.missing, note, at);
-        if (l.sellable > 0) this.stock.change(l.goodsId, l.sellable, 'return', { shopId, ref: platformOrderId, note });
+        if (l.sellable > 0 && !counted) this.stock.change(l.goodsId, l.sellable, 'return', { shopId, ref: platformOrderId, note });
       }
     })();
   }

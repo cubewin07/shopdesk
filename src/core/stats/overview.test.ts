@@ -590,3 +590,11 @@ test('what the page may ask for', () => {
   expect(ok({ period: { kind: 'month' }, bucket: 'week', platform: 'shopee', shopId: 's' })).toBe(true);
   expect([ok({}), ok({ period: { kind: 'x' } }), ok({ period: { kind: 'today' }, platform: 'x' }), ok({ period: { kind: 'today' }, bucket: 'minute' })]).toEqual([false, false, false, false]);
 });
+
+test('revenue is what the goods sold for, not what was left to pay after the platform\'s own vouchers', () => {
+  put(a, { total: 850_000, sales: 1_300_000, items: [{ name: 'NỒI', quantity: 1, price: 900_000 }, { name: 'CHẢO', quantity: 1, price: 400_000 }] });
+  put(a, { total: 200_000, items: [{ name: 'VÁ', quantity: 1, price: 200_000 }] });
+  const r = report('today');
+  expect(r.totals.revenue).toBe(1_500_000);
+  expect(r.series.points.reduce((n, p) => n + (p.revenue ?? 0), 0)).toBe(1_500_000);
+});
