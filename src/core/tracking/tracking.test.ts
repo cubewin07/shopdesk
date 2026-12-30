@@ -157,6 +157,30 @@ describe('what the owner does about a problem', () => {
     expect(tracking.page().orders.todo).toMatchObject([{ platformOrderId: 'A', problems: [{ label: 'Chương trình thử', amount: 43_000 }], settled: [{ label: 'Hoa hồng' }] }]);
   });
 
+  test('the same deduction once more after the first was let go is a new one, and both count as lost', () => {
+    const again: Charge[] = [{ part: 'otherFee', name: 'ADJUSTMENT', label: 'Chương trình thử', amount: -20_000 }];
+    order('A');
+    pay('A');
+    later(2);
+    takeBack('A', again, '1');
+    tracking.settle(shop, 'A', 'accepted');
+    later(2);
+    takeBack('A', again, '2');
+    expect(tracking.page().orders.todo).toMatchObject([{ platformOrderId: 'A', problems: [{ kind: 'later_charge', amount: 20_000 }], settled: [{ kind: 'later_charge', amount: 20_000 }] }]);
+    tracking.settle(shop, 'A', 'accepted');
+    expect(tabs()).toMatchObject({ todo: [], done: ['A'] });
+    expect(tracking.page().lost).toMatchObject([{ kind: 'later_charge', orders: 1, amount: 40_000 }]);
+  });
+
+  test('two returns of one order with a deadline each: letting them go covers both', () => {
+    order('A');
+    pay('A');
+    back('A', { stage: 'review', goodsBackAt: null, replyBy: iso(now + DAY) });
+    back('A', { key: 'return|A2', stage: 'review', goodsBackAt: null, replyBy: iso(now + 2 * DAY) });
+    tracking.settle(shop, 'A', 'accepted');
+    expect(tabs()).toMatchObject({ todo: [], done: ['A'] });
+  });
+
   test('a claim never hides that Shopee still waits for an answer', () => {
     keptCommission();
     back('A', { stage: 'review', goodsBackAt: null, replyBy: iso(now + DAY) });

@@ -267,6 +267,7 @@ function urgentFirst(a: TrackedOrder, b: TrackedOrder): number {
 /** What was let go, by shop, month and reason: a charge that keeps coming back stands out. */
 function lostSums(orders: readonly TrackedOrder[], month?: string): LostSum[] {
   const out = new Map<string, LostSum>();
+  const counted = new Set<string>();
   for (const o of orders) {
     const at = vnDate(Date.parse(o.case!.at)).slice(0, 7);
     if (month && at !== month) continue;
@@ -276,7 +277,9 @@ function lostSums(orders: readonly TrackedOrder[], month?: string): LostSum[] {
       const label = p.kind === 'refunded_no_goods' ? '' : (p.label ?? '');
       const key = `${o.shopId}|${at}|${p.kind}|${label}`;
       const sum = out.get(key) ?? { shopId: o.shopId, month: at, kind: p.kind, label, orders: 0, amount: 0 };
-      out.set(key, { ...sum, orders: sum.orders + 1, amount: sum.amount + Math.abs(p.amount) });
+      const again = `${key}|${o.platformOrderId}`;
+      out.set(key, { ...sum, orders: sum.orders + (counted.has(again) ? 0 : 1), amount: sum.amount + Math.abs(p.amount) });
+      counted.add(again);
     }
   }
   return [...out.values()].toSorted((a, b) => b.month.localeCompare(a.month) || b.amount - a.amount);

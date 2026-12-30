@@ -15,8 +15,8 @@ export interface OrderCase {
   at: string;
 }
 
-/** What identifies a problem from one look to the next. */
-export const problemKey = (p: Problem): string => `${p.kind}|${p.name ?? ''}|${p.label ?? ''}`;
+/** What identifies a problem from one look to the next. Each deadline and each later deduction is one of its own, also under the same name. */
+export const problemKey = (p: Problem): string => `${p.kind}|${p.name ?? ''}|${p.label ?? ''}|${p.kind === 'reply_due' ? p.by : p.kind === 'later_charge' ? p.since : ''}`;
 
 /** Problems the case doesn't cover: new ones, and ones that got worse. A claim never covers a deadline: only the platform's page can say that it was answered. */
 export function uncovered(problems: readonly Problem[], c: OrderCase | null, tolerance: number): Problem[] {
@@ -25,7 +25,7 @@ export function uncovered(problems: readonly Problem[], c: OrderCase | null, tol
   return problems.filter((p) => {
     const was = known.get(problemKey(p));
     if (!was) return true;
-    if (p.kind === 'reply_due' && (c.state === 'claimed' || p.by !== was.by)) return true;
+    if (p.kind === 'reply_due' && c.state === 'claimed') return true;
     return Math.abs(p.amount ?? 0) - Math.abs(was.amount ?? 0) > tolerance;
   });
 }
