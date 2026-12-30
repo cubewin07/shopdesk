@@ -1,0 +1,234 @@
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "error_codes": [
+      0,
+      0
+    ],
+    "order_info": {
+      "order_id": 900000000000001,
+      "order_sn": "261210FAKE0001",
+      "released_time": 1797600000,
+      "status": 11,
+      "source": "Shopee Wallet"
+    },
+    "seller_income_breakdown": {
+      "breakdown": [
+        {
+          "amount": 40000000000,
+          "display_name": "Tổng tiền sản phẩm",
+          "field_id": 1,
+          "field_name": "MERCHANDISE_SUBTOTAL",
+          "hide_amount": false,
+          "sub_breakdown": [
+            {
+              "amount": 40000000000,
+              "display_name": "Giá sản phẩm",
+              "field_id": 2,
+              "field_name": "PRODUCT_PRICE",
+              "hide_amount": false
+            }
+          ]
+        },
+        {
+          "amount": 0,
+          "display_name": "Tổng phí vận chuyển",
+          "field_id": 50,
+          "field_name": "SHIPPING_SUBTOTAL",
+          "hide_amount": false,
+          "sub_breakdown": [
+            {
+              "amount": 1200000000,
+              "display_name": "Phí vận chuyển Người mua trả",
+              "field_id": 51,
+              "field_name": "SHIPPING_FEE_PAID_BY_BUYER",
+              "hide_amount": false
+            },
+            {
+              "amount": -3200000000,
+              "display_name": "Phí vận chuyển thực tế",
+              "field_id": 52,
+              "field_name": "ACTUAL_SHIPPING_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": 2000000000,
+              "display_name": "Phí vận chuyển được trợ giá từ Shopee",
+              "field_id": 54,
+              "field_name": "SHIPPING_REBATE_FROM_SHOPEE",
+              "hide_amount": false
+            }
+          ]
+        },
+        {
+          "amount": -1000000000,
+          "display_name": "Mã ưu đãi",
+          "field_id": 100,
+          "field_name": "REBATE_AND_VOUCHER",
+          "hide_amount": false,
+          "sub_breakdown": [
+            {
+              "amount": -1000000000,
+              "display_name": "Mã ưu đãi do Người Bán chịu",
+              "field_id": 101,
+              "field_name": "VOUCHER_DISCOUNT_FROM_SELLER",
+              "hide_amount": false
+            }
+          ]
+        },
+        {
+          "amount": -11870000000,
+          "display_name": "Phụ phí",
+          "field_id": 150,
+          "field_name": "FEES_AND_CHARGES",
+          "hide_amount": false,
+          "sub_breakdown": [
+            {
+              "amount": -6000000000,
+              "display_name": "Phí cố định",
+              "field_id": 151,
+              "field_name": "COMMISSION_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": -270000000,
+              "display_name": "Phí dịch vụ PiShip",
+              "field_id": 152,
+              "field_name": "SELLER_PROTECTION_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": -2000000000,
+              "display_name": "Phí hoa hồng Tiếp thị liên kết",
+              "field_id": 153,
+              "field_name": "AMS_COMMISSION_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": -1200000000,
+              "display_name": "Phí Dịch Vụ",
+              "field_id": 154,
+              "field_name": "SERVICE_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": -2400000000,
+              "display_name": "Phí xử lý giao dịch",
+              "field_id": 155,
+              "field_name": "TRANSACTION_FEE",
+              "hide_amount": false
+            }
+          ]
+        },
+        {
+          "amount": -600000000,
+          "display_name": "Thuế",
+          "field_id": 173,
+          "field_name": "TAX_SUBTOTAL",
+          "hide_amount": false,
+          "sub_breakdown": [
+            {
+              "amount": -400000000,
+              "display_name": "Thuế GTGT",
+              "field_id": 174,
+              "field_name": "VAT_WHT_AMOUNT",
+              "hide_amount": false
+            },
+            {
+              "amount": -200000000,
+              "display_name": "Thuế TNCN",
+              "field_id": 175,
+              "field_name": "PIT_WHT_AMOUNT",
+              "hide_amount": false
+            }
+          ]
+        },
+        {
+          "amount": 0,
+          "display_name": "Tổng phụ dịch vụ giá trị gia tăng cho người mua",
+          "field_id": 300,
+          "field_name": "VALUE_ADDED_SERVICES_SUBTOTAL",
+          "hide_amount": false
+        },
+        {
+          "amount": 26530000000,
+          "display_name": "Doanh Thu Đơn Hàng",
+          "field_id": 250,
+          "field_name": "ESCROW_AMOUNT",
+          "hide_amount": false
+        }
+      ]
+    },
+    "adjustment_info": {
+      "components": [
+        {
+          "description": "Trả hàng/ Hoàn tiền",
+          "date": 1798000000,
+          "adj_complete_date": "1798000000",
+          "adjustment_amount": -14900000000,
+          "adjustment_breakdown": [
+            {
+              "amount": -20000000000,
+              "display_name": "Số tiền hoàn lại",
+              "field_id": 3,
+              "field_name": "REFUND_AMOUNT",
+              "hide_amount": false
+            },
+            {
+              "amount": -3200000000,
+              "display_name": "Phí vận chuyển trả hàng",
+              "field_id": 55,
+              "field_name": "REVERSE_SHIPPING_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": 3200000000,
+              "display_name": "Phí vận chuyển được hoàn bởi PiShip",
+              "field_id": 57,
+              "field_name": "RSF_SELLER_PROTECTION_FEE_CLAIM_AMOUNT",
+              "hide_amount": false
+            },
+            {
+              "amount": 3000000000,
+              "display_name": "Phí cố định",
+              "field_id": 151,
+              "field_name": "COMMISSION_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": 600000000,
+              "display_name": "Phí Dịch Vụ",
+              "field_id": 154,
+              "field_name": "SERVICE_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": 1200000000,
+              "display_name": "Phí xử lý giao dịch",
+              "field_id": 155,
+              "field_name": "TRANSACTION_FEE",
+              "hide_amount": false
+            },
+            {
+              "amount": 200000000,
+              "display_name": "Thuế GTGT",
+              "field_id": 174,
+              "field_name": "VAT_WHT_AMOUNT",
+              "hide_amount": false
+            },
+            {
+              "amount": 100000000,
+              "display_name": "Thuế TNCN",
+              "field_id": 175,
+              "field_name": "PIT_WHT_AMOUNT",
+              "hide_amount": false
+            }
+          ]
+        }
+      ],
+      "total_adjustment_amount": -14900000000,
+      "amount_after_adjustment": 11630000000
+    }
+  }
+}
