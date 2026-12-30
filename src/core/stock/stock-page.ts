@@ -35,6 +35,8 @@ export interface StockPage {
   /** On sale, and linked to nothing. */
   unlinked: UnlinkedListing[];
   unknown: UnknownListing[];
+  /** Pieces sold that the source only counts, so they are in no list and left no stock. */
+  unnamed: number;
   toCheck: OrderToCheck[];
 }
 
@@ -68,6 +70,7 @@ export function stockPage(d: { db: Database; goods: GoodsStore; links: LinksStor
     blind: unread.filter((id) => !linked.has(id)),
     unlinked: openedAt ? unlinkedListings(d.db, matcher, unknown) : [],
     unknown,
+    unnamed: d.stock.unnamed(),
     toCheck: d.stock.toCheck(),
   };
 }

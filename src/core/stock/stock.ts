@@ -186,7 +186,7 @@ export class Stock {
     for (const o of this.tracked()) {
       if (o.status === 'cancelled') continue;
       for (const i of itemsOf(o)) {
-        if (matcher.match(o.shop_id, i) !== 'unknown') continue;
+        if (i.unnamed || matcher.match(o.shop_id, i) !== 'unknown') continue;
         const key = `${o.shop_id}|${i.name}|${i.variant ?? ''}`;
         const known = out.get(key);
         out.set(key, {
@@ -194,6 +194,7 @@ export class Stock {
           name: i.name,
           variant: i.variant ?? '',
           sku: known?.sku ?? i.sku ?? null,
+          price: Math.max(known?.price ?? 0, i.price) || null,
           quantity: (known?.quantity ?? 0) + i.quantity,
           orders: (known?.orders ?? 0) + 1,
           lastOrderAt: known && known.lastOrderAt > o.created_at ? known.lastOrderAt : o.created_at,
@@ -201,6 +202,12 @@ export class Stock {
       }
     }
     return [...out.values()].toSorted((a, b) => b.quantity - a.quantity || b.lastOrderAt.localeCompare(a.lastOrderAt));
+  }
+
+  /** Pieces in those orders that their source only counts ("+2 món khác"). Nothing can be linked to them. */
+  unnamed(): number {
+    if (!this.openedAt()) return 0;
+    return this.tracked().reduce((n, o) => (o.status === 'cancelled' ? n : itemsOf(o).reduce((m, i) => (i.unnamed ? m + i.quantity : m), n)), 0);
   }
 
   /** Orders the platform stopped listing before ShopDesk saw them ship. */

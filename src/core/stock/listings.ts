@@ -27,6 +27,7 @@ export interface UnlinkedListing {
   name: string;
   variant: string;
   sku: string | null;
+  price: number | null;
   listed: number;
 }
 
@@ -54,7 +55,7 @@ export function unlinkedListings(db: Database, matcher: Matcher, sold: readonly 
         const key = `${p.shopId}|${listingKey(line)}`;
         if (v.stock <= 0 || seen.has(key) || matcher.match(p.shopId, line) !== 'unknown') return [];
         seen.add(key);
-        return [{ shopId: p.shopId, name: p.name, variant: line.variant, sku: v.sku ?? null, listed: v.stock }];
+        return [{ shopId: p.shopId, name: p.name, variant: line.variant, sku: v.sku ?? null, price: v.price || null, listed: v.stock }];
       }),
     )
     .toSorted((a, b) => a.name.localeCompare(b.name, 'vi') || a.variant.localeCompare(b.variant, 'vi'));

@@ -60,6 +60,8 @@ export interface UnknownListing {
   name: string;
   variant: string;
   sku: string | null;
+  /** The highest price a piece was sold for. Null: the source gives none. */
+  price: number | null;
   quantity: number;
   orders: number;
   lastOrderAt: string;

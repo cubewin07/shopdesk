@@ -176,6 +176,14 @@ describe('a product without a link', () => {
     expect(stock.unknown()).toEqual([]);
   });
 
+  test('pieces the source only counts are told apart: there is nothing to link', () => {
+    open();
+    order('A', 'shipping', [tiktok, { name: '+2 món khác', quantity: 3, price: 0, unnamed: true }]);
+    order('B', 'cancelled', [{ name: '+1 món khác', quantity: 1, price: 0, unnamed: true }]);
+    expect(stock.unknown()).toMatchObject([{ name: tiktok.name, price: 100_000 }]);
+    expect(stock.unnamed()).toBe(3);
+  });
+
   test('moved to other goods gives back the first and takes the second', () => {
     open();
     links.set(shop, tiktok, pan, 'file');

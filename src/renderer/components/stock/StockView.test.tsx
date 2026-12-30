@@ -10,7 +10,7 @@ import { StockView, type StockSection } from './StockView';
 afterEach(cleanup);
 
 const row = (id: string, over: Partial<StockRow> = {}): StockRow => ({ id, sku: id.toUpperCase(), barcode: null, name: `Hàng ${id}`, unit: 'Cái', minStock: null, active: true, parts: [], onHand: 9, held: 2, sellable: 7, sold: 14, daysLeft: 14, low: false, prices: {}, listings: 0, ...over });
-const page = (over: Partial<StockPage> = {}): StockPage => ({ openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi', { low: true, sellable: 1, daysLeft: 2, barcode: '893500' }), row('bo', { parts: [{ goodsId: 'chao', quantity: 1 }] })], priceLists: [{ id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], blind: [], unlinked: [], unknown: [], toCheck: [], ...over });
+const page = (over: Partial<StockPage> = {}): StockPage => ({ openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi', { low: true, sellable: 1, daysLeft: 2, barcode: '893500' }), row('bo', { parts: [{ goodsId: 'chao', quantity: 1 }] })], priceLists: [{ id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], blind: [], unlinked: [], unknown: [], unnamed: 0, toCheck: [], ...over });
 const shops = [{ id: 's1', platform: 'shopee', displayName: 'Bếp Xinh' }] as Shop[];
 
 const click = (el: HTMLElement) => fireEvent.click(el);
@@ -70,7 +70,7 @@ test('goods are added with their price lists', async () => {
 });
 
 test('listings linked to nothing are said, not passed over as fine, and are linked from there', async () => {
-  const { stock } = open(page({ unread: ['s1'], blind: ['s1'], unlinked: [{ shopId: 's1', name: 'Vá', variant: 'Đen', sku: null, listed: 5 }, { shopId: 's1', name: 'Nồi C', variant: '', sku: 'noi', listed: 2 }] }), 'listings');
+  const { stock } = open(page({ unread: ['s1'], blind: ['s1'], unlinked: [{ shopId: 's1', name: 'Vá', variant: 'Đen', sku: null, price: null, listed: 5 }, { shopId: 's1', name: 'Nồi C', variant: '', sku: 'noi', price: null, listed: 2 }] }), 'listings');
   const warning = await screen.findByTestId('listings-unlinked');
   expect(warning.textContent).toContain('2 sản phẩm đang bán');
   expect(warning.textContent).toContain('Bếp Xinh: chưa sản phẩm nào');
@@ -78,7 +78,7 @@ test('listings linked to nothing are said, not passed over as fine, and are link
   click(within(warning).getByRole('button'));
   expect(screen.getAllByTestId('unlinked-listing')).toHaveLength(2);
   type(screen.getByLabelText('Tìm sản phẩm chưa liên kết'), 'noi c');
-  click(screen.getByRole('button', { name: 'Có phải Hàng noi?' }));
+  click(screen.getByRole('button', { name: 'Liên kết Nồi C với Hàng noi' }));
   await waitFor(() => expect(stock.link).toHaveBeenCalledWith({ shopId: 's1', name: 'Nồi C', variant: '' }, 'noi'));
 });
 
@@ -94,8 +94,24 @@ test('listings to change say what to write, and unread shops are ticked off by h
   expect(onOpenShop).toHaveBeenCalledWith('s1');
 });
 
+test('a listing gets up to three goods to choose from; without its size it gets none', async () => {
+  const pot = (size: number, over: Partial<StockRow> = {}) => row(`n${size}`, { name: `Nồi ${size} 3đ 304 q.đũa nk`, prices: { si: 350_000 }, ...over });
+  const u = { shopId: 's1', name: 'Nồi inox 304 nắp kính 3 đáy (16cm / 18cm)', sku: null, price: 349_000, quantity: 4, orders: 3, lastOrderAt: '' };
+  const { stock } = open(page({ rows: [pot(16, { sellable: 6 }), pot(18), row('x16', { name: 'Xửng 16 430' })], unknown: [{ ...u, variant: '16cm' }, { ...u, variant: '' }], unnamed: 5 }), 'links');
+  const [sized, unsized] = await screen.findAllByTestId('unknown-listing');
+  const first = within(sized!).getAllByRole('button', { name: /^Liên kết/ })[0]!;
+  expect(first.textContent).toContain('N16');
+  expect(first.textContent).toContain('còn 6');
+  expect(sized!.textContent).not.toContain('N18');
+  expect(within(unsized!).queryByRole('button', { name: /^Liên kết/ })).toBeNull();
+  expect(unsized!.textContent).toContain('không ghi cỡ');
+  expect(screen.getByTestId('unnamed-pieces').textContent).toContain('5 món');
+  click(first);
+  await waitFor(() => expect(stock.link).toHaveBeenCalledWith({ shopId: 's1', name: u.name, variant: '16cm' }, 'n16'));
+});
+
 test('an unknown listing is linked to goods found by name; an unclear order is settled', async () => {
-  const { stock } = open(page({ unknown: [{ shopId: 's1', name: 'Chảo lạ', variant: '', sku: null, quantity: 4, orders: 3, lastOrderAt: '' }], toCheck: [{ shopId: 's1', platformOrderId: 'A1', createdAt: '2027-01-01T01:00:00.000Z', items: [{ goodsId: 'chao', quantity: 1 }] }] }), 'links');
+  const { stock } = open(page({ unknown: [{ shopId: 's1', name: 'Chảo lạ', variant: '', sku: null, price: null, quantity: 4, orders: 3, lastOrderAt: '' }], toCheck: [{ shopId: 's1', platformOrderId: 'A1', createdAt: '2027-01-01T01:00:00.000Z', items: [{ goodsId: 'chao', quantity: 1 }] }] }), 'links');
   const finder = await screen.findByRole('combobox', { name: 'Mã hàng của Chảo lạ' });
   type(finder, 'noi');
   fireEvent.keyDown(finder, { key: 'Enter' });

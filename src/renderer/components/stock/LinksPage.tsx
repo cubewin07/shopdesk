@@ -1,17 +1,18 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { StockPage } from '../../../core/stock/stock-page';
-import type { OrderOutcome, OrderToCheck, UnknownListing } from '../../../core/stock/types';
+import { lacksSize, suggester, type ToPlace } from '../../../core/stock/suggest';
+import type { OrderOutcome, OrderToCheck } from '../../../core/stock/types';
 import { normalizeVi } from '../../text/normalize';
 import { vi } from '../../i18n/vi';
 import { formatCount, vnDate } from '../overview/format';
 import { List } from '../overview/List';
 import { PlatformBadge } from '../PlatformBadge';
-import { findGoods, GoodsFinder } from './GoodsFinder';
+import { GoodsFinder } from './GoodsFinder';
 import { More, PAGE } from './parts';
 
 const t = vi.stock.links;
-type Listing = Pick<UnknownListing, 'shopId' | 'name' | 'variant' | 'sku'>;
+type Listing = ToPlace & { shopId: string; variant: string };
 
 /** Kho → Liên kết: what was sold and took nothing from stock, because nothing says which goods it is. */
 export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
@@ -19,6 +20,7 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
   const [shownUnlinked, setShownUnlinked] = useState(PAGE);
   const [query, setQuery] = useState('');
   const [failed, setFailed] = useState(false);
+  const suggest = useMemo(() => suggester(page.rows), [page.rows]);
   const shopOf = (id: string) => shops.find((s) => s.id === id);
   const act = async (fn: () => Promise<void>) => {
     try {
@@ -32,11 +34,11 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
   const decide = (o: OrderToCheck, outcome: OrderOutcome) => act(() => window.shopdesk.stock.decide(o.shopId, o.platformOrderId, outcome));
   const ask = (u: Listing, detail: string, testId: string) => {
     const shop = shopOf(u.shopId);
-    // Only a suggestion: similar names are never linked by themselves.
-    const guess = u.sku ? findGoods(page.rows, u.sku, 1)[0] : undefined;
+    // Only suggestions: similar names are never linked by themselves.
+    const guesses = suggest(u);
     const name = u.variant ? `${u.name}, ${u.variant}` : u.name;
     return (
-      <li key={`${u.shopId}|${u.name}|${u.variant}`} data-testid={testId} className="grid grid-cols-[minmax(0,1fr)_minmax(220px,320px)_auto] items-center gap-4 border-b border-line py-3">
+      <li key={`${u.shopId}|${u.name}|${u.variant}`} data-testid={testId} className="grid grid-cols-[minmax(0,1fr)_minmax(280px,400px)_auto] items-start gap-4 border-b border-line py-3">
         <span className="flex min-w-0 items-center gap-3">
           {shop && <PlatformBadge platform={shop.platform} />}
           <span className="flex min-w-0 flex-col">
@@ -44,16 +46,20 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
               {u.name}
               {u.variant && <span className="font-normal text-muted">, {u.variant}</span>}
             </span>
-            <span className="text-note text-muted">{[shop?.displayName, u.sku && `SKU ${u.sku}`, detail].filter(Boolean).join(' · ')}</span>
+            <span className="text-note text-muted">{[shop?.displayName, u.sku && `SKU ${u.sku}`, detail, lacksSize(u) && t.noSize].filter(Boolean).join(' · ')}</span>
           </span>
         </span>
         <span className="flex min-w-0 flex-col gap-1">
           <GoodsFinder rows={page.rows} label={t.pickFor(name)} hideLabel onPick={(g) => void link(u, g.id)} />
-          {guess && (
-            <button type="button" onClick={() => void link(u, guess.id)} className="truncate text-left text-note font-semibold text-cobalt underline decoration-control underline-offset-4">
-              {t.guess(guess.name)}
+          {guesses.length > 0 && <span className="text-note text-muted">{t.guesses}</span>}
+          {guesses.map((g) => (
+            <button key={g.id} type="button" title={g.name} aria-label={t.guess(name, g.name)} onClick={() => void link(u, g.id)} className="flex min-w-0 items-baseline gap-2 text-left text-note">
+              <span className="min-w-0 truncate font-semibold text-cobalt underline decoration-control underline-offset-4">
+                {g.sku} · {g.name}
+              </span>
+              <span className="shrink-0 text-muted">{t.stockLeft(formatCount(g.sellable))}</span>
             </button>
-          )}
+          ))}
         </span>
         <button type="button" aria-label={t.ignoreOf(name)} title={t.ignoreHint} onClick={() => void link(u, null)} className="min-h-10 text-note font-semibold text-muted hover:text-ink">
           {t.ignore}
@@ -75,6 +81,11 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
         <List title={t.unknown(formatCount(page.unknown.length))} empty={page.unknown.length === 0 ? t.allKnown : null}>
           {page.unknown.slice(0, shown).map((u) => ask(u, t.sold(formatCount(u.quantity), formatCount(u.orders)), 'unknown-listing'))}
         </List>
+        {page.unnamed > 0 && (
+          <p data-testid="unnamed-pieces" className="max-w-[76ch] text-note text-muted">
+            {t.unnamed(formatCount(page.unnamed))}
+          </p>
+        )}
         <More left={page.unknown.length - shown} onMore={() => setShown((n) => n + PAGE)} />
       </div>
       {page.unlinked.length > 0 && (
