@@ -1960,6 +1960,8 @@ export const vi = {
       'stock.counted': 'Kiểm kho',
       'stock.linked': 'Liên kết sản phẩm trên sàn',
       'stock.unlinked': 'Bỏ liên kết sản phẩm',
+      'stock.linked_many': 'Liên kết nhiều sản phẩm cùng lúc',
+      'stock.unlinked_many': 'Bỏ liên kết nhiều sản phẩm cùng lúc',
       'stock.decided': 'Xác nhận đơn đã rời kho hay chưa',
       'stock.count_finished': 'Chốt phiếu kiểm kho',
       'stock.return_received': 'Nhận hàng hoàn',

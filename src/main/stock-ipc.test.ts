@@ -81,3 +81,17 @@ test('a listing is linked and let go', async () => {
   await call('unlink', listing);
   expect(await call('links', id)).toEqual([]);
 });
+
+test('links found together are made and let go together, and leave the owner\'s own alone', async () => {
+  const [a, b] = [(await call('save', form)) as string, (await call('save', { ...form, sku: 'KHAC', barcode: null })) as string];
+  const own = { shopId, name: 'Chảo xịn', variant: '' };
+  const other = { shopId, name: 'Chảo xịn', variant: '24cm' };
+  await call('link', own, a);
+  await call('linkMany', [{ ...own, goodsId: b }, { ...other, goodsId: b }]);
+  expect([await call('links', a), await call('links', b)]).toEqual([[own], [other]]);
+  await call('unlinkMany', [other]);
+  expect(await call('links', b)).toEqual([]);
+  expect(audit.recent(2).map((x) => x.action)).toEqual(['stock.unlinked_many', 'stock.linked_many']);
+  await expect(call('linkMany', [{ ...other, goodsId: 'không có' }])).rejects.toThrow();
+  expect(await call('links', b)).toEqual([]);
+});

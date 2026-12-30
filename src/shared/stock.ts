@@ -28,6 +28,9 @@ export interface StockApi {
   /** `goodsId` null: the owner doesn't keep it in stock. */
   link(listing: ListingRef, goodsId: string | null): Promise<void>;
   unlink(listing: ListingRef): Promise<void>;
+  /** Links found by ShopDesk and confirmed together. One the owner made by hand stands. */
+  linkMany(links: (ListingRef & { goodsId: string })[]): Promise<void>;
+  unlinkMany(listings: ListingRef[]): Promise<void>;
   links(goodsId: string): Promise<ListingRef[]>;
   /** The owner has set the listing on the platform: what can be sold now is what it shows. */
   checked(listing: ListingRef, onSale: boolean): Promise<void>;

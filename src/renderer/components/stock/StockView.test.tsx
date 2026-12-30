@@ -17,7 +17,7 @@ const click = (el: HTMLElement) => fireEvent.click(el);
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 
 function open(p: StockPage, startAt?: StockSection, api: Partial<StockApi> = {}) {
-  const stock = { page: vi.fn(async () => p), history: vi.fn(async () => []), links: vi.fn(async () => []), save: vi.fn(async () => 'x'), count: vi.fn(async () => -2), link: vi.fn(async () => {}), unlink: vi.fn(), checked: vi.fn(async () => {}), decide: vi.fn(async () => {}), chooseTransfer: vi.fn(async () => null), runTransfer: vi.fn(async () => ({})), ...api } as unknown as StockApi;
+  const stock = { page: vi.fn(async () => p), history: vi.fn(async () => []), links: vi.fn(async () => []), save: vi.fn(async () => 'x'), count: vi.fn(async () => -2), link: vi.fn(async () => {}), unlink: vi.fn(), linkMany: vi.fn(async () => {}), unlinkMany: vi.fn(async () => {}), checked: vi.fn(async () => {}), decide: vi.fn(async () => {}), chooseTransfer: vi.fn(async () => null), runTransfer: vi.fn(async () => ({})), ...api } as unknown as StockApi;
   window.shopdesk = { stock, onEvent: () => () => {} } as unknown as Window['shopdesk'];
   const onOpenShop = vi.fn();
   render(<StockView shops={shops} startAt={startAt} onOpenShop={onOpenShop} />, { wrapper: ToastProvider });

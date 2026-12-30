@@ -23,6 +23,7 @@ const Form = GoodsInputSchema.extend({
   parts: z.array(z.object({ goodsId: Id, quantity: z.number().int().min(1).max(1_000) })).max(50),
   prices: z.record(Id, z.number().int().min(0).max(100_000_000_000).nullable()),
 });
+const MAX_LINKS = 20_000;
 const MAX_FILE = 50 * 1024 * 1024;
 
 export interface StockIpcDeps {
@@ -98,6 +99,22 @@ export function registerStockIpc(ipc: IpcMainLike, d: StockIpcDeps): void {
         d.links.remove(listing.shopId, listing);
         d.stock.settle(listing.shopId);
         log('stock.unlinked', { listing: listing.name, variant: listing.variant }, listing.shopId);
+      });
+    },
+    linkMany: (raw) => {
+      const links = z.array(Listing.extend({ goodsId: Id })).min(1).max(MAX_LINKS).parse(raw);
+      change(() => {
+        for (const l of links) d.links.set(l.shopId, l, l.goodsId, 'file');
+        d.stock.settle();
+        log('stock.linked_many', { listings: links.length });
+      });
+    },
+    unlinkMany: (raw) => {
+      const listings = z.array(Listing).min(1).max(MAX_LINKS).parse(raw);
+      change(() => {
+        for (const l of listings) d.links.remove(l.shopId, l);
+        d.stock.settle();
+        log('stock.unlinked_many', { listings: listings.length });
       });
     },
     links: (id) => {
