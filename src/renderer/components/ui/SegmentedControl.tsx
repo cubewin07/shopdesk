@@ -16,6 +16,8 @@ export interface SegmentedControlProps<T extends string> {
   testId?: string;
   /** For a filter inside a page, so it isn't taken for the page's own sections. */
   quiet?: boolean;
+  /** Beside a part's title: on a pale track, so it ends where the part does. */
+  track?: boolean;
 }
 
 /** Accessible radio-group segmented control with arrow-key navigation and active option hint. */
@@ -27,6 +29,7 @@ export function SegmentedControl<T extends string>({
   disabled = false,
   testId,
   quiet = false,
+  track = false,
 }: SegmentedControlProps<T>) {
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = options.find((o) => o.value === value);
@@ -61,7 +64,7 @@ export function SegmentedControl<T extends string>({
         role="radiogroup"
         aria-label={ariaLabel}
         data-testid={testId}
-        className="inline-flex max-w-full flex-wrap items-center gap-0.5"
+        className={`inline-flex max-w-full flex-wrap items-center gap-0.5 ${track ? 'rounded-full bg-cobalt-tint/70 p-[3px]' : ''}`}
       >
         {options.map((opt, idx) => {
           const active = opt.value === value;
@@ -79,12 +82,14 @@ export function SegmentedControl<T extends string>({
               disabled={disabled || opt.disabled}
               onClick={() => !disabled && !opt.disabled && onChange(opt.value)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`min-h-9 rounded-full px-4 py-1 text-[14px] font-semibold transition-all duration-[var(--dur-fast)] ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-45 ${
+              className={`${track ? 'min-h-[30px] px-3.5' : 'min-h-9 px-4 py-1'} rounded-full text-[14px] font-semibold transition-all duration-[var(--dur-fast)] ease-[var(--ease-out)] disabled:cursor-not-allowed disabled:opacity-45 ${
                 active
-                  ? quiet
-                    ? 'bg-cobalt-tint text-cobalt'
-                    : 'bg-cobalt text-white'
-                  : 'text-quiet hover:bg-cobalt-tint hover:text-cobalt'
+                  ? track
+                    ? 'bg-white text-cobalt shadow-raise'
+                    : quiet
+                      ? 'bg-cobalt-tint text-cobalt'
+                      : 'bg-cobalt text-white'
+                  : `text-quiet hover:text-cobalt ${track ? '' : 'hover:bg-cobalt-tint'}`
               }`}
             >
               {opt.label}

@@ -31,7 +31,7 @@ export function Products({ report, onOpenMoney }: { report: OverviewReport; onOp
       <List
         quiet
         title={t.title}
-        aside={readsOrders(report) && <SegmentedControl quiet testId="product-rank" ariaLabel={t.rankLabel} value={rank} options={RANK_OPTIONS} onChange={setRank} />}
+        aside={readsOrders(report) && <SegmentedControl track testId="product-rank" ariaLabel={t.rankLabel} value={rank} options={RANK_OPTIONS} onChange={setRank} />}
         empty={rows.length > 0 ? null : readsOrders(report) ? nothing : t.unread}
       >
         {(all ? rows : rows.slice(0, FIRST)).map((r) => (

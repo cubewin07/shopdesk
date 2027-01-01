@@ -58,7 +58,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
   // Without a chart to choose for, or with nothing sold yet, sales are words beside what waits.
   const band = charted && sales !== null && sales.figures.length > 0;
   const buckets = report && report.series.buckets.length > 1 && (
-    <SegmentedControl quiet testId="board-bucket" ariaLabel={t.board.bucketLabel} value={report.series.unit} options={report.series.buckets.map((value) => ({ value, label: t.board.buckets[value] }))} onChange={setBucket} />
+    <SegmentedControl track testId="board-bucket" ariaLabel={t.board.bucketLabel} value={report.series.unit} options={report.series.buckets.map((value) => ({ value, label: t.board.buckets[value] }))} onChange={setBucket} />
   );
   return (
     <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col px-10 pt-7 pb-12 max-xl:px-7">
@@ -99,11 +99,11 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
           <div className="flex flex-col gap-7">
             {band && <FigureBand sales={sales} metric={metric} onMetric={setMetric} />}
             <div className={ROW}>
-              <div className="flex min-w-0 flex-col gap-7">
+              <div className="flex min-w-0 flex-col gap-7 self-stretch">
                 {!band && <SalesWords sales={sales} />}
                 {charted && <SalesChart report={report} metric={band ? metric : 'revenue'} bucket={buckets} />}
               </div>
-            <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} onOpenStock={onOpenStock} onOpenTracking={onOpenTracking} />
+              <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} onOpenStock={onOpenStock} onOpenTracking={onOpenTracking} />
             </div>
           </div>
           <div className={`${ROW} max-xl:grid-cols-1`}>
@@ -116,7 +116,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
             <Products report={report} onOpenMoney={onOpenMoney} />
             <Stock report={report} shops={shops} />
           </div>
-          {readsOrders(report) && <p className="max-w-[110ch] text-note text-muted">{t.sales.rule}</p>}
+          {readsOrders(report) && <p className="max-w-[110ch] text-note text-pretty text-muted">{t.sales.rule}</p>}
         </div>
       )}
     </div>
