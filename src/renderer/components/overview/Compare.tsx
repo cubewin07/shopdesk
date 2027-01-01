@@ -25,7 +25,7 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
     <section aria-label={views.includes('platforms') ? t.title : t.titleShops} data-testid="compare" className="flex flex-col gap-2">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="section-title">{views.includes('platforms') ? t.title : t.titleShops}</h2>
-        {views.length > 1 && <SegmentedControl testId="compare-by" ariaLabel={t.by} value={view} options={views.map((value) => ({ value, label: t.views[value] }))} onChange={setView} />}
+        {views.length > 1 && <SegmentedControl quiet testId="compare-by" ariaLabel={t.by} value={view} options={views.map((value) => ({ value, label: t.views[value] }))} onChange={setView} />}
       </div>
       <table className="w-full border-collapse">
         <thead>

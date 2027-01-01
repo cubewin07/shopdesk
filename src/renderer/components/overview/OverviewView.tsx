@@ -50,21 +50,22 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
   const { report, loading, failed } = useOverview(query);
   const charted = report !== null && hasSalesChart(report);
   const buckets = report && report.series.buckets.length > 1 && (
-    <SegmentedControl testId="board-bucket" ariaLabel={t.board.bucketLabel} value={report.series.unit} options={report.series.buckets.map((value) => ({ value, label: t.board.buckets[value] }))} onChange={setBucket} />
+    <SegmentedControl quiet testId="board-bucket" ariaLabel={t.board.bucketLabel} value={report.series.unit} options={report.series.buckets.map((value) => ({ value, label: t.board.buckets[value] }))} onChange={setBucket} />
   );
   return (
     <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col px-10 pt-7 pb-12 max-xl:px-7">
-      <header>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <h1 className="sr-only">{vi.tabs.overview}</h1>
-          <p className="font-semibold text-quiet">
-            {report && (
-              <>
-                <span className="inline-block first-letter:uppercase">{vnLongDate(report.generatedAt)}</span>
-                <span className="font-normal text-muted">, {t.updated(vnTime(report.generatedAt))}</span>
-              </>
-            )}
-          </p>
+      {/* Beside each other where there is room: the date and the period, the shops and the files. In a narrow window the files stand beside the date. */}
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5">
+        <h1 className="sr-only">{vi.tabs.overview}</h1>
+        <p className="text-quiet">
+          {report && (
+            <>
+              <span className="inline-block first-letter:uppercase">{vnLongDate(report.generatedAt)}</span>
+              <span className="text-muted">, {t.updated(vnTime(report.generatedAt))}</span>
+            </>
+          )}
+        </p>
+        <div className="max-xl:order-1 max-xl:col-span-2 max-xl:-ml-4">
           <PeriodPicker
             value={period}
             onChange={(p) => {
@@ -74,7 +75,10 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
             }}
           />
         </div>
-        <ScopeBar shops={counted} scope={scope} onScope={setScope} actions={<ExportReport query={query} />} />
+        <div className="max-xl:order-2 max-xl:col-span-2">
+          <ScopeBar shops={counted} scope={scope} onScope={setScope} />
+        </div>
+        <ExportReport query={query} />
       </header>
       {failed && (
         <p role="alert" className="card mt-4 border-lacquer-line bg-lacquer-tint px-5 py-4 font-semibold text-lacquer">

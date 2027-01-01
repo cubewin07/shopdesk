@@ -112,6 +112,25 @@ test('what is urgent is a row each, the rest a compact list, and neither is ther
   expect(screen.queryByTestId('urgent-list')).toBeNull();
 });
 
+test('only the period has a solid choice; the other switches are quiet', async () => {
+  const figures = { totals, previous: null, completeFrom: null, readUntil: null, finance: null, replies: null, ratings: null };
+  const at = (d: number) => new Date(Date.parse('2026-12-21T17:00:00.000Z') + d * 86_400_000).toISOString();
+  setup(
+    {
+      shops: [row('a', { revenue: 1 }), row('b', { revenue: 1 })],
+      totals,
+      series: { unit: 'day', buckets: ['day', 'week'], points: [0, 1].map((d) => ({ at: at(d), until: at(d + 1), revenue: 1000, orders: 1, previousRevenue: null })) },
+      compare: { platforms: [{ platform: 'shopee', shopIds: ['a'], unread: [], ...figures }, { platform: 'lazada', shopIds: ['b'], unread: [], ...figures }], shops: [{ shopId: 'a', ...figures }, { shopId: 'b', ...figures }] },
+    },
+    [shop('a', 'Bếp Xinh', { platform: 'shopee' }), shop('b', 'Kho Nồi', { platform: 'lazada' })],
+  );
+  await screen.findByTestId('overview-revenue');
+  const groups = screen.getAllByRole('radiogroup');
+  expect(groups.map((g) => g.getAttribute('data-testid'))).toEqual(['overview-period', 'board-bucket', 'compare-by', 'product-rank']);
+  const solid = groups.filter((g) => within(g).getByRole('radio', { checked: true }).classList.contains('bg-cobalt'));
+  expect(solid.map((g) => g.getAttribute('data-testid'))).toEqual(['overview-period']);
+});
+
 test('orders to ship that ShopDesk can only count open the shop they are in, not an empty list', async () => {
   const counts = (id: string, toShip: number) => row(id, { source: 'counts', revenue: null, toShip });
   const s = setup({ shops: [counts('k', 1), counts('m', 2)], todo: { ...emptyReport().todo, toShip: 3, toShipOnPlatform: 3, toShipAt: 'm' } }, [shop('k', 'Kimcook', { platform: 'shopee' }), shop('m', 'Bếp Xinh', { platform: 'shopee' })]);
