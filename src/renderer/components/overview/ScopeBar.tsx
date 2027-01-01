@@ -49,7 +49,7 @@ export function ScopeBar({ shops, scope, onScope }: { shops: Shop[]; scope: Shop
     </button>
   );
   return (
-    <div role="group" aria-label={t.label} className="flex flex-wrap items-center gap-1">
+    <div role="group" aria-label={t.label} className={`flex flex-wrap items-center gap-1 ${platforms.length > 1 ? '' : '-ml-3.5'}`}>
       {platforms.length > 1 && chip('all', scope === 'all', t.all)}
       {platforms.length > 1 && platforms.map((p) => chip(`platform:${p}`, chosen === p, platformName[p], p))}
       <Select

@@ -49,6 +49,6 @@
 - [x] `part-title`, `List quiet`, `ShareBar thin`; regular names and changes; `line-soft` between rows; 48 px between parts.
 
 ### Task 6: Look, document, verify
-- [ ] Screenshots at 1440 and 1040: month, today, loss, empty. Fix what they show.
-- [ ] Update overview-money design §2 and spec §6.8.
-- [ ] lint, typecheck, test; the tour's Tổng quan e2e.
+- [x] Screenshots at 1440 and 1040: month, today, loss, empty. Fix what they show.
+- [x] Update overview-money design §2 and spec §6.8.
+- [x] lint, typecheck, test; the tour's Tổng quan e2e.
