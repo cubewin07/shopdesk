@@ -19,6 +19,9 @@ type CustomPeriod = Extract<PeriodSpec, { kind: 'custom' }>;
 const iso = (t: number) => new Date(t).toISOString();
 const sayDates = (p: CustomPeriod): string => vnRange(iso(vnDateStart(p.from)), iso(vnDateStart(p.to) + DAY_MS), iso(Date.now()));
 
+/** The chosen period in words: its name, or its days. */
+export const periodName = (p: PeriodSpec): string => (p.kind === 'custom' ? sayDates(p) : t.periods[p.kind]);
+
 /** The five periods the owner uses most, and the rest under Khác, which wears the name of the one that is chosen. */
 export function PeriodPicker({ value, onChange }: { value: PeriodSpec; onChange: (p: PeriodSpec) => void }) {
   const [asking, setAsking] = useState(false);

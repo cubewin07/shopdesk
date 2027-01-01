@@ -562,6 +562,8 @@ export const vi = {
       submit: 'Xem',
       cancel: 'Hủy',
     },
+    /** Said further down the page, once the period and the shops are out of sight. */
+    where: { label: 'Đang xem', change: 'Đổi kỳ, đổi shop' },
     scope: {
       label: 'Xem sàn hoặc shop nào',
       all: 'Tất cả sàn',

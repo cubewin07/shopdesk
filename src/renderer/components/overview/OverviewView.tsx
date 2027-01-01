@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { Bucket, PeriodSpec } from '../../../core/stats/period';
 import { vi } from '../../i18n/vi';
@@ -12,18 +12,19 @@ import type { ShopScope } from '../shop-scope';
 import { Compare } from './Compare';
 import { ExportReport } from '../ui/ExportButtons';
 import { MoneyPath } from './MoneyPath';
-import { PeriodPicker } from './PeriodPicker';
+import { PeriodPicker, periodName } from './PeriodPicker';
 import { Products } from './Products';
 import { FigureBand } from './FigureBand';
 import type { Metric } from './metric';
 import { hasSalesChart, SalesChart } from './SalesChart';
-import { countedShops, ScopeBar, scopeQuery, validScope } from './ScopeBar';
+import { countedShops, ScopeBar, scopeName, scopeQuery, validScope } from './ScopeBar';
 import { Service } from './Service';
 import { ShopBoard } from './ShopBoard';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Stock } from './Stock';
 import { Todo } from './Todo';
 import { TONE, TONE_INK } from './tone';
+import { WhereBar } from './WhereBar';
 import { vnLongDate, vnTime } from './format';
 import { readsOrders, salesOf, type Sales } from './sales';
 
@@ -49,6 +50,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [metric, setMetric] = useState<Metric>('revenue');
   const [picked, setScope] = useState<ShopScope>('all');
+  const header = useRef<HTMLElement>(null);
   const counted = countedShops(shops);
   const scope = validScope(picked, counted);
   const query = { period, ...(bucket && { bucket }), ...scopeQuery(scope) };
@@ -61,9 +63,10 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
     <SegmentedControl track testId="board-bucket" ariaLabel={t.board.bucketLabel} value={report.series.unit} options={report.series.buckets.map((value) => ({ value, label: t.board.buckets[value] }))} onChange={setBucket} />
   );
   return (
-    <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col px-10 pt-7 pb-12 max-xl:px-7">
+    <div data-testid="overview" className="mx-auto flex w-full max-w-[1320px] flex-col px-10 pt-7 pb-12 max-xl:px-7 **:scroll-mt-16">
+      {report && sales && <WhereBar header={header} period={periodName(period)} scope={scopeName(scope, counted)} sales={sales} />}
       {/* Beside each other where there is room: the date and the period, the shops and the files. In a narrow window the files stand beside the date. */}
-      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5">
+      <header ref={header} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5">
         <h1 className="sr-only">{vi.tabs.overview}</h1>
         <p className="text-quiet max-xl:col-span-2">
           {report && (

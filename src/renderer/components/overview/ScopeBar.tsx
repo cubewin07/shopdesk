@@ -30,6 +30,12 @@ export function scopeQuery(scope: ShopScope): Pick<OverviewQuery, 'platform' | '
   return scope.startsWith('shop:') ? { shopId: scope.slice('shop:'.length) } : {};
 }
 
+/** The chosen shops in words. */
+export function scopeName(scope: ShopScope, shops: Shop[]): string {
+  const platform = platformOf(scope, shops);
+  return shopOf(scope, shops)?.displayName ?? (platform ? platformName[platform] : t.all);
+}
+
 /** One chip per platform and a shop picker. With one shop there is nothing to choose. */
 export function ScopeBar({ shops, scope, onScope }: { shops: Shop[]; scope: ShopScope; onScope: (s: ShopScope) => void }) {
   const platforms = PLATFORMS.filter((p) => shops.some((s) => s.platform === p));

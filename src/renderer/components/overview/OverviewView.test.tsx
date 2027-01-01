@@ -201,6 +201,32 @@ test('sales over time and orders per shop, each read with the arrow keys', async
   expect(text('board-readout')).toBe('Bếp Xinh, 2h đến 3h: chưa tới');
 });
 
+test('once the period is scrolled out of sight a bar says what is being read, and leads back to it', async () => {
+  let scrolled: (away: boolean) => void = () => {};
+  const back = vi.fn();
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(on: (e: { isIntersecting: boolean }[]) => void) {
+      scrolled = (away) => act(() => on([{ isIntersecting: !away }]));
+    }
+    observe() {}
+    disconnect() {}
+  });
+  Element.prototype.scrollIntoView = back;
+  setup({ shops: [row('a'), row('b')], totals, previous: { ...totals, revenue: 16_000_000 } }, [shop('a', 'Bếp Xinh', { platform: 'shopee' }), shop('b', 'Kimcook', { platform: 'lazada' })]);
+  await screen.findByTestId('overview-revenue');
+  expect(screen.queryByTestId('where-bar')).toBeNull();
+  scrolled(true);
+  expect(text('where-bar')).toContain('Hôm nay, Tất cả sàn18.420.000 ₫Tăng 15%');
+  fireEvent.click(screen.getByTestId('scope-lazada'));
+  expect(text('where-bar')).toContain('Hôm nay, Lazada');
+  fireEvent.click(within(screen.getByTestId('where-bar')).getByRole('button'));
+  expect(back).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Hôm nay' }));
+  scrolled(false);
+  expect(screen.queryByTestId('where-bar')).toBeNull();
+  vi.unstubAllGlobals();
+});
+
 test('a figure is chosen in the band, and the chart draws it', async () => {
   const at = (d: number) => new Date(Date.parse('2026-12-20T17:00:00.000Z') + d * 86_400_000).toISOString();
   setup({
