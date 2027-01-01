@@ -52,3 +52,9 @@
 - [x] Screenshots at 1440 and 1040: month, today, loss, empty. Fix what they show.
 - [x] Update overview-money design §2 and spec §6.8.
 - [x] lint, typecheck, test; the tour's Tổng quan e2e.
+
+### Task 7: The second step
+- [x] `OverviewPoint.totals` and `.before`, with a store test.
+- [x] `FigureBand`, `metric.ts`; `SalesChart` draws the chosen figure. Tests: choosing, readouts, an empty figure.
+- [x] Rows on the same two columns; five products, and all on request.
+- [x] Screenshots, full checks, and the e2e specs that open the page.

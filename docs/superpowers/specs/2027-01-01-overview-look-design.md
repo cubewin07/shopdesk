@@ -6,6 +6,8 @@
 
 **Why:** the page is read every day in place of Sapo, and should be understood in one look. It looked busy: up to four solid pills, outlined chips and buttons above the sales figure, nearly everything semibold, and last period's pale blocks flickering between 30 columns.
 
+**Then, on the same day:** the owner's side asked to go further and left the layout to Claude, "from a good one of another app". See *The second step*.
+
 **Not:** a new look (the white tray and cobalt ink stay), Sapo's cards, or changes to the other pages. Their section titles differ slightly from this page's until the owner wants them changed too.
 
 ## Approaches
@@ -23,3 +25,18 @@
 - **Bạn giữ lại:** name, amount and share stand together, then the bar. Costs are pale blue, profit jade.
 - **Việc đang chờ:** has its title. What is urgent is a row each; the rest is a compact list of two columns below. Nothing is hidden, and each item still opens its page.
 - **Tables and lists:** softer lines between rows, even row heights, thinner bars, 48 px between all parts.
+
+## The second step
+
+Two ideas come from Shopify's analytics pages; the look stays enamelware (ruled lines, no cards).
+
+| | Trade-off |
+|---|---|
+| **A band of figures that choose the chart** (chosen) | Each figure can be seen over time without another chart on the page |
+| A small chart beside every figure | Six more charts, too small to read a day from |
+| A floating panel per part, moved by the owner | Cards, and nothing stands where the owner knows it |
+
+- **Band:** the whole width, sales first and largest, then orders, units, average order, cancelled and returned. The chosen one is tinted and underlined like the open tab. The chart draws it against the period before, and its title, scale and words follow. Sales are chosen at first. Without sales in the period, or with nothing to draw, sales stay words and there is no band.
+- **Data:** each chart column (`OverviewPoint`) carries every figure, now (`totals`) and a period earlier (`before`). The same rules say when one isn't known. An average of no orders is none, not 0.
+- **Rows:** every row stands on the same two columns: chart and Việc đang chờ, Bạn giữ lại and Chăm sóc khách, Sản phẩm and Sắp hết hàng. Chăm sóc khách moves up for this. In the smallest window the last two rows stand below each other.
+- **Sản phẩm:** the first five, and all ten on request.
