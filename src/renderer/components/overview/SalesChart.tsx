@@ -28,14 +28,14 @@ export function SalesChart({ report, bucket }: { report: OverviewReport; /** Pic
         </span>
         {points.some((p) => p.previousRevenue !== null) && (
           <span className="flex items-center gap-4">
-            <Key className="bg-cobalt">{kind === 'custom' ? t.now : vi.overview.periods[kind]}</Key>
-            <Key className="bg-before">{t.previous[kind]}</Key>
+            <Key className="h-2.5 w-2.5 rounded-[3px] bg-cobalt">{kind === 'custom' ? t.now : vi.overview.periods[kind]}</Key>
+            <Key className="h-0.5 w-4 rounded-full bg-sky">{t.previous[kind]}</Key>
           </span>
         )}
       </div>
       <ColumnChart
         testId="sales-slot"
-        height={150}
+        height={190}
         format={formatShort}
         columns={points.map((p) => ({ key: p.at, value: p.revenue, before: p.previousRevenue }))}
         marks={slotMarks(points, unit)}
@@ -51,7 +51,7 @@ export function SalesChart({ report, bucket }: { report: OverviewReport; /** Pic
 function Key({ className, children }: { className: string; children: ReactNode }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] ${className}`} />
+      <span aria-hidden="true" className={className} />
       {children}
     </span>
   );

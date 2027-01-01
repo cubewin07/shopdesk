@@ -18,6 +18,14 @@ export interface ChartMark {
 /** Above the plot, so the highest column still has room for its own figure. */
 const HEADROOM = 22;
 
+/** The period before as an SVG path, one unit wide per column. It breaks where nothing is known; a column alone is a dot. */
+export function beforeLine(columns: readonly ChartColumn[], y: (value: number) => number): string {
+  const known = (i: number) => columns[i]?.before != null;
+  return columns
+    .flatMap((c, i) => (c.before == null ? [] : [`${known(i - 1) ? 'L' : 'M'}${i + 0.5} ${y(c.before)}${known(i - 1) || known(i + 1) ? '' : 'h0'}`]))
+    .join('');
+}
+
 /** Which column is pointed at, with the mouse or the arrow keys. */
 export function useColumnSpot(count: number) {
   const [spot, setSpot] = useState<number | null>(null);
@@ -34,7 +42,7 @@ export function useColumnSpot(count: number) {
 
 /**
  * How much, over time: ShopDesk's one column chart. The scale stands left of the plot, the highest column
- * carries its figure, and the period before is a pale skyline behind. Everything else is said when a column is pointed at.
+ * carries its figure, and the period before is a thin line across. Everything else is said when a column is pointed at.
  */
 export function ColumnChart({ columns, marks, height, format, spot, onSpot, testId, children }: { columns: ChartColumn[]; marks: ChartMark[]; height: number; format: (n: number) => string; spot: number | null; onSpot: (i: number) => void; testId: string; /** Drawn on the line the columns stand on. */ children?: ReactNode }) {
   const top = axisTop(Math.max(0, ...columns.flatMap((c) => [c.value ?? 0, c.before ?? 0])));
@@ -43,6 +51,7 @@ export function ColumnChart({ columns, marks, height, format, spot, onSpot, test
   // Half an order or half a buyer is no mark on a scale.
   const ticks = top === 0 ? [0] : top >= 1000 || top % 2 === 0 ? [0, top / 2, top] : [0, top];
   const n = columns.length;
+  const before = top ? beforeLine(columns, (v) => height - (v / top) * height) : '';
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-note text-muted tabular-nums">
       <div aria-hidden="true" className="relative" style={{ height: height + HEADROOM }}>
@@ -58,7 +67,6 @@ export function ColumnChart({ columns, marks, height, format, spot, onSpot, test
         ))}
         {columns.map((c, i) => (
           <span key={c.key} data-testid={`${testId}-${i}`} onMouseEnter={() => onSpot(i)} className={`relative flex-1 ${spot === i ? 'bg-cobalt/6' : ''}`}>
-            {px(c.before) > 0 && <span data-testid="column-before" className="absolute inset-x-0 bottom-0 bg-before" style={{ height: px(c.before) }} />}
             {px(c.value) > 0 && (
               <span
                 data-testid="column"
@@ -77,6 +85,13 @@ export function ColumnChart({ columns, marks, height, format, spot, onSpot, test
             )}
           </span>
         ))}
+        {before && (
+          <svg aria-hidden="true" viewBox={`0 0 ${n} ${height}`} preserveAspectRatio="none" fill="none" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute inset-x-0 bottom-0 w-full overflow-visible" style={{ height }}>
+            {/* A pale edge keeps the line apart from the columns it crosses. */}
+            <path d={before} vectorEffect="non-scaling-stroke" strokeWidth="4" className="stroke-sheet" />
+            <path data-testid="column-before" d={before} vectorEffect="non-scaling-stroke" strokeWidth="2" className="stroke-sky" />
+          </svg>
+        )}
         {children ?? <Baseline />}
       </div>
       <div aria-hidden="true" className="relative col-start-2 h-6 pt-1">

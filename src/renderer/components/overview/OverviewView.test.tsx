@@ -147,8 +147,10 @@ test('sales over time and orders per shop, each read with the arrow keys', async
   expect(text('sales-readout')).toBe('Bán tốt nhất từ 1h đến 2h: 250.000 ₫');
   // Only the best column carries its figure, and the hour before is drawn on the same scale.
   expect(screen.getAllByTestId('column-peak').map((p) => p.textContent)).toEqual(['250k']);
-  const px = (el: HTMLElement) => parseFloat(el.style.height);
-  expect(px(screen.getByTestId('column')) / px(screen.getAllByTestId('column-before')[1]!)).toBeCloseTo(2.5);
+  const before = screen.getByTestId('column-before');
+  const plot = Number(before.closest('svg')!.getAttribute('viewBox')!.split(' ')[3]);
+  const beforeHeight = plot - Number(/^M0\.5 ([\d.]+)L/.exec(before.getAttribute('d')!)![1]);
+  expect(parseFloat(screen.getByTestId('column').style.height) / beforeHeight).toBeCloseTo(2.5);
   fireEvent.keyDown(chart, { key: 'ArrowRight' });
   fireEvent.keyDown(chart, { key: 'ArrowRight' });
   expect(text('sales-readout')).toBe('1h đến 2h: 250.000 ₫, 8 đơn. Hôm qua: 100.000 ₫');
