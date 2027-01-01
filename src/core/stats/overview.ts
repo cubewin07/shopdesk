@@ -44,6 +44,9 @@ export interface OverviewPoint {
   orders: number | null;
   /** The same column one period earlier; null when that period isn't complete or had no such column. */
   previousRevenue: number | null;
+  /** Every figure of this column, and of the same one a period earlier; null when `revenue` and `previousRevenue` are. */
+  totals: OverviewTotals | null;
+  before: OverviewTotals | null;
 }
 
 /** `orders`: from the shop's orders. `counts`: only the platform's own counts. `none`: nothing is read. */
@@ -387,22 +390,18 @@ export class Overview {
 
   private points(all: OrderRow[], w: PeriodWindow, now: number, comparable: boolean, known: Known): OverviewPoint[] {
     const sums = (edges: number[]) => {
-      const out = Array.from({ length: edges.length - 1 }, () => ({ revenue: 0, orders: 0 }));
-      for (const o of all) {
-        const i = columnOf(edges, o.at);
-        if (i < 0 || !isSold(o)) continue;
-        out[i]!.revenue += o.total;
-        out[i]!.orders += 1;
-      }
-      return out;
+      const out = Array.from({ length: edges.length - 1 }, (): OrderRow[] => []);
+      for (const o of all) out[columnOf(edges, o.at)]?.push(o);
+      return out.map(totalsOf);
     };
     const prev = sums(w.previousEdges);
     return sums(w.edges).map((c, i) => {
       const at = w.edges[i]!;
       // Nothing found in a column nobody's orders reach is not a column without sales.
       const unknown = at > now || (c.orders === 0 && (w.edges[i + 1]! <= known.from || at >= known.until));
-      const hadColumn = w.previousEdges[i + 1]! > w.previousEdges[i]!;
-      return { at: iso(at), until: iso(w.edges[i + 1]!), revenue: unknown ? null : c.revenue, orders: unknown ? null : c.orders, previousRevenue: comparable && hadColumn ? prev[i]!.revenue : null };
+      const totals = unknown ? null : c;
+      const before = comparable && w.previousEdges[i + 1]! > w.previousEdges[i]! ? prev[i]! : null;
+      return { at: iso(at), until: iso(w.edges[i + 1]!), revenue: totals && totals.revenue, orders: totals && totals.orders, previousRevenue: before && before.revenue, totals, before };
     });
   }
 

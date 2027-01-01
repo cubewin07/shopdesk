@@ -192,6 +192,20 @@ describe('chart', () => {
     expect(s.points[16]!.revenue).toBeNull();
   });
 
+  test('each column has every figure, like the period as a whole, and the same of the period before', () => {
+    put(a, { total: 300_000, createdAt: '2026-12-22T02:10:00.000Z' });
+    put(a, { total: 100_000, createdAt: '2026-12-22T02:30:00.000Z' });
+    put(a, { total: 90_000, status: 'cancelled', createdAt: '2026-12-22T02:40:00.000Z' });
+    put(a, { total: 80_000, status: 'return_refund', createdAt: '2026-12-21T02:40:00.000Z' });
+    const r = report('today');
+    expect(r.series.points[9]!.totals).toMatchObject({ revenue: 400_000, orders: 2, averageOrder: 200_000, cancelled: 1, returned: 0 });
+    expect(r.series.points[9]!.totals!.units).toBe(r.totals.units);
+    expect(r.series.points[9]!.before).toMatchObject({ revenue: 0, orders: 0, averageOrder: null, returned: 1 });
+    expect(r.series.points[16]!.totals).toBeNull();
+    // The period before is complete, so its later hours are known too.
+    expect(r.series.points[16]!.before).toMatchObject({ orders: 0 });
+  });
+
   test('7 days is by day, ending today', () => {
     put(a, { total: 250_000 });
     const s = report('7d').series;

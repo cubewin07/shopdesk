@@ -1,4 +1,4 @@
-import type { OverviewQuery, OverviewReport } from '../../../core/stats/overview';
+import type { OverviewPoint, OverviewQuery, OverviewReport, OverviewTotals } from '../../../core/stats/overview';
 import type { FinanceFigures } from '../../../core/stats/sources';
 
 /** A report with nothing in it, for tests to fill in. */
@@ -42,6 +42,12 @@ export function emptyReport(query: OverviewQuery = { period: { kind: 'today' } }
     stock: { low: [], lowTotal: 0, variants: 0, outOfStock: 0 },
     ...over,
   };
+}
+
+/** One column of the chart. `over` names what a test looks at; the rest follows from sales and orders. */
+export function point(at: string, until: string, revenue: number | null, orders: number | null, previousRevenue: number | null = null, over: Partial<OverviewTotals> = {}): OverviewPoint {
+  const of = (sales: number, n: number): OverviewTotals => ({ revenue: sales, orders: n, averageOrder: n > 0 ? Math.round(sales / n) : null, units: n, cancelled: 0, returned: 0 });
+  return { at, until, revenue, orders, previousRevenue, totals: revenue === null ? null : { ...of(revenue, orders ?? 0), ...over }, before: previousRevenue === null ? null : of(previousRevenue, 1) };
 }
 
 /** Money of a good month: everything known, 25% kept. */

@@ -7,7 +7,7 @@ import type { OverviewFigures, OverviewQuery, OverviewReport, OverviewShop } fro
 import type { ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { OverviewView } from './OverviewView';
-import { emptyReport, finance } from './test-helpers';
+import { emptyReport, finance, point } from './test-helpers';
 
 afterEach(cleanup);
 
@@ -119,7 +119,7 @@ test('only the period has a solid choice; the other switches are quiet', async (
     {
       shops: [row('a', { revenue: 1 }), row('b', { revenue: 1 })],
       totals,
-      series: { unit: 'day', buckets: ['day', 'week'], points: [0, 1].map((d) => ({ at: at(d), until: at(d + 1), revenue: 1000, orders: 1, previousRevenue: null })) },
+      series: { unit: 'day', buckets: ['day', 'week'], points: [0, 1].map((d) => point(at(d), at(d + 1), 1000, 1)) },
       compare: { platforms: [{ platform: 'shopee', shopIds: ['a'], unread: [], ...figures }, { platform: 'lazada', shopIds: ['b'], unread: [], ...figures }], shops: [{ shopId: 'a', ...figures }, { shopId: 'b', ...figures }] },
     },
     [shop('a', 'Bếp Xinh', { platform: 'shopee' }), shop('b', 'Kho Nồi', { platform: 'lazada' })],
@@ -171,7 +171,7 @@ test('sales over time and orders per shop, each read with the arrow keys', async
     generatedAt: at(1.5),
     shops: [row('a', { revenue: 250_000, orders: 8, activity })],
     totals: { ...totals, revenue: 250_000 },
-    series: { unit: 'hour', buckets: ['hour'], points: [0, 1, 2].map((h) => ({ at: at(h), until: at(h + 1), revenue: h === 2 ? null : h * 250_000, orders: h === 2 ? null : h * 8, previousRevenue: 100_000 })) },
+    series: { unit: 'hour', buckets: ['hour'], points: [0, 1, 2].map((h) => point(at(h), at(h + 1), h === 2 ? null : h * 250_000, h === 2 ? null : h * 8, 100_000)) },
   });
   const chart = await screen.findByTestId('sales-chart');
   expect(text('sales-readout')).toBe('Bán tốt nhất từ 1h đến 2h: 250.000 ₫');
@@ -327,7 +327,7 @@ test('a longer period is compared by its days, and drawn by week or month', asyn
     previous: { ...totals, revenue: 20_000_000 },
     previousFrom: '2026-10-31T17:00:00.000Z',
     previousTo: '2026-11-29T08:00:00.000Z',
-    series: { unit: 'week', buckets: ['day', 'week'], points: [{ at, until: '2026-12-07T00:00:00+07:00', revenue: 18_420_000, orders: 42, previousRevenue: 1 }] },
+    series: { unit: 'week', buckets: ['day', 'week'], points: [point(at, '2026-12-07T00:00:00+07:00', 18_420_000, 42, 1)] },
   });
   fireEvent.click(await screen.findByRole('radio', { name: 'Tháng này' }));
   await waitFor(() => expect(text('overview-change')).toBe('Giảm 8% so với 1 đến 29/11 (20.000.000 ₫).'));
@@ -346,7 +346,7 @@ test('columns before the orders are known say so, instead of looking like a time
     generatedAt: day(2.5),
     shops: [row('a', { revenue: 250_000, activity: sold.map((v) => ({ orders: v && 1, messages: null })) })],
     totals,
-    series: { unit: 'day', buckets: ['day'], points: sold.map((revenue, d) => ({ at: day(d), until: day(d + 1), revenue, orders: revenue && 1, previousRevenue: null })) },
+    series: { unit: 'day', buckets: ['day'], points: sold.map((revenue, d) => point(day(d), day(d + 1), revenue, revenue && 1)) },
   });
   const board = await screen.findByTestId('sales-chart');
   expect(screen.getAllByTestId('lane-unknown').map((l) => l.style.width)).toEqual(['25%', '25%']);
