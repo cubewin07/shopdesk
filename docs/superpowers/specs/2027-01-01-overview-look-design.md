@@ -40,3 +40,13 @@ Two ideas come from Shopify's analytics pages; the look stays enamelware (ruled 
 - **Data:** each chart column (`OverviewPoint`) carries every figure, now (`totals`) and a period earlier (`before`). The same rules say when one isn't known. An average of no orders is none, not 0.
 - **Rows:** every row stands on the same two columns: chart and Việc đang chờ, Bạn giữ lại and Chăm sóc khách, Sản phẩm and Sắp hết hàng. Chăm sóc khách moves up for this. In the smallest window the last two rows stand below each other.
 - **Sản phẩm:** the first five, and all ten on request.
+
+## The third step
+
+Asked to polish it further. No figure, part or order of parts changes; where this differs from the above, this holds.
+
+- **Sales chart:** the period before is a short level on each column, not a line: days are compared one by one, and a line through 30 of them only zigzags. No level where the period before had none or isn't known. The chart grows from 300 to at most 420 px, so it ends where Việc đang chờ does.
+- **Band:** names, figures and changes each stand on one line across it.
+- **Từng shop and So các sàn:** the same first two columns, name then sales, so both are read straight down.
+- **Switches beside a title** (day/week, platform/shop, product ranking): on a pale track, so they end at the part's edge. Other pages keep theirs.
+- **Lines:** every part starts under one, Bạn giữ lại too, and no list ends with one. In Việc đang chờ the counts start at the edge, under the title.

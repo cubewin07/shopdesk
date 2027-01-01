@@ -58,3 +58,9 @@
 - [x] `FigureBand`, `metric.ts`; `SalesChart` draws the chosen figure. Tests: choosing, readouts, an empty figure.
 - [x] Rows on the same two columns; five products, and all on request.
 - [x] Screenshots, full checks, and the e2e specs that open the page.
+
+### Task 8: The third step
+- [x] `beforeLevels` replaces `beforeLine`; `ColumnChart` takes `fill`, the height it may grow to. Tests: levels, nothing at 0 or unknown.
+- [x] `SegmentedControl track`; `FigureBand` on a subgrid; `NAME_COLUMN` and `SALES_COLUMN` shared by both tables, with a test of the column order.
+- [x] Lines: `MoneyPath`, `List quiet`, `Todo`.
+- [x] Screenshots, full checks, and the e2e specs that open the page.
