@@ -22,7 +22,7 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
     return (
       <section aria-label={t.title} data-testid="money-unknown" className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6">
-          <h2 className="section-title">{p.title}</h2>
+          <h2 className="part-title">{p.title}</h2>
           {p.received && <span className="text-sm text-muted">{p.received}</span>}
         </div>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-quiet">
@@ -62,7 +62,7 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
       className="rounded-2xl"
     >
       <div className="flex min-h-7 flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5">
-        <h2 data-testid="money-title" className={`section-title ${p.loss ? 'text-lacquer' : ''}`}>
+        <h2 data-testid="money-title" className={`part-title ${p.loss ? 'text-lacquer' : ''}`}>
           {p.title}
         </h2>
         {/* Its own line where both do not fit: the bar must not move away from under the pointer. */}
@@ -70,7 +70,7 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
           {pointed ? pointed.readout : p.received}
         </span>
       </div>
-      <dl data-testid="money-bar" className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-6 max-xl:gap-x-4">
+      <dl data-testid="money-bar" className="mt-3 grid grid-cols-[auto_auto_auto_minmax(0,1fr)] gap-x-5 max-xl:gap-x-4">
         {steps.map((f, i) => {
           const net = f.part === 'net';
           const ink = net ? `font-semibold ${p.loss ? 'text-lacquer' : 'text-jade'}` : '';
@@ -78,11 +78,11 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
             // What is kept stands under a line, like the sum of a bill.
             <div key={f.part} data-testid={`money-${f.part}`} onMouseEnter={() => setAt(i)} className={`col-span-4 grid min-h-9 grid-cols-subgrid items-center ${net ? 'border-t border-control' : ''} ${at === i ? 'bg-cobalt/6' : ''}`}>
               <dt className={`whitespace-nowrap ${ink}`}>{f.label}</dt>
-              <span aria-hidden="true">
-                {f.size > 0 && <span data-testid={`money-bar-${f.part}`} className={`block h-3.5 min-w-[3px] rounded-[3px] ${net ? 'bg-jade' : 'bg-cobalt'}`} style={{ marginLeft: f.from, width: f.width }} />}
-              </span>
               <dd className={`text-right whitespace-nowrap tabular-nums ${f.missing ? 'text-muted' : ink}`}>{f.value}</dd>
               <dd className={`text-note whitespace-nowrap tabular-nums ${f.note ? TONE[f.note.tone] : ''}`}>{f.note?.text}</dd>
+              <span aria-hidden="true" className="pl-3">
+                {f.size > 0 && <span data-testid={`money-bar-${f.part}`} className={`block h-3 min-w-[3px] rounded-[3px] ${net ? 'bg-jade' : 'bg-cost'}`} style={{ marginLeft: f.from, width: f.width }} />}
+              </span>
             </div>
           );
         })}
