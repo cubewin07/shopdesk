@@ -64,3 +64,8 @@
 - [x] `SegmentedControl track`; `FigureBand` on a subgrid; `NAME_COLUMN` and `SALES_COLUMN` shared by both tables, with a test of the column order.
 - [x] Lines: `MoneyPath`, `List quiet`, `Todo`.
 - [x] Screenshots, full checks, and the e2e specs that open the page.
+
+### Task 9: The fourth step
+- [x] `ChartTip`, in `ColumnChart` (`tip`) and `ShopBoard`; the readouts stay for screen readers. Failing tests first: what the two tips say.
+- [x] `WhereBar`, with `periodName` and `scopeName`. Failing test first: there once the header is passed, says the scope, leads back and focuses the period.
+- [x] The tour checks both in the packaged app.

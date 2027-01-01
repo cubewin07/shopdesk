@@ -50,3 +50,10 @@ Asked to polish it further. No figure, part or order of parts changes; where thi
 - **Từng shop and So các sàn:** the same first two columns, name then sales, so both are read straight down.
 - **Switches beside a title** (day/week, platform/shop, product ranking): on a pale track, so they end at the part's edge. Other pages keep theirs.
 - **Lines:** every part starts under one, Bạn giữ lại too, and no list ends with one. In Việc đang chờ the counts start at the edge, under the title.
+
+## The fourth step
+
+About using the page, not its look at rest.
+
+- **Pointing at a column** says its figures beside it, in the sales chart and in Từng shop, where the eye already is. Before, they stood in a line above the chart or at the far end of the title. That line now keeps the best column. The arrow keys show the same, and a screen reader hears the whole sentence as before.
+- **Further down the page** a slim bar says which period and shops are being read and what they sold, with *Đổi kỳ, đổi shop* leading back to the controls. It is only there once they are out of sight. The controls themselves don't stay: two or three lines of them would take too much of a 640 px window.
