@@ -7,7 +7,7 @@ import { TONE } from './tone';
 
 const t = vi.overview.money;
 
-const link = 'rounded font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt';
+const link = 'rounded underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt';
 
 /** "Đường tiền": how sales become profit, step by step, each cost starting where the one before it ends; or what is missing to draw it (overview-money design §2, §4). */
 export function MoneyPath({ report, everything, onOpenMoney }: { report: OverviewReport; everything: boolean; onOpenMoney: (section: MoneySection) => void }) {
@@ -61,12 +61,12 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
       onMouseLeave={() => setAt(null)}
       className="rounded-2xl"
     >
-      <div className="flex min-h-7 flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5">
+      <div className="flex min-h-9 flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5">
         <h2 data-testid="money-title" className={`part-title ${p.loss ? 'text-lacquer' : ''}`}>
           {p.title}
         </h2>
         {/* Its own line where both do not fit: the bar must not move away from under the pointer. */}
-        <span role="status" data-testid="money-readout" className={`min-h-5 text-sm max-[1400px]:w-full ${pointed ? 'font-semibold text-ink' : 'text-muted'}`}>
+        <span role="status" data-testid="money-readout" className={`min-h-5 text-note max-[1400px]:w-full ${pointed ? 'font-semibold text-ink' : 'text-muted'}`}>
           {pointed ? pointed.readout : p.received}
         </span>
       </div>
@@ -90,7 +90,7 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
       {p.notes.length > 0 && (
         <p data-testid="money-notes" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-note leading-relaxed">
           {p.notes.map((n) => (
-            <span key={n.text} className={n.warn ? 'font-semibold text-turmeric' : 'text-muted'}>
+            <span key={n.text} className={n.warn ? 'text-turmeric' : 'text-muted'}>
               {n.text}
               {n.fix && <> {fix(n.fix)}</>}
             </span>

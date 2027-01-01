@@ -53,7 +53,7 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
     );
   };
 
-  const num = 'border-t border-line py-2.5 pl-6 text-right whitespace-nowrap tabular-nums max-xl:pl-4';
+  const num = 'border-t border-line-soft py-2 pl-6 text-right whitespace-nowrap tabular-nums max-xl:pl-4';
   const th = 'pb-2 pl-6 text-right text-note font-normal whitespace-nowrap text-muted max-xl:pl-4';
 
   return (
@@ -68,7 +68,7 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
       className="flex flex-col gap-2 rounded-lg"
     >
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-6">
-        <h2 className="section-title">{t.title}</h2>
+        <h2 className="part-title">{t.title}</h2>
         <span className="flex items-center gap-4">
           <span role="status" data-testid="board-readout" className="text-note font-semibold">
             {spot && readout(spot, points, unit, rows, report)}
@@ -89,23 +89,23 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
             <th scope="col" className={th}>{t.columns.needsReply}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="[&>tr:first-child>*]:border-line">
           {rows.map((x, line) => {
             const { row, shop } = x;
             const n = note(shop, row);
             const change = changeNote(row.revenue, row.previousRevenue);
             return (
               <tr key={shop.id} data-testid={`overview-shop-${shop.displayName}`}>
-                <th scope="row" className="border-t border-line py-2.5 pr-5 text-left font-normal">
+                <th scope="row" className="h-[62px] border-t border-line-soft py-2 pr-5 text-left font-normal">
                   <button type="button" onClick={() => onOpenShop(shop.id)} title={t.open(shop.displayName)} className="group flex w-[196px] min-w-0 items-center gap-3 rounded-full text-left max-xl:w-[168px]">
-                    <PlatformBadge platform={shop.platform} />
+                    <PlatformBadge platform={shop.platform} size="sm" />
                     <span className="flex min-w-0 flex-col leading-snug">
-                      <span className="truncate font-semibold group-hover:text-cobalt group-hover:underline group-hover:underline-offset-4">{shop.displayName}</span>
-                      {n && <span className={`truncate text-note ${n.warn ? 'font-semibold text-turmeric' : 'text-muted'}`}>{n.text}</span>}
+                      <span className="truncate group-hover:text-cobalt group-hover:underline group-hover:underline-offset-4">{shop.displayName}</span>
+                      {n && <span className={`truncate text-note ${n.warn ? 'text-turmeric' : 'text-muted'}`}>{n.text}</span>}
                     </span>
                   </button>
                 </th>
-                <td className="w-full border-t border-line p-0 align-bottom">
+                <td className="w-full border-t border-line-soft p-0 align-bottom">
                   <div role="img" aria-label={laneLabel(x)} className="relative mb-3 flex" style={{ height: REACH + 12 }}>
                     <Lane activity={row.activity} busiest={busiest} />
                     <div aria-hidden="true" className="absolute inset-0 flex">

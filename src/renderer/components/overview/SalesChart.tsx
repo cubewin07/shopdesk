@@ -19,7 +19,7 @@ export function SalesChart({ report, bucket }: { report: OverviewReport; /** Pic
   return (
     <section {...group} aria-label={`${t.sales[unit]}. ${t.keys}`} data-testid="sales-chart" className="flex flex-col gap-1 rounded-lg">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4">
-        <h2 className="text-base font-semibold">{t.sales[unit]}</h2>
+        <h2 className="part-title">{t.sales[unit]}</h2>
         {bucket}
       </div>
       <div className="mb-1 flex min-h-5 flex-wrap items-baseline justify-between gap-x-5 text-note text-muted">

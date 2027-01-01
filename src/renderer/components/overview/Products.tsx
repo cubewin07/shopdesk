@@ -8,7 +8,6 @@ import { formatCount } from './format';
 import { List, ShareBar } from './List';
 import { productRows, profitGap } from './product-rows';
 import { readsOrders } from './sales';
-import { TONE } from './tone';
 
 const t = vi.overview.products;
 const RANK_OPTIONS = PRODUCT_RANKINGS.map((value) => ({ value, label: t.ranks[value] }));
@@ -27,16 +26,17 @@ export function Products({ report, onOpenMoney }: { report: OverviewReport; onOp
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       <List
+        quiet
         title={t.title}
         aside={readsOrders(report) && <SegmentedControl quiet testId="product-rank" ariaLabel={t.rankLabel} value={rank} options={RANK_OPTIONS} onChange={setRank} />}
         empty={rows.length > 0 ? null : readsOrders(report) ? nothing : t.unread}
       >
         {rows.map((r) => (
-          <li key={r.key} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line">
+          <li key={r.key} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line-soft">
             <span className="min-w-0 flex-1 truncate" title={r.name}>{r.name}</span>
-            {r.share !== null && <ShareBar share={r.share} />}
+            {r.share !== null && <ShareBar thin share={r.share} />}
             {r.share === null && <span className="shrink-0 text-right text-sm whitespace-nowrap text-muted tabular-nums">{r.beside}</span>}
-            <span className={`w-[84px] shrink-0 text-right font-semibold whitespace-nowrap tabular-nums ${r.down ? TONE.down : ''}`}>{r.main}</span>
+            <span className={`w-[84px] shrink-0 text-right font-semibold whitespace-nowrap tabular-nums ${r.down ? 'text-lacquer' : ''}`}>{r.main}</span>
             {r.share !== null && <span className={`${beside} shrink-0 text-right text-sm whitespace-nowrap text-muted tabular-nums`}>{r.beside}</span>}
           </li>
         ))}

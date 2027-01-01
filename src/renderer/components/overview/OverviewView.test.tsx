@@ -68,7 +68,7 @@ test('says which shops the revenue leaves out, and never shows them as 0', async
   expect(laz.textContent).toContain('Chỉ xem web');
   expect(laz.textContent).not.toMatch(/\d/);
   // best sales first, shops without revenue last
-  expect(within(screen.getByTestId('overview-shops')).getAllByRole('rowheader').map((h) => h.querySelector('.font-semibold')?.textContent)).toEqual(['Bếp Xinh', 'Kimcook', 'Bếp Laz']);
+  expect(within(screen.getByTestId('overview-shops')).getAllByRole('rowheader').map((h) => h.querySelector('.truncate')?.textContent)).toEqual(['Bếp Xinh', 'Kimcook', 'Bếp Laz']);
 });
 
 test("with only one shop's counts the headline names that shop", async () => {
