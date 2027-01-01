@@ -186,6 +186,8 @@ test('sales over time and orders per shop, each read with the arrow keys', async
   fireEvent.keyDown(chart, { key: 'ArrowRight' });
   fireEvent.keyDown(chart, { key: 'ArrowRight' });
   expect(text('sales-readout')).toBe('1h đến 2h: 250.000 ₫, 8 đơn. Hôm qua: 100.000 ₫');
+  // The same beside the column, which is in the first half, so on its right.
+  expect(text('sales-tip')).toBe('1h đến 2hHôm nay250.000 ₫Hôm qua100.000 ₫Đơn8');
 
   // Messages have no columns of their own: they are said with the orders.
   const board = screen.getByTestId('day-board');
@@ -194,6 +196,7 @@ test('sales over time and orders per shop, each read with the arrow keys', async
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   expect(text('board-readout')).toBe('Bếp Xinh, 1h đến 2h: 8 đơn, 4 tin khách nhắn');
+  expect(text('board-tip')).toBe('1h đến 2h8 đơn4 tin khách nhắn');
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   expect(text('board-readout')).toBe('Bếp Xinh, 2h đến 3h: chưa tới');
 });

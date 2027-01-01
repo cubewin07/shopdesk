@@ -5,6 +5,7 @@ import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { formatWhen } from '../orders/format';
 import { displayStatus } from '../shop-display';
+import { ChartTip } from './ChartTip';
 import { Baseline } from './ColumnChart';
 import { NAME_COLUMN, SALES_COLUMN } from './List';
 import { TONE } from './tone';
@@ -70,12 +71,11 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
     >
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-6">
         <h2 className="part-title">{t.title}</h2>
-        <span className="flex items-center gap-4">
-          <span role="status" data-testid="board-readout" className="text-note font-semibold">
-            {spot && readout(spot, points, unit, rows, report)}
-          </span>
-          {bucket}
+        {/* What a screen reader hears; to the eye it stands beside the column. */}
+        <span role="status" data-testid="board-readout" className="sr-only">
+          {spot && readout(spot, points, unit, rows, report)}
         </span>
+        {bucket}
       </div>
       <table data-testid="overview-shops" className="w-full table-fixed border-collapse">
         <thead>
@@ -118,6 +118,9 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
                         <span key={p.at} data-testid={`slot-${line}-${i}`} onMouseEnter={() => setSpot({ slot: i, line })} className={`flex-1 ${spot?.slot === i ? (spot.line === line ? 'bg-cobalt/15' : 'bg-cobalt/6') : ''}`} />
                       ))}
                     </div>
+                    {spot?.line === line && points[spot.slot] && (
+                      <ChartTip above testId="board-tip" slot={spot.slot} of={points.length} title={slotName(unit, points[spot.slot]!)} lines={inSlot(x, spot.slot, points[spot.slot]!, report).map((value) => ({ value }))} />
+                    )}
                   </div>
                 </td>
                 <td className={num}><Count value={row.orders} /></td>
@@ -158,13 +161,18 @@ function laneLabel({ row, shop }: Row): string {
   return `${shop.displayName}: ${[orders === null ? t.noOrders : t.ordersIn(orders), messages !== null && t.messagesIn(messages)].filter(Boolean).join(', ')}`;
 }
 
+/** What a shop had in one column: its orders, and the messages of its buyers. */
+function inSlot({ row }: Row, slot: number, p: OverviewPoint, report: OverviewReport): string[] {
+  if (p.at > report.generatedAt) return [t.later];
+  const a = row.activity[slot];
+  return [a?.orders != null ? t.ordersIn(a.orders) : t.noOrders, ...(a?.messages != null ? [t.messagesIn(a.messages)] : [])];
+}
+
 function readout({ slot, line }: Spot, points: OverviewPoint[], unit: Unit, rows: Row[], report: OverviewReport): string {
   const p = points[slot];
   const x = rows[line];
   if (!p || !x) return '';
-  const a = x.row.activity[slot];
-  const what = p.at > report.generatedAt ? t.later : [a?.orders != null ? t.ordersIn(a.orders) : t.noOrders, a?.messages != null && t.messagesIn(a.messages)].filter(Boolean).join(', ');
-  return `${x.shop.displayName}, ${slotName(unit, p)}: ${what}`;
+  return `${x.shop.displayName}, ${slotName(unit, p)}: ${inSlot(x, slot, p, report).join(', ')}`;
 }
 
 function Lane({ activity, busiest }: { activity: OverviewActivity[]; busiest: number }) {

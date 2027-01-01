@@ -39,7 +39,7 @@ export function useColumnSpot(count: number) {
  * carries its figure, and the period before is a level on each column. Everything else is said when a column is pointed at.
  * It is `height` tall, or with `fill` as tall as what stands beside it, up to `fill`.
  */
-export function ColumnChart({ columns, marks, height, fill, format, spot, onSpot, testId, children }: { columns: ChartColumn[]; marks: ChartMark[]; height: number; fill?: number; format: (n: number) => string; spot: number | null; onSpot: (i: number) => void; testId: string; /** Drawn on the line the columns stand on. */ children?: ReactNode }) {
+export function ColumnChart({ columns, marks, height, fill, format, spot, onSpot, testId, tip, children }: { columns: ChartColumn[]; marks: ChartMark[]; height: number; fill?: number; format: (n: number) => string; spot: number | null; onSpot: (i: number) => void; testId: string; /** Stands beside the column pointed at. */ tip?: ReactNode; /** Drawn on the line the columns stand on. */ children?: ReactNode }) {
   const top = axisTop(Math.max(0, ...columns.flatMap((c) => [c.value ?? 0, c.before ?? 0])));
   const peak = columns.reduce((best, c, i) => ((c.value ?? 0) > (columns[best]?.value ?? 0) ? i : best), 0);
   const pct = (v: number | null | undefined) => (v && top ? (v / top) * 100 : 0);
@@ -89,6 +89,7 @@ export function ColumnChart({ columns, marks, height, fill, format, spot, onSpot
           </svg>
         )}
         {children ?? <Baseline />}
+        {spot !== null && tip}
       </div>
       <div aria-hidden="true" className="relative col-start-2 h-6 pt-1">
         {marks.map((m) => (

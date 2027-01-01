@@ -202,6 +202,7 @@ test('visual tour of Tổng quan', async ({ launch }) => {
   await expect(page.getByTestId('overview-shop-Bếp Xinh')).toContainText('₫');
   await page.getByTestId('slot-0-20').hover();
   await expect(page.getByTestId('board-readout')).toContainText('đơn');
+  await expect(page.getByTestId('board-tip')).toBeVisible();
   await shot('23-overview-tooltip');
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 9999));
   await page.mouse.move(100, 899);
