@@ -2,7 +2,7 @@
 
 **Status:** approved by the owner's side on 2027-01-01.
 **Changes the look of:** `2026-12-29-overview-money-design.md` §2. No figure, part, order of parts or rule changes.
-**Picture:** `docs/design/overview/calmer-look.png`, and `calmer-look-small-window.png` at 1040 px (every figure is invented).
+**Picture:** `docs/design/overview/calmer-look.png`, `calmer-look-small-window.png` at 1040 px, `calmer-look-pointing.png` and `calmer-look-further-down.png` (every figure is invented).
 
 **Why:** the page is read every day in place of Sapo, and should be understood in one look. It looked busy: up to four solid pills, outlined chips and buttons above the sales figure, nearly everything semibold, and last period's pale blocks flickering between 30 columns.
 
