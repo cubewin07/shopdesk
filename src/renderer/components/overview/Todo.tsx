@@ -26,8 +26,8 @@ export function Todo({ todo, onOpenTab, onOpenOrders, onOpenShop, onOpenCare, on
     else onOpenOrders('to_ship');
   };
   return (
-    <section aria-labelledby="todo-title" className="flex flex-col gap-3">
-      <h2 id="todo-title" className="part-title">{t.label}</h2>
+    <section aria-labelledby="todo-title" className="flex flex-col gap-2">
+      <h2 id="todo-title" className="part-title flex min-h-9 items-center">{t.label}</h2>
       <Waiting todo={todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenToShip={openToShip} onOpenCare={onOpenCare} onOpenStock={onOpenStock} onOpenTracking={onOpenTracking} />
       <UnderWay todo={todo} onOpenOrders={onOpenOrders} />
     </section>

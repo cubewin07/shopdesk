@@ -10,11 +10,14 @@ import { productRows, profitGap } from './product-rows';
 import { readsOrders } from './sales';
 
 const t = vi.overview.products;
+/** So many stand as tall as what runs out beside them. */
+const FIRST = 5;
 const RANK_OPTIONS = PRODUCT_RANKINGS.map((value) => ({ value, label: t.ranks[value] }));
 
-/** The first ten products by units, sales, profit or returns, and those that sell less than before. */
+/** The best products by units, sales, profit or returns, and those that sell less than before: five, or all ten. */
 export function Products({ report, onOpenMoney }: { report: OverviewReport; onOpenMoney: (section: MoneySection) => void }) {
   const [rank, setRank] = useState<ProductRanking>('units');
+  const [all, setAll] = useState(false);
   const p = report.topProducts;
   const rows = productRows(rank, p);
   const gap = profitGap(report);
@@ -31,7 +34,7 @@ export function Products({ report, onOpenMoney }: { report: OverviewReport; onOp
         aside={readsOrders(report) && <SegmentedControl quiet testId="product-rank" ariaLabel={t.rankLabel} value={rank} options={RANK_OPTIONS} onChange={setRank} />}
         empty={rows.length > 0 ? null : readsOrders(report) ? nothing : t.unread}
       >
-        {rows.map((r) => (
+        {(all ? rows : rows.slice(0, FIRST)).map((r) => (
           <li key={r.key} data-testid="top-product" className="flex min-h-11 items-center gap-4 border-b border-line-soft">
             <span className="min-w-0 flex-1 truncate" title={r.name}>{r.name}</span>
             {r.share !== null && <ShareBar thin share={r.share} />}
@@ -41,6 +44,11 @@ export function Products({ report, onOpenMoney }: { report: OverviewReport; onOp
           </li>
         ))}
       </List>
+      {rows.length > FIRST && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="self-start rounded text-sm text-quiet underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
+          {all ? t.fewer : t.all(rows.length)}
+        </button>
+      )}
       {rank === 'revenue' && p.revenueUnknown > 0 && <p className="text-note text-muted">{t.revenueUnknown(formatCount(p.revenueUnknown))}</p>}
       {rank === 'profit' && readsOrders(report) && (note || gap.fixes.length > 0) && (
         <p data-testid="profit-note" className="flex flex-wrap gap-x-4 gap-y-1 text-note text-muted">

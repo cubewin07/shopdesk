@@ -22,7 +22,7 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
     return (
       <section aria-label={t.title} data-testid="money-unknown" className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6">
-          <h2 className="part-title">{p.title}</h2>
+          <h2 className="part-title flex min-h-9 items-center">{p.title}</h2>
           {p.received && <span className="text-sm text-muted">{p.received}</span>}
         </div>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-quiet">
@@ -59,16 +59,16 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
       onKeyDown={onKeyDown}
       onBlur={() => setAt(null)}
       onMouseLeave={() => setAt(null)}
-      className="rounded-2xl"
+      className="min-w-0 rounded-2xl"
     >
-      <div className="flex min-h-9 flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5">
-        <h2 data-testid="money-title" className={`part-title ${p.loss ? 'text-lacquer' : ''}`}>
+      <div>
+        <h2 data-testid="money-title" className={`part-title flex min-h-9 items-center ${p.loss ? 'text-lacquer' : ''}`}>
           {p.title}
         </h2>
-        {/* Its own line where both do not fit: the bar must not move away from under the pointer. */}
-        <span role="status" data-testid="money-readout" className={`min-h-5 text-note max-[1400px]:w-full ${pointed ? 'font-semibold text-ink' : 'text-muted'}`}>
+        {/* Always its own line: the bar must not move away from under the pointer. */}
+        <p role="status" data-testid="money-readout" className={`min-h-5 text-note ${pointed ? 'font-semibold text-ink' : 'text-muted'}`}>
           {pointed ? pointed.readout : p.received}
-        </span>
+        </p>
       </div>
       <dl data-testid="money-bar" className="mt-3 grid grid-cols-[auto_auto_auto_minmax(0,1fr)] gap-x-5 max-xl:gap-x-4">
         {steps.map((f, i) => {

@@ -196,6 +196,46 @@ test('sales over time and orders per shop, each read with the arrow keys', async
   expect(text('board-readout')).toBe('Bếp Xinh, 2h đến 3h: chưa tới');
 });
 
+test('a figure is chosen in the band, and the chart draws it', async () => {
+  const at = (d: number) => new Date(Date.parse('2026-12-20T17:00:00.000Z') + d * 86_400_000).toISOString();
+  setup({
+    period: { kind: '7d' },
+    generatedAt: at(2),
+    shops: [row('a', { revenue: 500_000, orders: 5 })],
+    totals: { revenue: 500_000, orders: 5, averageOrder: 100_000, units: 9, cancelled: 3, returned: 0 },
+    series: { unit: 'day', buckets: ['day'], points: [point(at(0), at(1), 300_000, 2, 200_000, { cancelled: 3, units: 4 }), point(at(1), at(2), 200_000, 3, 100_000, { units: 5 })] },
+  });
+  const chart = await screen.findByTestId('sales-chart');
+  const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.getAttribute('data-testid')).filter((id) => id?.startsWith('figure-'));
+  expect(pressed()).toEqual(['figure-revenue']);
+  expect(within(chart).getByRole('heading').textContent).toBe('Doanh thu theo ngày');
+  fireEvent.click(screen.getByTestId('figure-orders'));
+  expect(pressed()).toEqual(['figure-orders']);
+  expect(within(chart).getByRole('heading').textContent).toBe('Đơn hàng theo ngày');
+  expect(text('sales-readout')).toBe('Cao nhất ngày 22/12: 3 đơn');
+  expect(text('column-peak')).toBe('3');
+  fireEvent.keyDown(chart, { key: 'ArrowRight' });
+  expect(text('sales-readout')).toBe('21/12: 2 đơn. 7 ngày trước: 1 đơn');
+  fireEvent.keyDown(chart, { key: 'Escape' });
+  fireEvent.click(screen.getByTestId('figure-units'));
+  expect(text('sales-readout')).toBe('Cao nhất ngày 22/12: 5 cái');
+  fireEvent.click(screen.getByTestId('figure-average'));
+  expect(text('sales-readout')).toBe('Cao nhất ngày 21/12: 150.000 ₫');
+  // Nothing came back: an empty chart, and no best day made up.
+  fireEvent.click(screen.getByTestId('figure-returned'));
+  expect(text('sales-readout')).toBe('');
+  expect(screen.queryByTestId('column')).toBeNull();
+});
+
+test('five products, and the rest on request', async () => {
+  const units = Array.from({ length: 7 }, (_, i) => ({ name: `NỒI ${i}`, units: 9 - i, revenue: null, returned: 0, shopIds: ['a'] }));
+  setup({ shops: [row('a')], topProducts: { ...emptyReport().topProducts, units } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Xem đủ 7 sản phẩm' }));
+  expect(screen.getAllByTestId('top-product')).toHaveLength(7);
+  fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
+  expect(screen.getAllByTestId('top-product')).toHaveLength(5);
+});
+
 test("each shop's own change stands under its revenue, when it is known", async () => {
   setup({ shops: [row('a', { revenue: 120_000, previousRevenue: 100_000 }), row('b', { revenue: 50_000 })] }, [shop('a', 'Bếp Xinh'), shop('b', 'Kho Nồi')]);
   expect((await screen.findByTestId('overview-shop-Bếp Xinh')).textContent).toContain('120.000 ₫Tăng 20%');
