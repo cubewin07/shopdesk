@@ -27,26 +27,26 @@
 
 ### Task 1: The period before as a line
 **Files:** `ColumnChart.tsx`, `SalesChart.tsx`, `OverviewView.test.tsx`
-- [ ] Failing test: `column-before` is one SVG path on the columns' scale; a null in the middle starts a new `M`; a lone value is a dot (`h0`); all null draws none.
-- [ ] `beforeLine(columns, y)` builds the path; drawn over the columns, `sky` on a `sheet` edge. Chart height 190. Its key is a short line.
+- [x] Failing test: `column-before` is one SVG path on the columns' scale; a null in the middle starts a new `M`; a lone value is a dot (`h0`); all null draws none.
+- [x] `beforeLine(columns, y)` builds the path; drawn over the columns, `sky` on a `sheet` edge. Chart height 190. Its key is a short line.
 
 ### Task 2: What waits, in two weights
 **Files:** `Todo.tsx`, `OverviewView.test.tsx`
-- [ ] Failing test: urgent items are in `todo-urgent`, the others in `todo-rest`; without urgent items there is no `todo-urgent`.
-- [ ] Title `part-title`; rest in two columns, one below `xl`.
+- [x] Failing test: urgent items are in `todo-urgent`, the others in `todo-rest`; without urgent items there is no `todo-urgent`.
+- [x] Title `part-title`; rest in two columns, one below `xl`.
 
 ### Task 3: Money path, amounts beside names
 **Files:** `MoneyPath.tsx`, `index.css`
-- [ ] Columns: name, amount, share, bar. Costs `bg-cost`. Existing tests stay green.
+- [x] Columns: name, amount, share, bar. Costs `bg-cost`. Existing tests stay green.
 
 ### Task 4: One solid pill, quiet controls
 **Files:** `OverviewView.tsx`, `ScopeBar.tsx`, `ExportButtons.tsx`, `SalesChart`, `Compare`, `Products`
-- [ ] Failing test: of the page's radio groups only `overview-period` has a solid chosen option.
-- [ ] Header grid: date and period, scope and exports; at 1040 px date and exports, period, scope.
+- [x] Failing test: of the page's radio groups only `overview-period` has a solid chosen option.
+- [x] Header grid: date and period, scope and exports; at 1040 px date and exports, period, scope.
 
 ### Task 5: Type, lines and spacing
 **Files:** `index.css`, `List.tsx`, `ShopBoard`, `Compare`, `Products`, `Stock`, `Service`, `OverviewView`
-- [ ] `part-title`, `List quiet`, `ShareBar thin`; regular names and changes; `line-soft` between rows; 48 px between parts.
+- [x] `part-title`, `List quiet`, `ShareBar thin`; regular names and changes; `line-soft` between rows; 48 px between parts.
 
 ### Task 6: Look, document, verify
 - [ ] Screenshots at 1440 and 1040: month, today, loss, empty. Fix what they show.
