@@ -101,6 +101,17 @@ test('only what is waiting is listed, and each opens the page where it is done',
   expect(text('todo-toShip')).toContain('3 đơn xem trên trang shop');
 });
 
+test('what is urgent is a row each, the rest a compact list, and neither is there empty', async () => {
+  setup({ todo: { ...emptyReport().todo, waitingOwner: 2, needsReply: 5, toShip: 18 } });
+  const ids = (list: HTMLElement) => within(list).getAllByTestId(/^todo-/).map((b) => b.getAttribute('data-testid'));
+  expect(ids(await screen.findByTestId('urgent-list'))).toEqual(['todo-waitingOwner']);
+  expect(ids(screen.getByTestId('rest-list'))).toEqual(['todo-needsReply', 'todo-toShip']);
+  cleanup();
+  setup({ todo: { ...emptyReport().todo, toShip: 18 } });
+  expect(ids(await screen.findByTestId('rest-list'))).toEqual(['todo-toShip']);
+  expect(screen.queryByTestId('urgent-list')).toBeNull();
+});
+
 test('orders to ship that ShopDesk can only count open the shop they are in, not an empty list', async () => {
   const counts = (id: string, toShip: number) => row(id, { source: 'counts', revenue: null, toShip });
   const s = setup({ shops: [counts('k', 1), counts('m', 2)], todo: { ...emptyReport().todo, toShip: 3, toShipOnPlatform: 3, toShipAt: 'm' } }, [shop('k', 'Kimcook', { platform: 'shopee' }), shop('m', 'Bếp Xinh', { platform: 'shopee' })]);

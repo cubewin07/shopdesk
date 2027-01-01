@@ -30,8 +30,8 @@
   --color-cobalt-deep: #18297c;
   --color-cobalt-tint: #e8eefa;
   --color-sky: #6f8fd6;
-  /* The period before, behind this one's columns. */
-  --color-before: #cbd7ec;
+  /* What a cost takes, beside what is kept. */
+  --color-cost: #b4c5ea;
   /* The table the tray stands on. */
   --color-table: #e3eaf4;
   --color-table-deep: #d5dfee;
@@ -252,6 +252,10 @@
 }
 @utility section-title {
   @apply font-display text-[23px] leading-tight font-bold text-cobalt;
+}
+/* A part of a page with many figures: the figures speak first. */
+@utility part-title {
+  @apply text-[18px] leading-7 font-semibold text-ink;
 }
 @utility label-sm {
   @apply text-[0.85rem] font-semibold text-muted;
