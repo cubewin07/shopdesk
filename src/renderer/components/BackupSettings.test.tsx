@@ -6,7 +6,8 @@ import type { ShopDeskApi } from '../../shared/ipc';
 import { BackupSettings } from './BackupSettings';
 
 afterEach(cleanup);
-const last = { at: '2027-01-01T02:00:00.000Z', file: '/x/a.sqlite', elsewhere: false };
+// 9:00 by this computer's own clock, wherever it is: the page shows local time.
+const last = { at: new Date(2027, 0, 1, 9).toISOString(), file: '/x/a.sqlite', elsewhere: false };
 const show = (state: BackupState, more: Partial<ShopDeskApi['backup']> = {}) => {
   const backup = { state: async () => state, now: vi.fn(async () => ({ ...state, last })), choose: vi.fn(async () => ({ ...state, folder: '/Volumes/O cung', last })), show: vi.fn(async () => {}), ...more };
   window.shopdesk = { backup } as unknown as ShopDeskApi;
