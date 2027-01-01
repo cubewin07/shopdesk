@@ -67,6 +67,8 @@ test('says which shops the revenue leaves out, and never shows them as 0', async
   const laz = screen.getByTestId('overview-shop-Bếp Laz');
   expect(laz.textContent).toContain('Chỉ xem web');
   expect(laz.textContent).not.toMatch(/\d/);
+  // read in the same order as So các sàn below it: the shop, its sales, then the rest
+  expect(within(screen.getByTestId('overview-shops')).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Shop', 'Doanh thu', 'Đơn', 'Chờ lấy hàng', 'Khách chờ']);
   // best sales first, shops without revenue last
   expect(within(screen.getByTestId('overview-shops')).getAllByRole('rowheader').map((h) => h.querySelector('.truncate')?.textContent)).toEqual(['Bếp Xinh', 'Kimcook', 'Bếp Laz']);
 });

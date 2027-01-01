@@ -6,6 +6,7 @@ import { PlatformBadge } from '../PlatformBadge';
 import { formatWhen } from '../orders/format';
 import { displayStatus } from '../shop-display';
 import { Baseline } from './ColumnChart';
+import { NAME_COLUMN, SALES_COLUMN } from './List';
 import { TONE } from './tone';
 import { changeNote } from './sales';
 import { formatCount, formatVnd, vnDate } from './format';
@@ -76,17 +77,17 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
           {bucket}
         </span>
       </div>
-      <table data-testid="overview-shops" className="w-full border-collapse">
+      <table data-testid="overview-shops" className="w-full table-fixed border-collapse">
         <thead>
           <tr>
-            <th scope="col" className="pb-2 text-left">
+            <th scope="col" className={`pb-2 text-left ${NAME_COLUMN}`}>
               <span className="sr-only">{t.columns.shop}</span>
             </th>
-            <td aria-hidden="true" className="pb-2 text-note text-muted">{t.orders[unit]}</td>
-            <th scope="col" className={`${th} pl-9`}>{t.columns.revenue}</th>
-            <th scope="col" className={th}>{t.columns.orders}</th>
-            <th scope="col" className={th}>{t.columns.toShip}</th>
-            <th scope="col" className={th}>{t.columns.needsReply}</th>
+            <th scope="col" className={`${th} ${SALES_COLUMN}`}>{t.columns.revenue}</th>
+            <td aria-hidden="true" className="pb-2 pl-9 text-note text-muted max-xl:pl-6">{t.orders[unit]}</td>
+            <th scope="col" className={`${th} w-[72px] max-xl:w-[52px]`}>{t.columns.orders}</th>
+            <th scope="col" className={`${th} w-[116px] max-xl:w-[102px]`}>{t.columns.toShip}</th>
+            <th scope="col" className={`${th} w-[104px] max-xl:w-[88px]`}>{t.columns.needsReply}</th>
           </tr>
         </thead>
         <tbody className="[&>tr:first-child>*]:border-line">
@@ -97,7 +98,7 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
             return (
               <tr key={shop.id} data-testid={`overview-shop-${shop.displayName}`}>
                 <th scope="row" className="h-[62px] border-t border-line-soft py-2 pr-5 text-left font-normal">
-                  <button type="button" onClick={() => onOpenShop(shop.id)} title={t.open(shop.displayName)} className="group flex w-[196px] min-w-0 items-center gap-3 rounded-full text-left max-xl:w-[168px]">
+                  <button type="button" onClick={() => onOpenShop(shop.id)} title={t.open(shop.displayName)} className="group flex w-full min-w-0 items-center gap-3 rounded-full text-left">
                     <PlatformBadge platform={shop.platform} size="sm" />
                     <span className="flex min-w-0 flex-col leading-snug">
                       <span className="truncate group-hover:text-cobalt group-hover:underline group-hover:underline-offset-4">{shop.displayName}</span>
@@ -105,7 +106,11 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
                     </span>
                   </button>
                 </th>
-                <td className="w-full border-t border-line-soft p-0 align-bottom">
+                <td className={`${num} font-semibold`}>
+                  {row.revenue === null ? <span className="text-note font-normal text-muted">{t.unread}</span> : formatVnd(row.revenue)}
+                  {change && <span className={`block text-note ${TONE[change.tone]}`}>{change.text}</span>}
+                </td>
+                <td className="border-t border-line-soft p-0 pl-9 align-bottom max-xl:pl-6">
                   <div role="img" aria-label={laneLabel(x)} className="relative mb-3 flex" style={{ height: REACH + 12 }}>
                     <Lane activity={row.activity} busiest={busiest} />
                     <div aria-hidden="true" className="absolute inset-0 flex">
@@ -114,10 +119,6 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
                       ))}
                     </div>
                   </div>
-                </td>
-                <td className={`${num} font-semibold`}>
-                  {row.revenue === null ? <span className="text-note font-normal text-muted">{t.unread}</span> : formatVnd(row.revenue)}
-                  {change && <span className={`block text-note ${TONE[change.tone]}`}>{change.text}</span>}
                 </td>
                 <td className={num}><Count value={row.orders} /></td>
                 <td className={num}><Count value={row.toShip} /></td>
