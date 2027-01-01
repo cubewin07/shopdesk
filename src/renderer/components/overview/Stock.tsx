@@ -33,7 +33,7 @@ export function Stock({ report, shops }: { report: OverviewReport; shops: Shop[]
         })}
       </List>
       {(lowTotal > low.length || outOfStock > 0) && (
-        <p className="text-note text-muted">
+        <p className="text-note text-pretty text-muted">
           {lowTotal > low.length && `${t.more(lowTotal - low.length)} `}
           {outOfStock > 0 && t.outTotal(formatCount(outOfStock))}
         </p>

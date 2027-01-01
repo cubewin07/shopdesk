@@ -70,13 +70,13 @@ export function MoneyPath({ report, everything, onOpenMoney }: { report: Overvie
           {pointed ? pointed.readout : p.received}
         </p>
       </div>
-      <dl data-testid="money-bar" className="mt-3 grid grid-cols-[auto_auto_auto_minmax(0,1fr)] gap-x-5 max-xl:gap-x-4">
+      <dl data-testid="money-bar" className="mt-2 grid grid-cols-[auto_auto_auto_minmax(0,1fr)] border-t border-line gap-x-5 max-xl:gap-x-4">
         {steps.map((f, i) => {
           const net = f.part === 'net';
           const ink = net ? `font-semibold ${p.loss ? 'text-lacquer' : 'text-jade'}` : '';
           return (
             // What is kept stands under a line, like the sum of a bill.
-            <div key={f.part} data-testid={`money-${f.part}`} onMouseEnter={() => setAt(i)} className={`col-span-4 grid min-h-9 grid-cols-subgrid items-center ${net ? 'border-t border-control' : ''} ${at === i ? 'bg-cobalt/6' : ''}`}>
+            <div key={f.part} data-testid={`money-${f.part}`} onMouseEnter={() => setAt(i)} className={`col-span-4 grid min-h-10 grid-cols-subgrid items-center ${net ? 'border-t border-control' : i > 0 ? 'border-t border-line-soft' : ''} ${at === i ? 'bg-cobalt/6' : ''}`}>
               <dt className={`whitespace-nowrap ${ink}`}>{f.label}</dt>
               <dd className={`text-right whitespace-nowrap tabular-nums ${f.missing ? 'text-muted' : ink}`}>{f.value}</dd>
               <dd className={`text-note whitespace-nowrap tabular-nums ${f.note ? TONE[f.note.tone] : ''}`}>{f.note?.text}</dd>

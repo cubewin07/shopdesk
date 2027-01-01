@@ -108,9 +108,9 @@ function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare, onOp
           {urgent.map((it) => (
             <li key={it.id} className="border-b border-line-soft">
               <button type="button" data-testid={`todo-${it.id}`} onClick={it.open} className="group flex min-h-11 w-full items-center gap-3 py-1 text-left transition-colors duration-[var(--dur-fast)] hover:text-cobalt">
-                <span className="min-w-7 text-right text-xl leading-none font-semibold text-lacquer tabular-nums">{formatCount(it.n)}</span>
+                <span className="min-w-6 text-lg leading-none font-semibold text-lacquer tabular-nums">{formatCount(it.n)}</span>
                 {words(it.id)}
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mr-1 text-control transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5 group-hover:text-cobalt">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="-mr-1 text-control transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5 group-hover:text-cobalt">
                   <path d="M9 6l6 6-6 6" />
                 </svg>
               </button>
@@ -123,7 +123,7 @@ function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare, onOp
           {rest.map((it) => (
             <li key={it.id}>
               <button type="button" data-testid={`todo-${it.id}`} onClick={it.open} className="flex min-h-9 w-full items-baseline gap-3 py-1.5 text-left text-sm text-quiet transition-colors duration-[var(--dur-fast)] hover:text-cobalt hover:underline hover:underline-offset-4">
-                <span className="min-w-7 text-right font-semibold text-cobalt tabular-nums">{formatCount(it.n)}</span>
+                <span className="min-w-6 font-semibold text-cobalt tabular-nums">{formatCount(it.n)}</span>
                 {words(it.id)}
               </button>
             </li>
