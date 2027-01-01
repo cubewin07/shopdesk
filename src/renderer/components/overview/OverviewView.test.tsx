@@ -181,7 +181,7 @@ test('sales over time and orders per shop, each read with the arrow keys', async
   expect(screen.getAllByTestId('column-peak').map((p) => p.textContent)).toEqual(['250k']);
   const before = screen.getByTestId('column-before');
   const plot = Number(before.closest('svg')!.getAttribute('viewBox')!.split(' ')[3]);
-  const beforeHeight = plot - Number(/^M0\.5 ([\d.]+)L/.exec(before.getAttribute('d')!)![1]);
+  const beforeHeight = plot - Number(/^M0\.1 ([\d.]+)h/.exec(before.getAttribute('d')!)![1]);
   expect(parseFloat(screen.getByTestId('column').style.height) / beforeHeight).toBeCloseTo(2.5);
   fireEvent.keyDown(chart, { key: 'ArrowRight' });
   fireEvent.keyDown(chart, { key: 'ArrowRight' });

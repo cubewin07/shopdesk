@@ -18,7 +18,7 @@ export function SalesChart({ report, metric, bucket }: { report: OverviewReport;
   const title = `${metricName(metric)} ${t.by[unit]}`;
   const pointed = spot === null ? undefined : points[spot];
   return (
-    <section {...group} aria-label={`${title}. ${t.keys}`} data-testid="sales-chart" className="flex flex-col gap-1 rounded-lg">
+    <section {...group} aria-label={`${title}. ${t.keys}`} data-testid="sales-chart" className="flex flex-1 flex-col gap-1 rounded-lg">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4">
         <h2 className="part-title">{title}</h2>
         {bucket}
@@ -30,13 +30,14 @@ export function SalesChart({ report, metric, bucket }: { report: OverviewReport;
         {points.some((p) => p.before !== null) && (
           <span className="flex items-center gap-4">
             <Key className="h-2.5 w-2.5 rounded-[3px] bg-cobalt">{kind === 'custom' ? t.now : vi.overview.periods[kind]}</Key>
-            <Key className="h-0.5 w-4 rounded-full bg-sky">{t.previous[kind]}</Key>
+            <Key className="h-0.5 w-3.5 bg-sky">{t.previous[kind]}</Key>
           </span>
         )}
       </div>
       <ColumnChart
         testId="sales-slot"
         height={300}
+        fill={420}
         format={shortMetric(metric)}
         columns={points.map((p) => ({ key: p.at, value: metricOf(p.totals, metric), before: metricOf(p.before, metric) }))}
         marks={slotMarks(points, unit)}
