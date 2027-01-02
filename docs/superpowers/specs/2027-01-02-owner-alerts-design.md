@@ -33,7 +33,7 @@ stores ─► sources (what is wrong now) ─► owner_alerts (SQLite) ─► ru
 | `order` | `low_price`, `large_order` | `late_to_ship`, `slow_delivery`, `repeat_buyer`, `cancel_rate`, `return_rate` |
 | `stock` | sold out while still listed | running low |
 | `rated` | never | badly rated products |
-| `shop` | logged out, needs verification, connection error | open ones |
+| `shop` | logged out, needs verification; other causes as in `../plans/2027-01-02-clear-shop-alerts.md` | open ones |
 | `claude` | off duty, or the autopilot stopped | open ones |
 
 New buyer messages, new orders and settled drafts never notify.

@@ -179,6 +179,7 @@ The connector interface (§6.2) lets any platform switch to an official-API conn
 
 **Session health**
 - Each connector reports `sessionState`: `ok` | `logged_out` | `verification_required` | `unknown`.
+- The cause is kept with the status (`Shop.problem`); what is told and when is in `../plans/2027-01-02-clear-shop-alerts.md`.
 - Anything other than `ok` sets the shop to `needs_login` or `degraded`, raises a macOS notification and a Telegram alert, and makes MCP tools return a clear error for that shop.
 
 **Secrets at rest**

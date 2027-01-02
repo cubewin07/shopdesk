@@ -45,9 +45,9 @@ The log of 2026-12-29 to 2027-01-02: 19 times all three Shopee shops were marked
 
 ## Tasks
 
-- [ ] **1. The cause.** `ShopProblem`, `Shop.problem`, `shopProblem(shop)` in `domain.ts`; migration `033_shop_problem.sql`; `ShopsRepo.update` takes `problem` and clears it when only `status` is given.
-- [ ] **2. Connectors say the cause.** `connector.error` carries `problem`; `UnreachableError`, `problemFrom(error, part)`; Shop Manager closed or refused is no logout; Shopee gets a lost chat channel back.
-- [ ] **3. ConnectorHost keeps it.** Causes per failed part, nothing marked while offline, read again afterwards.
-- [ ] **4. Alerts.** `Found.after` (ms), problem kind `shops`, the new words, offline as a source.
-- [ ] **5. Screens.** Shop list, banner, inbox note, Tổng quan.
+- [x] **1. The cause.** `ShopProblem`, `Shop.problem`, `shopProblem(shop)` in `domain.ts`; migration `033_shop_problem.sql`; `ShopsRepo.update` takes `problem` and clears it when only `status` is given.
+- [x] **2. Connectors say the cause.** `connector.error` carries `problem`; `UnreachableError`, `problemFrom(error, part)`; Shop Manager closed or refused is no logout; Shopee gets a lost chat channel back.
+- [x] **3. ConnectorHost keeps it.** Causes per failed part, nothing marked while offline, read again afterwards.
+- [x] **4. Alerts.** `Found.after` (ms), problem kind `shops`, the new words, offline as a source.
+- [x] **5. Screens.** Shop list, banner, inbox note, Tổng quan.
 - [ ] **6. Verify.** lint, typecheck, unit, e2e; the owner-alerts design and the main spec point here.
