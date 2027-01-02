@@ -48,6 +48,30 @@ const productsOf = (db: Database) =>
 const variantsOf = (p: ProductRow) => (p.variants ? (JSON.parse(p.variants) as ProductVariant[]) : []);
 const variantName = (p: ProductRow, v: ProductVariant) => (v.name === p.name ? '' : v.name);
 
+/** How much of what a shop offers ShopDesk can compare with stock. */
+export interface LinkedShare {
+  shopId: string;
+  /** Variants on sale, and those of them that are linked or that the owner doesn't keep in stock. Null: its products can't be read. */
+  onSale: number | null;
+  linked: number;
+  /** Listings that sold and took nothing from stock. */
+  soldUnlinked: number;
+}
+
+/** In the order the shops are kept. */
+export function linkedShares(db: Database, links: LinksStore, matcher: Matcher, sold: readonly UnknownListing[]): LinkedShare[] {
+  const products = Map.groupBy(productsOf(db), (p) => p.shopId);
+  const named = Map.groupBy(links.all(), (l) => l.shopId);
+  const shops = db.prepare("SELECT id FROM shops WHERE deleted_at IS NULL AND platform <> 'store' ORDER BY created_at, rowid").pluck().all() as string[];
+  return shops.map((shopId) => {
+    const soldUnlinked = sold.filter((u) => u.shopId === shopId).length;
+    const mine = products.get(shopId);
+    if (!mine) return { shopId, onSale: null, linked: named.get(shopId)?.length ?? 0, soldUnlinked };
+    const onSale = new Map(mine.flatMap((p) => variantsOf(p).filter((v) => v.stock > 0).map((v) => [listingKey({ name: p.name, variant: variantName(p, v) }), { name: p.name, variant: variantName(p, v), sku: v.sku }] as const)));
+    return { shopId, onSale: onSale.size, linked: [...onSale.values()].filter((l) => matcher.match(shopId, l) !== 'unknown').length, soldUnlinked };
+  });
+}
+
 /** What is on sale and can't be compared, the best-selling products first: a few of them make most of the sales. Those `sold` already are asked about there; one that shows 0 promises nothing. */
 export function unlinkedListings(db: Database, matcher: Matcher, sold: readonly UnknownListing[], lately: { of(shopId: string, l: { name: string; variant?: string }): number }): UnlinkedListing[] {
   const seen = new Set(sold.map((u) => `${u.shopId}|${listingKey(u)}`));

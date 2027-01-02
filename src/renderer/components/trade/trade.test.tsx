@@ -18,7 +18,7 @@ const click = (el: HTMLElement) => fireEvent.click(el);
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 
 const row = (id: string, over: Partial<StockRow> = {}): StockRow => ({ id, sku: id.toUpperCase(), barcode: null, name: `Hàng ${id}`, unit: 'Cái', minStock: null, active: true, parts: [], onHand: 9, held: 2, sellable: 7, sold: 14, daysLeft: 14, low: false, prices: { le: 100_000, si: 80_000 }, listings: 0, ...over });
-const stockPage: StockPage = { openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi')], priceLists: [{ id: 'le', name: 'Giá lẻ' }, { id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], blind: [], unlinked: [], unknown: [], unnamed: 0, toCheck: [] };
+const stockPage: StockPage = { openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi')], priceLists: [{ id: 'le', name: 'Giá lẻ' }, { id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], blind: [], unlinked: [], unknown: [], linked: [], unnamed: 0, toCheck: [] };
 const party = (kind: Party['kind'], over: Partial<Party> = {}): Party => ({ id: `${kind}1`, kind, code: 'X1', name: kind === 'supplier' ? 'Xưởng Nhôm' : 'Đại lý Hà', phone: '', address: '', note: '', priceListId: null, active: true, debt: 500_000, lastAt: null, ...over });
 const bought: Purchase = { id: 'NH0001', supplierId: 'supplier1', status: 'received', lines: [{ goodsId: 'chao', quantity: 5, price: 60_000, returned: 1 }], discount: 0, extraCost: 0, note: '', createdAt: '2027-01-01T01:00:00.000Z', receivedAt: '2027-01-01T01:00:00.000Z', total: 300_000 };
 const sale: Sale = { id: 'CH0001', customerId: 'customer1', customer: 'Đại lý Hà', items: [{ name: 'Hàng chao', sku: 'CHAO', quantity: 2, price: 80_000 }], discount: 0, vat: 12_800, paid: 0, payment: 'transfer', soldAt: '2027-01-01T01:00:00.000Z', total: 172_800, cancelled: false, undelivered: true };
@@ -29,7 +29,7 @@ function setUp(over: { trade?: Partial<TradeApi>; stock?: Partial<StockPage>; ca
     entries: vi.fn(async () => []), saveParty: vi.fn(async () => 'new'), pay: vi.fn(async () => {}), setDebt: vi.fn(async () => {}),
     purchases: vi.fn(async () => [bought]), savePurchase: vi.fn(async () => 'NH0002'), receive: vi.fn(async () => {}), giveBack: vi.fn(async () => {}), cancelPurchase: vi.fn(async () => {}),
     sales: vi.fn(async () => []), slip: vi.fn(async () => {}), counts: vi.fn(async () => []), startCount: vi.fn(async () => 'KK0001'), putCount: vi.fn(async () => {}), finishCount: vi.fn(async () => 1), dropCount: vi.fn(async () => {}),
-    returns: vi.fn(async () => ({ waiting: [], received: [] })), findReturn: vi.fn(async () => null), receiveReturn: vi.fn(async () => {}), ...over.trade,
+    returns: vi.fn(async () => ({ waiting: [], received: [], figures: { away: 1, saidBack: 2, received: 3, lost: 4 } })), findReturn: vi.fn(async () => null), receiveReturn: vi.fn(async () => {}), ...over.trade,
   };
   const store = { sale: vi.fn(async () => sale), record: vi.fn(async () => sale), change: vi.fn(async (_id: string, s: object) => ({ ...sale, ...s })), cancel: vi.fn() };
   const cash = { page: vi.fn(async () => ({ balances: { cash: null, bank: 1_000_000 }, in: 0, out: 0, entries: [] })), add: vi.fn(async () => {}), move: vi.fn(async () => {}), count: vi.fn(async () => 0), undo: vi.fn(async () => {}), ...over.cash };
@@ -174,9 +174,12 @@ test('each scan counts one more, and a pasted sheet says what it couldn’t read
 });
 
 test('a parcel comes back whole with one press, or piece by piece', async () => {
-  const { trade } = setUp({ trade: { returns: async () => ({ waiting: [{ shopId: 's1', platformOrderId: 'A1', status: 'cancelled', updatedAt: '', counted: false, lines: [{ goodsId: 'chao', quantity: 3 }] }], received: [] }) } });
+  const { trade } = setUp({ trade: { returns: async () => ({ waiting: [{ shopId: 's1', platformOrderId: 'A1', status: 'cancelled', updatedAt: '', counted: false, backAt: '2026-12-28T03:00:00.000Z', lines: [{ goodsId: 'chao', quantity: 3 }] }], received: [], figures: { away: 1, saidBack: 2, received: 3, lost: 4 } }) } });
   show(<ReturnsPage page={stockPage} shops={[]} />);
-  click(await screen.findByRole('button', { name: 'Về đủ, bán lại được' }));
+  const allGood = (await screen.findByRole('button', { name: 'Về đủ, bán lại được' }));
+  expect(screen.getByTestId('return-waiting').textContent).toContain('Sàn báo hàng về ngày 28/12');
+  expect(screen.getByTestId('return-figures').textContent).toBe('Chưa về tới shop1Sàn báo đã về, shop chưa nhận2Đã nhận trong 30 ngày3Hỏng hoặc thiếu trong 30 ngày4');
+  click(allGood);
   await waitFor(() => expect(trade.receiveReturn).toHaveBeenCalledWith('s1', 'A1', [{ goodsId: 'chao', sellable: 3, damaged: 0, missing: 0 }], ''));
   click(screen.getByRole('button', { name: 'Hỏng hoặc thiếu' }));
   const d = within(screen.getByTestId('return-dialog'));

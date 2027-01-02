@@ -127,3 +127,18 @@ test('a count writes the differences at the end; what shipped meanwhile isn’t 
   counts.drop(next);
   expect(counts.all().map((c) => c.id)).toEqual([id]);
 });
+
+test('the figures tell what the platform says is back from what the shop holds', () => {
+  const said = (id: string, goodsBackAt: string | null) =>
+    new ReturnsStore(db, () => new Date(now)).record(shop, [{ key: id, kind: 'return', platformOrderId: id, code: '', stage: 'coming', stageRaw: '', hint: '', reason: '', solution: '', refund: null, compensation: null, delivered: true, goodsMoving: true, goodsBackAt, replyBy: null, items: [{ name: 'Chảo', variant: '', quantity: 2, returned: 2 }] } satisfies PlatformReturn], { full: false, complete: true });
+  for (const id of ['F1', 'F2', 'F3', 'F4']) order(id, 'shipping');
+  for (const id of ['F1', 'F2', 'F3', 'F4']) order(id, 'return_refund');
+  said('F3', new Date(now).toISOString());
+  const waiting = returns.waiting();
+  expect(waiting.map((w) => [w.platformOrderId, w.backAt !== null])[0]).toEqual(['F3', true]);
+  expect(returns.figures(waiting)).toEqual({ away: 3, saidBack: 1, received: 0, lost: 0 });
+  returns.receive(shop, 'F1', [{ goodsId: pan, sellable: 1, damaged: 1, missing: 0 }, { goodsId: pot, sellable: 0, damaged: 0, missing: 1 }]);
+  expect(returns.figures(returns.waiting())).toEqual({ away: 2, saidBack: 1, received: 1, lost: 2 });
+  now += 31 * 86_400_000;
+  expect(returns.figures(returns.waiting())).toMatchObject({ received: 0, lost: 0 });
+});

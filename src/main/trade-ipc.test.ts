@@ -76,7 +76,7 @@ test('counts, returns and cash answer; what makes no sense is refused', async ()
   const count = await call('trade:startCount');
   await call('trade:putCount', count, goodsId, 3);
   expect(await call('trade:finishCount', count, '')).toBe(1);
-  expect(await call('trade:returns')).toEqual({ waiting: [], received: [] });
+  expect(await call('trade:returns')).toEqual({ waiting: [], received: [], figures: { away: 0, saidBack: 0, received: 0, lost: 0 } });
   expect(await call('trade:findReturn', 'x')).toBeNull();
   await call('cash:count', 'cash', 500_000, '');
   await call('cash:add', { account: 'cash', amount: -30_000, note: 'băng keo' });

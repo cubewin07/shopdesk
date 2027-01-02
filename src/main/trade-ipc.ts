@@ -97,7 +97,10 @@ export function registerTradeIpc(ipc: IpcMainLike, d: TradeIpcDeps): void {
     putCount: (id, goodsId, counted) => d.counts.put(Id.parse(id), Id.parse(goodsId), Pieces.nullable().parse(counted)),
     finishCount: (id, note) => change('stock.count_finished', () => d.counts.finish(Id.parse(id), Note.parse(note)), (off) => ({ count: id, differences: off, note })),
     dropCount: (id) => d.counts.drop(Id.parse(id)),
-    returns: () => ({ waiting: d.returns.waiting(), received: d.returns.received() }),
+    returns: () => {
+      const waiting = d.returns.waiting();
+      return { waiting, received: d.returns.received(), figures: d.returns.figures(waiting) };
+    },
     findReturn: (id) => d.returns.find(Id.parse(id)),
     receiveReturn: (shopId, orderId, raw, note) => {
       const lines = Received.parse(raw);

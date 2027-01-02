@@ -5,8 +5,10 @@ import { lacksSize, suggester, type ToPlace } from '../../../core/stock/suggest'
 import type { OrderOutcome, OrderToCheck } from '../../../core/stock/types';
 import { normalizeVi } from '../../text/normalize';
 import { vi } from '../../i18n/vi';
-import { formatCount, vnDate } from '../overview/format';
+import { formatCount, formatPct, vnDate } from '../overview/format';
 import { List } from '../overview/List';
+import { PlatformBadge } from '../PlatformBadge';
+import { shopLabel } from '../shop-display';
 import { ListingRow } from './ListingRow';
 import { MatchDialog } from './MatchDialog';
 import { More, PAGE } from './parts';
@@ -60,6 +62,7 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
         </div>
       )}
       {nothing && <p className="border-y border-line py-3.5 font-semibold text-jade">{t.allKnown}</p>}
+      <LinkedShares page={page} shops={shops} />
       {page.unknown.length > 0 && (
         <div className="flex flex-col gap-3">
           <List title={t.unknown(formatCount(page.unknown.length))} note={t.intro} empty={null}>
@@ -120,5 +123,38 @@ export function LinksPage({ page, shops }: { page: StockPage; shops: Shop[] }) {
       )}
       {matching && <MatchDialog unlinked={page.unlinked} suggest={suggest} shops={shops} onClose={() => setMatching(false)} />}
     </div>
+  );
+}
+
+/** How far each shop is. Nothing to say once all of them are done. */
+function LinkedShares({ page, shops }: { page: StockPage; shops: Shop[] }) {
+  if (page.linked.every((l) => l.onSale !== null && l.linked === l.onSale && l.soldUnlinked === 0)) return null;
+  return (
+    <List title={t.byShop} note={t.byShopWhy} empty={null}>
+      {page.linked.map((l) => {
+        const shop = shops.find((s) => s.id === l.shopId);
+        if (!shop) return null;
+        const share = l.onSale ? l.linked / l.onSale : 0;
+        return (
+          <li key={l.shopId} data-testid="linked-share" className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-2.5">
+            <PlatformBadge platform={shop.platform} size="sm" />
+            <span className="w-[200px] shrink-0 truncate font-semibold">{shopLabel(shop, shops)}</span>
+            {l.onSale ? (
+              <>
+                <span aria-hidden="true" className="h-2 w-[200px] shrink-0 overflow-hidden rounded-full bg-cobalt-tint">
+                  <span className="block h-full rounded-full bg-cobalt" style={{ width: `${share * 100}%` }} />
+                </span>
+                <span className="tabular-nums">
+                  {t.share(formatCount(l.linked), formatCount(l.onSale))} <span className="text-note text-muted">({formatPct(share)})</span>
+                </span>
+              </>
+            ) : (
+              <span className="text-note text-muted">{l.onSale === null ? t.shareUnread(formatCount(l.linked)) : t.nothingOnSale}</span>
+            )}
+            {l.soldUnlinked > 0 && <span className="ml-auto text-note font-semibold text-lacquer">{t.soldUnlinked(formatCount(l.soldUnlinked))}</span>}
+          </li>
+        );
+      })}
+    </List>
   );
 }

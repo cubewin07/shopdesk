@@ -1,4 +1,5 @@
 import type { PlatformReturn } from '../../connectors/types';
+import { DAY_MS } from '../stats/vn-time';
 import type { Database } from '../store/db';
 import type { SomeOf } from './some-of';
 import type { Stock } from './stock';
@@ -16,14 +17,26 @@ export interface ReturnToReceive {
   lines: ReturnLine[];
   /** Back at the shop before stock was opened, so already among the goods counted then. */
   counted: boolean;
+  /** When the carrier says it brought the goods back. Null: it hasn't said so. */
+  backAt: string | null;
 }
+/** Hàng hoàn in four numbers. */
+export interface ReturnFigures {
+  /** Orders waiting for goods: nobody says they are here, or the platform does and the shop hasn't received them. */
+  away: number;
+  saidBack: number;
+  /** Orders received lately, and the pieces of them that can't be sold again. */
+  received: number;
+  lost: number;
+}
+export const FIGURE_DAYS = 30;
 export interface ReceivedLine {
   goodsId: string;
   sellable: number;
   damaged: number;
   missing: number;
 }
-export interface ReturnReceived extends Omit<ReturnToReceive, 'status' | 'lines' | 'updatedAt' | 'counted'> {
+export interface ReturnReceived extends Omit<ReturnToReceive, 'status' | 'lines' | 'updatedAt' | 'counted' | 'backAt'> {
   receivedAt: string;
   note: string;
   lines: ReceivedLine[];
@@ -49,8 +62,8 @@ export class Returns {
   ) {}
 
   /**
-   * Orders whose goods left and should come back, the longest under way first: cancelled or returned as a whole, or on
-   * the platform's list of returns, whatever the order itself says.
+   * Orders whose goods left and should come back: cancelled or returned as a whole, or on the platform's list of
+   * returns, whatever the order itself says. Those the platform says are here come first, then the longest under way.
    */
   waiting(): ReturnToReceive[] {
     const rows = this.db
@@ -63,13 +76,22 @@ export class Returns {
            AND NOT EXISTS (SELECT 1 FROM stock_returns r WHERE r.shop_id = m.shop_id AND r.platform_order_id = m.ref)
          ORDER BY updatedAt`,
       )
-      .all() as Omit<ReturnToReceive, 'lines' | 'counted'>[];
+      .all() as Omit<ReturnToReceive, 'lines' | 'counted' | 'backAt'>[];
     if (rows.length === 0) return [];
     const dueOf = this.stock.goodsLookup((o) => returnedPieces(this.db, o.shopId, o.platformOrderId));
-    return rows.flatMap((r) => {
-      const due = dueOf(r.platformOrderId, r.shopId);
-      return due ? [{ ...r, lines: due.lines, counted: this.countedAtOpening(r.shopId, r.platformOrderId) }] : [];
-    });
+    return rows
+      .flatMap((r) => {
+        const due = dueOf(r.platformOrderId, r.shopId);
+        return due ? [{ ...r, lines: due.lines, counted: this.countedAtOpening(r.shopId, r.platformOrderId), backAt: this.backAt(r.shopId, r.platformOrderId) }] : [];
+      })
+      .toSorted((a, b) => Number(a.backAt === null) - Number(b.backAt === null) || (a.backAt ?? '').localeCompare(b.backAt ?? ''));
+  }
+
+  figures(waiting: readonly Pick<ReturnToReceive, 'backAt'>[]): ReturnFigures {
+    const since = new Date(this.now().getTime() - FIGURE_DAYS * DAY_MS).toISOString();
+    const lately = this.db.prepare('SELECT COUNT(DISTINCT shop_id || \'|\' || platform_order_id) AS received, COALESCE(SUM(damaged + missing), 0) AS lost FROM stock_returns WHERE created_at >= ?').get(since) as { received: number; lost: number };
+    const saidBack = waiting.filter((w) => w.backAt !== null).length;
+    return { away: waiting.length - saidBack, saidBack, ...lately };
   }
 
   /** Any order ShopDesk holds, for a parcel that left before the count started. Null: not found, or its goods aren't known. */
@@ -80,7 +102,7 @@ export class Returns {
     const inKho = this.db.prepare('SELECT 1 FROM stock_returns WHERE shop_id = ? AND platform_order_id = ?').get(shop, id) !== undefined;
     // Marked in Theo dõi đơn. Goods that should be stock again and aren't had no link then, and can still be received.
     const marked = this.db.prepare("SELECT 1 FROM order_receipts WHERE shop_id = ? AND platform_order_id = ? AND outcome = 'good'").get(shop, id) !== undefined;
-    return { ...found, counted: this.countedAtOpening(shop, id), received: inKho || (marked && !this.growsStock(shop, id)) };
+    return { ...found, counted: this.countedAtOpening(shop, id), backAt: this.backAt(shop, id), received: inKho || (marked && !this.growsStock(shop, id)) };
   }
 
   /** Whether stock is short of these goods: they left it, or the carrier brought them back after it was opened. */

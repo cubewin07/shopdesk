@@ -1,6 +1,6 @@
 import type { Account, CashInput, CashPage } from '../core/cash/types';
 import type { StockCount } from '../core/stock/counts';
-import type { ReceivedLine, ReturnReceived, ReturnToReceive } from '../core/stock/returns';
+import type { ReceivedLine, ReturnFigures, ReturnReceived, ReturnToReceive } from '../core/stock/returns';
 import type { TradeSale } from '../core/store-sales/types';
 import type { Party, PartyEntry, PartyInput, PartyKind, Paying, Purchase, PurchaseInput } from '../core/trade/types';
 
@@ -26,7 +26,7 @@ export interface TradeApi {
   /** Returns how many goods differed. */
   finishCount(countId: string, note: string): Promise<number>;
   dropCount(countId: string): Promise<void>;
-  returns(): Promise<{ waiting: ReturnToReceive[]; received: ReturnReceived[] }>;
+  returns(): Promise<{ waiting: ReturnToReceive[]; received: ReturnReceived[]; figures: ReturnFigures }>;
   findReturn(orderId: string): Promise<(Omit<ReturnToReceive, 'status'> & { received: boolean }) | null>;
   receiveReturn(shopId: string, platformOrderId: string, lines: ReceivedLine[], note: string): Promise<void>;
 }
