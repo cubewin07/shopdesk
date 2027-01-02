@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { partitionFor } from '../domain';
+import { partitionFor, shopProblem } from '../domain';
 import { MIGRATION_COUNT, openDb, type Database } from './db';
 import { DuplicateShopNameError, SHOP_COLORS, ShopsRepo } from './shops-repo';
 
@@ -104,6 +104,23 @@ describe('ShopsRepo', () => {
     const updated = repo.update(shop.id, { mode: 'auto', status: 'needs_login' });
     expect(updated.mode).toBe('auto');
     expect(repo.get(shop.id)?.status).toBe('needs_login');
+  });
+
+  test('why a shop does not work is kept, and goes with the status it was about', () => {
+    const shop = repo.create({ platform: 'fake', displayName: 'A' });
+    repo.update(shop.id, { status: 'needs_login', problem: 'verification_required' });
+    expect(shopProblem(new ShopsRepo(db).get(shop.id)!)).toBe('verification_required');
+    repo.update(shop.id, { mode: 'auto' });
+    expect(repo.get(shop.id)!.problem).toBe('verification_required');
+    repo.update(shop.id, { status: 'degraded' });
+    expect(repo.get(shop.id)!.problem).toBeNull();
+  });
+
+  test('a shop marked by an older version still has a sensible problem', () => {
+    expect(shopProblem({ status: 'needs_login' })).toBe('logged_out');
+    expect(shopProblem({ status: 'degraded' })).toBe('messages');
+    expect(shopProblem({ status: 'active', problem: 'orders' })).toBeNull();
+    expect(shopProblem({ status: 'paused' })).toBeNull();
   });
 });
 

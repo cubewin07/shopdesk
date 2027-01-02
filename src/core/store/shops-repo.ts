@@ -11,7 +11,7 @@ export class DuplicateShopNameError extends Error {
   }
 }
 
-type ShopPatch = Partial<Pick<Shop, 'displayName' | 'mode' | 'dryRun' | 'status' | 'platformShopId' | 'proxy' | 'color'>>;
+type ShopPatch = Partial<Pick<Shop, 'displayName' | 'mode' | 'dryRun' | 'status' | 'problem' | 'platformShopId' | 'proxy' | 'color'>>;
 
 interface ShopRow {
   id: string;
@@ -22,6 +22,7 @@ interface ShopRow {
   mode: Shop['mode'];
   dry_run: number;
   status: Shop['status'];
+  problem: Shop['problem'];
   platform_shop_id: string | null;
   color: string;
   created_at: string;
@@ -39,6 +40,7 @@ const toShop = <P extends Platform>(r: ShopRow & { platform: P }): Shop & { plat
   mode: r.mode,
   dryRun: r.dry_run === 1,
   status: r.status,
+  problem: r.problem,
   platformShopId: r.platform_shop_id,
   color: r.color,
   createdAt: r.created_at,
@@ -160,12 +162,14 @@ export class ShopsRepo {
     }
   }
 
+  /** A new status without a problem clears the old one: it was about the old status. */
   update(id: string, patch: ShopPatch): OnlineShop {
     const cols: Record<string, unknown> = {};
     if (patch.displayName !== undefined) cols.display_name = patch.displayName;
     if (patch.mode !== undefined) cols.mode = patch.mode;
     if (patch.dryRun !== undefined) cols.dry_run = patch.dryRun ? 1 : 0;
     if (patch.status !== undefined) cols.status = patch.status;
+    if (patch.status !== undefined || patch.problem !== undefined) cols.problem = patch.problem ?? null;
     if (patch.platformShopId !== undefined) cols.platform_shop_id = patch.platformShopId;
     if (patch.color !== undefined) cols.color = patch.color;
     if (patch.proxy !== undefined) cols.proxy_json = patch.proxy ? JSON.stringify(patch.proxy) : null;
