@@ -46,6 +46,7 @@ beforeEach(() => {
   shop = repo.create({ platform: 'shopee', displayName: 'A' }).id;
   inbox = new InboxStore(db);
   settings = new Settings(db, new EventBus());
+  saveServiceSettings(settings, { ...DEFAULT_SERVICE_SETTINGS, waitMinutes: 30 });
   watch = start();
   read();
 });

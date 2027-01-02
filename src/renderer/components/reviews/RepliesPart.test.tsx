@@ -88,7 +88,7 @@ test('buyers waiting too long, of the shops shown, each opening its chat', async
   const { onOpenConversation } = mount();
   const row = await screen.findByTestId('waiting-c1');
   expect(row.textContent).toContain('chờ 45 phút');
-  expect(screen.getByRole('heading', { name: 'Đang chờ quá 30 phút' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Đang chờ quá 15 phút' })).toBeTruthy();
   expect(screen.queryByTestId('waiting-c2')).toBeNull();
   fireEvent.click(row);
   expect(onOpenConversation).toHaveBeenCalledWith('c1');

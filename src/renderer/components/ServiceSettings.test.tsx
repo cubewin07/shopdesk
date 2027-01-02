@@ -23,7 +23,7 @@ const set = (id: string, v: string) => fireEvent.change(screen.getByTestId(id), 
 
 test('shows the defaults and saves each change at once', async () => {
   const save = await mount();
-  expect(['service-waitMinutes', 'service-quiet-from', 'service-quiet-to', 'service-lowRatings', 'service-lowShare', 'service-ratingDays'].map((id) => value(id).value)).toEqual(['30', '22:00', '07:00', '3', '20', '30']);
+  expect(['service-waitMinutes', 'service-quiet-from', 'service-quiet-to', 'service-lowRatings', 'service-lowShare', 'service-ratingDays'].map((id) => value(id).value)).toEqual(['15', '22:00', '07:00', '3', '20', '30']);
   set('service-waitMinutes', '60');
   expect(save).toHaveBeenLastCalledWith({ ...DEFAULT_SERVICE_SETTINGS, waitMinutes: 60 });
   set('service-lowRatings', '5');
@@ -51,5 +51,5 @@ test('a change that could not be saved goes back and says so', async () => {
   await mount(vi.fn(async () => Promise.reject(new Error('x'))));
   set('service-waitMinutes', '60');
   expect(await screen.findByText('Không lưu được, vui lòng thử lại')).toBeTruthy();
-  await waitFor(() => expect(value('service-waitMinutes').value).toBe('30'));
+  await waitFor(() => expect(value('service-waitMinutes').value).toBe('15'));
 });
