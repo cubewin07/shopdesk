@@ -1589,6 +1589,8 @@ export const vi = {
     },
     returns: {
       intro: 'Đơn bị hủy hoặc trả sau khi đã gửi đi. Hàng chỉ được cộng lại vào kho khi bạn đã cầm trên tay và bấm nhận.',
+      figures: { away: 'Chưa về tới shop', saidBack: 'Sàn báo đã về, shop chưa nhận', received: 'Đã nhận trong 30 ngày', lost: 'Hỏng hoặc thiếu trong 30 ngày' },
+      backAt: (date: string) => `Sàn báo hàng về ngày ${date}`,
       find: 'Nhận theo mã đơn',
       findHint: 'Gõ hoặc quét mã đơn',
       open: 'Mở đơn',
@@ -1623,6 +1625,12 @@ export const vi = {
     },
     links: {
       intro: 'Đã bán nhưng ShopDesk chưa biết là mã hàng nào. Liên kết một lần, các đơn cũ và mới đều được trừ.',
+      byShop: 'Đã liên kết theo shop',
+      byShopWhy: 'Chỉ tính các phân loại đang còn hàng trên sàn.',
+      share: (linked: string, all: string) => `${linked} trên ${all}`,
+      nothingOnSale: 'Không có phân loại nào đang còn hàng',
+      shareUnread: (n: string) => `Chưa đọc được sản phẩm của shop, đã liên kết ${n}`,
+      soldUnlinked: (n: string) => `${n} sản phẩm đã bán mà chưa liên kết`,
       unknown: (n: string) => `Chưa trừ kho: ${n}`,
       allKnown: 'Mọi sản phẩm đều đã liên kết với kho.',
       sold: (n: string, orders: string) => `đã bán ${n} trong ${orders} đơn`,
@@ -1744,6 +1752,9 @@ export const vi = {
       label: 'Xác nhận và in phiếu trên trang của shop:',
       open: (shop: string, n: string) => `${shop}: ${n} đơn`,
     },
+    /** What the orders behind a chip add up to. */
+    chipMoney: (money: string, unpriced: string | null) => `Tổng ${money}${unpriced ? `, chưa gồm ${unpriced} đơn chưa rõ tiền` : ''}`,
+    clear: 'Bỏ lọc',
     unusualEmpty: 'Không có đơn nào bất thường',
     allPlatforms: 'Tất cả sàn',
     filterPlatform: 'Lọc theo sàn',

@@ -54,7 +54,11 @@ export interface OrdersPage {
   orders: ListedOrder[];
   /** Every order that fits the filter, whatever its status and warnings: not only those in `orders`. */
   counts: Partial<Record<OrderStatus, number>>;
-  /** Of those, the ones with a warning. */
+  /** What those of each status add up to, in đồng. */
+  money: Partial<Record<OrderStatus, number>>;
+  /** Of `counts`, the orders that `money` leaves out: their source gives no total. */
+  unpriced: Partial<Record<OrderStatus, number>>;
+  /** Of `counts`, the ones with a warning. */
   unusual: number;
 }
 
@@ -102,6 +106,8 @@ const toOrder = (r: Row): StoredOrder => ({
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 export const HAS_FLAG = 'EXISTS (SELECT 1 FROM order_flags f WHERE f.shop_id = o.shop_id AND f.platform_order_id = o.platform_order_id AND f.active = 1 AND f.dismissed_at IS NULL)';
+/** A source that gives no total stores 0. */
+const PRICED = "(COALESCE(o.total, 0) > 0 AND COALESCE(o.currency, 'VND') = 'VND')";
 const STATUS_RANK = `CASE o.status ${STATUS_ORDER.map((s, i) => `WHEN '${s}' THEN ${i}`).join(' ')} ELSE ${STATUS_ORDER.length} END`;
 const SORT_BY: Record<OrderSort['by'], string> = { date: 'o.created_at', total: 'o.total', status: STATUS_RANK };
 
@@ -234,8 +240,9 @@ export class OrdersStore {
   page(f: OrderFilter): OrdersPage {
     const { where, args } = this.where(f);
     const counted = this.db
-      .prepare(`SELECT o.status, COUNT(*) AS n, SUM(${HAS_FLAG}) AS unusual FROM orders o ${LIVE} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} GROUP BY o.status`)
-      .all(...args) as { status: OrderStatus; n: number; unusual: number }[];
+      .prepare(`SELECT o.status, COUNT(*) AS n, SUM(${HAS_FLAG}) AS unusual, SUM(CASE WHEN ${PRICED} THEN o.total ELSE 0 END) AS money, SUM(NOT ${PRICED}) AS unpriced FROM orders o ${LIVE} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} GROUP BY o.status`)
+      .all(...args) as { status: OrderStatus; n: number; unusual: number; money: number; unpriced: number }[];
+    const by = (of: 'n' | 'money' | 'unpriced') => Object.fromEntries(counted.map((c) => [c.status, c[of]]));
     const chat = this.db.prepare('SELECT id, buyer_name FROM conversations WHERE shop_id = ? AND buyer_id = ? ORDER BY last_message_at DESC LIMIT 1');
     const flags = this.flags();
     const orders = this.rows(f).map((r): ListedOrder => {
@@ -243,7 +250,7 @@ export class OrdersStore {
       const buyerName = c?.buyer_name || r.buyer_name;
       return { ...toOrder(r), ...(buyerName && { buyerName }), conversationId: c?.id ?? null, flags: flags.get(`${r.shop_id}|${r.platform_order_id}`) ?? [] };
     });
-    return { orders, counts: Object.fromEntries(counted.map((c) => [c.status, c.n])), unusual: counted.reduce((n, c) => n + c.unusual, 0) };
+    return { orders, counts: by('n'), money: by('money'), unpriced: by('unpriced'), unusual: counted.reduce((n, c) => n + c.unusual, 0) };
   }
 
   /** Warnings that still hold and that nobody dismissed, by `shopId|orderId`. */

@@ -7,9 +7,13 @@ import type { AppEvent } from '../../../core/events';
 import type { ListedOrder, OrderFilter, OrdersPage } from '../../../core/orders/orders-store';
 import type { ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
+import { keepFilters, NO_FILTERS } from './filters';
 import { ORDERS_PAGE_LIMIT, OrdersView, type OrdersStart } from './OrdersView';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  keepFilters(NO_FILTERS);
+});
 
 const shopeeShop = { id: 's1', displayName: 'Shop bếp', color: '#ee4d2d', platform: 'shopee' } as Shop;
 const tiktokShop = { id: 's2', displayName: 'Shop bếp', color: '#111111', platform: 'tiktok' } as Shop;
@@ -35,7 +39,7 @@ let emit: (e: AppEvent) => void;
 
 /** `answer` stands in for the store, whose own tests cover searching, counting and sorting. */
 function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<OrdersPage>), props: { shops?: Shop[]; initialFilter?: OrdersStart; initialShopId?: string; onOpenShop?: (id: string) => void } = {}) {
-  const page = vi.fn(async (f: OrderFilter): Promise<OrdersPage> => ({ orders: [], counts: {}, unusual: 0, ...(typeof answer === 'function' ? answer(f) : answer) }));
+  const page = vi.fn(async (f: OrderFilter): Promise<OrdersPage> => ({ orders: [], counts: {}, money: {}, unpriced: {}, unusual: 0, ...(typeof answer === 'function' ? answer(f) : answer) }));
   const dismissUnusual = vi.fn(async () => true);
   window.shopdesk = {
     stock: { openedAt: vi.fn(async () => null) },
@@ -152,7 +156,7 @@ test('new warnings refresh the page', async () => {
   const { page } = mount({ orders: [order(1)], counts: { shipping: 1 } });
   await screen.findByTestId('order-1');
   expect(screen.queryByTestId('status-chip-unusual')).toBeNull();
-  page.mockResolvedValue({ orders: [order(1)], counts: { shipping: 1 }, unusual: 4 });
+  page.mockResolvedValue({ orders: [order(1)], counts: { shipping: 1 }, money: {}, unpriced: {}, unusual: 4 });
   act(() => emit({ type: 'orders.unusual_changed' }));
   await waitFor(() => expect(screen.getByTestId('status-chip-unusual').textContent).toBe('Đơn bất thường4'));
 });
@@ -190,4 +194,41 @@ test('a sale over the counter can be written down from here, with ⌘N too', asy
   await waitFor(() => expect(screen.queryByTestId('sale-dialog')).toBeNull());
   fireEvent.keyDown(document.body, { key: 'n', metaKey: true });
   expect(await screen.findByTestId('sale-dialog')).toBeTruthy();
+});
+
+test('chips of open orders say what they are worth, and how many orders that leaves out', async () => {
+  mount({ orders: [order(1)], counts: { to_ship: 3, shipping: 2, completed: 5 }, money: { to_ship: 1_250_000, shipping: 90_000, completed: 9_000_000 }, unpriced: { to_ship: 1 } });
+  await screen.findByTestId('order-1');
+  expect(screen.getByTestId('status-money-to_ship').textContent).toBe('1,3 tr');
+  expect(screen.getByTestId('status-chip-to_ship').title).toMatch(/^Tổng 1\.250\.000\s₫, chưa gồm 1 đơn chưa rõ tiền$/);
+  expect(screen.getByTestId('status-chip-shipping').title).toMatch(/^Tổng 90\.000\s₫$/);
+  expect(screen.queryByTestId('status-money-done')).toBeNull();
+});
+
+test('the filters are as they were left, until they are cleared; a link opens what it names', async () => {
+  const shops = [shopeeShop, tiktokShop];
+  mount({ orders: [order(1)], counts: { shipping: 1 } }, { shops });
+  await screen.findByTestId('order-1');
+  expect(screen.queryByTestId('orders-clear')).toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Lọc theo shop' }), { target: { value: 's2' } });
+  fireEvent.click(screen.getByTestId('status-chip-shipping'));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'chảo' } });
+  cleanup();
+
+  const linked = mount({ orders: [order(1)], counts: { shipping: 1 } }, { shops, initialFilter: 'return_refund' });
+  await screen.findByTestId('order-1');
+  expect(linked.page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, statuses: ['return_refund'] });
+  cleanup();
+
+  const again = mount({ orders: [order(1)], counts: { shipping: 1 } }, { shops });
+  await screen.findByTestId('order-1');
+  expect(again.page.mock.calls[0]).toEqual([{ limit: ORDERS_PAGE_LIMIT, sort: newest, shopId: 's2', search: 'chảo', statuses: ['shipping'] }]);
+  fireEvent.click(screen.getByTestId('orders-clear'));
+  expect(again.page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest });
+  cleanup();
+
+  keepFilters({ ...NO_FILTERS, shopId: 'removed' });
+  const gone = mount({ orders: [order(1)], counts: { shipping: 1 } }, { shops });
+  await screen.findByTestId('order-1');
+  expect(gone.page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest });
 });
