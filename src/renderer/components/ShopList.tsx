@@ -68,9 +68,9 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
             </span>
             <span data-testid={`platform-problem-${platform}`}>
               {problems.map((text, i) => (
-                <span key={text}>
-                  {i > 0 && ' · '}
-                  <span className="whitespace-nowrap">{text}</span>
+                <span key={text} className="block whitespace-nowrap">
+                  {i > 0 && <span className="sr-only"> · </span>}
+                  {text}
                 </span>
               ))}
             </span>
