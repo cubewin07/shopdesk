@@ -110,3 +110,95 @@ export const reasonLabels = (reason: string): string =>
     .filter(Boolean)
     .map((r) => escalationReasons[r] ?? r)
     .join(', ');
+
+/** Why a reply failed; an unknown platform code reads as a generic refusal. */
+export const sendFailureCauses: Record<string, string> = {
+  conversation_locked: 'sàn đã khóa cuộc trò chuyện này',
+  stale: 'khách vừa nhắn thêm, đọc lại rồi gửi',
+  interrupted: 'ShopDesk tắt giữa chừng, khách có thể đã nhận, xem trên sàn trước khi gửi lại',
+  shop_removed: 'shop đã bị xóa khỏi ShopDesk',
+  send_failed: 'sàn không nhận tin',
+  dry_run: 'chạy thử, chưa gửi cho khách',
+  unconfirmed: 'chưa chắc đã gửi — xem trên sàn trước khi gửi lại',
+  verification_required: 'Shopee yêu cầu xác minh — mở shop, xác minh rồi gửi lại',
+  chat_not_found: 'không tìm thấy cuộc trò chuyện trên Shopee',
+  wrong_chat: 'Shopee mở nhầm cuộc trò chuyện, chưa gửi',
+  text_mismatch: 'gõ tin vào Shopee không khớp, chưa gửi',
+  layout_changed: 'trang chat Shopee đã thay đổi, chưa gửi',
+  logged_out: 'shop chưa đăng nhập',
+};
+export const unknownSendFailure = 'sàn không nhận tin';
+
+const plus = (names: string, more: number, what: string) => (more > 0 ? `${names} và ${more} ${what} khác` : names);
+
+/** What the owner is told (owner-alerts design): on the Mac now, on the iPhone later. The first line is the title. */
+export const alertText = {
+  unnamedBuyer: 'Khách',
+  named: plus,
+  draft: {
+    one: (shop: string, buyer: string) => [`${shop}: tin cần duyệt`, `Claude đã soạn câu trả lời cho ${buyer}.`],
+    many: (n: number, buyers: string[], more: number) => [`${n} tin cần duyệt`, plus(buyers.join(', '), more, 'khách')],
+  },
+  waiting: {
+    one: (shop: string, buyer: string, minutes: number) => [`${shop}: ${buyer}`, `Khách chờ quá ${minutes} phút mà chưa có ai trả lời.`],
+    many: (n: number, minutes: number, buyers: string[], more: number) => [`${n} khách chờ quá ${minutes} phút`, plus(buyers.join(', '), more, 'khách')],
+  },
+  failed: {
+    one: (shop: string, buyer: string, cause: string) => [`${shop}: chưa gửi được tin`, `Tin cho ${buyer}: ${cause}.`],
+    many: (n: number, buyers: string[], more: number) => [`${n} tin chưa gửi được`, plus(buyers.join(', '), more, 'khách')],
+  },
+  return: {
+    one: (left: string, order: string, shop: string) => [`Còn ${left} để trả lời đơn trả hàng`, `Đơn #${order} (${shop}).`],
+    many: (n: number, left: string, order: string, shop: string) => [`${n} đơn trả hàng sắp hết hạn trả lời`, `Gấp nhất là đơn #${order} (${shop}), còn ${left}.`],
+  },
+  order: {
+    one: (shop: string, reasons: string, order: string, details: string) => [`${shop}: ${reasons}`, `Đơn #${order}: ${details}`],
+    /** `shop` is null when they are from several. */
+    many: (shop: string | null, n: number, counted: string) => [`${shop === null ? '' : `${shop}: `}${n} đơn bất thường`, counted],
+  },
+  stock: {
+    title: (n: number) => (n === 1 ? 'Vừa hết hàng' : `Vừa hết ${n} mã hàng`),
+    body: (names: string[], more: number, listings: number) => `${plus(names.join(', '), more, 'mã')}. Còn ${listings} sản phẩm trên sàn cần chỉnh về 0.`,
+  },
+  shop: {
+    state: { logged_out: 'cần đăng nhập lại', verification_required: 'cần xác minh', connection: 'đang lỗi kết nối' },
+    one: { logged_out: 'Mở shop để đăng nhập. Chưa đăng nhập thì tin và đơn mới không về ShopDesk.', verification_required: 'Mở shop để xác minh. Chưa xác minh thì tin và đơn mới không về ShopDesk.', connection: 'Tin nhắn và đơn hàng có thể chưa đủ.' },
+    many: (n: number) => `${n} shop cần xem lại`,
+  },
+  claude: {
+    off_duty: ['Claude đã ngừng trực', 'Khách nhắn sẽ không được trả lời. Mở Claude và bắt đầu trực lại.'],
+    invalid_key: ['Claude tự động đã dừng', 'Khóa API bị từ chối. Mở Cài đặt và dán khóa mới.'],
+    unreachable: ['Claude tự động không kết nối được', 'ShopDesk đang thử lại, tin của khách vẫn chờ.'],
+    daily_limit: ['Claude tự động đã dừng', 'Đã hết số lượt trong ngày. Mở Cài đặt để bật lại.'],
+    rejected: ['Claude không trả lời được một tin', 'Tin đó đã chuyển sang Cần duyệt.'],
+  },
+  hours: (n: number) => `${n} giờ`,
+  minutes: (n: number) => `${n} phút`,
+  morning: {
+    title: 'Việc hôm nay',
+    none: 'Không còn việc gì đang chờ.',
+    parts: {
+      claude: 'Claude đang ngừng',
+      shop: (n: number) => `${n} shop cần xem lại`,
+      draft: (n: number) => `${n} tin cần duyệt`,
+      waiting: (n: number) => `${n} khách chờ quá lâu`,
+      failed: (n: number) => `${n} tin chưa gửi được`,
+      return: (n: number) => `${n} đơn trả hàng phải trả lời trong 24 giờ`,
+      cancelRequested: (n: number) => `${n} yêu cầu hủy`,
+      toConfirm: (n: number) => `${n} đơn chờ xác nhận`,
+      toShip: (n: number) => `${n} đơn chờ lấy hàng`,
+      soldOut: (n: number) => `${n} mã hết hàng còn treo bán`,
+      low: (n: number) => `${n} mã sắp hết hàng`,
+      rated: (n: number) => `${n} sản phẩm bị chấm sao thấp`,
+    },
+  },
+  evening: {
+    title: (orders: string, money: string) => `Hôm nay: ${orders} đơn, ${money}`,
+    noOrders: 'Hôm nay chưa có đơn',
+    unread: 'Hôm nay: chưa đọc được đơn hàng',
+    cancelled: (n: number) => `${n} đơn hủy.`,
+    partial: 'Một số shop chưa đọc đủ đơn.',
+    returns: (n: number, order: string, shop: string, by: string) => (n === 1 ? `Đơn trả hàng #${order} (${shop}) hết hạn trả lời lúc ${by}.` : `${n} đơn trả hàng hết hạn trước khi kịp trả lời sáng mai, gấp nhất là #${order} (${shop}) lúc ${by}.`),
+    calm: 'Không có đơn trả hàng nào hết hạn trong đêm.',
+  },
+};

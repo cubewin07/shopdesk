@@ -6,6 +6,7 @@ import type { SessionState, Shop } from './domain';
 import type { BadProduct } from './reviews/bad-ratings';
 import type { ImportKind } from './import/types';
 import type { UpdateState } from './update/update-flow';
+import type { AlertTarget } from './owner-alerts/types';
 import type { EscalationStatus } from './escalations/escalations-store';
 
 /** Why the autopilot needs the owner's attention (spec §6.11). */
@@ -62,6 +63,10 @@ export type AppEvent =
   | { type: 'duty.changed'; shopId: string; holder: DutyHolder }
   | { type: 'autopilot.alert'; kind: AutopilotAlert }
   | { type: 'autopilot.changed' }
+  /** What needs the owner changed: the list behind Tổng quan and the notifications. */
+  | { type: 'alerts.changed' }
+  /** The owner clicked a notification: show what it is about. */
+  | { type: 'alert.open'; target: AlertTarget }
   | { type: 'update.changed'; state: UpdateState };
 
 type Listener = (e: AppEvent) => void;

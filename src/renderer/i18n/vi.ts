@@ -21,7 +21,7 @@ import type { ProblemKind, TrackStage } from '../../core/tracking/judge';
 import type { ReceiptOutcome } from '../../core/tracking/receipts';
 import type { TrackTab } from '../../core/tracking/tracking';
 
-import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
+import { escalationCategories, escalationReasons, orderStatus, platformBadge, platformName, shopMode, shopStageName, shopStatus, sendFailureCauses, unknownSendFailure, webOnlyLabel } from '../../shared/labels.vi';
 
 const vnd = (n: number | string): string => `${Number(n).toLocaleString('vi-VN')} ₫`;
 
@@ -878,22 +878,8 @@ export const vi = {
       composerDryRun: 'Chạy thử: tin bạn gửi ở đây chỉ được ghi lại, chưa tới khách.',
       retry: 'Thử lại',
       dismiss: 'Bỏ',
-      causes: {
-        conversation_locked: 'sàn đã khóa cuộc trò chuyện này',
-        stale: 'khách vừa nhắn thêm, đọc lại rồi gửi',
-        interrupted: 'ShopDesk tắt giữa chừng, khách có thể đã nhận, xem trên sàn trước khi gửi lại',
-        shop_removed: 'shop đã bị xóa khỏi ShopDesk',
-        send_failed: 'sàn không nhận tin',
-        dry_run: 'chạy thử, chưa gửi cho khách',
-        unconfirmed: 'chưa chắc đã gửi — xem trên sàn trước khi gửi lại',
-        verification_required: 'Shopee yêu cầu xác minh — mở shop, xác minh rồi gửi lại',
-        chat_not_found: 'không tìm thấy cuộc trò chuyện trên Shopee',
-        wrong_chat: 'Shopee mở nhầm cuộc trò chuyện, chưa gửi',
-        text_mismatch: 'gõ tin vào Shopee không khớp, chưa gửi',
-        layout_changed: 'trang chat Shopee đã thay đổi, chưa gửi',
-        logged_out: 'shop chưa đăng nhập',
-      } as Record<string, string>,
-      unknownCause: 'sàn không nhận tin',
+      causes: sendFailureCauses,
+      unknownCause: unknownSendFailure,
     },
     /** What a non-text message is; cards keep their title after a colon. */
     messageKind: {
