@@ -5,7 +5,7 @@ import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { compareCells, compareRows, compareViews, sharedLeftOut, type Cell, type CompareRow, type CompareView } from './compare-rows';
-import { ShareBar } from './List';
+import { NAME_COLUMN, SALES_COLUMN, ShareBar } from './List';
 import { TONE } from './tone';
 
 const t = vi.overview.compare;
@@ -24,16 +24,16 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
   return (
     <section aria-label={views.includes('platforms') ? t.title : t.titleShops} data-testid="compare" className="flex flex-col gap-2">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 className="section-title">{views.includes('platforms') ? t.title : t.titleShops}</h2>
-        {views.length > 1 && <SegmentedControl testId="compare-by" ariaLabel={t.by} value={view} options={views.map((value) => ({ value, label: t.views[value] }))} onChange={setView} />}
+        <h2 className="part-title">{views.includes('platforms') ? t.title : t.titleShops}</h2>
+        {views.length > 1 && <SegmentedControl track testId="compare-by" ariaLabel={t.by} value={view} options={views.map((value) => ({ value, label: t.views[value] }))} onChange={setView} />}
       </div>
       <table className="w-full border-collapse">
         <thead>
           <tr>
-            <th scope="col" className="pb-2 text-left">
+            <th scope="col" className={`pb-2 text-left ${NAME_COLUMN}`}>
               <span className="sr-only">{t.name[view]}</span>
             </th>
-            <th scope="col" className={th}>{t.columns.revenue}</th>
+            <th scope="col" className={`${th} ${SALES_COLUMN}`}>{t.columns.revenue}</th>
             <td aria-hidden="true" className={wide} />
             <th scope="col" className={th}>{t.columns.orders}</th>
             <th scope="col" className={th}>{t.columns.lost}</th>
@@ -44,7 +44,7 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
             <th scope="col" className={`${th} ${wide}`}>{t.columns.rating}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="[&>tr:first-child>*]:border-line">
           {rows.map((r) => (
             <Row key={r.id} row={r} most={most} wide={wide} />
           ))}
@@ -58,20 +58,20 @@ export function Compare({ report, shops }: { report: OverviewReport; shops: Shop
 function Row({ row, most, wide }: { row: CompareRow; most: number; wide: string }) {
   const { totals } = row.f;
   const c = compareCells(row);
-  const cell = 'border-t border-line py-2.5 pl-5 text-right whitespace-nowrap tabular-nums';
+  const cell = 'border-t border-line-soft py-2 pl-5 text-right whitespace-nowrap tabular-nums';
   return (
     <tr data-testid={row.testId}>
-      <th scope="row" className="border-t border-line py-2.5 text-left font-semibold">
+      <th scope="row" className="h-[62px] border-t border-line-soft py-2 text-left font-normal">
         <span className="flex items-center gap-3">
           <PlatformBadge platform={row.platform} size="sm" />
-          <span className="flex max-w-[210px] min-w-0 flex-col leading-snug max-xl:max-w-[150px]">
+          <span className="flex max-w-[190px] min-w-0 flex-col leading-snug max-xl:max-w-[146px]">
             <span className="truncate" title={row.name}>{row.name}</span>
-            {row.note && <span className="truncate text-note font-normal text-muted" title={row.note}>{row.note}</span>}
+            {row.note && <span className="truncate text-note text-muted" title={row.note}>{row.note}</span>}
           </span>
         </span>
       </th>
       <td className={`${cell} font-semibold`}><Said c={c.revenue} /></td>
-      <td className={`border-t border-line pl-5 ${wide}`}>{totals && <span className="flex"><ShareBar share={most > 0 ? totals.revenue / most : 0} /></span>}</td>
+      <td className={`border-t border-line-soft pl-9 ${wide}`}>{totals && <span className="flex"><ShareBar thin share={most > 0 ? totals.revenue / most : 0} /></span>}</td>
       {(['orders', 'lost', 'fees', 'ads', 'profit'] as const).map((k) => (
         <td key={k} className={`${cell} ${k === 'profit' ? 'font-semibold' : ''}`}><Said c={c[k]} /></td>
       ))}
@@ -85,7 +85,7 @@ function Row({ row, most, wide }: { row: CompareRow; most: number; wide: string 
 /** Not read is a dash to the eye and words to a screen reader. */
 function Said({ c }: { c: Cell }) {
   return (
-    <span className={c.quiet ? 'font-normal text-muted' : c.bad ? 'font-semibold text-lacquer' : ''} title={c.title} aria-label={c.unread ? t.unread : undefined}>
+    <span className={c.quiet ? 'font-normal text-muted' : c.bad ? 'text-lacquer' : ''} title={c.title} aria-label={c.unread ? t.unread : undefined}>
       {c.text}
       {c.under && <span className={`block text-note ${c.bad ? '' : c.under.tone === 'plain' ? 'font-normal text-muted' : TONE[c.under.tone]}`}>{c.under.text}</span>}
     </span>

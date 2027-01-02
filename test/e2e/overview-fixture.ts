@@ -1,5 +1,5 @@
 import type { Platform, Shop } from '../../src/core/domain';
-import type { OverviewActivity, OverviewFigures, OverviewReport, OverviewTotals } from '../../src/core/stats/overview';
+import type { OverviewActivity, OverviewFigures, OverviewPoint, OverviewReport, OverviewTotals } from '../../src/core/stats/overview';
 import type { FinanceFigures, ReplyFigures } from '../../src/core/stats/sources';
 
 /** Tổng quan as it looks with every part filled in, for the visual tour. Every shop, product and number is invented. */
@@ -16,6 +16,9 @@ const shop = (id: string, platform: Platform, displayName: string): Shop => ({
 export const SHOPS: Shop[] = [shop('sp', 'shopee', 'Bếp Xinh'), shop('sp2', 'shopee', 'Gia dụng An Tâm'), shop('tt', 'tiktok', 'Bếp Xinh TikTok'), shop('lz', 'lazada', 'Kho nồi chảo'), shop('store', 'store', 'Cửa hàng')];
 
 const totals = (revenue: number, orders: number, cancelled: number, returned: number): OverviewTotals => ({ revenue, orders, averageOrder: Math.round(revenue / orders), units: Math.round(orders * 1.3), cancelled, returned });
+
+/** One day of the month. */
+const point = (day: number, now: OverviewTotals | null, before: OverviewTotals | null): OverviewPoint => ({ at: iso(FROM + day * DAY), until: iso(FROM + (day + 1) * DAY), revenue: now && now.revenue, orders: now && now.orders, previousRevenue: before && before.revenue, totals: now, before });
 
 /** `kept`: the part of sales that is profit; the goods take what is left. */
 function money(sales: number, orders: number, kept: number, over: Partial<FinanceFigures> = {}): FinanceFigures {
@@ -70,7 +73,7 @@ export function fullReport(): OverviewReport {
     finance: money(ALL.revenue, 438, 0.251, { operating: 7_000_000, feesEstimated: 4_000_000, ordersEstimated: 96, refunds: 2_100_000, returnedFees: 900_000, ordersWithoutCost: 14, salesWithoutCost: 3_200_000 }),
     previousFinance: money(155_700_000, 371, 0.258, { operating: 7_000_000 }),
     service: { replies: replies(318, 6), ratings: { count: 87, average: 4.7, stars: [2, 3, 1, 8, 73], completeFrom: null } },
-    series: { unit: 'day', buckets: ['day', 'week'], points: days.map((i) => ({ at: iso(FROM + i * DAY), until: iso(FROM + (i + 1) * DAY), revenue: i > 28 ? null : wave(i, 6_000_000), orders: i > 28 ? null : wave(i, 14), previousRevenue: i > 29 ? null : wave(i + 1, 5_400_000) })) },
+    series: { unit: 'day', buckets: ['day', 'week'], points: days.map((i) => point(i, i > 28 ? null : totals(wave(i, 6_000_000), wave(i + 2, 14), i % 3, i % 7 === 2 ? 2 : 0), i > 29 ? null : totals(wave(i + 1, 5_400_000), wave(i, 12), i % 2, i % 9 === 4 ? 1 : 0))) },
     shops: [
       { ...board, shopId: 'sp', revenue: SP.revenue, previousRevenue: 61_000_000, orders: SP.orders, toShip: 7, needsReply: 2, activity: activity(5) },
       { ...board, shopId: 'sp2', revenue: SP2.revenue, previousRevenue: 29_600_000, orders: SP2.orders, toShip: 1, needsReply: 0, activity: activity(3) },

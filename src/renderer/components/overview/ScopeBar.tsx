@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { PLATFORMS, type Platform, type Shop } from '../../../core/domain';
 import type { OverviewQuery } from '../../../core/stats/overview';
 import { platformName } from '../../../shared/labels.vi';
@@ -31,12 +30,17 @@ export function scopeQuery(scope: ShopScope): Pick<OverviewQuery, 'platform' | '
   return scope.startsWith('shop:') ? { shopId: scope.slice('shop:'.length) } : {};
 }
 
-/** One chip per platform and a shop picker; `actions` stand at the right. With one shop there is nothing to choose. */
-export function ScopeBar({ shops, scope, onScope, actions }: { shops: Shop[]; scope: ShopScope; onScope: (s: ShopScope) => void; actions?: ReactNode }) {
+/** The chosen shops in words. */
+export function scopeName(scope: ShopScope, shops: Shop[]): string {
+  const platform = platformOf(scope, shops);
+  return shopOf(scope, shops)?.displayName ?? (platform ? platformName[platform] : t.all);
+}
+
+/** One chip per platform and a shop picker. With one shop there is nothing to choose. */
+export function ScopeBar({ shops, scope, onScope }: { shops: Shop[]; scope: ShopScope; onScope: (s: ShopScope) => void }) {
   const platforms = PLATFORMS.filter((p) => shops.some((s) => s.platform === p));
   const chosen = platformOf(scope, shops);
-  const choices = shops.length > 1;
-  if (!choices && !actions) return null;
+  if (shops.length < 2) return null;
   const chip = (value: ShopScope, on: boolean, label: string, platform?: Platform) => (
     <button
       key={value}
@@ -44,42 +48,36 @@ export function ScopeBar({ shops, scope, onScope, actions }: { shops: Shop[]; sc
       aria-pressed={on}
       data-testid={`scope-${platform ?? 'all'}`}
       onClick={() => onScope(value)}
-      className={`inline-flex min-h-9 items-center gap-2 rounded-full pr-4 text-note font-semibold whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${platform ? 'pl-1.5' : 'pl-4'} ${on ? 'text-cobalt ring-2 ring-cobalt ring-inset' : 'ring-1 ring-line ring-inset hover:text-cobalt hover:ring-control'}`}
+      className={`inline-flex min-h-9 items-center gap-2 rounded-full pr-3.5 text-sm font-semibold whitespace-nowrap transition-colors duration-[var(--dur-fast)] ${platform ? 'pl-1.5' : 'pl-3.5'} ${on ? 'bg-cobalt-tint text-cobalt' : 'text-quiet hover:bg-cobalt-tint hover:text-cobalt'}`}
     >
       {platform && <PlatformBadge platform={platform} size="sm" />}
       {label}
     </button>
   );
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      {choices && (
-        /* Its parts wrap one by one, so in a narrow window the actions share the last line. */
-        <div role="group" aria-label={t.label} className="contents">
-          {platforms.length > 1 && chip('all', scope === 'all', t.all)}
-          {platforms.length > 1 && platforms.map((p) => chip(`platform:${p}`, chosen === p, platformName[p], p))}
-          <Select
-            data-testid="scope-shop"
-            aria-label={t.shop}
-            value={scope.startsWith('shop:') ? scope : 'any'}
-            onChange={(e) => onScope(e.target.value === 'any' ? (chosen && platforms.length > 1 ? `platform:${chosen}` : 'all') : (e.target.value as ShopScope))}
-            className="min-h-9 max-w-[240px] cursor-pointer truncate border py-0 text-note font-semibold [field-sizing:content]"
-          >
-            <option value="any">{chosen && platforms.length > 1 ? t.anyShopOf(platformName[chosen]) : t.anyShop}</option>
-            {platforms.map((p) => (
-              <optgroup key={p} label={platformName[p]}>
-                {shops
-                  .filter((s) => s.platform === p)
-                  .map((s) => (
-                    <option key={s.id} value={`shop:${s.id}`}>
-                      {s.displayName}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </Select>
-        </div>
-      )}
-      {actions && <div className="ml-auto">{actions}</div>}
+    <div role="group" aria-label={t.label} className={`flex flex-wrap items-center gap-1 ${platforms.length > 1 ? '' : '-ml-3.5'}`}>
+      {platforms.length > 1 && chip('all', scope === 'all', t.all)}
+      {platforms.length > 1 && platforms.map((p) => chip(`platform:${p}`, chosen === p, platformName[p], p))}
+      <Select
+        data-testid="scope-shop"
+        aria-label={t.shop}
+        value={scope.startsWith('shop:') ? scope : 'any'}
+        onChange={(e) => onScope(e.target.value === 'any' ? (chosen && platforms.length > 1 ? `platform:${chosen}` : 'all') : (e.target.value as ShopScope))}
+        className="min-h-9 max-w-[240px] cursor-pointer truncate border border-transparent bg-transparent py-0 pl-3.5 text-sm font-semibold text-quiet hover:border-transparent hover:bg-cobalt-tint [field-sizing:content]"
+      >
+        <option value="any">{chosen && platforms.length > 1 ? t.anyShopOf(platformName[chosen]) : t.anyShop}</option>
+        {platforms.map((p) => (
+          <optgroup key={p} label={platformName[p]}>
+            {shops
+              .filter((s) => s.platform === p)
+              .map((s) => (
+                <option key={s.id} value={`shop:${s.id}`}>
+                  {s.displayName}
+                </option>
+              ))}
+          </optgroup>
+        ))}
+      </Select>
     </div>
   );
 }

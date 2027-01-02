@@ -18,13 +18,13 @@ export function Service({ report, shops, onOpenCare }: { report: OverviewReport;
     return names.length > 0 ? t.without(names.join(', ')) : null;
   };
   const details = (
-    <button type="button" aria-label={t.detailsLabel} onClick={() => onOpenCare('replies')} className="rounded text-sm font-semibold underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
+    <button type="button" aria-label={t.detailsLabel} onClick={() => onOpenCare('replies')} className="rounded text-sm text-quiet underline decoration-control underline-offset-4 hover:text-cobalt hover:decoration-cobalt">
       {t.details}
     </button>
   );
   return (
     <div data-testid="service" className="flex min-w-0 flex-col">
-      <List title={t.title} aside={details} empty={replies || ratings ? null : t.unread}>
+      <List quiet title={t.title} aside={details} empty={replies || ratings ? null : t.unread}>
         <Replies r={replies} without={without(replies?.unread)} />
         <Ratings r={ratings} without={without(ratings?.unread)} />
       </List>
@@ -34,13 +34,13 @@ export function Service({ report, shops, onOpenCare }: { report: OverviewReport;
 
 function Line({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
-    <li data-testid={`service-${id}`} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 border-b border-line py-2.5">
+    <li data-testid={`service-${id}`} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 border-b border-line-soft py-2.5">
       <span>{label}</span>
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-end gap-x-2 text-right tabular-nums">{children}</span>
     </li>
   );
 }
-const Sentence = ({ children }: { children: ReactNode }) => <li className="border-b border-line py-2.5 text-muted">{children}</li>;
+const Sentence = ({ children }: { children: ReactNode }) => <li className="border-b border-line-soft py-2.5 text-muted">{children}</li>;
 const Aside = ({ children }: { children: ReactNode }) => <span className="text-note text-muted">{children}</span>;
 
 function Replies({ r, without }: { r: ReplyFigures | null; without: string | null }) {
@@ -71,7 +71,7 @@ function Ratings({ r, without }: { r: RatingFigures | null; without: string | nu
   const since = r.completeFrom ? t.since(vnDate(r.completeFrom)) : null;
   if (r.count === 0 || r.average === null) return <Sentence>{[t.noneRated, since, without].filter(Boolean).join(' ')}</Sentence>;
   return (
-    <li data-testid="service-rating" className="flex flex-col gap-2.5 border-b border-line py-2.5">
+    <li data-testid="service-rating" className="flex flex-col gap-2.5 border-b border-line-soft py-2.5">
       <span className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span>{t.rating}</span>
         <span className="flex flex-wrap items-baseline justify-end gap-x-2 tabular-nums">
@@ -85,7 +85,7 @@ function Ratings({ r, without }: { r: RatingFigures | null; without: string | nu
           return (
             <li key={star} aria-label={t.star(star, formatCount(n))} className="grid grid-cols-[32px_minmax(0,1fr)_40px] items-center gap-2">
               <span aria-hidden="true" className="text-muted">{star} ★</span>
-              <span aria-hidden="true">{n > 0 && <span className="block h-2 rounded-r-[4px] rounded-l-[1px] bg-cobalt" style={{ width: `max(2px, ${(n / r.count) * 100}%)` }} />}</span>
+              <span aria-hidden="true">{n > 0 && <span className="block h-1.5 rounded-r-[4px] rounded-l-[1px] bg-cobalt" style={{ width: `max(2px, ${(n / r.count) * 100}%)` }} />}</span>
               <span aria-hidden="true" className={`text-right ${n > 0 ? '' : 'text-muted'}`}>{formatCount(n)}</span>
             </li>
           );

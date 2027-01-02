@@ -562,6 +562,8 @@ export const vi = {
       submit: 'Xem',
       cancel: 'Hủy',
     },
+    /** Said further down the page, once the period and the shops are out of sight. */
+    where: { label: 'Đang xem', change: 'Đổi kỳ, đổi shop' },
     scope: {
       label: 'Xem sàn hoặc shop nào',
       all: 'Tất cả sàn',
@@ -612,6 +614,8 @@ export const vi = {
       down: (pct: string) => `Giảm ${pct}`,
       than: (than: string, before: string) => ` so với ${than} (${before}).`,
       same: (than: string) => `Bằng ${than}.`,
+      band: 'Cả khoảng thời gian',
+      bandKeys: 'Chọn một số liệu để vẽ biểu đồ',
       figures: { orders: 'Đơn hàng', units: 'Sản phẩm bán ra', average: 'Trung bình một đơn', cancelled: 'Đơn hủy', returned: 'Đơn trả hàng' },
       share: (pct: string) => `${pct} số đơn đặt`,
       visitors: (n: string) => `${n} khách ghé hôm nay.`,
@@ -673,7 +677,7 @@ export const vi = {
       monthShort: (m: number) => `T${m}`,
       keys: 'Dùng phím mũi tên để xem từng cột.',
       title: 'Từng shop',
-      sales: { hour: 'Doanh thu theo giờ', day: 'Doanh thu theo ngày', week: 'Doanh thu theo tuần', month: 'Doanh thu theo tháng' } satisfies Record<Bucket, string>,
+      by: { hour: 'theo giờ', day: 'theo ngày', week: 'theo tuần', month: 'theo tháng' } satisfies Record<Bucket, string>,
       orders: { hour: 'Đơn mỗi giờ', day: 'Đơn mỗi ngày', week: 'Đơn mỗi tuần', month: 'Đơn mỗi tháng' } satisfies Record<Bucket, string>,
       now: 'Kỳ này',
       columns: { shop: 'Shop', revenue: 'Doanh thu', orders: 'Đơn', toShip: 'Chờ lấy hàng', needsReply: 'Khách chờ' },
@@ -700,10 +704,13 @@ export const vi = {
       since: (date: string) => `Có đơn từ ${date}`,
       stale: (when: string) => `Đơn ngừng cập nhật từ ${when}`,
       best: { hour: (when: string, sold: string) => `Bán tốt nhất từ ${when}: ${sold}`, day: (when: string, sold: string) => `Bán tốt nhất ngày ${when}: ${sold}`, week: (when: string, sold: string) => `Bán tốt nhất tuần ${when}: ${sold}`, month: (when: string, sold: string) => `Bán tốt nhất ${when.toLowerCase()}: ${sold}` } satisfies Record<Bucket, (when: string, sold: string) => string>,
+      most: { hour: (when: string, n: string) => `Cao nhất từ ${when}: ${n}`, day: (when: string, n: string) => `Cao nhất ngày ${when}: ${n}`, week: (when: string, n: string) => `Cao nhất tuần ${when}: ${n}`, month: (when: string, n: string) => `Cao nhất ${when.toLowerCase()}: ${n}` } satisfies Record<Bucket, (when: string, n: string) => string>,
     },
     products: {
       title: 'Sản phẩm',
       rankLabel: 'Xếp sản phẩm theo',
+      all: (n: number) => `Xem đủ ${n} sản phẩm`,
+      fewer: 'Thu gọn',
       ranks: { units: 'Bán chạy', revenue: 'Doanh thu', profit: 'Lãi', returned: 'Bị trả', falling: 'Đang giảm' } satisfies Record<ProductRanking, string>,
       empty: {
         units: 'Chưa bán được sản phẩm nào trong khoảng này.',

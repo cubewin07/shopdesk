@@ -202,13 +202,18 @@ test('visual tour of Tổng quan', async ({ launch }) => {
   await expect(page.getByTestId('overview-shop-Bếp Xinh')).toContainText('₫');
   await page.getByTestId('slot-0-20').hover();
   await expect(page.getByTestId('board-readout')).toContainText('đơn');
+  await expect(page.getByTestId('board-tip')).toBeVisible();
   await shot('23-overview-tooltip');
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 9999));
   await page.mouse.move(100, 899);
+  await expect(page.getByTestId('where-bar')).toContainText('30 ngày, Tất cả sàn');
   await shot('24-overview-bottom');
   await page.getByRole('radio', { name: 'Bị trả' }).click();
   await expect(page.getByTestId('top-product').first()).toContainText('bán');
   await shot('24b-overview-returned');
+  await page.getByTestId('where-bar').getByRole('button').click();
+  await expect(page.getByTestId('where-bar')).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: '30 ngày' })).toBeFocused();
   await page.setViewportSize({ width: 1040, height: 640 });
   await page.getByRole('radio', { name: 'Hôm qua' }).click();
   await page.getByTestId('overview').evaluate((el) => el.parentElement!.scrollTo(0, 0));

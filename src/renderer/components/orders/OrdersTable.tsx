@@ -68,6 +68,22 @@ function Buyer({ order, inStore, onOpenConversation }: { order: ListedOrder; inS
   );
 }
 
+/** An earlier year's date may break before its year: as one word it pushes the table out of the smallest window. */
+function When({ iso }: { iso: string }) {
+  const [day, year] = formatWhen(iso).split(/(?<=\/)(?=\d{4}$)/);
+  return (
+    <>
+      {day}
+      {year && (
+        <>
+          <wbr />
+          {year}
+        </>
+      )}
+    </>
+  );
+}
+
 export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, onSort, explain = false, onDismiss, onOpenConversation, onSelectOrder }: Props) {
   const shopById = new Map(shops.map((s) => [s.id, s]));
   if (orders.length === 0) return <EmptyState bare title={emptyText ?? vi.orders.empty} />;
@@ -137,7 +153,7 @@ export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, 
                     ))}
                 </td>
                 <td title={formatDateTime(o.createdAt)} className={`${td} text-[13.5px] text-muted tabular-nums xl:whitespace-nowrap`}>
-                  {formatWhen(o.createdAt)}
+                  <When iso={o.createdAt} />
                 </td>
               </tr>
               {/* A row of its own: the reasons need the table's whole width in a small window. */}

@@ -26,7 +26,8 @@ export function Todo({ todo, onOpenTab, onOpenOrders, onOpenShop, onOpenCare, on
     else onOpenOrders('to_ship');
   };
   return (
-    <section aria-label={t.label} className="flex flex-col gap-3">
+    <section aria-labelledby="todo-title" className="flex flex-col gap-2">
+      <h2 id="todo-title" className="part-title flex min-h-9 items-center">{t.label}</h2>
       <Waiting todo={todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenToShip={openToShip} onOpenCare={onOpenCare} onOpenStock={onOpenStock} onOpenTracking={onOpenTracking} />
       <UnderWay todo={todo} onOpenOrders={onOpenOrders} />
     </section>
@@ -42,7 +43,7 @@ function UnderWay({ todo, onOpenOrders }: { todo: OverviewTodo; onOpenOrders: To
   const shown = items.filter((it) => it.n > 0);
   if (shown.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-note text-muted">
       {shown.map((it) => {
         const text = t[it.status](formatCount(it.n));
         return (
@@ -92,22 +93,43 @@ function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenCare, onOp
       </p>
     );
   }
+  const urgent = waiting.filter((it) => it.urgent);
+  const rest = waiting.filter((it) => !it.urgent);
+  const words = (id: (typeof items)[number]['id']) => (
+    <span className="flex min-w-0 flex-1 flex-col">
+      {t[id]}
+      {id === 'toShip' && todo.toShipOnPlatform > 0 && <span className="text-note text-muted">{t.onPlatform(todo.toShipOnPlatform, todo.toShip)}</span>}
+    </span>
+  );
   return (
-    <ul className="border-t border-line">
-      {waiting.map((it) => (
-        <li key={it.id} className="border-b border-line">
-          <button type="button" data-testid={`todo-${it.id}`} onClick={it.open} className="group flex min-h-11 w-full items-center gap-3.5 py-1 text-left font-semibold transition-colors duration-[var(--dur-fast)] hover:text-cobalt">
-            <span className={`min-w-8 text-right text-xl leading-none font-semibold ${it.urgent ? 'text-lacquer' : 'text-cobalt'}`}>{formatCount(it.n)}</span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              {t[it.id]}
-              {it.id === 'toShip' && todo.toShipOnPlatform > 0 && <span className="text-note font-normal text-muted">{t.onPlatform(todo.toShipOnPlatform, todo.toShip)}</span>}
-            </span>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mr-1 text-control transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5 group-hover:text-cobalt">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      {urgent.length > 0 && (
+        <ul data-testid="urgent-list" className="border-t border-line">
+          {urgent.map((it) => (
+            <li key={it.id} className="border-b border-line-soft">
+              <button type="button" data-testid={`todo-${it.id}`} onClick={it.open} className="group flex min-h-11 w-full items-center gap-3 py-1 text-left transition-colors duration-[var(--dur-fast)] hover:text-cobalt">
+                <span className="min-w-6 text-lg leading-none font-semibold text-lacquer tabular-nums">{formatCount(it.n)}</span>
+                {words(it.id)}
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="-mr-1 text-control transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5 group-hover:text-cobalt">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rest.length > 0 && (
+        <ul data-testid="rest-list" className={`grid grid-cols-2 gap-x-5 gap-y-0.5 max-xl:grid-cols-1 ${urgent.length > 0 ? '' : 'border-t border-line pt-2'}`}>
+          {rest.map((it) => (
+            <li key={it.id}>
+              <button type="button" data-testid={`todo-${it.id}`} onClick={it.open} className="flex min-h-9 w-full items-baseline gap-3 py-1.5 text-left text-sm text-quiet transition-colors duration-[var(--dur-fast)] hover:text-cobalt hover:underline hover:underline-offset-4">
+                <span className="min-w-6 font-semibold text-cobalt tabular-nums">{formatCount(it.n)}</span>
+                {words(it.id)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

@@ -14,12 +14,12 @@ export function Stock({ report, shops }: { report: OverviewReport; shops: Shop[]
   const empty = low.length > 0 ? null : variants === 0 ? t.noProducts : readsOrders(report) ? t.empty : t.unread;
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
-      <List title={t.title} empty={empty}>
+      <List quiet title={t.title} empty={empty}>
         {low.map((v) => {
           const shop = shops.find((s) => s.id === v.shopId);
           return (
-            <li key={`${v.shopId}|${v.product}|${v.variant}`} data-testid="low-stock" className="flex min-h-11 items-center gap-3 border-b border-line py-1.5">
-              {shop && <PlatformBadge platform={shop.platform} />}
+            <li key={`${v.shopId}|${v.product}|${v.variant}`} data-testid="low-stock" className="flex min-h-11 items-center gap-3 border-b border-line-soft py-1.5">
+              {shop && <PlatformBadge platform={shop.platform} size="sm" />}
               <span className="flex min-w-0 flex-1 flex-col leading-snug">
                 <span className="truncate" title={v.product}>
                   {v.product}
@@ -33,7 +33,7 @@ export function Stock({ report, shops }: { report: OverviewReport; shops: Shop[]
         })}
       </List>
       {(lowTotal > low.length || outOfStock > 0) && (
-        <p className="text-note text-muted">
+        <p className="text-note text-pretty text-muted">
           {lowTotal > low.length && `${t.more(lowTotal - low.length)} `}
           {outOfStock > 0 && t.outTotal(formatCount(outOfStock))}
         </p>

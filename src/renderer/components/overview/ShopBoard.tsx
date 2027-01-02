@@ -5,7 +5,9 @@ import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { formatWhen } from '../orders/format';
 import { displayStatus } from '../shop-display';
+import { ChartTip } from './ChartTip';
 import { Baseline } from './ColumnChart';
+import { NAME_COLUMN, SALES_COLUMN } from './List';
 import { TONE } from './tone';
 import { changeNote } from './sales';
 import { formatCount, formatVnd, vnDate } from './format';
@@ -53,7 +55,7 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
     );
   };
 
-  const num = 'border-t border-line py-2.5 pl-6 text-right whitespace-nowrap tabular-nums max-xl:pl-4';
+  const num = 'border-t border-line-soft py-2 pl-6 text-right whitespace-nowrap tabular-nums max-xl:pl-4';
   const th = 'pb-2 pl-6 text-right text-note font-normal whitespace-nowrap text-muted max-xl:pl-4';
 
   return (
@@ -68,44 +70,47 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
       className="flex flex-col gap-2 rounded-lg"
     >
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-6">
-        <h2 className="section-title">{t.title}</h2>
-        <span className="flex items-center gap-4">
-          <span role="status" data-testid="board-readout" className="text-note font-semibold">
-            {spot && readout(spot, points, unit, rows, report)}
-          </span>
-          {bucket}
+        <h2 className="part-title">{t.title}</h2>
+        {/* What a screen reader hears; to the eye it stands beside the column. */}
+        <span role="status" data-testid="board-readout" className="sr-only">
+          {spot && readout(spot, points, unit, rows, report)}
         </span>
+        {bucket}
       </div>
-      <table data-testid="overview-shops" className="w-full border-collapse">
+      <table data-testid="overview-shops" className="w-full table-fixed border-collapse">
         <thead>
           <tr>
-            <th scope="col" className="pb-2 text-left">
+            <th scope="col" className={`pb-2 text-left ${NAME_COLUMN}`}>
               <span className="sr-only">{t.columns.shop}</span>
             </th>
-            <td aria-hidden="true" className="pb-2 text-note text-muted">{t.orders[unit]}</td>
-            <th scope="col" className={`${th} pl-9`}>{t.columns.revenue}</th>
-            <th scope="col" className={th}>{t.columns.orders}</th>
-            <th scope="col" className={th}>{t.columns.toShip}</th>
-            <th scope="col" className={th}>{t.columns.needsReply}</th>
+            <th scope="col" className={`${th} ${SALES_COLUMN}`}>{t.columns.revenue}</th>
+            <td aria-hidden="true" className="pb-2 pl-9 text-note text-muted max-xl:pl-6">{t.orders[unit]}</td>
+            <th scope="col" className={`${th} w-[72px] max-xl:w-[52px]`}>{t.columns.orders}</th>
+            <th scope="col" className={`${th} w-[116px] max-xl:w-[102px]`}>{t.columns.toShip}</th>
+            <th scope="col" className={`${th} w-[104px] max-xl:w-[88px]`}>{t.columns.needsReply}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="[&>tr:first-child>*]:border-line">
           {rows.map((x, line) => {
             const { row, shop } = x;
             const n = note(shop, row);
             const change = changeNote(row.revenue, row.previousRevenue);
             return (
               <tr key={shop.id} data-testid={`overview-shop-${shop.displayName}`}>
-                <th scope="row" className="border-t border-line py-2.5 pr-5 text-left font-normal">
-                  <button type="button" onClick={() => onOpenShop(shop.id)} title={t.open(shop.displayName)} className="group flex w-[196px] min-w-0 items-center gap-3 rounded-full text-left max-xl:w-[168px]">
-                    <PlatformBadge platform={shop.platform} />
+                <th scope="row" className="h-[62px] border-t border-line-soft py-2 pr-5 text-left font-normal">
+                  <button type="button" onClick={() => onOpenShop(shop.id)} title={t.open(shop.displayName)} className="group flex w-full min-w-0 items-center gap-3 rounded-full text-left">
+                    <PlatformBadge platform={shop.platform} size="sm" />
                     <span className="flex min-w-0 flex-col leading-snug">
-                      <span className="truncate font-semibold group-hover:text-cobalt group-hover:underline group-hover:underline-offset-4">{shop.displayName}</span>
-                      {n && <span className={`truncate text-note ${n.warn ? 'font-semibold text-turmeric' : 'text-muted'}`}>{n.text}</span>}
+                      <span className="truncate group-hover:text-cobalt group-hover:underline group-hover:underline-offset-4">{shop.displayName}</span>
+                      {n && <span className={`truncate text-note ${n.warn ? 'text-turmeric' : 'text-muted'}`}>{n.text}</span>}
                     </span>
                   </button>
                 </th>
-                <td className="w-full border-t border-line p-0 align-bottom">
+                <td className={`${num} font-semibold`}>
+                  {row.revenue === null ? <span className="text-note font-normal text-muted">{t.unread}</span> : formatVnd(row.revenue)}
+                  {change && <span className={`block text-note ${TONE[change.tone]}`}>{change.text}</span>}
+                </td>
+                <td className="border-t border-line-soft p-0 pl-9 align-bottom max-xl:pl-6">
                   <div role="img" aria-label={laneLabel(x)} className="relative mb-3 flex" style={{ height: REACH + 12 }}>
                     <Lane activity={row.activity} busiest={busiest} />
                     <div aria-hidden="true" className="absolute inset-0 flex">
@@ -113,11 +118,10 @@ export function ShopBoard({ report, shops, bucket, onOpenShop }: { report: Overv
                         <span key={p.at} data-testid={`slot-${line}-${i}`} onMouseEnter={() => setSpot({ slot: i, line })} className={`flex-1 ${spot?.slot === i ? (spot.line === line ? 'bg-cobalt/15' : 'bg-cobalt/6') : ''}`} />
                       ))}
                     </div>
+                    {spot?.line === line && points[spot.slot] && (
+                      <ChartTip above testId="board-tip" slot={spot.slot} of={points.length} title={slotName(unit, points[spot.slot]!)} lines={inSlot(x, spot.slot, points[spot.slot]!, report).map((value) => ({ value }))} />
+                    )}
                   </div>
-                </td>
-                <td className={`${num} font-semibold`}>
-                  {row.revenue === null ? <span className="text-note font-normal text-muted">{t.unread}</span> : formatVnd(row.revenue)}
-                  {change && <span className={`block text-note ${TONE[change.tone]}`}>{change.text}</span>}
                 </td>
                 <td className={num}><Count value={row.orders} /></td>
                 <td className={num}><Count value={row.toShip} /></td>
@@ -157,13 +161,18 @@ function laneLabel({ row, shop }: Row): string {
   return `${shop.displayName}: ${[orders === null ? t.noOrders : t.ordersIn(orders), messages !== null && t.messagesIn(messages)].filter(Boolean).join(', ')}`;
 }
 
+/** What a shop had in one column: its orders, and the messages of its buyers. */
+function inSlot({ row }: Row, slot: number, p: OverviewPoint, report: OverviewReport): string[] {
+  if (p.at > report.generatedAt) return [t.later];
+  const a = row.activity[slot];
+  return [a?.orders != null ? t.ordersIn(a.orders) : t.noOrders, ...(a?.messages != null ? [t.messagesIn(a.messages)] : [])];
+}
+
 function readout({ slot, line }: Spot, points: OverviewPoint[], unit: Unit, rows: Row[], report: OverviewReport): string {
   const p = points[slot];
   const x = rows[line];
   if (!p || !x) return '';
-  const a = x.row.activity[slot];
-  const what = p.at > report.generatedAt ? t.later : [a?.orders != null ? t.ordersIn(a.orders) : t.noOrders, a?.messages != null && t.messagesIn(a.messages)].filter(Boolean).join(', ');
-  return `${x.shop.displayName}, ${slotName(unit, p)}: ${what}`;
+  return `${x.shop.displayName}, ${slotName(unit, p)}: ${inSlot(x, slot, p, report).join(', ')}`;
 }
 
 function Lane({ activity, busiest }: { activity: OverviewActivity[]; busiest: number }) {

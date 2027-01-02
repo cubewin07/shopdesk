@@ -38,6 +38,12 @@ test('alert statuses are lacquer red', () => {
   expect(status.className).toContain('text-lacquer');
 });
 
+test("an earlier year's date can break before the year, and reads the same", () => {
+  render(<OrdersTable orders={[order({ createdAt: '2020-06-15T08:00:00.000Z' })]} shops={[shop]} {...rest} />);
+  const when = screen.getByText('15/06/2020');
+  expect(when.querySelector('wbr')?.previousSibling?.textContent).toBe('15/06/');
+});
+
 test('several items show "+N sản phẩm"', () => {
   render(<OrdersTable orders={orders} shops={[shop]} {...rest} />);
   expect(within(screen.getByTestId('order-2779')).getByText('+1 sản phẩm')).toBeTruthy();

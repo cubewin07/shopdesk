@@ -41,9 +41,9 @@ function report(over: Partial<OverviewReport> = {}): OverviewReport {
         unit: 'day',
         buckets: ['day'],
         points: [
-          { at: '2026-12-27T17:00:00.000Z', until: '2026-12-28T17:00:00.000Z', revenue: 5_000_000, orders: 9, previousRevenue: 4_000_000 },
-          { at: '2026-12-28T17:00:00.000Z', until: '2026-12-29T17:00:00.000Z', revenue: null, orders: null, previousRevenue: null },
-          { at: '2026-12-29T17:00:00.000Z', until: '2026-12-30T17:00:00.000Z', revenue: null, orders: null, previousRevenue: 1 },
+          { at: '2026-12-27T17:00:00.000Z', until: '2026-12-28T17:00:00.000Z', revenue: 5_000_000, orders: 9, previousRevenue: 4_000_000, totals: null, before: null },
+          { at: '2026-12-28T17:00:00.000Z', until: '2026-12-29T17:00:00.000Z', revenue: null, orders: null, previousRevenue: null, totals: null, before: null },
+          { at: '2026-12-29T17:00:00.000Z', until: '2026-12-30T17:00:00.000Z', revenue: null, orders: null, previousRevenue: 1, totals: null, before: null },
         ],
       },
       topProducts: { units: [{ name: '=HYPERLINK("http://x")', units: 9, revenue: null, returned: 1, shopIds: ['sp'] }], revenue: [], returned: [], revenueUnknown: 1, profit: [], profitUnknown: 1, falling: null },

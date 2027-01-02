@@ -7,7 +7,7 @@ import type { OverviewFigures, OverviewQuery, OverviewReport, OverviewShop } fro
 import type { ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { OverviewView } from './OverviewView';
-import { emptyReport, finance } from './test-helpers';
+import { emptyReport, finance, point } from './test-helpers';
 
 afterEach(cleanup);
 
@@ -67,8 +67,10 @@ test('says which shops the revenue leaves out, and never shows them as 0', async
   const laz = screen.getByTestId('overview-shop-Bếp Laz');
   expect(laz.textContent).toContain('Chỉ xem web');
   expect(laz.textContent).not.toMatch(/\d/);
+  // read in the same order as So các sàn below it: the shop, its sales, then the rest
+  expect(within(screen.getByTestId('overview-shops')).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Shop', 'Doanh thu', 'Đơn', 'Chờ lấy hàng', 'Khách chờ']);
   // best sales first, shops without revenue last
-  expect(within(screen.getByTestId('overview-shops')).getAllByRole('rowheader').map((h) => h.querySelector('.font-semibold')?.textContent)).toEqual(['Bếp Xinh', 'Kimcook', 'Bếp Laz']);
+  expect(within(screen.getByTestId('overview-shops')).getAllByRole('rowheader').map((h) => h.querySelector('.truncate')?.textContent)).toEqual(['Bếp Xinh', 'Kimcook', 'Bếp Laz']);
 });
 
 test("with only one shop's counts the headline names that shop", async () => {
@@ -99,6 +101,36 @@ test('only what is waiting is listed, and each opens the page where it is done',
   expect(s.onOpenTab.mock.calls).toEqual([['inbox'], ['approvals']]);
   expect(s.onOpenOrders.mock.calls).toEqual([['to_confirm'], ['to_ship']]);
   expect(text('todo-toShip')).toContain('3 đơn xem trên trang shop');
+});
+
+test('what is urgent is a row each, the rest a compact list, and neither is there empty', async () => {
+  setup({ todo: { ...emptyReport().todo, waitingOwner: 2, needsReply: 5, toShip: 18 } });
+  const ids = (list: HTMLElement) => within(list).getAllByTestId(/^todo-/).map((b) => b.getAttribute('data-testid'));
+  expect(ids(await screen.findByTestId('urgent-list'))).toEqual(['todo-waitingOwner']);
+  expect(ids(screen.getByTestId('rest-list'))).toEqual(['todo-needsReply', 'todo-toShip']);
+  cleanup();
+  setup({ todo: { ...emptyReport().todo, toShip: 18 } });
+  expect(ids(await screen.findByTestId('rest-list'))).toEqual(['todo-toShip']);
+  expect(screen.queryByTestId('urgent-list')).toBeNull();
+});
+
+test('only the period has a solid choice; the other switches are quiet', async () => {
+  const figures = { totals, previous: null, completeFrom: null, readUntil: null, finance: null, replies: null, ratings: null };
+  const at = (d: number) => new Date(Date.parse('2026-12-21T17:00:00.000Z') + d * 86_400_000).toISOString();
+  setup(
+    {
+      shops: [row('a', { revenue: 1 }), row('b', { revenue: 1 })],
+      totals,
+      series: { unit: 'day', buckets: ['day', 'week'], points: [0, 1].map((d) => point(at(d), at(d + 1), 1000, 1)) },
+      compare: { platforms: [{ platform: 'shopee', shopIds: ['a'], unread: [], ...figures }, { platform: 'lazada', shopIds: ['b'], unread: [], ...figures }], shops: [{ shopId: 'a', ...figures }, { shopId: 'b', ...figures }] },
+    },
+    [shop('a', 'Bếp Xinh', { platform: 'shopee' }), shop('b', 'Kho Nồi', { platform: 'lazada' })],
+  );
+  await screen.findByTestId('overview-revenue');
+  const groups = screen.getAllByRole('radiogroup');
+  expect(groups.map((g) => g.getAttribute('data-testid'))).toEqual(['overview-period', 'board-bucket', 'compare-by', 'product-rank']);
+  const solid = groups.filter((g) => within(g).getByRole('radio', { checked: true }).classList.contains('bg-cobalt'));
+  expect(solid.map((g) => g.getAttribute('data-testid'))).toEqual(['overview-period']);
 });
 
 test('orders to ship that ShopDesk can only count open the shop they are in, not an empty list', async () => {
@@ -141,17 +173,21 @@ test('sales over time and orders per shop, each read with the arrow keys', async
     generatedAt: at(1.5),
     shops: [row('a', { revenue: 250_000, orders: 8, activity })],
     totals: { ...totals, revenue: 250_000 },
-    series: { unit: 'hour', buckets: ['hour'], points: [0, 1, 2].map((h) => ({ at: at(h), until: at(h + 1), revenue: h === 2 ? null : h * 250_000, orders: h === 2 ? null : h * 8, previousRevenue: 100_000 })) },
+    series: { unit: 'hour', buckets: ['hour'], points: [0, 1, 2].map((h) => point(at(h), at(h + 1), h === 2 ? null : h * 250_000, h === 2 ? null : h * 8, 100_000)) },
   });
   const chart = await screen.findByTestId('sales-chart');
   expect(text('sales-readout')).toBe('Bán tốt nhất từ 1h đến 2h: 250.000 ₫');
   // Only the best column carries its figure, and the hour before is drawn on the same scale.
   expect(screen.getAllByTestId('column-peak').map((p) => p.textContent)).toEqual(['250k']);
-  const px = (el: HTMLElement) => parseFloat(el.style.height);
-  expect(px(screen.getByTestId('column')) / px(screen.getAllByTestId('column-before')[1]!)).toBeCloseTo(2.5);
+  const before = screen.getByTestId('column-before');
+  const plot = Number(before.closest('svg')!.getAttribute('viewBox')!.split(' ')[3]);
+  const beforeHeight = plot - Number(/^M0\.1 ([\d.]+)h/.exec(before.getAttribute('d')!)![1]);
+  expect(parseFloat(screen.getByTestId('column').style.height) / beforeHeight).toBeCloseTo(2.5);
   fireEvent.keyDown(chart, { key: 'ArrowRight' });
   fireEvent.keyDown(chart, { key: 'ArrowRight' });
   expect(text('sales-readout')).toBe('1h đến 2h: 250.000 ₫, 8 đơn. Hôm qua: 100.000 ₫');
+  // The same beside the column, which is in the first half, so on its right.
+  expect(text('sales-tip')).toBe('1h đến 2hHôm nay250.000 ₫Hôm qua100.000 ₫Đơn8');
 
   // Messages have no columns of their own: they are said with the orders.
   const board = screen.getByTestId('day-board');
@@ -160,8 +196,75 @@ test('sales over time and orders per shop, each read with the arrow keys', async
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   expect(text('board-readout')).toBe('Bếp Xinh, 1h đến 2h: 8 đơn, 4 tin khách nhắn');
+  expect(text('board-tip')).toBe('1h đến 2h8 đơn4 tin khách nhắn');
   fireEvent.keyDown(board, { key: 'ArrowRight' });
   expect(text('board-readout')).toBe('Bếp Xinh, 2h đến 3h: chưa tới');
+});
+
+test('once the period is scrolled out of sight a bar says what is being read, and leads back to it', async () => {
+  let scrolled: (away: boolean) => void = () => {};
+  const back = vi.fn();
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(on: (e: { isIntersecting: boolean }[]) => void) {
+      scrolled = (away) => act(() => on([{ isIntersecting: !away }]));
+    }
+    observe() {}
+    disconnect() {}
+  });
+  Element.prototype.scrollIntoView = back;
+  setup({ shops: [row('a'), row('b')], totals, previous: { ...totals, revenue: 16_000_000 } }, [shop('a', 'Bếp Xinh', { platform: 'shopee' }), shop('b', 'Kimcook', { platform: 'lazada' })]);
+  await screen.findByTestId('overview-revenue');
+  expect(screen.queryByTestId('where-bar')).toBeNull();
+  scrolled(true);
+  expect(text('where-bar')).toContain('Hôm nay, Tất cả sàn18.420.000 ₫Tăng 15%');
+  fireEvent.click(screen.getByTestId('scope-lazada'));
+  expect(text('where-bar')).toContain('Hôm nay, Lazada');
+  fireEvent.click(within(screen.getByTestId('where-bar')).getByRole('button'));
+  expect(back).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Hôm nay' }));
+  scrolled(false);
+  expect(screen.queryByTestId('where-bar')).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+test('a figure is chosen in the band, and the chart draws it', async () => {
+  const at = (d: number) => new Date(Date.parse('2026-12-20T17:00:00.000Z') + d * 86_400_000).toISOString();
+  setup({
+    period: { kind: '7d' },
+    generatedAt: at(2),
+    shops: [row('a', { revenue: 500_000, orders: 5 })],
+    totals: { revenue: 500_000, orders: 5, averageOrder: 100_000, units: 9, cancelled: 3, returned: 0 },
+    series: { unit: 'day', buckets: ['day'], points: [point(at(0), at(1), 300_000, 2, 200_000, { cancelled: 3, units: 4 }), point(at(1), at(2), 200_000, 3, 100_000, { units: 5 })] },
+  });
+  const chart = await screen.findByTestId('sales-chart');
+  const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.getAttribute('data-testid')).filter((id) => id?.startsWith('figure-'));
+  expect(pressed()).toEqual(['figure-revenue']);
+  expect(within(chart).getByRole('heading').textContent).toBe('Doanh thu theo ngày');
+  fireEvent.click(screen.getByTestId('figure-orders'));
+  expect(pressed()).toEqual(['figure-orders']);
+  expect(within(chart).getByRole('heading').textContent).toBe('Đơn hàng theo ngày');
+  expect(text('sales-readout')).toBe('Cao nhất ngày 22/12: 3 đơn');
+  expect(text('column-peak')).toBe('3');
+  fireEvent.keyDown(chart, { key: 'ArrowRight' });
+  expect(text('sales-readout')).toBe('21/12: 2 đơn. 7 ngày trước: 1 đơn');
+  fireEvent.keyDown(chart, { key: 'Escape' });
+  fireEvent.click(screen.getByTestId('figure-units'));
+  expect(text('sales-readout')).toBe('Cao nhất ngày 22/12: 5 cái');
+  fireEvent.click(screen.getByTestId('figure-average'));
+  expect(text('sales-readout')).toBe('Cao nhất ngày 21/12: 150.000 ₫');
+  // Nothing came back: an empty chart, and no best day made up.
+  fireEvent.click(screen.getByTestId('figure-returned'));
+  expect(text('sales-readout')).toBe('');
+  expect(screen.queryByTestId('column')).toBeNull();
+});
+
+test('five products, and the rest on request', async () => {
+  const units = Array.from({ length: 7 }, (_, i) => ({ name: `NỒI ${i}`, units: 9 - i, revenue: null, returned: 0, shopIds: ['a'] }));
+  setup({ shops: [row('a')], topProducts: { ...emptyReport().topProducts, units } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Xem đủ 7 sản phẩm' }));
+  expect(screen.getAllByTestId('top-product')).toHaveLength(7);
+  fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
+  expect(screen.getAllByTestId('top-product')).toHaveLength(5);
 });
 
 test("each shop's own change stands under its revenue, when it is known", async () => {
@@ -295,7 +398,7 @@ test('a longer period is compared by its days, and drawn by week or month', asyn
     previous: { ...totals, revenue: 20_000_000 },
     previousFrom: '2026-10-31T17:00:00.000Z',
     previousTo: '2026-11-29T08:00:00.000Z',
-    series: { unit: 'week', buckets: ['day', 'week'], points: [{ at, until: '2026-12-07T00:00:00+07:00', revenue: 18_420_000, orders: 42, previousRevenue: 1 }] },
+    series: { unit: 'week', buckets: ['day', 'week'], points: [point(at, '2026-12-07T00:00:00+07:00', 18_420_000, 42, 1)] },
   });
   fireEvent.click(await screen.findByRole('radio', { name: 'Tháng này' }));
   await waitFor(() => expect(text('overview-change')).toBe('Giảm 8% so với 1 đến 29/11 (20.000.000 ₫).'));
@@ -314,7 +417,7 @@ test('columns before the orders are known say so, instead of looking like a time
     generatedAt: day(2.5),
     shops: [row('a', { revenue: 250_000, activity: sold.map((v) => ({ orders: v && 1, messages: null })) })],
     totals,
-    series: { unit: 'day', buckets: ['day'], points: sold.map((revenue, d) => ({ at: day(d), until: day(d + 1), revenue, orders: revenue && 1, previousRevenue: null })) },
+    series: { unit: 'day', buckets: ['day'], points: sold.map((revenue, d) => point(day(d), day(d + 1), revenue, revenue && 1)) },
   });
   const board = await screen.findByTestId('sales-chart');
   expect(screen.getAllByTestId('lane-unknown').map((l) => l.style.width)).toEqual(['25%', '25%']);

@@ -45,13 +45,13 @@ export function ExportButton({ request }: { request: ExportRequest }) {
 export function ExportReport({ query }: { query: Extract<ExportRequest, { what: 'report' }>['query'] }) {
   const [saving, save] = useExport();
   const button = (format: 'pdf' | 'xlsx', label: string, hint: string) => (
-    <button type="button" data-testid={`export-report-${format}`} title={hint} disabled={saving !== null} onClick={() => save({ what: 'report', format, query })} className={look}>
+    <button type="button" data-testid={`export-report-${format}`} title={hint} disabled={saving !== null} onClick={() => save({ what: 'report', format, query })} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap text-quiet transition-colors duration-[var(--dur-fast)] hover:bg-cobalt-tint hover:text-cobalt disabled:cursor-not-allowed disabled:opacity-45">
       <Icon />
       {saving?.what === 'report' && saving.format === format ? t.saving : label}
     </button>
   );
   return (
-    <div role="group" aria-label={t.report} className="flex gap-2">
+    <div role="group" aria-label={t.report} className="-mr-3 flex justify-end">
       {button('pdf', t.pdf, t.pdfHint)}
       {button('xlsx', t.excel, t.excelReportHint)}
     </div>
