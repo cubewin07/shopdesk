@@ -11,12 +11,18 @@ beforeEach(() => {
 /** A time of day in Vietnam. */
 const vn = (time: string) => Date.parse(`2026-12-22T${time}:00.000+07:00`);
 
-test('30 minutes and quiet nights to start with; what is saved comes back', () => {
+test('15 minutes and quiet nights to start with; what is saved comes back', () => {
   expect(serviceSettings(settings)).toEqual(DEFAULT_SERVICE_SETTINGS);
-  expect(DEFAULT_SERVICE_SETTINGS).toMatchObject({ waitMinutes: 30, lowRatings: 3, lowShare: 20, ratingDays: 30 });
-  const mine: ServiceSettings = { waitMinutes: 60, quiet: null, lowRatings: 5, lowShare: 30, ratingDays: 7 };
+  expect(DEFAULT_SERVICE_SETTINGS).toMatchObject({ waitMinutes: 15, lowRatings: 3, lowShare: 20, ratingDays: 30, morning: '08:00', evening: '21:30' });
+  expect(Object.values(DEFAULT_SERVICE_SETTINGS.alerts)).toEqual(Array(8).fill(true));
+  const mine: ServiceSettings = { waitMinutes: 60, quiet: null, lowRatings: 5, lowShare: 30, ratingDays: 7, alerts: { ...DEFAULT_SERVICE_SETTINGS.alerts, order: false }, morning: null, evening: '20:00' };
   saveServiceSettings(settings, mine);
   expect(serviceSettings(settings)).toEqual(mine);
+});
+
+test('settings saved before alerts could be chosen are kept, with the new ones at their defaults', () => {
+  settings.set('service.warnings', JSON.stringify({ waitMinutes: 30, quiet: null, lowRatings: 5, lowShare: 10, ratingDays: 90 }));
+  expect(serviceSettings(settings)).toEqual({ waitMinutes: 30, quiet: null, lowRatings: 5, lowShare: 10, ratingDays: 90, alerts: DEFAULT_SERVICE_SETTINGS.alerts, morning: '08:00', evening: '21:30' });
 });
 
 test('a value that makes no sense is refused, and a stored one falls back to the defaults', () => {

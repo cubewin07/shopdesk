@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { AppEvent } from '../../core/events';
 import type { ServiceQuery } from '../../shared/ipc';
 
-const CHATS = new Set<AppEvent['type']>(['inbox.updated', 'outbox.sent', 'escalation.changed', 'buyer.waiting', 'shop.removed']);
-const REVIEWS = new Set<AppEvent['type']>(['reviews.synced', 'product.badlyRated', 'shop.removed']);
+const CHATS = new Set<AppEvent['type']>(['inbox.updated', 'outbox.sent', 'escalation.changed', 'alerts.changed', 'service.settings_changed', 'shop.removed']);
+const REVIEWS = new Set<AppEvent['type']>(['reviews.synced', 'service.settings_changed', 'shop.removed']);
 /** Reading the chats at a start brings many events in a row. */
 const SETTLE_MS = 400;
 

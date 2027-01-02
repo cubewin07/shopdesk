@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AuditLog } from '../core/audit';
 import type { EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
+import type { BadProduct } from '../core/reviews/bad-ratings';
 import type { ReviewsStore } from '../core/reviews/reviews-store';
 import type { Settings } from '../core/settings';
 import type { ChatSyncStore } from '../core/stats/chat-sync-store';
@@ -9,14 +10,13 @@ import { PeriodSpecSchema, periodWindow, type PeriodWindow } from '../core/stats
 import { Questions } from '../core/stats/questions';
 import { ReplyStats } from '../core/stats/replies';
 import { saveServiceSettings, serviceSettings, ServiceSettingsSchema } from '../core/stats/service-settings';
-import { ServiceWatch, WATCH_EVERY_MS } from '../core/stats/service-watch';
+import { ServiceWatch, type Watched } from '../core/stats/service-watch';
 import type { FigureScope, ServiceSource } from '../core/stats/sources';
 import { QUESTION_TOPICS } from '../core/stats/topic-names';
 import type { Database } from '../core/store/db';
 import type { ShopsRepo } from '../core/store/shops-repo';
 import { CHANNELS, type RepliesView, type WaitingChat } from '../shared/ipc';
 import type { IpcMainLike } from './ipc';
-import { startServiceNotifications } from './service-notifications';
 
 export interface ServiceDeps {
   db: Database;
@@ -28,16 +28,17 @@ export interface ServiceDeps {
   inbox: InboxStore;
   reviews: ReviewsStore;
   chats: ChatSyncStore;
-  notify: (title: string, body: string) => void;
   now?: () => number;
 }
 
-/** What Tổng quan needs from here (`OverviewSources`), and `stop` for quitting. */
+/** What Tổng quan (`OverviewSources`) and the owner's alerts need from here. */
 export interface ServiceWiring {
   source: ServiceSource;
   waitingTooLong: () => number;
   badlyRatedProducts: () => number;
-  stop: () => void;
+  /** For the alert list, once a minute. */
+  checkWaiting: () => Watched[];
+  badlyRated: () => BadProduct[];
 }
 
 const Query = z.object({ period: PeriodSpecSchema, shopIds: z.array(z.string().min(1).max(200)).max(200) });
@@ -45,12 +46,12 @@ const Instant = z.iso.datetime();
 const During = z.object({ from: Instant.optional(), to: Instant.optional() });
 const ASKED_CHATS = 100;
 
-/** Chăm sóc khách: reply speed, what buyers ask and complain about, and the two warnings. */
+/** Chăm sóc khách: reply speed, what buyers ask and complain about, who waits too long and which products are badly rated. */
 export function wireService(d: ServiceDeps): ServiceWiring {
   const now = d.now ?? Date.now;
   const replies = new ReplyStats(d.db, d.chats);
   const questions = new Questions(d.db, d.chats);
-  const watch = new ServiceWatch({ db: d.db, bus: d.bus, replies, chats: d.chats, reviews: d.reviews, settings: d.settings, repo: d.repo, now });
+  const watch = new ServiceWatch({ replies, chats: d.chats, reviews: d.reviews, settings: d.settings, repo: d.repo, now });
 
   const asked = (raw: unknown): { scope: FigureScope; window: PeriodWindow } => {
     const { period, shopIds } = Query.parse(raw);
@@ -72,18 +73,14 @@ export function wireService(d: ServiceDeps): ServiceWiring {
   d.ipc.handle(CHANNELS.serviceSetSettings, (_e, raw) => {
     saveServiceSettings(d.settings, ServiceSettingsSchema.parse(raw));
     d.audit.record({ actor: 'operator', action: 'settings.service' });
+    d.bus.emit({ type: 'service.settings_changed' });
   });
 
-  const quiet = startServiceNotifications(d.bus, d);
-  watch.check();
-  const timer = setInterval(() => watch.check(), WATCH_EVERY_MS);
   return {
     source: { replies: (scope) => replies.replies(scope), ratings: (scope) => d.reviews.ratings(scope) },
     waitingTooLong: () => watch.waitingTooLong().length,
     badlyRatedProducts: () => watch.badlyRatedProducts().length,
-    stop: () => {
-      clearInterval(timer);
-      quiet();
-    },
+    checkWaiting: () => watch.check(),
+    badlyRated: () => watch.badlyRatedProducts(),
   };
 }

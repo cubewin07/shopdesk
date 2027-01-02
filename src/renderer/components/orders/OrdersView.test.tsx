@@ -34,7 +34,7 @@ const order = (i: number, over: Partial<ListedOrder> = {}): ListedOrder => ({
 let emit: (e: AppEvent) => void;
 
 /** `answer` stands in for the store, whose own tests cover searching, counting and sorting. */
-function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<OrdersPage>), props: { shops?: Shop[]; initialFilter?: OrdersStart; initialShopId?: string; onOpenShop?: (id: string) => void } = {}) {
+function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<OrdersPage>), props: { shops?: Shop[]; initialFilter?: OrdersStart; initialShopId?: string; initialOrder?: { shopId: string; orderId: string }; onOpenShop?: (id: string) => void } = {}) {
   const page = vi.fn(async (f: OrderFilter): Promise<OrdersPage> => ({ orders: [], counts: {}, unusual: 0, ...(typeof answer === 'function' ? answer(f) : answer) }));
   const dismissUnusual = vi.fn(async () => true);
   window.shopdesk = {
@@ -48,7 +48,7 @@ function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<Orders
   } as unknown as ShopDeskApi;
   render(
     <ToastProvider>
-      <OrdersView shops={props.shops ?? [shopeeShop]} initialFilter={props.initialFilter} initialShopId={props.initialShopId} onOpenConversation={() => {}} onOpenShop={props.onOpenShop} />
+      <OrdersView shops={props.shops ?? [shopeeShop]} initialFilter={props.initialFilter} initialShopId={props.initialShopId} initialOrder={props.initialOrder} onOpenConversation={() => {}} onOpenShop={props.onOpenShop} />
     </ToastProvider>,
   );
   return { page, dismissUnusual };
@@ -190,4 +190,10 @@ test('a sale over the counter can be written down from here, with ⌘N too', asy
   await waitFor(() => expect(screen.queryByTestId('sale-dialog')).toBeNull());
   fireEvent.keyDown(document.body, { key: 'n', metaKey: true });
   expect(await screen.findByTestId('sale-dialog')).toBeTruthy();
+});
+
+test('opened from a notification it has that order open', async () => {
+  const { page } = mount({ orders: [order(7)] }, { initialOrder: { shopId: 's1', orderId: '7' } });
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+  expect(page).toHaveBeenCalledWith(expect.objectContaining({ shopId: 's1', search: '7' }));
 });

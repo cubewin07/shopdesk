@@ -23,12 +23,12 @@ const set = (id: string, v: string) => fireEvent.change(screen.getByTestId(id), 
 
 test('shows the defaults and saves each change at once', async () => {
   const save = await mount();
-  expect(['service-waitMinutes', 'service-quiet-from', 'service-quiet-to', 'service-lowRatings', 'service-lowShare', 'service-ratingDays'].map((id) => value(id).value)).toEqual(['30', '22:00', '07:00', '3', '20', '30']);
+  expect(['service-waitMinutes', 'service-quiet-from', 'service-quiet-to', 'service-lowRatings', 'service-lowShare', 'service-ratingDays'].map((id) => value(id).value)).toEqual(['15', '22:00', '07:00', '3', '20', '30']);
   set('service-waitMinutes', '60');
   expect(save).toHaveBeenLastCalledWith({ ...DEFAULT_SERVICE_SETTINGS, waitMinutes: 60 });
   set('service-lowRatings', '5');
   expect(save).toHaveBeenLastCalledWith({ ...DEFAULT_SERVICE_SETTINGS, waitMinutes: 60, lowRatings: 5 });
-  expect((await screen.findAllByText('Đã lưu cảnh báo chăm sóc khách')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText('Đã lưu cài đặt thông báo')).length).toBeGreaterThan(0);
 });
 
 test('one bad review can never be enough to warn', async () => {
@@ -51,5 +51,21 @@ test('a change that could not be saved goes back and says so', async () => {
   await mount(vi.fn(async () => Promise.reject(new Error('x'))));
   set('service-waitMinutes', '60');
   expect(await screen.findByText('Không lưu được, vui lòng thử lại')).toBeTruthy();
-  await waitFor(() => expect(value('service-waitMinutes').value).toBe('30'));
+  await waitFor(() => expect(value('service-waitMinutes').value).toBe('15'));
+});
+
+test('each kind of alert can be turned off, and each summary moved or turned off', async () => {
+  const save = await mount();
+  const d = DEFAULT_SERVICE_SETTINGS;
+  fireEvent.click(screen.getByRole('switch', { name: 'Tin không gửi được' }));
+  expect(save).toHaveBeenLastCalledWith({ ...d, alerts: { ...d.alerts, failed: false } });
+  set('service-morning-time', '07:45');
+  expect(save).toHaveBeenLastCalledWith({ ...d, alerts: { ...d.alerts, failed: false }, morning: '07:45' });
+  fireEvent.click(screen.getByTestId('service-evening'));
+  expect(save).toHaveBeenLastCalledWith({ ...d, alerts: { ...d.alerts, failed: false }, morning: '07:45', evening: null });
+  expect(screen.queryByTestId('service-evening-time')).toBeNull();
+  // A time that is being typed is not saved.
+  const calls = save.mock.calls.length;
+  set('service-morning-time', '');
+  expect(save).toHaveBeenCalledTimes(calls);
 });

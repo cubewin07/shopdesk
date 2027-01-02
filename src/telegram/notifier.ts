@@ -3,6 +3,7 @@ import type { DutyHolder } from '../core/duty';
 import type { EscalationsStore } from '../core/escalations/escalations-store';
 import type { AppEvent, EventBus } from '../core/events';
 import type { InboxStore } from '../core/inbox/inbox-store';
+import { dutyAlertMinutes, dutyState, minutesSetting, Throttle } from '../core/owner-alerts/duty';
 import type { Settings } from '../core/settings';
 import { escapeHtml } from './cards';
 import type { OwnerBot } from './owner-bot';
@@ -28,17 +29,9 @@ export interface NotifierDeps {
 }
 
 const DEFAULT_REMINDER_MINUTES = 30;
-const DEFAULT_DUTY_ALERT_MINUTES = 10;
-const ALERT_THROTTLE_MS = 15 * 60_000;
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
 const TOKEN_SHAPED = /\d{5,15}:[A-Za-z0-9_-]{30,}/g;
-
-/** A positive number from a setting, or the default. */
-export function minutesSetting(settings: Settings, key: string, fallback: number): number {
-  const n = Number(settings.get(key));
-  return Number.isFinite(n) && n > 0 ? n : fallback;
-}
 
 /**
  * Pushes escalations and alerts to the owner's Telegram (spec §6.4, §6.7). Telegram calls run one
@@ -48,7 +41,7 @@ export function minutesSetting(settings: Settings, key: string, fallback: number
 export class TelegramNotifier {
   private queue: Promise<void> = Promise.resolve();
   private readonly unsubscribe: (() => void)[] = [];
-  private readonly lastAlert = new Map<string, number>();
+  private readonly throttle = new Throttle();
   private dutyAlerted = false;
 
   constructor(private readonly d: NotifierDeps) {}
@@ -117,25 +110,19 @@ export class TelegramNotifier {
 
   /** The same alert key at most once per 15 minutes. */
   private throttled(key: string, text: string): Promise<void> | void {
-    const now = this.nowMs();
-    const last = this.lastAlert.get(key);
-    if (last !== undefined && now - last < ALERT_THROTTLE_MS) return;
-    this.lastAlert.set(key, now);
-    return this.alert(text);
+    return this.throttle.allows(key, this.nowMs()) ? this.alert(text) : undefined;
   }
 
   /** Spec §6.7: alert when Claude's duty session has gone quiet; say so once it is back. */
   private watchDuty(): Promise<void> | void {
-    const mcpShops = this.d.shops.list().filter((s) => s.mode !== 'off' && this.d.roster.holder(s.id) === 'mcp');
-    if (mcpShops.length === 0) return; // every active shop is on autopilot: nobody expects an MCP session
-    const duty = this.d.duty();
-    if (this.dutyAlerted && duty.onDuty) {
+    const served = this.d.shops.list().filter((s) => s.mode !== 'off' && this.d.roster.holder(s.id) === 'mcp').length;
+    const minutes = dutyAlertMinutes(this.d.settings);
+    const state = dutyState({ ...this.d.duty(), served, paused: this.d.settings.isPaused(), minutes, now: this.nowMs() });
+    if (this.dutyAlerted && state === 'on') {
       this.dutyAlerted = false;
       return this.alert(tg.alerts.dutyBack);
     }
-    const minutes = minutesSetting(this.d.settings, 'telegram.dutyAlertMinutes', DEFAULT_DUTY_ALERT_MINUTES);
-    if (this.dutyAlerted || duty.onDuty || !duty.lastActivityAt || this.d.settings.isPaused()) return;
-    if (this.nowMs() - Date.parse(duty.lastActivityAt) <= minutes * 60_000) return;
+    if (this.dutyAlerted || state !== 'stopped') return;
     this.dutyAlerted = true;
     return this.alert(tg.alerts.dutyStopped(minutes));
   }

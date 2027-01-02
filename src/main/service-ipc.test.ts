@@ -13,19 +13,16 @@ const invoke = async (channel: string, ...args: unknown[]) => handlers.get(chann
 
 let f: ReturnType<typeof replyFixture>;
 let service: ServiceWiring;
-let notify: ReturnType<typeof vi.fn<(title: string, body: string) => void>>;
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOON);
   f = replyFixture();
-  notify = vi.fn();
   const chats = new ChatSyncStore(f.db);
   chats.start(f.shop.id)([]);
-  service = wireService({ ...f, ipc: { handle: (c, fn) => void handlers.set(c, fn), on: () => {} }, reviews: new ReviewsStore(f.db), chats, notify });
+  service = wireService({ ...f, ipc: { handle: (c, fn) => void handlers.set(c, fn), on: () => {} }, reviews: new ReviewsStore(f.db), chats });
 });
 afterEach(() => {
-  service.stop();
   vi.useRealTimers();
 });
 const query = () => ({ period: { kind: 'today' }, shopIds: [f.shop.id] });
@@ -41,16 +38,14 @@ test('the figures, the questions with their chats, and who waits', async () => {
   await vi.advanceTimersByTimeAsync(21 * WATCH_EVERY_MS);
   expect(await invoke(CHANNELS.serviceWaiting)).toMatchObject([{ conversationId: chat, buyerName: 'Khách Hà', shopId: f.shop.id }]);
   expect(service.waitingTooLong()).toBe(1);
-  expect(notify).toHaveBeenCalledOnce();
-  service.stop();
-  await vi.advanceTimersByTimeAsync(5 * WATCH_EVERY_MS);
-  expect(vi.getTimerCount()).toBe(0);
+  expect(service.checkWaiting()).toMatchObject([{ wait: { conversationId: chat } }]);
 });
 
 test('settings are checked and noted in Nhật ký', async () => {
   expect(await invoke(CHANNELS.serviceSettings)).toEqual(DEFAULT_SERVICE_SETTINGS);
   await invoke(CHANNELS.serviceSetSettings, { ...DEFAULT_SERVICE_SETTINGS, waitMinutes: 10, quiet: null });
   expect(await invoke(CHANNELS.serviceSettings)).toMatchObject({ waitMinutes: 10, quiet: null });
+  expect(f.events.filter((e) => e.type === 'service.settings_changed')).toHaveLength(1);
   expect(f.audit.recent(1)).toMatchObject([{ actor: 'operator', action: 'settings.service' }]);
   await expect(invoke(CHANNELS.serviceSetSettings, { ...DEFAULT_SERVICE_SETTINGS, lowRatings: 1 })).rejects.toThrow();
 });
@@ -62,6 +57,7 @@ test('ratings: complaints and badly rated products, also for Tổng quan', async
   expect(await invoke(CHANNELS.serviceComplaints, { from: createdAt })).toEqual([{ shopId: f.shop.id, complaint: 'delivery', count: 3 }]);
   expect(await invoke(CHANNELS.serviceBadlyRated)).toMatchObject([{ name: 'Chảo vân đá', low: 3 }]);
   expect(service.badlyRatedProducts()).toBe(1);
+  expect(service.badlyRated()).toMatchObject([{ name: 'Chảo vân đá' }]);
   expect(service.source.ratings({ from: NOON - 7_200_000, to: NOON, shopIds: [f.shop.id], everything: true })).toMatchObject({ count: 3 });
   expect(service.source.replies({ from: NOON - 7_200_000, to: NOON, shopIds: [f.shop.id], everything: true })).toMatchObject({ asked: 0 });
 });

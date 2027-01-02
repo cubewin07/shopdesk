@@ -82,6 +82,7 @@ export function OrdersView({
   shops,
   initialFilter = '',
   initialShopId = '',
+  initialOrder,
   onOpenConversation,
   onOpenShop,
 }: {
@@ -90,19 +91,21 @@ export function OrdersView({
   initialFilter?: OrdersStart;
   /** Opened from the store's row there: start with its orders. */
   initialShopId?: string;
+  /** Opened from a notification: start on this order. */
+  initialOrder?: { shopId: string; orderId: string };
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
 }) {
   const [platform, setPlatform] = useState<Platform | ''>('');
-  const [shopId, setShopId] = useState(initialShopId);
+  const [shopId, setShopId] = useState(initialOrder?.shopId ?? initialShopId);
   const [picked, setPicked] = useState<Picked>(initialFilter === '' || initialFilter === 'unusual' ? initialFilter : groupOf(initialFilter));
-  const [typed, setTyped] = useState('');
-  const [search, setSearch] = useState('');
+  const [typed, setTyped] = useState(initialOrder?.orderId ?? '');
+  const [search, setSearch] = useState(typed);
   const [period, setPeriod] = useState<Period>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [sort, setSort] = useState<OrderSort>(NEWEST_FIRST);
-  const [selectedOrderKey, setSelectedOrderKey] = useState<string | null>(null);
+  const [selectedOrderKey, setSelectedOrderKey] = useState<string | null>(initialOrder ? `${initialOrder.shopId}|${initialOrder.orderId}` : null);
   const [selling, setSelling] = useState(false);
   const [counting, setCounting] = useState(false);
   /** Once the shared stock is open, the store sells from it and has no count of its own. */

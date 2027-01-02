@@ -46,7 +46,8 @@ GitHub runs all of this on every pull request and on `main` (`.github/workflows/
 ## Architecture map
 
 ```
-src/core/        pure TypeScript domain: store (SQLite), events, outbox, reply policy, escalations, handbooks, audit
+src/core/        pure TypeScript domain: store (SQLite), events, outbox, reply policy, escalations, handbooks, audit,
+                 owner-alerts (the one list of what the owner is told; the Mac notification is an outlet of it)
                  MUST NOT import electron, src/main, src/renderer, or connector implementations (lint-enforced)
 src/connectors/  PlatformConnector interface, shared contract tests, fake/, shopee/, tiktok/, lazada/
 src/main/        Electron main: ShopManager (per-shop sessions/views/proxies), IPC, power, notifications

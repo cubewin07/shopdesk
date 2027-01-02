@@ -53,9 +53,9 @@ test('the owner sees how buyers are answered, what they say, and decides when to
 
   // Warn already at two low ratings: "Nồi" has them.
   await page.getByTestId('tab-settings').click();
-  await page.getByRole('navigation', { name: 'Mục cài đặt' }).getByRole('button', { name: 'Chăm sóc khách' }).click();
+  await page.getByRole('navigation', { name: 'Mục cài đặt' }).getByRole('button', { name: 'Thông báo' }).click();
   await page.getByTestId('service-lowRatings').selectOption('2');
-  await expect(page.getByText('Đã lưu cảnh báo chăm sóc khách')).toBeVisible();
+  await expect(page.getByText('Đã lưu cài đặt thông báo')).toBeVisible();
   await shot(page, 'settings');
 
   await page.getByTestId('tab-reviews').click();

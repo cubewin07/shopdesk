@@ -41,7 +41,7 @@ The owner (the builder's dad) runs about 6 shops: **3 on Shopee, 1–2 on TikTok
 
 - **G1 Multi-shop workspace.** Add or remove shops on demand on any supported platform. Each shop has an isolated login session and an optional proxy, and its real Seller Center is embedded and fully usable.
 - **G2 Unified inbox.** Conversations from all shops in one list, with filters (all / unread / needs reply / waiting for owner). Read full history and reply manually from the inbox.
-- **G3 New-message detection** across all shops, with desktop notifications.
+- **G3 New-message detection** across all shops, shown in the inbox. A new message alone sends no notification (`2027-01-02-owner-alerts-design.md`).
 - **G4 Orders (read-only).** Orders per shop and across shops, with status, items, totals and tracking. Each order is linked to the buyer's conversation.
 - **G5 Products (read-only, minimal).** Name, variants, price and stock, so Claude answers price and stock questions from real data. *(Builder's call: routine replies about price or stock are impossible to do safely without it.)*
 - **G6 Claude integration over MCP.** Tools for everything above, plus sending replies and escalating. Includes an "on duty" prompt that runs Claude as the shop's chat staff.
@@ -602,3 +602,4 @@ Each phase gets its own implementation plan in `docs/superpowers/plans/`, writte
 | 2026-12-29 | Calmer still, on the user's pick of all four parts: the time moves to the message's line, red starts at an hour instead of 15 minutes, Claude's draft looks like the reply box, the rail only marks shops that need something, and the tray's thick cobalt rim becomes a hairline | User |
 | 2026-12-29 | Tổng quan becomes the page for the whole business: any period, any platform or shop, what is left after costs, and the platforms side by side. The look stays. Definitions of profit, fees and periods: `2026-12-29-overview-money-design.md` | User (asked for it), design by Claude |
 | 2026-12-29 | New warnings (unusual orders, buyers waiting too long, badly rated products) go to the app and Mac notifications, not to Telegram, which the phone app replaces | Builder (follows the phone app decision) |
+| 2027-01-02 | Notifications are for what needs the owner: urgent problems once and right away, the rest in summaries at 08:00 and 21:30, nothing in quiet hours, no notification per buyer message. One list in `src/core/owner-alerts/` serves the Mac now and the iPhone later: `2027-01-02-owner-alerts-design.md` | User (approved the design) |

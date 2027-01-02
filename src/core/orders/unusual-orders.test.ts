@@ -3,7 +3,6 @@ import type { Order } from '../../connectors/types';
 import { AuditLog } from '../audit';
 import { EventBus, type AppEvent } from '../events';
 import { Settings } from '../settings';
-import { DEFAULT_SERVICE_SETTINGS, saveServiceSettings } from '../stats/service-settings';
 import { ShopSyncStore } from '../stats/shop-sync-store';
 import { openDb, type Database } from '../store/db';
 import { ShopsRepo } from '../store/shops-repo';
@@ -18,9 +17,6 @@ let repo: ShopsRepo;
 let orders: OrdersStore;
 let audit: AuditLog;
 let unusual: UnusualOrders;
-let told: string[];
-/** How many orders each telling was about. */
-let tellings: number[];
 let changes: number;
 let a: string;
 
@@ -39,6 +35,8 @@ const put = (shopId: string, id: string, daysAgo: number, over: Partial<Order> =
     ...over,
   });
 const read = (shopId: string) => new ShopSyncStore(db).recordOrders(shopId, iso(now - 60 * DAY), iso(now));
+/** Every warning that was news when it was found. */
+const news = () => db.prepare("SELECT platform_order_id || ' ' || reason FROM order_flags WHERE news = 1 ORDER BY first_seen_at, rowid").pluck().all();
 const listed = () => orders.page({ unusual: true }).orders.map((o) => [o.platformOrderId, ...o.flags.map((f) => f.reason)]);
 
 beforeEach(() => {
@@ -49,44 +47,38 @@ beforeEach(() => {
   orders = new OrdersStore(db);
   audit = new AuditLog(db);
   const bus = new EventBus();
-  told = [];
-  tellings = [];
   changes = 0;
   bus.onAny((e: AppEvent) => {
-    if (e.type === 'order.unusual') {
-      tellings.push(e.orders.length);
-      told.push(...e.orders.map((o) => `${o.platformOrderId} ${o.reason}`));
-    }
     if (e.type === 'orders.unusual_changed') changes += 1;
   });
   unusual = new UnusualOrders({ db, settings: new Settings(db, bus), bus, audit, now: () => now });
 });
 
-describe('telling', () => {
-  test('what was already unusual the first time is shown, but nobody is told', () => {
+describe('what is news', () => {
+  test('what was already unusual the first time is shown, but isn’t news', () => {
     put(a, 'old', 5);
     read(a);
     unusual.scan();
     expect(listed()).toEqual([['old', 'late_to_ship']]);
     expect(unusual.unusualCount()).toBe(1);
-    expect(told).toEqual([]);
+    expect(news()).toEqual([]);
   });
 
-  test('later ones are told once, however often ShopDesk looks', () => {
+  test('later ones are, however often ShopDesk looks', () => {
     read(a);
     unusual.scan();
     put(a, 'new', 2.9);
     unusual.scan();
-    expect(told).toEqual([]);
+    expect(news()).toEqual([]);
     now += DAY;
     read(a);
     unusual.scan();
     unusual.scan();
     new UnusualOrders({ db, settings: new Settings(db, new EventBus()), bus: new EventBus(), audit, now: () => now }).scan();
-    expect(told).toEqual(['new late_to_ship']);
+    expect(news()).toEqual(['new late_to_ship']);
   });
 
-  test('a warning that ends and comes back is not told again', () => {
+  test('a warning that ends and comes back is still the same one', () => {
     read(a);
     unusual.scan();
     put(a, 'x', 4);
@@ -97,7 +89,7 @@ describe('telling', () => {
     put(a, 'x', 4);
     unusual.scan();
     expect(unusual.unusualCount()).toBe(1);
-    expect(told).toEqual(['x late_to_ship']);
+    expect(news()).toEqual(['x late_to_ship']);
   });
 
   test('a shop added later gets its own quiet first look, once its orders were read', () => {
@@ -110,7 +102,7 @@ describe('telling', () => {
     read(b);
     unusual.scan();
     expect(unusual.unusualCount()).toBe(1);
-    expect(told).toEqual([]);
+    expect(news()).toEqual([]);
   });
 
   test('the first look waits for fresh orders, so catching up after an update is not news', () => {
@@ -123,7 +115,7 @@ describe('telling', () => {
     read(a);
     unusual.scan();
     expect(unusual.unusualCount()).toBe(2);
-    expect(told).toEqual([]);
+    expect(news()).toEqual([]);
   });
 
   test('a shop only files are read for is looked at however old its file is, the first time quietly', () => {
@@ -133,14 +125,14 @@ describe('telling', () => {
     file(30, 1);
     unusual.scan();
     expect(listed()).toEqual([['old', 'late_to_ship']]);
-    expect(told).toEqual([]);
+    expect(news()).toEqual([]);
     // Waiting is measured until the file was made: 2.5 days there, though 3.5 have passed.
     put(b, 'next', 3.5);
     unusual.scan();
     expect(unusual.unusualCount()).toBe(1);
     file(1, 0);
     unusual.scan();
-    expect(told).toEqual(['next late_to_ship']);
+    expect(news()).toEqual(['next late_to_ship']);
   });
 
   test('a change to what is shown is announced, and nothing when nothing changed', () => {
@@ -150,56 +142,6 @@ describe('telling', () => {
     expect(changes).toBe(1);
     unusual.scan();
     expect(changes).toBe(1);
-  });
-});
-
-describe('several at once', () => {
-  const vn = (time: string, day = 29) => Date.parse(`2026-12-${day}T${time}:00.000+07:00`);
-  beforeEach(() => {
-    read(a);
-    unusual.scan();
-  });
-
-  test('are told together, each with its reason and figures', () => {
-    for (let i = 0; i < 12; i++) put(a, `l${i}`, 4);
-    unusual.scan();
-    expect(tellings).toEqual([12]);
-    expect(told).toContain('l7 late_to_ship');
-  });
-
-  test('at night nothing is told; after it all of them once, also when ShopDesk was started again meanwhile', () => {
-    now = vn('23:00');
-    read(a);
-    put(a, 'x', 4);
-    unusual.scan();
-    now = vn('03:00', 30);
-    put(a, 'y', 4);
-    put(a, 'sent', 4);
-    put(a, 'seen', 4);
-    read(a);
-    unusual.scan();
-    expect(unusual.unusualCount()).toBe(4);
-    expect(told).toEqual([]);
-    put(a, 'sent', 4, { status: 'completed' });
-    unusual.dismiss(a, 'seen', 'late_to_ship');
-
-    now = vn('07:10', 30);
-    const bus = new EventBus();
-    const later: AppEvent[] = [];
-    bus.on('order.unusual', (e) => later.push(e));
-    const again = new UnusualOrders({ db, settings: new Settings(db, bus), bus, audit, now: () => now });
-    again.scan();
-    again.scan();
-    expect(later).toMatchObject([{ shopId: a, orders: [{ platformOrderId: 'x', reason: 'late_to_ship' }, { platformOrderId: 'y', reason: 'late_to_ship' }] }]);
-  });
-
-  test('without quiet hours they are told at night too', () => {
-    saveServiceSettings(new Settings(db, new EventBus()), { ...DEFAULT_SERVICE_SETTINGS, quiet: null });
-    now = vn('23:00');
-    read(a);
-    put(a, 'x', 4);
-    unusual.scan();
-    expect(told).toEqual(['x late_to_ship']);
   });
 });
 
@@ -249,12 +191,12 @@ describe('a jump in cancelled orders', () => {
 
   test('stays one warning while it lasts, also when its order is older than the week looked at', () => {
     for (let d = 0; d < 6; d++) nextDay(3);
-    expect(told).toHaveLength(1);
+    expect(news()).toHaveLength(1);
     const [first] = listed();
     for (let d = 0; d < 8; d++) nextDay(3);
     expect(listed()).toHaveLength(1);
     expect(listed()).not.toEqual([first]);
-    expect(told).toHaveLength(1);
+    expect(news()).toHaveLength(1);
   });
 
   test('once dismissed it stays dismissed, until the rate was normal again and jumped anew', () => {
@@ -265,9 +207,9 @@ describe('a jump in cancelled orders', () => {
       expect(unusual.unusualCount()).toBe(0);
     }
     for (let d = 0; d < 40; d++) nextDay(0);
-    expect(told).toHaveLength(1);
+    expect(news()).toHaveLength(1);
     for (let d = 0; d < 6; d++) nextDay(4);
-    expect(told).toHaveLength(2);
+    expect(news()).toHaveLength(2);
     expect(unusual.unusualCount()).toBe(1);
   });
 });
@@ -280,7 +222,7 @@ describe('limits', () => {
     expect(() => unusual.setLimits({ ...DEFAULT_LIMITS, shipDays: 4 })).toThrow();
   });
 
-  test('a lower limit shows more orders at once without telling, and off shows none', () => {
+  test('a lower limit shows more orders at once, none of them news, and off shows none', () => {
     put(a, 'x', 2.5);
     read(a);
     unusual.scan();
@@ -289,7 +231,7 @@ describe('limits', () => {
     expect(unusual.unusualCount()).toBe(1);
     unusual.setLimits({ ...DEFAULT_LIMITS, shipDays: null });
     expect(unusual.unusualCount()).toBe(0);
-    expect(told).toEqual([]);
+    expect(news()).toEqual([]);
     expect(audit.recent(1)[0]).toMatchObject({ action: 'settings.unusual_orders', details: { note: 'Đơn chưa gửi sau: 2 ngày → Không báo' } });
   });
 });

@@ -21,7 +21,7 @@ function setup(report: Partial<OverviewReport>, shops: Shop[] = [shop('a', 'Bế
   let emit: (e: AppEvent) => void = () => {};
   const get = vi.fn(async (q: OverviewQuery) => emptyReport(q, report));
   window.shopdesk = { overview: { get }, onEvent: (fn: typeof emit) => ((emit = fn), () => {}) } as unknown as ShopDeskApi;
-  const on = { onOpenTab: vi.fn(), onOpenOrders: vi.fn(), onOpenShop: vi.fn(), onOpenMoney: vi.fn(), onOpenStock: vi.fn(), onOpenCare: vi.fn(), onOpenTracking: vi.fn() };
+  const on = { onOpenTab: vi.fn(), onOpenOrders: vi.fn(), onOpenShop: vi.fn(), onOpenMoney: vi.fn(), onOpenStock: vi.fn(), onOpenCare: vi.fn(), onOpenTracking: vi.fn(), onOpenConversation: vi.fn(), onOpenSettings: vi.fn() };
   const { rerender } = render(<OverviewView shops={shops} {...on} />, { wrapper: ToastProvider });
   return { ...on, get, rerender: (now: Shop[]) => rerender(<OverviewView shops={now} {...on} />), emit: (e: AppEvent) => act(() => emit(e)) };
 }
@@ -460,6 +460,16 @@ test('warnings are in the to-do list only when there are any', async () => {
   expect(text('todo-unusualOrders')).toBe('3đơn bất thường');
 });
 
+test('open problems of the alert list each lead to where they are solved', async () => {
+  const s = setup({ todo: { ...emptyReport().todo, alerts: { shops: 2, shopAt: 'a', failed: 1, failedAt: 'c1', claude: 'settings-mcp', goodsLow: 4 } } });
+  for (const id of ['claudeStopped', 'shopsDown', 'failedReplies', 'goodsLow']) fireEvent.click(await screen.findByTestId(`todo-${id}`));
+  expect(s.onOpenSettings.mock.calls).toEqual([['settings-mcp']]);
+  expect(s.onOpenShop.mock.calls).toEqual([['a']]);
+  expect(s.onOpenConversation.mock.calls).toEqual([['c1']]);
+  expect(s.onOpenStock.mock.calls).toEqual([['goods']]);
+  expect(text('todo-failedReplies')).toBe('1tin chưa gửi được');
+});
+
 test('falling products show both periods and the change; without both, it says why', async () => {
   const top = { ...emptyReport().topProducts, falling: [{ name: 'NỒI INOX', units: 46, before: 71 }] };
   setup({ shops: [row('a')], totals, topProducts: top });
@@ -541,7 +551,7 @@ test('low stock names the product, the variant and what is left', async () => {
 
 test('when the figures cannot be read it says so, instead of an empty page', async () => {
   window.shopdesk = { overview: { get: vi.fn(async () => Promise.reject(new Error('no handler'))) }, onEvent: () => () => {} } as unknown as ShopDeskApi;
-  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} onOpenMoney={vi.fn()} onOpenStock={vi.fn()} onOpenCare={vi.fn()} onOpenTracking={vi.fn()} />, { wrapper: ToastProvider });
+  render(<OverviewView shops={[shop('a', 'Bếp Xinh')]} onOpenTab={vi.fn()} onOpenOrders={vi.fn()} onOpenShop={vi.fn()} onOpenMoney={vi.fn()} onOpenStock={vi.fn()} onOpenCare={vi.fn()} onOpenTracking={vi.fn()} onOpenConversation={vi.fn()} onOpenSettings={vi.fn()} />, { wrapper: ToastProvider });
   expect((await screen.findByRole('alert')).textContent).toContain('Không đọc được số liệu mới');
 });
 

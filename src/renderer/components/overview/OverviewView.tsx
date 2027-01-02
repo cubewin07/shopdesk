@@ -42,10 +42,12 @@ interface Props {
   onOpenStock: (section: StockSection) => void;
   onOpenCare: (section: CareSection) => void;
   onOpenTracking: () => void;
+  onOpenConversation: (conversationId: string) => void;
+  onOpenSettings: (section: string) => void;
 }
 
 /** The whole business, one platform or one shop, over any period: what was sold, what is waiting, what is kept (overview-money design §2). */
-export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpenMoney, onOpenStock, onOpenCare, onOpenTracking }: Props) {
+export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpenMoney, onOpenStock, onOpenCare, onOpenTracking, onOpenConversation, onOpenSettings }: Props) {
   const [period, setPeriod] = useState<PeriodSpec>({ kind: 'today' });
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [metric, setMetric] = useState<Metric>('revenue');
@@ -106,7 +108,7 @@ export function OverviewView({ shops, onOpenTab, onOpenOrders, onOpenShop, onOpe
                 {!band && <SalesWords sales={sales} />}
                 {charted && <SalesChart report={report} metric={band ? metric : 'revenue'} bucket={buckets} />}
               </div>
-              <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} onOpenStock={onOpenStock} onOpenTracking={onOpenTracking} />
+              <Todo todo={report.todo} onOpenTab={onOpenTab} onOpenOrders={onOpenOrders} onOpenShop={onOpenShop} onOpenCare={onOpenCare} onOpenStock={onOpenStock} onOpenTracking={onOpenTracking} onOpenConversation={onOpenConversation} onOpenSettings={onOpenSettings} />
             </div>
           </div>
           <div className={`${ROW} max-xl:grid-cols-1`}>

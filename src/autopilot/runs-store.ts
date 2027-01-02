@@ -104,6 +104,11 @@ export class RunsStore {
     return (this.db.prepare('SELECT COUNT(*) AS n FROM autopilot_runs WHERE created_at >= ?').get(iso) as { n: number }).n;
   }
 
+  /** Whether Claude answered after this moment, whatever it decided. */
+  workedSince(iso: string): boolean {
+    return this.db.prepare("SELECT 1 FROM autopilot_runs WHERE created_at > ? AND outcome <> 'error' LIMIT 1").get(iso) !== undefined;
+  }
+
   summarySince(iso: string): { runs: number; byOutcome: Partial<Record<RunOutcome, number>>; usageByModel: Record<string, Usage> } {
     const byOutcome: Partial<Record<RunOutcome, number>> = {};
     for (const r of this.db.prepare('SELECT outcome, COUNT(*) AS n FROM autopilot_runs WHERE created_at >= ? GROUP BY outcome').all(iso) as { outcome: RunOutcome; n: number }[]) byOutcome[r.outcome] = r.n;

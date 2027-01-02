@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Shop } from '../core/domain';
 import type { AppEvent } from '../core/events';
+import type { AlertTarget } from '../core/owner-alerts/types';
 import { DEFAULT_LIMITS } from '../core/orders/unusual';
 import { DEFAULT_SERVICE_SETTINGS } from '../core/stats/service-settings';
 import type { ShopDeskApi } from '../shared/ipc';
@@ -213,6 +214,44 @@ test('a link from Tổng quan opens its part of Thu chi; opened by itself it sta
   fireEvent.click(screen.getByTestId('tab-overview'));
   fireEvent.click(screen.getByTestId('part-money'));
   expect(part('Chi phí')).toBe('true');
+});
+
+test('a click on a notification opens what it is about, also over another page', async () => {
+  shops = [shop];
+  const chat = { id: 'c1', shopId: 's1', platformConversationId: 'p1', buyerId: null, buyerName: 'Lan', lastMessageAt: null, lastMessageFrom: 'buyer' as const, lastText: 'Alo', unreadCount: 0, needsReply: true, state: 'open' as const, counterpart: 'buyer' as const };
+  api.inbox.list = vi.fn(async () => [chat]);
+  api.track = { page: vi.fn(() => new Promise<never>(() => {})), order: vi.fn(async () => null) } as unknown as ShopDeskApi['track'];
+  render(<App />);
+  await screen.findByTestId('overview');
+  const open = (target: AlertTarget) => act(async () => listeners.forEach((l) => l({ type: 'alert.open', target })));
+  const page = () => document.querySelector('[data-testid^="tab-"][aria-current="page"]')?.getAttribute('data-testid') ?? null;
+
+  await open({ to: 'conversation', conversationId: 'c1' });
+  expect(page()).toBe('tab-inbox');
+  expect(api.inbox.messages).toHaveBeenCalledWith('c1');
+  await open({ to: 'order', shopId: 's1', orderId: '2781' });
+  expect((screen.getByTestId('orders-search') as HTMLInputElement).value).toBe('2781');
+  expect(api.orders.page).toHaveBeenLastCalledWith(expect.objectContaining({ shopId: 's1', search: '2781' }));
+  await open({ to: 'return', shopId: 's1', orderId: 'R1' });
+  expect(api.track.order).toHaveBeenCalledWith('s1', 'R1');
+  await open({ to: 'shop', shopId: 's1' });
+  expect(api.shops.show).toHaveBeenLastCalledWith('s1');
+  await open({ to: 'settings', section: 'settings-mcp' });
+  expect(page()).toBe('tab-settings');
+  await open({ to: 'approvals' });
+  expect(page()).toBe('tab-approvals');
+  await open({ to: 'waiting' });
+  expect(page()).toBe('tab-reviews');
+  await open({ to: 'inbox' });
+  expect(page()).toBe('tab-inbox');
+  await open({ to: 'orders' });
+  expect(api.orders.page).toHaveBeenLastCalledWith(expect.objectContaining({ unusual: true }));
+  await open({ to: 'returns' });
+  expect(screen.getByTestId('track')).toBeTruthy();
+  await open({ to: 'stock' });
+  expect(api.stock.page).toHaveBeenCalled();
+  await open({ to: 'today' });
+  expect(screen.getByTestId('overview')).toBeTruthy();
 });
 
 test('removing the only shop falls back to the welcome', async () => {
