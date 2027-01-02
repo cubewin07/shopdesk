@@ -4,17 +4,12 @@ import { unusualLimit, unusualOff, unusualReason } from '../../shared/unusual.vi
 import type { AuditLog } from '../audit';
 import type { EventBus } from '../events';
 import type { Settings } from '../settings';
-import { isQuiet, serviceSettings } from '../stats/service-settings';
 import { ORDERS_STALE_MS } from '../stats/shop-sync-store';
 import type { Database } from '../store/db';
 import { HAS_FLAG } from './orders-store';
-import { DEFAULT_LIMITS, HISTORY_DAYS, UNUSUAL_CHOICES, UNUSUAL_REASONS, unusualOrders, type OrderFacts, type Unusual, type UnusualLimits, type UnusualReason } from './unusual';
+import { DEFAULT_LIMITS, HISTORY_DAYS, UNUSUAL_CHOICES, unusualOrders, type OrderFacts, type Unusual, type UnusualLimits, type UnusualReason } from './unusual';
 
 const KEY = 'orders.unusual';
-/** Found during quiet hours, to be told after them, also when ShopDesk starts again in between. */
-const UNTOLD = 'orders.unusual.untold';
-const UntoldSchema = z.array(z.object({ shopId: z.string(), orderId: z.string(), reason: z.enum(UNUSUAL_REASONS) }));
-type Untold = z.infer<typeof UntoldSchema>;
 const DAY = 86_400_000;
 
 const limit = (choices: readonly number[]) => z.number().refine((n) => choices.includes(n)).nullable();
@@ -45,7 +40,7 @@ interface FlagRow {
   dismissed_at: string | null;
 }
 
-/** Looks over every shop's orders, and remembers each warning so that it is told only once (issue #23). */
+/** Looks over every shop's orders, and remembers each warning, and whether it was news (issue #23). */
 export class UnusualOrders {
   private readonly now: () => number;
 
@@ -88,10 +83,7 @@ export class UnusualOrders {
     return true;
   }
 
-  /**
-   * Judges every shop again. New warnings are announced, all of a shop together, except on a shop's first look or a
-   * `quiet` one. In quiet hours (the same as for waiting buyers) they are kept for the first look after them.
-   */
+  /** Judges every shop again. A new warning is news, except on a shop's first look or a `quiet` one. */
   scan({ quiet = false }: { quiet?: boolean } = {}): void {
     const limits = this.limits();
     const shops = this.d.db
@@ -100,51 +92,19 @@ export class UnusualOrders {
          LEFT JOIN order_flag_shops f ON f.shop_id = s.id WHERE s.deleted_at IS NULL AND s.platform <> 'store'`,
       )
       .all() as { id: string; synced_at: string; complete_from: string; via: 'sync' | 'file'; known: number }[];
-    const fresh: Untold = [];
     let changed = false;
     for (const shop of shops) {
       const readAt = Date.parse(shop.synced_at);
       // A first look at orders from last week would find this week's as news a moment later: wait until they are read.
       // Nobody reads a shop that only has files: what its file says is all there will be.
       if (!shop.known && shop.via === 'sync' && this.now() - readAt > ORDERS_STALE_MS) continue;
-      const r = this.look(shop.id, Math.min(this.now(), readAt), Date.parse(shop.complete_from), limits);
-      changed ||= r.changed;
-      if (shop.known && !quiet) fresh.push(...r.fresh.map((u) => ({ shopId: shop.id, orderId: u.orderId, reason: u.reason })));
+      const news = Boolean(shop.known) && !quiet;
+      changed = this.look(shop.id, Math.min(this.now(), readAt), Date.parse(shop.complete_from), limits, news) || changed;
     }
-    if (!quiet) this.announce(fresh);
     if (changed) this.d.bus.emit({ type: 'orders.unusual_changed' });
   }
 
-  private announce(fresh: Untold): void {
-    const { settings, bus, db } = this.d;
-    const kept = this.untold();
-    if (fresh.length + kept.length === 0) return;
-    if (isQuiet(this.now(), serviceSettings(settings).quiet)) {
-      if (fresh.length > 0) settings.set(UNTOLD, JSON.stringify([...kept, ...fresh]));
-      return;
-    }
-    if (kept.length > 0) settings.set(UNTOLD, '[]');
-    // As it stands now: one that was sent, or put aside, before the night was over is no news any more.
-    const detail = db
-      .prepare('SELECT f.detail FROM order_flags f JOIN shops s ON s.id = f.shop_id AND s.deleted_at IS NULL WHERE f.shop_id = ? AND f.platform_order_id = ? AND f.reason = ? AND f.active = 1 AND f.dismissed_at IS NULL')
-      .pluck();
-    const by = new Map<string, { platformOrderId: string; reason: UnusualReason; detail: string }[]>();
-    for (const { shopId, orderId, reason } of [...kept, ...fresh]) {
-      const words = detail.get(shopId, orderId, reason) as string | undefined;
-      if (words !== undefined) by.set(shopId, [...(by.get(shopId) ?? []), { platformOrderId: orderId, reason, detail: words }]);
-    }
-    for (const [shopId, orders] of by) bus.emit({ type: 'order.unusual', shopId, orders });
-  }
-
-  private untold(): Untold {
-    try {
-      return UntoldSchema.parse(JSON.parse(this.d.settings.get(UNTOLD) ?? '[]'));
-    } catch {
-      return [];
-    }
-  }
-
-  private look(shopId: string, asOf: number, completeFrom: number, limits: UnusualLimits): { fresh: Unusual[]; changed: boolean } {
+  private look(shopId: string, asOf: number, completeFrom: number, limits: UnusualLimits, news: boolean): boolean {
     const { db } = this.d;
     const stored = db.prepare('SELECT platform_order_id, reason, subject, detail, active, dismissed_at FROM order_flags WHERE shop_id = ? ORDER BY first_seen_at').all(shopId) as FlagRow[];
     const anchors = new Map<string, string[]>();
@@ -172,17 +132,17 @@ export class UnusualOrders {
       return f && (f.active === 0 || f.detail !== u.detail || f.subject !== u.subject);
     });
     db.transaction(() => {
-      const add = db.prepare('INSERT INTO order_flags (shop_id, platform_order_id, reason, subject, detail, first_seen_at, active) VALUES (?, ?, ?, ?, ?, ?, 1)');
+      const add = db.prepare('INSERT INTO order_flags (shop_id, platform_order_id, reason, subject, detail, first_seen_at, active, news) VALUES (?, ?, ?, ?, ?, ?, 1, ?)');
       const keep = db.prepare('UPDATE order_flags SET active = 1, detail = ?, subject = ? WHERE shop_id = ? AND platform_order_id = ? AND reason = ?');
       const end = db.prepare('UPDATE order_flags SET active = 0 WHERE shop_id = ? AND platform_order_id = ? AND reason = ?');
-      for (const u of fresh) add.run(shopId, u.orderId, u.reason, u.subject, u.detail, this.iso());
+      for (const u of fresh) add.run(shopId, u.orderId, u.reason, u.subject, u.detail, this.iso(), news ? 1 : 0);
       const move = db.prepare('UPDATE order_flags SET platform_order_id = ?, detail = ? WHERE shop_id = ? AND platform_order_id = ? AND reason = ?');
       for (const [u, f] of moved) move.run(u.orderId, u.detail, shopId, f.platform_order_id, f.reason);
       for (const u of kept) keep.run(u.detail, u.subject, shopId, u.orderId, u.reason);
       for (const f of over) end.run(shopId, f.platform_order_id, f.reason);
       db.prepare('INSERT INTO order_flag_shops (shop_id, first_at) VALUES (?, ?) ON CONFLICT DO NOTHING').run(shopId, this.iso());
     })();
-    return { fresh, changed: fresh.length + moved.size + kept.length + over.length > 0 };
+    return fresh.length + moved.size + kept.length + over.length > 0;
   }
 
   private orders(shopId: string, asOf: number): OrderFacts[] {

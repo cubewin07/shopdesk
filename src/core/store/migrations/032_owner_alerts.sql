@@ -20,3 +20,9 @@ CREATE INDEX owner_alerts_open ON owner_alerts (source) WHERE closed_at IS NULL;
 ALTER TABLE outbox ADD COLUMN failed_at TEXT;
 -- 0: found by a shop's first look or by a changed limit. Listed, but never told.
 ALTER TABLE order_flags ADD COLUMN news INTEGER NOT NULL DEFAULT 0;
+
+-- What the separate watchers had told. The list above remembers it for all of them.
+DROP TABLE return_alerts;
+DROP TABLE wait_warnings;
+DROP TABLE product_warnings;
+DELETE FROM settings WHERE key = 'orders.unusual.untold';

@@ -1,9 +1,7 @@
 import type { OrderStatus } from '../connectors/types';
 import type { NavState } from './browser';
 import type { DutyHolder } from './duty';
-import type { UnusualReason } from './orders/unusual';
 import type { SessionState, Shop } from './domain';
-import type { BadProduct } from './reviews/bad-ratings';
 import type { ImportKind } from './import/types';
 import type { UpdateState } from './update/update-flow';
 import type { AlertTarget } from './owner-alerts/types';
@@ -25,20 +23,13 @@ export type AppEvent =
   | { type: 'browser.state'; state: NavState }
   | { type: 'order.updated'; shopId: string; platformOrderId: string; status: OrderStatus }
   | { type: 'orders.synced'; shopId: string }
-  /**
-   * Orders of a shop became unusual (issue #23): everything one look found, or what waited for the end of quiet hours.
-   * Each order and reason once, never for what the first look found.
-   */
-  | { type: 'order.unusual'; shopId: string; orders: { platformOrderId: string; reason: UnusualReason; detail: string }[] }
   /** Which orders are unusual changed, or what is said about them. */
   | { type: 'orders.unusual_changed' }
   | { type: 'reviews.synced'; shopId: string }
   /** A shop's returns were read, or what was done about one of its orders changed. */
   | { type: 'returns.changed'; shopId: string }
-  /** Buyers nobody has answered within the limit. One per wait; several together after quiet hours or a restart. */
-  | { type: 'buyer.waiting'; minutes: number; waits: { shopId: string; conversationId: string; since: string }[] }
-  /** Products that have just collected too many low ratings. Once until they recover and get worse again. */
-  | { type: 'product.badlyRated'; products: BadProduct[] }
+  /** What counts as waiting too long or badly rated, or when the owner is told. */
+  | { type: 'service.settings_changed' }
   /** Stock on hand, what is held back, or which goods a listing is. */
   | { type: 'stock.changed' }
   | { type: 'import.done'; kind: ImportKind }

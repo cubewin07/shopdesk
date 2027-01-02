@@ -32,7 +32,6 @@ import { BankStore } from '../core/finance/bank-store';
 import { SettlementReads } from '../core/finance/settlement-reads';
 import { SettlementsStore } from '../core/finance/settlements-store';
 import { Cases } from '../core/tracking/cases';
-import { Deadlines } from '../core/tracking/deadlines';
 import { Receipts } from '../core/tracking/receipts';
 import { ReturnsStore } from '../core/tracking/returns-store';
 import { Tracking } from '../core/tracking/tracking';
@@ -54,7 +53,6 @@ import { wireService, type ServiceWiring } from './service-ipc';
 import { dataFolder } from './data-folder';
 import { registerImportIpc } from './import-ipc';
 import { DailyBackup } from './backup/daily-backup';
-import { watchSoldOut } from './stock-watch';
 import { registerStockIpc } from './stock-ipc';
 import { GoodsStore } from '../core/stock/goods-store';
 import { keepStock } from '../core/stock/keeper';
@@ -67,7 +65,6 @@ import { Returns } from '../core/stock/returns';
 import { Parties } from '../core/trade/parties';
 import { Purchases } from '../core/trade/purchases';
 import { PHOTO_KINDS, ReturnPhotos } from './return-photos';
-import { watchDeadlines } from './return-watch';
 import { registerTrackIpc } from './track-ipc';
 import { vi } from '../renderer/i18n/vi';
 import { registerTradeIpc } from './trade-ipc';
@@ -88,7 +85,10 @@ import type { TelegramHost } from './telegram-host';
 import { wireTelegram } from './telegram-wiring';
 import { wireAutopilot } from './autopilot-wiring';
 import { appMenuTemplate } from './menu';
-import { startNotifications } from './notifications';
+import { alertSources } from '../core/owner-alerts/sources';
+import { claudeSource } from '../core/owner-alerts/claude-source';
+import type { OwnerAlerts } from '../core/owner-alerts/owner-alerts';
+import { macNotifications, wireOwnerAlerts } from './owner-alerts';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
 import { ElectronViewHost } from './shops/electron-view-host';
 import { CHANNELS } from '../shared/ipc';
@@ -127,13 +127,14 @@ protocol.registerSchemesAsPrivileged([
 let appWindow: BrowserWindow | null = null;
 const isPrimaryInstance = app.requestSingleInstanceLock();
 if (!isPrimaryInstance) app.quit();
-app.on('second-instance', () => {
+const bringForward = () => {
   const win = appWindow; // not getAllWindows(): that includes the hidden pages that type replies
-  if (win && !win.isDestroyed()) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  }
-});
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+};
+app.on('second-instance', bringForward);
 
 // Tests open many windows while someone is using the Mac: they must not take the keyboard from them.
 const inBackground = !app.isPackaged && process.env.SHOPDESK_BACKGROUND === '1';
@@ -150,6 +151,7 @@ let sapo: SapoWiring | null = null;
 let shopManagerEngine: ShopManagerWiring | null = null;
 let stopDigest: (() => void) | null = null;
 let service: ServiceWiring | null = null;
+let ownerAlerts: OwnerAlerts | null = null;
 let update: ReturnType<typeof wireUpdate> | null = null;
 let backup: DailyBackup | null = null;
 
@@ -321,14 +323,6 @@ app.whenReady().then(async () => {
   setInterval(() => replies.expireStale(ESCALATION_MAX_AGE_MS), 60_000);
   replies.sendDueHolding();
   setInterval(() => replies.sendDueHolding(), 30_000);
-  startNotifications(bus, {
-    inbox,
-    repo,
-    notify: (title, body) => {
-      if (Notification.isSupported()) new Notification({ title, body }).show();
-    },
-    isFocused: () => !window.isDestroyed() && window.isFocused(),
-  });
   manager = new ShopManager({
     repo,
     bus,
@@ -372,12 +366,6 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.shopManagerStatus, () => sm.status());
   ipcMain.handle(CHANNELS.sapoInfo, () => ({ enabled: sapoWiring.config.enabled, port: sapoWiring.config.port, dryRun: sapoWiring.config.dryRun, token: sapoWiring.token() }));
   registerFinanceIpc(ipcMain, { db, finance, audit });
-  watchSoldOut(bus, readStock, {
-    notify: (title, body) => {
-      if (Notification.isSupported()) new Notification({ title, body }).show();
-    },
-    onError: (e) => log.error({ error: String(e) }, 'stock not watched'),
-  });
   keepStock(bus, stock, { onError: (e) => log.error({ error: String(e) }, 'stock not settled') });
   registerStockIpc(ipcMain, {
     db,
@@ -435,14 +423,6 @@ app.whenReady().then(async () => {
       if (problem) throw new Error(problem);
     },
   });
-  watchDeadlines(bus, () => tracking.todo(), {
-    deadlines: new Deadlines(db),
-    shopName: (id) => repo.get(id)?.displayName ?? '',
-    notify: (title, body) => {
-      if (Notification.isSupported()) new Notification({ title, body }).show();
-    },
-    onError: (e) => log.error({ error: String(e) }, 'deadlines not watched'),
-  });
   registerExportIpc(ipcMain, {
     db,
     finance,
@@ -470,15 +450,45 @@ app.whenReady().then(async () => {
     inbox,
     reviews,
     chats,
-    notify: (title, body) => {
-      if (Notification.isSupported()) new Notification({ title, body }).show();
-    },
   });
   const tg = wireTelegram({ db, ipc: ipcMain, secrets, bus, audit, replies, escalations, inbox, orders, shops: repo, handbooks, settings, feed, roster, log: (msg) => log.info(msg) });
   telegram = tg.host;
   alertOwner = (text) => void tg.notifier.alert(text);
   autopilot = wireAutopilot({ db, ipc: ipcMain, secrets, bus, audit, roster, replies, outbox, holds, escalations, inbox, orders, products, shops: repo, handbooks, settings, log: (msg) => log.info(msg) });
   const pilot = autopilot;
+  const runs = new RunsStore(db);
+  ownerAlerts = wireOwnerAlerts({
+    db,
+    bus,
+    settings,
+    overview,
+    sources: [
+      ...alertSources({ db, bus, inbox, escalations, holds, shops: repo, waiting: () => service!.checkWaiting(), badlyRated: () => service!.badlyRated(), toFollow: () => tracking.todo(), stock: readStock }),
+      claudeSource({
+        bus,
+        settings,
+        shops: repo,
+        roster,
+        duty: () => ({ onDuty: feed.onDuty(), lastActivityAt: feed.lastActivityAt() }),
+        autopilot: () => {
+          const { enabled, keyState } = pilot.host.status();
+          return { enabled, keyInvalid: keyState === 'invalid' };
+        },
+        workedSince: (iso) => runs.workedSince(iso),
+      }),
+    ],
+    shopName: (id) => repo.get(id)?.displayName ?? 'ShopDesk',
+    show: macNotifications({
+      bus,
+      create: (text) => new Notification(text),
+      // Tests must not take the keyboard from whoever is using the Mac.
+      bringForward: () => {
+        if (!inBackground) bringForward();
+      },
+      onError: (e) => log.error({ error: String(e) }, 'notification not shown'),
+    }),
+    onError: (e) => log.error({ error: String(e) }, 'owner alerts'),
+  });
   const work = workHold({
     claude: { stop: () => pilot.stop(), idle: () => pilot.autopilot.idle(), start: () => pilot.start() },
     sending: { hold: () => connectors.holdSending(), resume: () => connectors.resumeSending() },
@@ -576,10 +586,10 @@ app.whenReady().then(async () => {
   await manager.start();
   await sm.start().catch((e: unknown) => log.error({ error: String(e) }, 'shopmanager engine failed to start'));
   autopilot.start();
+  ownerAlerts.start();
   update.start();
   backup.start();
   // The evening digest for shops in Chạy thử or Duyệt hết (phase 7).
-  const runs = new RunsStore(db);
   stopDigest = scheduleDailyDigest({
     compose: composeRolloutDigest({
       db,
@@ -602,7 +612,7 @@ app.on('will-quit', () => {
   void sapo?.stop();
   void shopManagerEngine?.stop();
   stopDigest?.();
-  service?.stop();
+  ownerAlerts?.stop();
   void telegram?.stop();
   autopilot?.stop();
 });
