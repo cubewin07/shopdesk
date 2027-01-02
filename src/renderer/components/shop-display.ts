@@ -1,5 +1,5 @@
-import { hasDataConnector, type Platform, type Shop, type ShopStatus } from '../../core/domain';
-import { platformName } from '../../shared/labels.vi';
+import { hasDataConnector, shopProblem, type Platform, type Shop, type ShopStatus } from '../../core/domain';
+import { platformName, shopProblemText, shopStatus, webOnlyLabel } from '../../shared/labels.vi';
 
 /** A shop's name in running text: with its platform when another shop has the same name. */
 export function shopLabel(shop: Pick<Shop, 'displayName' | 'platform'>, shops: readonly Pick<Shop, 'displayName' | 'platform'>[]): string {
@@ -13,6 +13,14 @@ export type DisplayStatus = ShopStatus | 'web_only';
 export function displayStatus(shop: Pick<Shop, 'platform' | 'status' | 'source' | 'sapoPageId' | 'shopManagerId'>): DisplayStatus {
   if (shop.status !== 'active') return shop.status;
   return hasDataConnector(shop) ? 'active' : 'web_only';
+}
+
+/** A shop's state in a few words: its problem by name, never just "error". */
+export function statusText(shop: Shop): string {
+  const problem = shopProblem(shop);
+  if (problem) return shopProblemText(problem, shop.platform).short;
+  const shown = displayStatus(shop);
+  return shown === 'web_only' ? webOnlyLabel : shopStatus[shown];
 }
 
 /**

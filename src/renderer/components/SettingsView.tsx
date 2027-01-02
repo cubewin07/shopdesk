@@ -9,7 +9,7 @@ import { SapoSettings } from './SapoSettings';
 import { ServiceSettings } from './ServiceSettings';
 import { ShopManagerSettings } from './ShopManagerSettings';
 import { PlatformBadge } from './PlatformBadge';
-import { displayStatus } from './shop-display';
+import { displayStatus, statusText } from './shop-display';
 import { UnusualSettings } from './orders/UnusualSettings';
 import { TelegramSettings } from './TelegramSettings';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -80,7 +80,7 @@ export function ShopsSection({ shops, onSetStage, onRemove }: Props) {
                   data-testid={`shop-status-${s.id}`}
                   className={`text-[13.5px] font-semibold ${shown === 'active' ? 'text-jade-deep' : shown === 'paused' || webOnly ? 'text-muted' : 'text-turmeric'}`}
                 >
-                  {vi.status[shown]}
+                  {statusText(s)}
                 </span>
                 <button data-testid={`remove-${s.displayName}`} className="btn-quiet-danger" onClick={() => onRemove(s)}>
                   {vi.removeShop.button}
