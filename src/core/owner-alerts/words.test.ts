@@ -3,7 +3,7 @@ import type { Problem } from './types';
 import { alertMessage } from './words';
 
 const NOW = Date.parse('2027-01-05T10:00:00+07:00');
-const say = (kind: Parameters<typeof alertMessage>[0], ...problems: Problem[]) => alertMessage(kind, problems, { now: NOW, shopName: (id) => (id === 's1' ? 'Shop Thử' : 'Shop Hai'), waitMinutes: 15 });
+const say = (kind: Parameters<typeof alertMessage>[0], ...problems: Problem[]) => alertMessage(kind, problems, { now: NOW, shopName: (id) => (id === 's1' ? 'Shop Thử' : 'Shop Hai'), platformOf: (id) => (id === 's1' ? 'shopee' : 'tiktok'), waitMinutes: 15 });
 const inMinutes = (n: number) => new Date(NOW + n * 60_000).toISOString();
 const order = (orderId: string, reason: 'low_price' | 'large_order', shopId = 's1'): Problem => ({ kind: 'order', shopId, orderId, reason, detail: `lý do ${reason}` });
 
@@ -33,10 +33,20 @@ describe('alertMessage', () => {
     expect(say('order', order('D1', 'low_price'), order('D2', 'low_price', 's2'))).toMatchObject({ title: '2 đơn bất thường', open: { to: 'orders' } });
   });
 
-  it('opens a shop, or Tổng quan for several', () => {
-    const shop = (shopId: string, state: 'logged_out' | 'connection'): Problem => ({ kind: 'shop', shopId, state });
-    expect(say('shop', shop('s1', 'connection'))).toMatchObject({ title: 'Shop Thử: đang lỗi kết nối', open: { to: 'shop', shopId: 's1' } });
-    expect(say('shop', shop('s1', 'connection'), shop('s2', 'logged_out'))).toMatchObject({ title: '2 shop cần xem lại', body: 'Shop Thử đang lỗi kết nối, Shop Hai cần đăng nhập lại', open: { to: 'today' } });
+  it('says what one shop needs, and opens it', () => {
+    const shop = (shopId: string, state: Extract<Problem, { kind: 'shop' }>['state']): Problem => ({ kind: 'shop', shopId, state });
+    expect(say('shop', shop('s1', 'orders'))).toMatchObject({ title: 'Shop Thử: chưa đọc được đơn hàng', body: 'ShopDesk đang tự thử lại. Đơn mới có thể chưa hiện.', open: { to: 'shop', shopId: 's1' } });
+    expect(say('shop', shop('s2', 'logged_out')).body).toBe('Mở shop để đăng nhập. Chưa đăng nhập thì đơn mới không về ShopDesk.');
+    expect(say('shop', shop('s1', 'logged_out'), shop('s2', 'logged_out'))).toMatchObject({ title: '2 shop cần đăng nhập lại', open: { to: 'today' } });
+  });
+
+  it('says one cause once, for all its shops', () => {
+    const shops = (state: Extract<Problem, { kind: 'shops' }>['state'], shopIds: string[], more = {}): Problem => ({ kind: 'shops', state, shopIds, ...more });
+    expect(say('shop', shops('offline', []))).toMatchObject({ title: 'Mac đang mất mạng', body: 'ShopDesk tự đọc lại tin và đơn khi có mạng.', open: { to: 'today' } });
+    expect(say('shop', shops('shopmanager_closed', ['s1', 's2']))).toMatchObject({ title: 'Shop Manager chưa chạy', body: 'Mở Shop Manager trên máy này để nhận tin của Shop Thử, Shop Hai.', open: { to: 'settings', section: 'settings-shopmanager' } });
+    expect(say('shop', shops('unreachable', ['s1']))).toMatchObject({ title: 'Shop Thử: không mở được trang bán hàng', open: { to: 'shop', shopId: 's1' } });
+    expect(say('shop', shops('unreachable', ['s1', 's2']))).toMatchObject({ title: 'Không mở được trang của 2 shop', open: { to: 'today' } });
+    expect(say('shop', shops('changed', ['s1'], { platform: 'shopee' }))).toMatchObject({ title: 'Shopee đã đổi trang, ShopDesk cần cập nhật', body: 'Tin hoặc đơn của Shop Thử có thể chưa đủ. Bạn không cần đăng nhập lại.' });
   });
 
   it('opens the setting that gets Claude going again', () => {

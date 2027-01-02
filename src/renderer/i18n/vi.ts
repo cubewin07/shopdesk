@@ -576,7 +576,8 @@ export const vi = {
     todo: {
       label: 'Việc đang chờ',
       claudeStopped: 'Claude đang ngừng trả lời',
-      shopsDown: 'shop cần đăng nhập lại hoặc đang lỗi',
+      shopsLogin: 'shop cần đăng nhập hoặc xác minh',
+      shopsUnread: 'shop chưa đọc đủ tin hoặc đơn',
       failedReplies: 'tin chưa gửi được',
       goodsLow: 'mã hàng sắp hết',
       waitingOwner: 'tin cần duyệt',

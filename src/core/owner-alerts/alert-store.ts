@@ -6,16 +6,18 @@ export const TELL_AGAIN_MS = 15 * 60_000;
 /** Solved problems are remembered this long, so that the same one isn't told twice. Orders are read again for 60 days. */
 const REMEMBER_MS = 120 * 86_400_000;
 /** Kinds whose key names the thing, not the occurrence: back again is news again. */
-const BREAKS_AGAIN: ReadonlySet<Problem['kind']> = new Set(['shop', 'stock', 'claude']);
+const BREAKS_AGAIN: ReadonlySet<Problem['kind']> = new Set(['shop', 'shops', 'stock', 'claude']);
 
 export interface Alert {
   key: string;
   problem: Problem;
   told: boolean;
   held: boolean;
+  openedAt: number;
   notBefore: number | null;
 }
 interface Row {
+  opened_at: string;
   key: string;
   problem_json: string;
   told_at: string | null;
@@ -31,15 +33,15 @@ export class AlertStore {
   constructor(private readonly db: Database) {}
 
   open(): Alert[] {
-    const rows = this.db.prepare('SELECT key, problem_json, told_at, held, not_before, closed_at FROM owner_alerts WHERE closed_at IS NULL ORDER BY opened_at, rowid').all() as Row[];
-    return rows.map((r) => ({ key: r.key, problem: JSON.parse(r.problem_json) as Problem, told: r.told_at !== null, held: r.held === 1, notBefore: r.not_before === null ? null : Date.parse(r.not_before) }));
+    const rows = this.db.prepare('SELECT key, problem_json, opened_at, told_at, held, not_before, closed_at FROM owner_alerts WHERE closed_at IS NULL ORDER BY opened_at, rowid').all() as Row[];
+    return rows.map((r) => ({ key: r.key, problem: JSON.parse(r.problem_json) as Problem, told: r.told_at !== null, held: r.held === 1, openedAt: Date.parse(r.opened_at), notBefore: r.not_before === null ? null : Date.parse(r.not_before) }));
   }
 
   /** Takes over everything one source finds; what it no longer finds is solved. True when the list changed. */
   take(source: string, found: readonly Found[], now: number): boolean {
     const { db } = this;
     return db.transaction(() => {
-      const known = new Map((db.prepare('SELECT key, problem_json, told_at, held, not_before, closed_at FROM owner_alerts WHERE source = ?').all(source) as Row[]).map((r) => [r.key, r]));
+      const known = new Map((db.prepare('SELECT key, problem_json, opened_at, told_at, held, not_before, closed_at FROM owner_alerts WHERE source = ?').all(source) as Row[]).map((r) => [r.key, r]));
       const add = db.prepare('INSERT INTO owner_alerts (key, source, problem_json, opened_at, told_at) VALUES (?, ?, ?, ?, ?)');
       const reword = db.prepare('UPDATE owner_alerts SET problem_json = ? WHERE key = ?');
       const reopen = db.prepare('UPDATE owner_alerts SET problem_json = ?, opened_at = ?, closed_at = NULL WHERE key = ?');

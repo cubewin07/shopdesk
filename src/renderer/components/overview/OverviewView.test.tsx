@@ -461,10 +461,10 @@ test('warnings are in the to-do list only when there are any', async () => {
 });
 
 test('open problems of the alert list each lead to where they are solved', async () => {
-  const s = setup({ todo: { ...emptyReport().todo, alerts: { shops: 2, shopAt: 'a', failed: 1, failedAt: 'c1', claude: 'settings-mcp', goodsLow: 4 } } });
-  for (const id of ['claudeStopped', 'shopsDown', 'failedReplies', 'goodsLow']) fireEvent.click(await screen.findByTestId(`todo-${id}`));
+  const s = setup({ todo: { ...emptyReport().todo, alerts: { login: 2, loginAt: 'a', unread: 1, unreadAt: 'b', failed: 1, failedAt: 'c1', claude: 'settings-mcp', goodsLow: 4 } } });
+  for (const id of ['claudeStopped', 'shopsLogin', 'shopsUnread', 'failedReplies', 'goodsLow']) fireEvent.click(await screen.findByTestId(`todo-${id}`));
   expect(s.onOpenSettings.mock.calls).toEqual([['settings-mcp']]);
-  expect(s.onOpenShop.mock.calls).toEqual([['a']]);
+  expect(s.onOpenShop.mock.calls).toEqual([['a'], ['b']]);
   expect(s.onOpenConversation.mock.calls).toEqual([['c1']]);
   expect(s.onOpenStock.mock.calls).toEqual([['goods']]);
   expect(text('todo-failedReplies')).toBe('1tin chưa gửi được');

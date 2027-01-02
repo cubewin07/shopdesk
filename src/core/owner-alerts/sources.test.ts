@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Shop } from '../domain';
+import type { Shop, ShopProblem } from '../domain';
 import { replyFixture } from '../replies/test-helpers';
 import type { Watched } from '../stats/service-watch';
 import type { StockPage } from '../stock/stock-page';
@@ -188,16 +188,54 @@ describe('stock', () => {
 });
 
 describe('shops', () => {
-  const problem = () => ask('shops')!.map((x) => [x.key.split(':').at(-1), (x.problem as { state: string }).state]);
+  const MIN = 60_000;
+  let offline: boolean;
+  let attended: boolean;
+  let second: string;
+  const look = () => alertSources({ ...f, shops: f.repo, waiting: () => [], badlyRated: () => [], toFollow: () => [], stock: () => stock, offline: () => offline, attended: () => attended }).find((s) => s.name === 'shops')!.read()!;
+  const mark = (id: string, problem: ShopProblem) => f.repo.update(id, { status: problem === 'logged_out' || problem === 'verification_required' ? 'needs_login' : 'degraded', problem });
 
-  it('say what keeps a shop from working', () => {
-    expect(problem()).toEqual([]);
-    f.repo.update(f.shop.id, { status: 'needs_login' });
-    expect(problem()).toEqual([['login', 'logged_out']]);
-    f.bus.emit({ type: 'session.changed', shopId: f.shop.id, state: 'verification_required' });
-    expect(problem()).toEqual([['login', 'verification_required']]);
-    f.repo.update(f.shop.id, { status: 'degraded' });
-    expect(problem()).toEqual([['connection', 'connection']]);
+  beforeEach(() => {
+    offline = false;
+    attended = true;
+    second = f.repo.create({ platform: 'fake', displayName: 'Shop Hai' }).id;
+  });
+
+  it('a login is told right away, a part that could not be read after 15 minutes', () => {
+    expect(look()).toEqual([]);
+    mark(f.shop.id, 'verification_required');
+    mark(second, 'orders');
+    expect(look()).toEqual([
+      { key: `shop:${f.shop.id}:login`, problem: { kind: 'shop', shopId: f.shop.id, state: 'verification_required' } },
+      { key: `shop:${second}:unread`, problem: { kind: 'shop', shopId: second, state: 'orders' }, after: 15 * MIN },
+    ]);
+  });
+
+  it('a shared cause is one problem, however many shops notice it', () => {
+    mark(f.shop.id, 'shopmanager_closed');
+    const [one] = look();
+    mark(second, 'shopmanager_closed');
+    expect(look()).toEqual([{ key: one!.key, problem: { kind: 'shops', state: 'shopmanager_closed', shopIds: [f.shop.id, second] }, after: 5 * MIN }]);
+    mark(f.shop.id, 'changed');
+    mark(second, 'changed');
+    expect(look()).toEqual([{ key: `shops:changed:${f.shop.platform}`, problem: { kind: 'shops', state: 'changed', platform: f.shop.platform, shopIds: [f.shop.id, second] } }]);
+  });
+
+  it('without a network the Mac is named, and no shop for what the network explains', () => {
+    mark(f.shop.id, 'unreachable');
+    mark(second, 'messages');
+    offline = true;
+    expect(look()).toEqual([{ key: 'shops:offline', problem: { kind: 'shops', state: 'offline', shopIds: [] }, after: 10 * MIN, unsure: false }]);
+    mark(second, 'logged_out');
+    expect(look().map((x) => x.key)).toEqual([`shop:${second}:login`, 'shops:offline']);
+  });
+
+  it('network trouble waits for somebody at the Mac', () => {
+    attended = false;
+    mark(f.shop.id, 'unreachable');
+    expect(look()).toMatchObject([{ key: 'shops:unreachable', unsure: true }]);
+    offline = true;
+    expect(look()).toMatchObject([{ key: 'shops:offline', unsure: true }]);
   });
 });
 

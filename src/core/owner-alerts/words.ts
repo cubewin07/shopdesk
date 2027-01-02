@@ -1,4 +1,5 @@
-import { alertText as t, sendFailureCauses, unknownSendFailure } from '../../shared/labels.vi';
+import type { Platform } from '../domain';
+import { alertText as t, platformName, sendFailureCauses, shopProblemText, unknownSendFailure } from '../../shared/labels.vi';
 import { unusualReason, unusualSummary } from '../../shared/unusual.vi';
 import { UNUSUAL_REASONS } from '../orders/unusual';
 import type { AlertKind } from '../stats/service-settings';
@@ -9,6 +10,7 @@ export type Of<K extends Problem['kind']> = Extract<Problem, { kind: K }>;
 export interface Context {
   now: number;
   shopName: (id: string) => string;
+  platformOf: (id: string) => Platform | null;
   waitMinutes: number;
 }
 
@@ -82,19 +84,58 @@ const WORDS: Record<AlertKind, (problems: readonly Problem[], c: Context) => Sai
     const all = ofKind(list, 'stock');
     return [[t.stock.title(all.length), t.stock.body(...named(all.map((p) => p.name)), all.reduce((n, p) => n + p.listings, 0))], { to: 'stock' }];
   },
-  shop: (list, c) => {
-    const all = ofKind(list, 'shop');
-    const said = all.map((p) => `${c.shopName(p.shopId)} ${t.shop.state[p.state]}`);
-    const [one] = all;
-    return all.length === 1
-      ? [[`${c.shopName(one!.shopId)}: ${t.shop.state[one!.state]}`, t.shop.one[one!.state]], { to: 'shop', shopId: one!.shopId }]
-      : [[t.shop.many(all.length), t.named(said.slice(0, NAMED).join(', '), all.length - NAMED, 'shop')], { to: 'today' }];
-  },
+  shop: (list, c) => shopWords(list, c),
   claude: (list) => {
     const { state } = ofKind(list, 'claude')[0]!;
     return [t.claude[state], { to: 'settings', section: claudeSection(state) }];
   },
 };
+
+function shopNames(all: string[]): string {
+  const [names, more] = named(all);
+  return t.named(names.join(', '), more, 'shop');
+}
+
+/** One cause each time (`saidTogether`). */
+function shopWords(list: readonly Problem[], c: Context): Said {
+  const [shared] = ofKind(list, 'shops');
+  if (!shared) {
+    const all = ofKind(list, 'shop');
+    const [one] = all;
+    const text = shopProblemText(one!.state, c.platformOf(one!.shopId));
+    return all.length === 1
+      ? [[`${c.shopName(one!.shopId)}: ${text.says}`, text.body], { to: 'shop', shopId: one!.shopId }]
+      : [[t.shops.many(all.length, text.says), `${shopNames(all.map((p) => c.shopName(p.shopId)))}. ${text.body}`], { to: 'today' }];
+  }
+  const names = shopNames(shared.shopIds.map((id) => c.shopName(id)));
+  const [only] = shared.shopIds;
+  const atShop: AlertTarget = shared.shopIds.length === 1 ? { to: 'shop', shopId: only! } : { to: 'today' };
+  switch (shared.state) {
+    case 'offline':
+      return [t.shops.offline, { to: 'today' }];
+    case 'shopmanager_closed':
+    case 'shopmanager_refused':
+      return [t.shops[shared.state](names), { to: 'settings', section: 'settings-shopmanager' }];
+    case 'unreachable':
+      return [t.shops.unreachable(shared.shopIds.length, names), atShop];
+    case 'changed':
+      return [t.shops.changed(platformName[shared.platform!], names), atShop];
+  }
+}
+
+/** Alerts that share a notification have the same key. Shops with different causes each get their own: what to do differs. */
+export const saidTogether = (p: Problem): string => (p.kind === 'shop' || p.kind === 'shops' ? `${p.kind}:${p.state}:${p.kind === 'shops' ? (p.platform ?? '') : ''}` : p.kind);
+
+/** The shops that need a login, and those that aren't read completely, whatever the cause. */
+export function shopsToSee(open: readonly Problem[]): { login: string[]; unread: string[] } {
+  const own = ofKind(open, 'shop');
+  const needsLogin = (p: Of<'shop'>) => p.state === 'logged_out' || p.state === 'verification_required';
+  const ids = (list: string[]) => [...new Set(list)];
+  return {
+    login: ids(own.filter(needsLogin).map((p) => p.shopId)),
+    unread: ids([...own.filter((p) => !needsLogin(p)).map((p) => p.shopId), ...ofKind(open, 'shops').flatMap((p) => p.shopIds)]),
+  };
+}
 
 function byReason(orders: readonly Of<'order'>[]): string[] {
   return UNUSUAL_REASONS.flatMap((reason) => {
@@ -108,9 +149,11 @@ export function morningMessage(open: readonly Problem[], day: DayFigures, now: n
   const p = t.morning.parts;
   const count = (kind: Problem['kind'], say: (n: number) => string, n = ofKind(open, kind).length) => (n > 0 ? [say(n)] : []);
   const stock = (state: 'sold_out' | 'low') => ofKind(open, 'stock').filter((s) => s.state === state).length;
+  const shops = shopsToSee(open);
   const parts = [
     ...(ofKind(open, 'claude').length > 0 ? [p.claude] : []),
-    ...count('shop', p.shop, new Set(ofKind(open, 'shop').map((s) => s.shopId)).size),
+    ...count('shop', p.login, shops.login.length),
+    ...count('shop', p.unread, shops.unread.length),
     ...count('return', p.return, ofKind(open, 'return').filter((r) => Date.parse(r.replyBy) - now <= 24 * HOUR_MS).length),
     ...count('draft', p.draft),
     ...count('waiting', p.waiting),

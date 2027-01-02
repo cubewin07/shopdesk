@@ -1,3 +1,4 @@
+import type { Platform } from '../domain';
 import type { AppEvent, EventBus } from '../events';
 import type { Settings } from '../settings';
 import { vnDate } from '../stats/period';
@@ -7,7 +8,7 @@ import type { Database } from '../store/db';
 import { AlertStore, type Alert } from './alert-store';
 import { eveningDue, morningDue, morningIsNear, tomorrowMorning } from './schedule';
 import type { AlertMessage, DayFigures, Found, Problem, Source } from './types';
-import { alertMessage, eveningMessage, morningMessage, type Context } from './words';
+import { alertMessage, eveningMessage, morningMessage, saidTogether, type Context } from './words';
 
 export const ALERT_TICK_MS = 60_000;
 /** One thing often brings several events: one look covers them, and what it finds is told together. */
@@ -29,6 +30,7 @@ export interface OwnerAlertsDeps {
   sources: readonly Source[];
   day: () => DayFigures;
   shopName: (id: string) => string;
+  platformOf?: (id: string) => Platform | null;
   onError: (e: unknown) => void;
   now?: () => number;
 }
@@ -44,6 +46,8 @@ function urgentKind(p: Problem, now: number): AlertKind | null {
       return p.state === 'sold_out' ? 'stock' : null;
     case 'rated':
       return null;
+    case 'shops':
+      return 'shop';
     default:
       return p.kind;
   }
@@ -55,7 +59,8 @@ export class OwnerAlerts {
   private readonly store: AlertStore;
   private readonly outlets = new Set<(m: AlertMessage) => void>();
   private readonly lastLook = new Map<string, number>();
-  private unsure = new Map<string, ReadonlySet<string>>();
+  /** What each source is unsure of, or wants to wait with, by key. */
+  private waits = new Map<string, ReadonlyMap<string, Pick<Found, 'unsure' | 'after'>>>();
   private readonly wanted = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private interval: ReturnType<typeof setInterval> | null = null;
@@ -96,10 +101,10 @@ export class OwnerAlerts {
   }
 
   /** Every problem that is open now, the oldest first. */
-  open(): Problem[] {
+  open(only: (a: Alert) => boolean = () => true): Problem[] {
     const now = this.now();
     // A deadline that has passed is nobody's work any more, whenever its source looks next.
-    return this.store.open().flatMap(({ problem }) => (problem.kind === 'return' && Date.parse(problem.replyBy) <= now ? [] : [problem]));
+    return this.store.open().filter(only).flatMap(({ problem }) => (problem.kind === 'return' && Date.parse(problem.replyBy) <= now ? [] : [problem]));
   }
 
   tick(): void {
@@ -148,18 +153,18 @@ export class OwnerAlerts {
       found = found.map((f) => ({ ...f, old: true }));
       this.d.settings.set(SEEN(s.name), '1');
     }
-    this.unsure.set(s.name, new Set(found.flatMap((f) => (f.unsure ? [f.key] : []))));
+    this.waits.set(s.name, new Map(found.map((f) => [f.key, f])));
     return this.store.take(s.name, found, now);
   }
 
   private tell(now: number): void {
     const s = this.settings();
-    const c: Context = { now, shopName: this.d.shopName, waitMinutes: s.waitMinutes };
+    const c: Context = { now, shopName: this.d.shopName, platformOf: this.d.platformOf ?? (() => null), waitMinutes: s.waitMinutes };
     this.sumUp(now, s, c);
 
     const due = this.store.open().flatMap((alert) => {
       const kind = urgentKind(alert.problem, now);
-      if (kind === null || alert.told || (alert.notBefore ?? 0) > now || this.isUnsure(alert.key)) return [];
+      if (kind === null || alert.told || (alert.notBefore ?? 0) > now || this.wait(alert.key)?.unsure || !this.lasts(alert, now)) return [];
       return [{ alert, kind }];
     });
     const silent = due.filter((a) => !s.alerts[a.kind]);
@@ -172,8 +177,8 @@ export class OwnerAlerts {
     }
     const waitForSummary = !this.summed('morning', now) && morningIsNear(now, s);
     for (const kind of ALERT_KINDS) {
-      const together = wanted.filter((a) => a.kind === kind && !(a.alert.held && waitForSummary)).map((a) => a.alert);
-      if (together.length > 0) this.say(alertMessage(kind, together.map((a) => a.problem), c), together, now);
+      const together = Map.groupBy(wanted.filter((a) => a.kind === kind && !(a.alert.held && waitForSummary)).map((a) => a.alert), (a) => saidTogether(a.problem));
+      for (const group of together.values()) this.say(alertMessage(kind, group.map((a) => a.problem), c), group, now);
     }
   }
 
@@ -181,7 +186,7 @@ export class OwnerAlerts {
     const late = now - this.awakeSince < SETTLE_MS;
     if (late) return;
     if (morningDue(now, s) && !this.summed('morning', now)) {
-      const message = morningMessage(this.open(), this.d.day(), now);
+      const message = morningMessage(this.open((a) => this.lasts(a, now)), this.d.day(), now);
       this.d.settings.set(SUMMED.morning, vnDate(now));
       this.say(message, this.store.open().filter((a) => a.held), now);
     }
@@ -208,8 +213,14 @@ export class OwnerAlerts {
     return this.d.settings.get(SUMMED[which]) === vnDate(now);
   }
 
-  private isUnsure(key: string): boolean {
-    return [...this.unsure.values()].some((keys) => keys.has(key));
+  private wait(key: string): Pick<Found, 'unsure' | 'after'> | undefined {
+    for (const keys of this.waits.values()) if (keys.has(key)) return keys.get(key);
+    return undefined;
+  }
+
+  /** Open long enough to be worth a word. The time the Mac slept doesn't count. */
+  private lasts(a: Alert, now: number): boolean {
+    return now - Math.max(a.openedAt, this.awakeSince) >= (this.wait(a.key)?.after ?? 0);
   }
 
   private settings(): ServiceSettings {
