@@ -28,7 +28,7 @@ test('shows the defaults and saves each change at once', async () => {
   expect(save).toHaveBeenLastCalledWith({ ...DEFAULT_SERVICE_SETTINGS, waitMinutes: 60 });
   set('service-lowRatings', '5');
   expect(save).toHaveBeenLastCalledWith({ ...DEFAULT_SERVICE_SETTINGS, waitMinutes: 60, lowRatings: 5 });
-  expect((await screen.findAllByText('Đã lưu cảnh báo chăm sóc khách')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText('Đã lưu cài đặt thông báo')).length).toBeGreaterThan(0);
 });
 
 test('one bad review can never be enough to warn', async () => {
@@ -52,4 +52,20 @@ test('a change that could not be saved goes back and says so', async () => {
   set('service-waitMinutes', '60');
   expect(await screen.findByText('Không lưu được, vui lòng thử lại')).toBeTruthy();
   await waitFor(() => expect(value('service-waitMinutes').value).toBe('15'));
+});
+
+test('each kind of alert can be turned off, and each summary moved or turned off', async () => {
+  const save = await mount();
+  const d = DEFAULT_SERVICE_SETTINGS;
+  fireEvent.click(screen.getByRole('switch', { name: 'Tin không gửi được' }));
+  expect(save).toHaveBeenLastCalledWith({ ...d, alerts: { ...d.alerts, failed: false } });
+  set('service-morning-time', '07:45');
+  expect(save).toHaveBeenLastCalledWith({ ...d, alerts: { ...d.alerts, failed: false }, morning: '07:45' });
+  fireEvent.click(screen.getByTestId('service-evening'));
+  expect(save).toHaveBeenLastCalledWith({ ...d, alerts: { ...d.alerts, failed: false }, morning: '07:45', evening: null });
+  expect(screen.queryByTestId('service-evening-time')).toBeNull();
+  // A time that is being typed is not saved.
+  const calls = save.mock.calls.length;
+  set('service-morning-time', '');
+  expect(save).toHaveBeenCalledTimes(calls);
 });

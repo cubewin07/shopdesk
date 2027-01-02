@@ -2,6 +2,7 @@ import type { ImportKind, SkipReason } from '../../core/import/types';
 import type { SheetProblem } from '../../core/sheet/types';
 import type { Platform } from '../../core/domain';
 import type { Bucket, PeriodSpec } from '../../core/stats/period';
+import type { AlertKind } from '../../core/stats/service-settings';
 import type { ProductRanking } from '../../core/stats/product-ranks';
 import type { ComplaintKind, QuestionTopic } from '../../core/stats/topic-names';
 import type { DisplayStatus } from '../components/shop-display';
@@ -574,6 +575,10 @@ export const vi = {
     failed: 'Không đọc được số liệu mới. Tắt ShopDesk rồi mở lại; nếu vẫn vậy, xem trang Nhật ký.',
     todo: {
       label: 'Việc đang chờ',
+      claudeStopped: 'Claude đang ngừng trả lời',
+      shopsDown: 'shop cần đăng nhập lại hoặc đang lỗi',
+      failedReplies: 'tin chưa gửi được',
+      goodsLow: 'mã hàng sắp hết',
       waitingOwner: 'tin cần duyệt',
       needsReply: 'khách chờ trả lời',
       cancelRequested: 'yêu cầu hủy đơn',
@@ -1833,7 +1838,7 @@ export const vi = {
       none: 'Không có khách nào chờ quá lâu.',
       noName: 'Khách chưa rõ tên',
       for: (wait: string) => `chờ ${wait}`,
-      change: 'Đổi mức chờ trong Cài đặt → Chăm sóc khách.',
+      change: 'Đổi mức chờ trong Cài đặt → Thông báo & chăm sóc khách.',
     },
     byShop: { title: 'Từng shop', shop: 'Shop', received: 'Tin nhận', asked: 'Lượt hỏi', replied: 'Đã trả lời', usual: 'Thường chờ', average: 'Trung bình', claude: 'Claude', people: 'Người', unread: 'Chưa đọc được' },
     time: {
@@ -1872,15 +1877,32 @@ export const vi = {
       } satisfies Record<QuestionTopic, string>,
     },
     settings: {
-      title: 'Chăm sóc khách',
+      title: 'Thông báo & chăm sóc khách',
+      now: 'Báo ngay khi',
+      nowHelp: 'Loại đã tắt vẫn nằm trong Việc đang chờ và trong bản tóm tắt.',
+      kinds: {
+        draft: 'Có tin Claude soạn cần duyệt',
+        waiting: 'Khách chờ quá lâu',
+        failed: 'Tin không gửi được',
+        return: 'Đơn trả hàng còn 3 giờ để trả lời',
+        order: 'Đơn giá thấp bất thường hoặc rất lớn',
+        stock: 'Hàng hết mà trên sàn còn bán',
+        shop: 'Shop bị đăng xuất, cần xác minh hoặc lỗi kết nối',
+        claude: 'Claude ngừng trả lời',
+      } satisfies Record<AlertKind, string>,
+      morning: 'Tóm tắt việc hôm nay',
+      morningHelp: 'Đơn cần gửi và mọi việc còn đang chờ.',
+      evening: 'Tóm tắt kết quả trong ngày',
+      eveningHelp: 'Doanh thu, số đơn và đơn trả hàng hết hạn trong đêm.',
+      at: 'Lúc',
       wait: 'Báo khi khách chờ quá',
       waits: { 10: '10 phút', 15: '15 phút', 30: '30 phút', 60: '1 giờ', 120: '2 giờ' },
-      waitHelp: 'Mỗi lần khách chờ chỉ báo một lần, bằng thông báo trên máy Mac, với mọi shop kể cả shop đang Tắt.',
+      waitHelp: 'Mỗi lần khách chờ chỉ báo một lần, với mọi shop kể cả shop đang Tắt. Không báo khi đã có tin soạn sẵn hoặc đang có người trả lời.',
       quiet: 'Giờ yên lặng',
       quietFrom: 'Yên lặng từ',
       quietTo: 'đến',
-      quietHelp: 'Trong giờ này không báo gì. Hết giờ, ShopDesk gộp lại báo một lần.',
-      bad: 'Báo khi một sản phẩm bị đánh giá thấp',
+      quietHelp: 'Trong giờ này không báo gì. Việc đến trong đêm được gộp vào bản tóm tắt buổi sáng.',
+      bad: 'Đưa vào tóm tắt khi một sản phẩm bị đánh giá thấp',
       low: 'Ít nhất',
       lows: (n: number) => `${n} đánh giá 1–3 sao`,
       share: 'và chiếm từ',
@@ -1888,7 +1910,7 @@ export const vi = {
       days: 'trong',
       dayCounts: (n: number) => `${n} ngày qua`,
       badHelp: 'Một đánh giá xấu không bao giờ đủ để báo.',
-      saved: 'Đã lưu cảnh báo chăm sóc khách',
+      saved: 'Đã lưu cài đặt thông báo',
       failed: 'Không lưu được, vui lòng thử lại',
     },
   },
@@ -2431,7 +2453,7 @@ export const vi = {
     readOnlyHint: 'ShopDesk đang đọc tin của shop này, chưa gửi được, nên chỉ chọn được Chạy thử hoặc Tắt. Claude soạn nháp để bạn xem; bạn vẫn trả lời khách trên trang bán hàng.',
     webOnlyHint: 'ShopDesk chưa đọc được tin của shop này, nên chỉ chọn được Chạy thử hoặc Tắt. Bạn vẫn trả lời khách trên trang bán hàng của shop.',
     navLabel: 'Mục cài đặt',
-    nav: { shops: 'Shop', approvals: 'Duyệt tin', unusual: 'Đơn bất thường', care: 'Chăm sóc khách', autopilot: 'Claude tự động', telegram: 'Telegram', mcp: 'Kết nối Claude', shopManager: 'ShopManager', backup: 'Sao lưu', update: 'Cập nhật' },
+    nav: { shops: 'Shop', approvals: 'Duyệt tin', unusual: 'Đơn bất thường', care: 'Thông báo & chăm sóc khách', autopilot: 'Claude tự động', telegram: 'Telegram', mcp: 'Kết nối Claude', shopManager: 'ShopManager', backup: 'Sao lưu', update: 'Cập nhật' },
   },
   platform: platformName,
   platformBadge,
