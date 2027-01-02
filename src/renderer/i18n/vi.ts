@@ -2453,7 +2453,7 @@ export const vi = {
     readOnlyHint: 'ShopDesk đang đọc tin của shop này, chưa gửi được, nên chỉ chọn được Chạy thử hoặc Tắt. Claude soạn nháp để bạn xem; bạn vẫn trả lời khách trên trang bán hàng.',
     webOnlyHint: 'ShopDesk chưa đọc được tin của shop này, nên chỉ chọn được Chạy thử hoặc Tắt. Bạn vẫn trả lời khách trên trang bán hàng của shop.',
     navLabel: 'Mục cài đặt',
-    nav: { shops: 'Shop', approvals: 'Duyệt tin', unusual: 'Đơn bất thường', care: 'Thông báo & chăm sóc khách', autopilot: 'Claude tự động', telegram: 'Telegram', mcp: 'Kết nối Claude', shopManager: 'ShopManager', backup: 'Sao lưu', update: 'Cập nhật' },
+    nav: { shops: 'Shop', approvals: 'Duyệt tin', unusual: 'Đơn bất thường', care: 'Thông báo', autopilot: 'Claude tự động', telegram: 'Telegram', mcp: 'Kết nối Claude', shopManager: 'ShopManager', backup: 'Sao lưu', update: 'Cập nhật' },
   },
   platform: platformName,
   platformBadge,

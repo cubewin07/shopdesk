@@ -96,7 +96,7 @@ Theo dõi đơn    [ Cần làm 7 ] [ Đang trả 12 ] [ Chờ tiền 41 ] [ Đ�
 - Soonest deadline first, then the largest amount.
 - "Đã nhận hàng" is the same act as in Kho → Hàng hoàn, so nothing enters stock twice. For an order that left before stock was opened, stock grows only if the carrier brought it back after the opening: what was back by then was already counted. Kho follows the same rule, says so, and doesn't receive again what was received here.
 - It is pressed in the order itself, where a note and photos can go with it.
-- A Mac notification comes 24 and 3 hours before a deadline, once each.
+- A Mac notification comes 3 hours before a deadline, once. Deadlines within 24 hours are in the morning and evening summaries (`2027-01-02-owner-alerts-design.md`).
 - When a shop couldn't be read, the page says since when. No news is never shown as good news.
 
 ## 7. Reading

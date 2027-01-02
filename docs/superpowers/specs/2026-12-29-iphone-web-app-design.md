@@ -172,6 +172,8 @@ iOS suspends the app in the background, so on every return to the front it recon
 
 ## 6. Notifications, and replacing Telegram
 
+**Changed 2027-01-02:** what is told right away, what waits for a summary, grouping and quiet hours are now decided in `2027-01-02-owner-alerts-design.md`, which wins where this section differs. The list is built and the Mac app uses it; the phone becomes one more outlet of it.
+
 Everything Telegram does today, and where it goes. Telegram is not removed until every row works.
 
 | Telegram today | In the app |
@@ -189,7 +191,7 @@ Everything Telegram does today, and where it goes. Telegram is not removed until
 | ShopManager alerts | Same, until phase 12 removes ShopManager |
 | Several paired chats | Several paired phones, for example the owner's and the builder's |
 
-**New, which Telegram never had:** a buyer has waited 15 minutes with no draft and no hold, in a shop that isn't Tắt.
+**New, which Telegram never had:** a buyer has waited 15 minutes with no draft and nobody typing, in every shop, Tắt included.
 
 **What a notification says.** The shop and the reason, without the buyer's words: "Bếp Xinh: có nháp cần duyệt". One per chat, where a newer one replaces the older. The icon badge is the number of drafts.
 
@@ -200,7 +202,7 @@ Everything Telegram does today, and where it goes. Telegram is not removed until
 | Which kinds of notification | All on |
 | Which shops | All |
 | Buyer waiting | 15 minutes (5, 15, 30, or never) |
-| Quiet hours | Off. During them nothing is pushed, but everything is still in Cần bố |
+| Quiet hours | 22:00 to 07:00, as on the Mac. During them nothing is pushed, but everything is still in Cần bố |
 | Show the buyer's words on the lock screen | Off |
 
 **How they are sent.** The Mac sends them to Apple's push service itself, with no Apple Developer account and no public address. iOS allows this only for an app **added to the Home Screen**, after a tap on "Bật thông báo", and every push must show a notification. We use Apple's declarative format (iOS 18.4 or later) only. It carries the page to open, which should avoid a reported WebKit bug where tapping a notification fails when the app was fully closed. Checked on his iPhone in step C.
