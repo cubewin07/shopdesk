@@ -1,4 +1,4 @@
-import type { Platform, SessionState } from '../core/domain';
+import type { Platform, SessionState, ShopProblem } from '../core/domain';
 import type { SettlementRead } from '../core/finance/settlement-reads';
 
 export type { Platform, SessionState };
@@ -121,7 +121,8 @@ export type ConnectorEvent =
   | { type: 'conversation.updated'; conversation: Conversation }
   | { type: 'order.updated'; order: Order }
   | { type: 'session.changed'; state: SessionState }
-  | { type: 'connector.error'; error: string };
+  /** `error` is for the log, `problem` is what the owner is told. */
+  | { type: 'connector.error'; error: string; problem: ShopProblem };
 
 /** The connector's handle on a shop's hidden worker page. */
 export interface PageHandle {

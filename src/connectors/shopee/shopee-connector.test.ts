@@ -349,7 +349,7 @@ describe('ShopeeConnector', () => {
     const bad = { ...text.payload, message_content: '{oops' };
     h.drains.push({ frames: [bad, bad], seen: { url: 'u', name: 'n' }, own: null, dropped: 0 });
     await h.tick(1500);
-    expect(h.events).toEqual([{ type: 'connector.error', error: 'shopee push: message_content is not JSON' }]);
+    expect(h.events).toEqual([{ type: 'connector.error', error: 'shopee push: message_content is not JSON', problem: 'changed' }]);
   });
 
   test('no chat worker after 20 s: joins it by URL and name; still nothing after 60 s: reports it', async () => {
@@ -363,7 +363,32 @@ describe('ShopeeConnector', () => {
     expect(h.scripts.some((s) => s.includes('calcConnections') && s.includes('vn_live_seller-push-ws'))).toBe(true);
     h.advance(40_000);
     await h.tick(1500);
-    expect(h.events).toEqual([{ type: 'connector.error', error: 'shopee: không đọc được tin (không thấy kênh chat của Seller Center)' }]);
+    expect(h.events).toEqual([{ type: 'connector.error', error: 'shopee: không đọc được tin (không thấy kênh chat của Seller Center)', problem: 'messages' }]);
+  });
+
+  test('a lost chat channel is tried again at each session check, and said to be back', async () => {
+    const h = harness();
+    await h.attach();
+    h.events.length = 0;
+    const none: TapDrain = { frames: [], seen: null, own: null, dropped: 0 };
+    const giveUp = async () => {
+      h.drains.push(none, none);
+      h.advance(61_000);
+      await h.tick(1500);
+      await h.tick(1500);
+    };
+    await giveUp();
+    expect(h.events).toMatchObject([{ type: 'connector.error', problem: 'messages' }]);
+    await h.tick(300_000);
+    expect(h.loads).toHaveLength(2);
+    h.domReady();
+    await new Promise((r) => setTimeout(r, 0));
+    await giveUp();
+    expect(h.events).toHaveLength(2);
+    await h.tick(1500); // the channel shows up
+    expect(h.events.slice(2)).toEqual([{ type: 'session.changed', state: 'ok' }]);
+    await h.tick(300_000);
+    expect(h.loads).toHaveLength(2);
   });
 
   test('on the login site the shop is logged out, and reading parts skip quietly', async () => {

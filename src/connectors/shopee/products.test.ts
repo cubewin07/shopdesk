@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import fixture from '../../../test/fixtures/shopee/product-list.json';
 import type { PageRequest, PageResponse } from './page-api';
+import { UnreachableError } from '../registry';
 import { listShopeeProducts, toProducts } from './products';
 
 const res = (json: unknown): PageResponse => ({ status: 200, redirected: false, finalUrl: '', json });
@@ -71,5 +72,9 @@ describe('Shopee products', () => {
 
   test('a failed page is an error, not an empty catalogue', async () => {
     await expect(listShopeeProducts(async () => ({ status: 0, redirected: true, redirect: true, finalUrl: '', json: null }), { limit: 10 })).rejects.toThrow();
+  });
+
+  test('a request that could not be made is not an answer from Shopee', async () => {
+    await expect(listShopeeProducts(async () => ({ status: 0, redirected: false, error: 'network', finalUrl: '', json: null }), { limit: 10 })).rejects.toBeInstanceOf(UnreachableError);
   });
 });

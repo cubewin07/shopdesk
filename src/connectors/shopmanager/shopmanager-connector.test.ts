@@ -190,9 +190,9 @@ describe('ShopManagerConnector', () => {
     expect(c.calls.find((x) => x.tool === 'sm_tiktok_chat_reply')?.args).toEqual({ id: 'loc-tt-1', shopId: 'sm-shop-tiktok-1', text: 'Dạ' });
   });
 
-  test('getSessionState is logged_out when health fails', async () => {
+  test("getSessionState can't tell when Shop Manager doesn't answer", async () => {
     const h = harness(fakeClient({ healthy: false }));
-    expect(await h.connector.getSessionState()).toBe('logged_out');
+    expect(await h.connector.getSessionState()).toBe('unknown');
   });
 
   test('detect on a thread ShopManager has not synced asks it to fetch unread chats, then re-reads', async () => {

@@ -27,6 +27,22 @@ export class SourceUnavailableError extends Error {
   }
 }
 
+/** The shop's page could not make the request at all: no network, or the shop's proxy is down. */
+export class UnreachableError extends Error {
+  constructor(what: string) {
+    super(`${what}: unreachable`);
+    this.name = 'UnreachableError';
+  }
+}
+
+/** The platform answered in a format ShopDesk doesn't know: trying again won't help. */
+export class FormatChangedError extends Error {
+  constructor(what: string) {
+    super(what);
+    this.name = 'FormatChangedError';
+  }
+}
+
 /** Lazada only loads its seller site for now. */
 function lazadaConnector(): PlatformConnector {
   const platform = 'lazada';

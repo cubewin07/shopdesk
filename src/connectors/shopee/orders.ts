@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UnreachableError } from '../registry';
 import type { Order, OrderItem, OrderStatus } from '../types';
 import type { PageRequest, PageResponse } from './page-api';
 
@@ -29,6 +30,7 @@ export interface OrderCounts {
 
 export async function shopeeOrderCounts(fetchPage: (req: PageRequest) => Promise<PageResponse>, shopId: string): Promise<OrderCounts> {
   const r = await fetchPage(orderMetaRequest(shopId));
+  if (r.error) throw new UnreachableError('shopee order counts');
   if (r.status !== 200) throw new Error(`shopee order counts: HTTP ${r.status}${r.redirect ? ' (redirect)' : ''}`);
   const t = MetaSchema.parse(r.json).data.OrderListTabMeta[0]!;
   return { all: t.all_tab_meta.l1_meta, unpaid: t.unpaid_tab_meta.l1_meta, toShip: t.to_ship_tab_meta.l1_meta, shipping: t.shipping_tab_meta.l1_meta, completed: t.completed_tab_meta.l1_meta };

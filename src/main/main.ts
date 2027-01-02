@@ -280,6 +280,7 @@ app.whenReady().then(async () => {
   const chats = new ChatSyncStore(db);
   const returnsStore = new ReturnsStore(db);
   const connectors = new ConnectorHost({
+    isOnline: () => net.isOnline(),
     repo,
     connectorFor: (shop) => {
       const other = sm.connectorFor(shop);

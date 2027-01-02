@@ -83,6 +83,8 @@ export class ShopeeConnector implements PlatformConnector {
   private pageSince = 0;
   private joinTried = false;
   private reportedNoWorker = false;
+  /** No live messages come in. The page is loaded again at each session check until they do, and each try that fails is said. */
+  private chatLost = false;
   private reportedErrors = new Set<string>();
   private reportedChatProblems = new Set<string>();
   private loggedOrderShape = false;
@@ -436,7 +438,7 @@ export class ShopeeConnector implements PlatformConnector {
   private mismatch(error: string): void {
     if (this.reportedErrors.has(error)) return;
     this.reportedErrors.add(error);
-    this.emit({ type: 'connector.error', error });
+    this.emit({ type: 'connector.error', error, problem: 'changed' });
   }
 
   private mergeMessages(conversationId: string, fetched: Message[]): void {
@@ -543,6 +545,10 @@ export class ShopeeConnector implements PlatformConnector {
   }
 
   private checkTap(d: TapDrain): void {
+    if (d.seen && this.chatLost) {
+      this.chatLost = false;
+      if (this.lastState === 'ok') this.emit({ type: 'session.changed', state: 'ok' });
+    }
     if (d.seen || (d.own && d.own.connections !== 1)) return;
     const age = this.now() - this.pageSince;
     if (!this.joinTried && age >= JOIN_AFTER_MS) {
@@ -552,7 +558,8 @@ export class ShopeeConnector implements PlatformConnector {
         .catch(() => undefined);
     } else if (!this.reportedNoWorker && age >= GIVE_UP_AFTER_MS) {
       this.reportedNoWorker = true;
-      this.emit({ type: 'connector.error', error: 'shopee: không đọc được tin (không thấy kênh chat của Seller Center)' });
+      this.chatLost = true;
+      this.emit({ type: 'connector.error', error: 'shopee: không đọc được tin (không thấy kênh chat của Seller Center)', problem: 'messages' });
     }
   }
 
@@ -573,6 +580,7 @@ export class ShopeeConnector implements PlatformConnector {
       if (res) this.log('shopee session unclear', { status: res.status, redirect: Boolean(res.redirect), code: (res.json as { code?: unknown } | null)?.code ?? null });
       return;
     }
+    if (state === 'ok' && this.chatLost) await this.load();
     if (state === this.lastState && !(state === 'ok' && this.ctx?.syncFailed?.())) return;
     if (state === 'ok' && this.lastState !== 'ok') this.ordersRefused = this.incomeRefused = this.returnsRefused = false; // the owner logged in, so any verification is done
     this.lastState = state;

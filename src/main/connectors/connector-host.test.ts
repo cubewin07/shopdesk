@@ -15,7 +15,7 @@ import { openDb } from '../../core/store/db';
 import { ShopsRepo } from '../../core/store/shops-repo';
 import { ReturnsStore } from '../../core/tracking/returns-store';
 import { FakeConnector } from '../../connectors/fake/fake-connector';
-import { connectorFor, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
+import { connectorFor, NotLoggedInError, SourceUnavailableError, UnreachableError } from '../../connectors/registry';
 import type { PageHandle, PlatformReturn } from '../../connectors/types';
 import { ConnectorHost, type ConnectorHostDeps } from './connector-host';
 
@@ -243,7 +243,7 @@ describe('ConnectorHost', () => {
     const logs: [string, unknown][] = [];
     const s = setup('fake', { log: (m, d) => logs.push([m, d]) });
     await s.host.attach(s.shop);
-    s.attachSpy.mock.calls[0]![0].emit({ type: 'connector.error', error: 'boom' });
+    s.attachSpy.mock.calls[0]![0].emit({ type: 'connector.error', error: 'boom', problem: 'messages' });
     expect(logs).toContainEqual(['connector error', { shopId: s.shop.id, error: 'boom' }]);
     expect(s.repo.get(s.shop.id)!.status).toBe('degraded');
   });
@@ -258,8 +258,68 @@ describe('ConnectorHost', () => {
     ctx.emit({ type: 'session.changed', state: 'ok' });
     await flush();
     expect(s.repo.get(s.shop.id)!.status).toBe('active');
-    ctx.emit({ type: 'connector.error', error: 'boom' });
+    ctx.emit({ type: 'connector.error', error: 'boom', problem: 'messages' });
     expect(ctx.syncFailed!()).toBe(false);
+  });
+
+  describe('why a shop does not work', () => {
+    const problem = (s: ReturnType<typeof setup>) => s.repo.get(s.shop.id)!.problem;
+    const status = (s: ReturnType<typeof setup>) => s.repo.get(s.shop.id)!.status;
+
+    test('names the part that failed, and the one that is left when the other recovers', async () => {
+      const s = setup('fake');
+      const products = vi.spyOn(s.fake, 'listProducts').mockRejectedValue(new Error('HTTP 500'));
+      const orders = vi.spyOn(s.fake, 'listOrders').mockRejectedValue(new Error('HTTP 500'));
+      await s.host.attach(s.shop);
+      expect(problem(s)).toBe('orders');
+      orders.mockResolvedValue([]);
+      const emit = s.attachSpy.mock.calls[0]![0].emit;
+      emit({ type: 'session.changed', state: 'ok' });
+      // Not fine in between: the time it has been failing would start again.
+      expect(status(s)).toBe('degraded');
+      await flush();
+      expect(problem(s)).toBe('products');
+      products.mockResolvedValue([]);
+      emit({ type: 'session.changed', state: 'ok' });
+      await flush();
+      expect([status(s), problem(s)]).toEqual(['active', null]);
+    });
+
+    test('without a network no shop is marked, and what was missed is read afterwards', async () => {
+      let online = false;
+      const s = setup('fake', { isOnline: () => online });
+      const products = vi.spyOn(s.fake, 'listProducts').mockRejectedValueOnce(new UnreachableError('products'));
+      await s.host.attach(s.shop);
+      const { emit, syncFailed } = s.attachSpy.mock.calls[0]![0];
+      emit({ type: 'connector.error', error: 'no chat channel', problem: 'messages' });
+      expect(status(s)).toBe('active');
+      expect(s.events.some((e) => e.type === 'connector.error')).toBe(false);
+      expect(syncFailed!()).toBe(true);
+      online = true;
+      emit({ type: 'session.changed', state: 'ok' });
+      await flush();
+      expect(products).toHaveBeenCalledTimes(2);
+      expect(syncFailed!()).toBe(false);
+    });
+
+    test('with a network, a page that can’t make requests is marked as that', async () => {
+      const s = setup('fake', { isOnline: () => true });
+      vi.spyOn(s.fake, 'listProducts').mockRejectedValue(new UnreachableError('products'));
+      await s.host.attach(s.shop);
+      expect(problem(s)).toBe('unreachable');
+    });
+
+    test('Shop Manager closing is said even offline, but never instead of a login', async () => {
+      const s = setup('fake', { isOnline: () => false });
+      await s.host.attach(s.shop);
+      const emit = s.attachSpy.mock.calls[0]![0].emit;
+      const closed = { type: 'connector.error', error: 'x', problem: 'shopmanager_closed' } as const;
+      emit(closed);
+      expect(problem(s)).toBe('shopmanager_closed');
+      emit({ type: 'session.changed', state: 'verification_required' });
+      emit(closed);
+      expect([status(s), problem(s)]).toEqual(['needs_login', 'verification_required']);
+    });
   });
 
   test('a shop left marked as broken by an earlier launch is cleared once its chats are read', async () => {

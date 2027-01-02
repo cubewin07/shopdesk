@@ -349,8 +349,8 @@ describe('with Shop Manager as the second source', () => {
     const { emit } = vi.mocked(h.other!.attach).mock.calls[0]![0];
     emit({ type: 'session.changed', state: 'ok' });
     expect(h.states()).toEqual(['logged_out']);
-    emit({ type: 'connector.error', error: 'poll' });
-    expect(h.events.at(-1)).toEqual({ type: 'connector.error', error: 'poll' });
+    emit({ type: 'connector.error', error: 'poll', problem: 'messages' });
+    expect(h.events.at(-1)).toEqual({ type: 'connector.error', error: 'poll', problem: 'messages' });
     await h.connector.detach();
     expect(h.other!.detach).toHaveBeenCalled();
   });
