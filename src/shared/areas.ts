@@ -1,3 +1,4 @@
+import type { OrderWorkApi } from './order-work';
 import type { StockApi } from './stock';
 import type { TrackApi } from './track';
 import type { CashApi, TradeApi } from './trade';
@@ -8,6 +9,7 @@ export interface Areas {
   trade: TradeApi;
   cash: CashApi;
   track: TrackApi;
+  orderWork: OrderWorkApi;
 }
 export type AreaName = keyof Areas;
 type Methods = { [A in AreaName]: Record<keyof Areas[A], true> };
@@ -22,6 +24,7 @@ const METHODS: Methods = {
   },
   cash: { page: true, add: true, move: true, count: true, undo: true },
   track: { page: true, order: true, receive: true, settle: true, addPhotos: true, openPhotos: true },
+  orderWork: { picks: true, print: true, prepared: true, story: true },
 };
 export const areaMethods = <A extends AreaName>(area: A): (keyof Areas[A] & string)[] => Object.keys(METHODS[area]) as (keyof Areas[A] & string)[];
 export const areaChannel = (area: AreaName, method: string): string => `${area}:${method}`;

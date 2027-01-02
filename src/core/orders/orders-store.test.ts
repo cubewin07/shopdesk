@@ -256,3 +256,13 @@ describe('OrdersStore.buyerGap', () => {
     expect(store.buyerGap(conversationId)).toEqual({ kind: 'chat_unknown' });
   });
 });
+
+test('a page says what the orders of each status add up to, and how many have no total', () => {
+  store.upsert(a, order({ platformOrderId: 'M1', status: 'to_ship', total: 200_000 }));
+  store.upsert(b, order({ platformOrderId: 'M2', status: 'to_ship', total: 50_000 }));
+  store.upsert(b, order({ platformOrderId: 'M3', status: 'to_ship', total: 0 }));
+  store.upsert(b, order({ platformOrderId: 'M4', status: 'to_ship', total: 30, currency: 'USD' }));
+  store.upsert(a, order({ platformOrderId: 'M5', status: 'shipping', total: 70_000 }));
+  expect(store.page({ statuses: ['shipping'] })).toMatchObject({ counts: { to_ship: 4, shipping: 1 }, money: { to_ship: 250_000, shipping: 70_000 }, unpriced: { to_ship: 2, shipping: 0 } });
+  expect(store.page({ shopId: a }).money).toEqual({ to_ship: 200_000, shipping: 70_000 });
+});

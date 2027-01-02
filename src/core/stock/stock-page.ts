@@ -2,7 +2,7 @@ import { DAY_MS } from '../stats/vn-time';
 import type { Database } from '../store/db';
 import type { GoodsStore } from './goods-store';
 import type { LinksStore } from './links-store';
-import { listingsToChange, shopsWithoutProducts, unlinkedListings, type ListingToChange, type UnlinkedListing } from './listings';
+import { linkedShares, listingsToChange, shopsWithoutProducts, unlinkedListings, type LinkedShare, type ListingToChange, type UnlinkedListing } from './listings';
 import type { Stock } from './stock';
 import type { Goods, Level, OrderToCheck, PriceList, UnknownListing } from './types';
 
@@ -35,6 +35,8 @@ export interface StockPage {
   /** On sale, and linked to nothing. */
   unlinked: UnlinkedListing[];
   unknown: UnknownListing[];
+  /** By shop. */
+  linked: LinkedShare[];
   /** Pieces sold that the source only counts, so they are in no list and left no stock. */
   unnamed: number;
   toCheck: OrderToCheck[];
@@ -71,6 +73,7 @@ export function stockPage(d: { db: Database; goods: GoodsStore; links: LinksStor
     blind: unread.filter((id) => !linked.has(id)),
     unlinked: openedAt ? unlinkedListings(d.db, matcher, unknown, d.stock.soldListings(since)) : [],
     unknown,
+    linked: openedAt ? linkedShares(d.db, d.links, matcher, unknown) : [],
     unnamed: d.stock.unnamed(),
     toCheck: d.stock.toCheck(),
   };

@@ -15,7 +15,7 @@ export function useOrdersPage(filter: OrderFilter): OrdersPage | null {
     };
     refresh();
     const off = window.shopdesk.onEvent((e) => {
-      if (e.type === 'order.updated' || e.type === 'orders.synced' || e.type === 'orders.unusual_changed' || e.type === 'shop.removed') refresh();
+      if (e.type === 'order.updated' || e.type === 'orders.synced' || e.type === 'orders.unusual_changed' || e.type === 'orders.prepared_changed' || e.type === 'shop.removed') refresh();
     });
     return () => {
       off();

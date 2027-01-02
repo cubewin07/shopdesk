@@ -31,6 +31,8 @@ export type AppEvent =
   | { type: 'order.unusual'; shopId: string; orders: { platformOrderId: string; reason: UnusualReason; detail: string }[] }
   /** Which orders are unusual changed, or what is said about them. */
   | { type: 'orders.unusual_changed' }
+  /** Orders were marked as prepared, or no longer are. */
+  | { type: 'orders.prepared_changed' }
   | { type: 'reviews.synced'; shopId: string }
   /** A shop's returns were read, or what was done about one of its orders changed. */
   | { type: 'returns.changed'; shopId: string }

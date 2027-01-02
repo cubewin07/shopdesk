@@ -134,3 +134,18 @@ test('of those, the products that sell most come first, with their variants toge
   stock.open([{ goodsId: pan, sellable: 2 }]);
   expect(page().unlinked.map((l) => [l.name, l.variant, l.sold, l.soldInAll])).toEqual([['Vá', 'Xanh', 2, 6], ['Vá', 'Đen', 0, 6], ['Ấm', 'Mặc định', 0, 0]]);
 });
+
+test('each shop says how much of what it offers is linked, or that its products can’t be read', () => {
+  const unread = new ShopsRepo(db).create({ platform: 'tiktok', displayName: 'Chưa đọc' }).id;
+  const products = new ProductsStore(db, () => new Date(now));
+  const v = (name: string, there: number, sku?: string) => ({ name, price: 1, stock: there, ...(sku && { sku }) });
+  products.upsert(shop, { platformProductId: '1', name: 'Chảo A', variants: [v('24cm', 3, 'CHAO'), v('26cm', 2), v('28cm', 0)] });
+  products.upsert(shop, { platformProductId: '2', name: 'Quà', variants: [v('Mặc định', 5)] });
+  links.set(shop, { name: 'Quà', variant: 'Mặc định' }, null, 'owner');
+  links.set(unread, { name: 'Nồi X' }, pot, 'file');
+  expect(page().linked).toEqual([]);
+  stock.open([{ goodsId: pan, sellable: 6 }, { goodsId: pot, sellable: 30 }]);
+  now += 1000;
+  order('A', 'to_ship', [{ name: 'Chảo A', variant: '26cm', quantity: 1, price: 1 }]);
+  expect(page().linked).toEqual([{ shopId: shop, onSale: 3, linked: 2, soldUnlinked: 1 }, { shopId: unread, onSale: null, linked: 1, soldUnlinked: 0 }]);
+});

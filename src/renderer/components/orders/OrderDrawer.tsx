@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Shop } from '../../../core/domain';
 import type { OrderFlag, StoredOrder } from '../../../core/orders/orders-store';
 import { vi } from '../../i18n/vi';
 import { PlatformBadge } from '../PlatformBadge';
 import { Drawer } from '../ui/Drawer';
 import { Flags } from './Flags';
+import { OrderStory, type StoryLinks } from './OrderStory';
 import { formatDateTime, formatMoney, orderStatusLabel, statusClass, totalText } from './format';
 
 const t = vi.orders.drawer;
@@ -21,6 +22,8 @@ export interface OrderDetailProps {
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
   onDismiss?: (flag: OrderFlag) => void;
+  /** Where the order is, above what is in it. */
+  story?: ReactNode;
   /** When true, omits outer padding and action footer (supplied by the enclosing Drawer). */
   embedded?: boolean;
 }
@@ -62,7 +65,7 @@ function OrderActions({
 }
 
 /** Order detail body: items, variant × quantity, price, total, buyer, tracking copy, and quick navigation. */
-export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConversation, onOpenShop, onDismiss, embedded = false }: OrderDetailProps) {
+export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConversation, onOpenShop, onDismiss, story, embedded = false }: OrderDetailProps) {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -101,6 +104,8 @@ export function OrderDetail({ order, shop, buyerName, conversationId, onOpenConv
           </div>
         </section>
       )}
+
+      {story}
 
       <dl className="grid grid-cols-1 gap-3.5 rounded-[18px] border-2 border-line bg-white/60 p-4 text-sm">
         <div className="flex items-start justify-between gap-4">
@@ -195,10 +200,11 @@ export interface OrderDrawerProps {
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
   onDismiss?: (flag: OrderFlag) => void;
+  links?: StoryLinks;
 }
 
 /** Right-hand order detail sheet backed by the shared `ui/Drawer` shell. */
-export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, onOpenConversation, onOpenShop, onDismiss }: OrderDrawerProps) {
+export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, onOpenConversation, onOpenShop, onDismiss, links }: OrderDrawerProps) {
   const lastOrderRef = useRef<ShownOrder | null>(order);
   if (order) lastOrderRef.current = order;
   const displayOrder = order ?? lastOrderRef.current;
@@ -240,6 +246,7 @@ export function OrderDrawer({ order, shop, buyerName, conversationId, onClose, o
           onOpenConversation={onOpenConversation}
           onOpenShop={onOpenShop}
           onDismiss={onDismiss}
+          story={<OrderStory key={`${displayOrder.shopId}|${displayOrder.platformOrderId}`} order={displayOrder} links={links} />}
           embedded
         />
       )}

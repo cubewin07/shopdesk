@@ -208,6 +208,19 @@ export class Stock {
     };
   }
 
+  /** Where the goods of one order are. */
+  standing(shopId: string, platformOrderId: string): { state: 'closed' | 'before' | 'held' | 'taken' | 'none'; lines: { name: string; quantity: number }[]; unlinked: boolean } {
+    if (!this.openedAt()) return { state: 'closed', lines: [], unlinked: false };
+    const matcher = this.matcher();
+    const o = this.tracked(shopId).find((x) => x.id === platformOrderId);
+    const taken = this.takenByOrder(shopId).get(orderKey(shopId, platformOrderId));
+    const named = (parts: Iterable<[string, number]>) => [...parts].flatMap(([id, quantity]) => (quantity > 0 ? [{ name: matcher.get(id)?.name ?? '', quantity }] : []));
+    const unlinked = o !== undefined && !this.needs(matcher, o).known;
+    if (taken) return { state: 'taken', lines: named(taken), unlinked };
+    if (!o) return { state: 'before', lines: [], unlinked: false };
+    return WAITING.has(o.status) ? { state: 'held', lines: named(sumUp(this.needs(matcher, o).parts)), unlinked } : { state: 'none', lines: [], unlinked };
+  }
+
   /** Newest first. */
   history(goodsId: string, limit = 200): Move[] {
     return this.d.db

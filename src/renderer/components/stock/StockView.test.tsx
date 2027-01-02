@@ -5,12 +5,13 @@ import type { Shop } from '../../../core/domain';
 import type { StockPage, StockRow } from '../../../core/stock/stock-page';
 import type { StockApi } from '../../../shared/stock';
 import { ToastProvider } from '../ui/Toast';
+import { LinksPage } from './LinksPage';
 import { StockView, type StockSection } from './StockView';
 
 afterEach(cleanup);
 
 const row = (id: string, over: Partial<StockRow> = {}): StockRow => ({ id, sku: id.toUpperCase(), barcode: null, name: `Hàng ${id}`, unit: 'Cái', minStock: null, active: true, parts: [], onHand: 9, held: 2, sellable: 7, sold: 14, daysLeft: 14, low: false, prices: {}, listings: 0, ...over });
-const page = (over: Partial<StockPage> = {}): StockPage => ({ openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi', { low: true, sellable: 1, daysLeft: 2, barcode: '893500' }), row('bo', { parts: [{ goodsId: 'chao', quantity: 1 }] })], priceLists: [{ id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], blind: [], unlinked: [], unknown: [], unnamed: 0, toCheck: [], ...over });
+const page = (over: Partial<StockPage> = {}): StockPage => ({ openedAt: '2026-12-31T14:00:00.000Z', rows: [row('chao'), row('noi', { low: true, sellable: 1, daysLeft: 2, barcode: '893500' }), row('bo', { parts: [{ goodsId: 'chao', quantity: 1 }] })], priceLists: [{ id: 'si', name: 'Giá sỉ' }], toChange: [], unread: [], blind: [], unlinked: [], unknown: [], linked: [], unnamed: 0, toCheck: [], ...over });
 const shops = [{ id: 's1', platform: 'shopee', displayName: 'Bếp Xinh' }] as Shop[];
 
 const click = (el: HTMLElement) => fireEvent.click(el);
@@ -153,4 +154,18 @@ test('an unknown listing is linked to goods found by name; an unclear order is s
   expect(stock.link).toHaveBeenCalledWith({ shopId: 's1', name: 'Chảo lạ', variant: '' }, 'noi');
   click(screen.getByRole('button', { name: 'Đã gửi đi' }));
   expect(stock.decide).toHaveBeenCalledWith('s1', 'A1', 'left');
+});
+
+test('Liên kết says how far each shop is, and nothing once every shop is done', async () => {
+  const two = [...shops, { id: 's2', platform: 'tiktok', displayName: 'Bếp Hai' }] as Shop[];
+  const linked = [{ shopId: 's1', onSale: 8, linked: 2, soldUnlinked: 3 }, { shopId: 's2', onSale: null, linked: 5, soldUnlinked: 0 }];
+  const show = (p: StockPage) => render(<LinksPage page={p} shops={two} />, { wrapper: ToastProvider });
+  show(page({ linked }));
+  const rows = screen.getAllByTestId('linked-share').map((r) => r.textContent);
+  expect(rows[0]).toContain('2 trên 8 (25%)');
+  expect(rows[0]).toContain('3 sản phẩm đã bán mà chưa liên kết');
+  expect(rows[1]).toContain('Chưa đọc được sản phẩm của shop, đã liên kết 5');
+  cleanup();
+  show(page({ linked: [{ shopId: 's1', onSale: 8, linked: 8, soldUnlinked: 0 }] }));
+  expect(screen.queryByTestId('linked-share')).toBeNull();
 });

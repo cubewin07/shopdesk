@@ -8,7 +8,7 @@ import { formatCount, vnDate } from '../overview/format';
 import { List } from '../overview/List';
 import { PlatformBadge } from '../PlatformBadge';
 import { Dialog } from '../ui/Dialog';
-import { More, PAGE, readCount } from './parts';
+import { Figure, More, PAGE, readCount } from './parts';
 
 const t = vi.stock.returns;
 const readReturns = () => window.shopdesk.trade.returns();
@@ -43,6 +43,13 @@ export function ReturnsPage({ page, shops }: { page: StockPage; shops: Shop[] })
   }
   return (
     <div data-testid="stock-returns" className="flex flex-col gap-8">
+      <dl data-testid="return-figures" className="grid grid-cols-4 gap-x-8 gap-y-4 max-lg:grid-cols-2">
+        {(['away', 'saidBack', 'received', 'lost'] as const).map((k) => (
+          <Figure key={k} label={t.figures[k]} tone={data.figures[k] > 0 && (k === 'saidBack' || k === 'lost') ? 'text-lacquer' : ''}>
+            {formatCount(data.figures[k])}
+          </Figure>
+        ))}
+      </dl>
       <div className="flex flex-col gap-4">
         <p className="max-w-[76ch]">{t.intro}</p>
         <form onSubmit={(e) => void find(e)} className="flex flex-wrap items-end gap-3">
@@ -72,6 +79,7 @@ export function ReturnsPage({ page, shops }: { page: StockPage; shops: Shop[] })
                     #{r.platformOrderId} <span className="font-normal text-muted">{t.why[r.status]}</span>
                   </span>
                   <span className="text-note text-muted">{[shop?.displayName, r.updatedAt && vnDate(r.updatedAt), whatOf(r)].filter(Boolean).join(' · ')}</span>
+                  {r.backAt && <span className="text-note font-semibold text-lacquer">{t.backAt(vnDate(r.backAt))}</span>}
                   {r.counted && <span className="text-note text-muted">{t.counted}</span>}
                 </span>
                 <button type="button" className="btn-secondary min-h-9 px-4 text-sm" onClick={() => void all(r).catch(() => setSaid(vi.stock.failed))}>

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Shop } from '../../../core/domain';
 import type { StoredOrder } from '../../../core/orders/orders-store';
+import type { OrderStory } from '../../../core/orders/order-story';
+import type { ShopDeskApi } from '../../../shared/ipc';
 import { OverlayProvider, useOverlayOpen } from '../ui/overlay';
 import { OrderDetail, OrderDrawer } from './OrderDrawer';
 
@@ -149,6 +151,49 @@ function OverlayProbe() {
 }
 
 describe('OrderDrawer', () => {
+  const story = vi.fn<(shopId: string, id: string) => Promise<OrderStory | null>>(async () => null);
+  beforeEach(() => {
+    window.shopdesk = { orderWork: { story }, onEvent: () => () => {} } as unknown as ShopDeskApi;
+  });
+
+  const told: OrderStory = {
+    steps: [{ kind: 'placed', done: true, at: '2026-12-10T03:15:00.000Z' }, { kind: 'sent', done: true, at: null }, { kind: 'delivered', done: false, at: null }, { kind: 'paid', done: false, at: null }],
+    stock: { state: 'taken', lines: [{ name: 'Chảo 26', quantity: 2 }], unlinked: true },
+    money: { state: 'waiting', paid: null, at: '2026-12-20T03:00:00.000Z', dueAt: '2026-12-24T03:00:00.000Z' },
+    back: { state: 'said_back', at: '2026-12-22T03:00:00.000Z', outcome: null },
+    tracked: true,
+  };
+  const open = async (over: Partial<OrderStory>) => {
+    cleanup();
+    story.mockResolvedValue({ ...told, ...over });
+    const links = { onOpenLinks: vi.fn(), onOpenReturns: vi.fn(), onOpenTracking: vi.fn() };
+    render(<OverlayProvider><OrderDrawer order={sampleOrder} shop={tiktokShop} buyerName="Khách Hà" conversationId={undefined} onClose={() => {}} onOpenConversation={() => {}} links={links} /></OverlayProvider>);
+    return { links, section: await screen.findByTestId('order-story') };
+  };
+
+  test('tells how far the order is and where its goods and money are, with a way to each page', async () => {
+    const { links, section } = await open({});
+    expect(story).toHaveBeenCalledWith('s1', 'TT-9012');
+    expect(screen.getByTestId('step-placed').textContent).toMatch(/^Đặt hàng, xong10:15, 10\/12$/);
+    expect(screen.getByTestId('step-sent').textContent).toBe('Gửi đi, xong');
+    expect(screen.getByTestId('step-paid').textContent).toBe('Tiền về, chưa');
+    expect(section.textContent).toContain('Đã trừ 2 × Chảo 26. Có sản phẩm chưa liên kết nên chưa trừ kho');
+    expect(section.textContent).toContain('Sàn chưa trả, hỏi lần cuối ngày 20/12, hạn 24/12');
+    expect(section.textContent).toContain('Sàn báo hàng về ngày 22/12, shop chưa nhận');
+    fireEvent.click(screen.getByRole('button', { name: 'Liên kết' }));
+    expect(links.onOpenLinks).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xem chi tiết' })[0]!);
+    expect(links.onOpenTracking).toHaveBeenCalledWith({ shopId: 's1', platformOrderId: 'TT-9012' });
+  });
+
+  test('a shop that isn’t followed leads to Hàng hoàn, and a charge isn’t called a payment', async () => {
+    const { links, section } = await open({ tracked: false, stock: { ...told.stock, unlinked: false }, back: { state: 'unknown', at: null, outcome: null }, money: { state: 'paid', paid: -12_000, at: '2026-12-20T03:00:00.000Z', dueAt: null } });
+    expect(section.textContent).toMatch(/Tính chung, sàn trừ của shop 12\.000\s₫/);
+    expect(screen.queryByRole('button', { name: 'Xem chi tiết' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Nhận hàng' }));
+    expect(links.onOpenReturns).toHaveBeenCalledOnce();
+  });
+
   test('registers with OverlayProvider and closes on Escape and backdrop click', () => {
     const onClose = vi.fn();
     render(
