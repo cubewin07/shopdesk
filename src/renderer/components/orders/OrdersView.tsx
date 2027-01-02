@@ -20,7 +20,10 @@ import { keepFilters, NO_FILTERS, startFilters, type Filters, type OrdersStart, 
 import { ToShip } from './ToShip';
 import { OrdersFreshness } from './OrdersFreshness';
 import { OrderDrawer } from './OrderDrawer';
-import { OrdersTable } from './OrdersTable';
+import { orderKey, OrdersTable } from './OrdersTable';
+import type { StoryLinks } from './OrderStory';
+import { PickDialog } from './PickDialog';
+import type { OrderRef } from '../../../core/orders/prep-store';
 
 export type { OrdersStart } from './filters';
 
@@ -46,6 +49,8 @@ const daysAgoStart = (n: number) => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n).toISOString();
 };
+
+type Prep = 'all' | 'no' | 'yes';
 
 const CHIP_TRANSITION = 'transition-colors duration-150 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none';
 
@@ -86,6 +91,7 @@ export function OrdersView({
   initialShopId = '',
   onOpenConversation,
   onOpenShop,
+  links,
 }: {
   shops: Shop[];
   /** Opened from Tổng quan: start with only these orders. */
@@ -94,6 +100,8 @@ export function OrdersView({
   initialShopId?: string;
   onOpenConversation: (conversationId: string) => void;
   onOpenShop?: (shopId: string) => void;
+  /** Pages that say more about an order. */
+  links?: StoryLinks;
 }) {
   const [filters, setFilters] = useState<Filters>(() => startFilters(initialFilter, initialShopId, shops.map((s) => s.id)));
   const { platform, shopId, picked, typed, period, from, to, sort } = filters;
@@ -101,6 +109,10 @@ export function OrdersView({
   const set = (change: Partial<Filters>) => {
     const next = { ...filters, ...change };
     setFilters(next);
+    if (next.picked !== picked) {
+      setPrep('all');
+      setTicked(new Set());
+    }
     // Here and not in an effect: what a link opened isn't the owner's choice until they change something.
     keepFilters(next);
   };
@@ -110,6 +122,9 @@ export function OrdersView({
   /** Once the shared stock is open, the store sells from it and has no count of its own. */
   const [ownStock, setOwnStock] = useState(false);
   useEffect(() => void window.shopdesk.stock.openedAt().then((at) => setOwnStock(at === null)), []);
+  const [prep, setPrep] = useState<Prep>('all');
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [picking, setPicking] = useState(false);
   const toast = useToast();
   const overlays = useOverlayStore();
   useHotkeys({
@@ -125,6 +140,8 @@ export function OrdersView({
     return () => clearTimeout(id);
   }, [typed]);
 
+  /** The orders on this list still have to be gathered. */
+  const preparing = picked === 'to_confirm' || picked === 'to_ship';
   const filter: OrderFilter = {
     limit: ORDERS_PAGE_LIMIT,
     sort,
@@ -132,6 +149,7 @@ export function OrdersView({
     ...(shopId && { shopId }),
     ...(search && { search }),
     ...(picked === 'unusual' ? { unusual: true } : picked && { statuses: statusesOf(picked) }),
+    ...(preparing && prep !== 'all' && { prepared: prep === 'yes' }),
     ...(period === 'custom' && from && { from: localDayStart(from) }),
     ...(period === 'custom' && to && { to: localDayEnd(to) }),
     ...(period in PERIOD_DAYS && { from: daysAgoStart(PERIOD_DAYS[period as keyof typeof PERIOD_DAYS] - 1) }),
@@ -145,7 +163,24 @@ export function OrdersView({
 
   const countOf = (g: OrderGroup) => (page ? statusesOf(g).reduce((n, s) => n + (page.counts[s] ?? 0), 0) : null);
   const everything = page && Object.values(page.counts).reduce((n, c) => n + c, 0);
-  const matching = picked === 'unusual' ? (page?.unusual ?? 0) : picked ? (countOf(picked) ?? 0) : (everything ?? 0);
+  const inGroup = picked === 'unusual' ? (page?.unusual ?? 0) : picked ? (countOf(picked) ?? 0) : (everything ?? 0);
+  const prepared = preparing ? (page?.prepared[picked] ?? 0) : 0;
+  const byPrep: Record<Prep, number> = { all: inGroup, no: inGroup - prepared, yes: prepared };
+  const matching = preparing ? byPrep[prep] : inGroup;
+  const chosen: OrderRef[] = preparing ? orders.filter((o) => ticked.has(orderKey(o))).map(({ shopId, platformOrderId }) => ({ shopId, platformOrderId })) : [];
+  const isPrepared = (ref: OrderRef) => orders.find((o) => orderKey(o) === orderKey(ref))?.preparedAt !== undefined;
+  const mark = async (asked: OrderRef[], done: boolean) => {
+    // Only those it changes: undoing must not touch the ones that were marked before.
+    const of = asked.filter((o) => isPrepared(o) !== done);
+    if (of.length > 0) await window.shopdesk.orderWork.prepared(of, done);
+    setTicked(new Set());
+    if (of.length === 0) return;
+    const p = vi.orders.prep;
+    const undo = () => void window.shopdesk.orderWork.prepared(of, !done).catch(() => toast.show({ tone: 'error', title: p.failed }));
+    toast.show({ tone: 'success', title: done ? p.marked(formatCount(of.length)) : p.unmarked(formatCount(of.length)), action: { label: p.undo, onClick: undo } });
+  };
+  const markNow = (done: boolean) => void mark(chosen, done).catch(() => toast.show({ tone: 'error', title: vi.orders.prep.failed }));
+  const allPrepared = chosen.length > 0 && chosen.every(isPrepared);
   const groups = [...MAIN_GROUPS, ...EXTRA_GROUPS.filter((g) => picked === g || (countOf(g) ?? 0) > 0)];
   const labelOf = (g: OrderGroup) => (oneShop && g !== 'done' ? orderStatusLabel(oneShop.platform, g) : vi.orders.groups[g]);
   const pick = (p: Picked) => set({ picked: picked === p ? '' : p });
@@ -284,6 +319,39 @@ export function OrdersView({
         </p>
       )}
       {(picked === 'to_ship' || picked === 'to_confirm') && onOpenShop && <ToShip orders={orders} shops={shops} onOpenShop={onOpenShop} />}
+      {preparing && page && inGroup > 0 && (
+        <div data-testid="orders-prep" className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+          {/* In a narrow window the buttons take the filter's place: a second row would leave little of the table. */}
+          <div className={chosen.length > 0 ? 'max-xl:hidden' : undefined}>
+            <SegmentedControl
+              quiet
+              testId="orders-prep-filter"
+              ariaLabel={vi.orders.prep.label}
+              value={prep}
+              options={(['all', 'no', 'yes'] as const).map((value) => ({ value, label: vi.orders.prep.tab(vi.orders.prep.tabs[value], formatCount(byPrep[value])) }))}
+              onChange={setPrep}
+            />
+          </div>
+          {chosen.length === 0 ? (
+            <p className="text-note text-muted">{vi.orders.prep.none}</p>
+          ) : (
+            <div className="ml-auto flex flex-wrap items-center gap-2.5">
+              <span role="status" className="text-sm font-semibold">
+                {vi.orders.prep.ticked(formatCount(chosen.length))}
+              </span>
+              <button type="button" onClick={() => setTicked(new Set())} className="min-h-9 px-2 text-sm font-semibold text-quiet underline decoration-control underline-offset-4 hover:text-cobalt">
+                {vi.orders.prep.untick}
+              </button>
+              <button type="button" onClick={() => markNow(!allPrepared)} className="btn-secondary min-h-9 px-4 text-sm">
+                {allPrepared ? vi.orders.prep.unset : vi.orders.prep.set}
+              </button>
+              <button type="button" data-testid="orders-pick" onClick={() => setPicking(true)} className="btn-primary min-h-9 px-4 text-sm">
+                {vi.orders.prep.picks}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="card min-h-0 overflow-auto">
         {page && (
           <OrdersTable
@@ -293,7 +361,8 @@ export function OrdersView({
             onSort={(next) => set({ sort: next })}
             explain={picked === 'unusual'}
             onDismiss={dismiss}
-            emptyText={picked === 'unusual' ? vi.orders.unusualEmpty : hasFilters ? vi.orders.emptyFiltered : vi.orders.empty}
+            ticks={preparing ? { ticked, onTick: (keys, on) => setTicked((cur) => (on ? new Set([...cur, ...keys]) : new Set([...cur].filter((k) => !keys.includes(k))))) } : undefined}
+            emptyText={preparing && prep !== 'all' && inGroup > 0 ? vi.orders.prep[prep === 'no' ? 'emptyNo' : 'emptyYes'] : picked === 'unusual' ? vi.orders.unusualEmpty : hasFilters ? vi.orders.emptyFiltered : vi.orders.empty}
             selectedOrderKey={selectedOrderKey}
             onOpenConversation={onOpenConversation}
             onSelectOrder={(o) => setSelectedOrderKey(`${o.shopId}|${o.platformOrderId}`)}
@@ -309,6 +378,7 @@ export function OrdersView({
           }}
         />
       )}
+      {picking && <PickDialog orders={chosen} shops={shops} onPrepared={(of) => mark(of, true)} onClose={() => setPicking(false)} />}
       {counting && <StockDrawer onClose={() => setCounting(false)} />}
       {inStore && selectedOrder && <SaleDrawer key={selectedOrder.platformOrderId} id={selectedOrder.platformOrderId} onClose={() => setSelectedOrderKey(null)} />}
       <OrderDrawer
@@ -319,6 +389,7 @@ export function OrdersView({
         onClose={() => setSelectedOrderKey(null)}
         onOpenConversation={onOpenConversation}
         onOpenShop={onOpenShop}
+        links={links}
         onDismiss={selectedOrder ? (f) => dismiss(selectedOrder, f) : undefined}
       />
     </div>

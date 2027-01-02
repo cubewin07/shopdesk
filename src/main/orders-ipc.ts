@@ -13,6 +13,7 @@ export const OrderFilterSchema = z.object({
   platform: z.enum(PLATFORMS).optional(),
   statuses: z.array(OrderStatusSchema).min(1).max(OrderStatusSchema.options.length).optional(),
   unusual: z.boolean().optional(),
+  prepared: z.boolean().optional(),
   search: z.string().max(200).optional(),
   sort: z.object({ by: z.enum(ORDER_SORTS), dir: z.enum(['asc', 'desc']) }).optional(),
   from: DateBound.optional(),

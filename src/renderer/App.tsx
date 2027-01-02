@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { OrderRef } from '../core/orders/prep-store';
 import { isOnline, type Platform, type Shop } from '../core/domain';
 import { ActivityView } from './components/activity/ActivityView';
 import { AddShopDialog } from './components/AddShopDialog';
@@ -73,6 +74,8 @@ function AppShell() {
   const [stockStart, setStockStart] = useState<{ section: StockSection; seq: number }>({ section: 'goods', seq: 0 });
   /** The part Thu chi opens at, when a link asked for one. */
   const [moneyStart, setMoneyStart] = useState<{ section: MoneySection; seq: number }>({ section: 'costs', seq: 0 });
+  /** The order Theo dõi đơn opens with, when a link named one. */
+  const [trackStart, setTrackStart] = useState<{ order: OrderRef | null; seq: number }>({ order: null, seq: 0 });
   /** The part of Đánh giá a link asked for. */
   const [careStart, setCareStart] = useState<{ section: CareSection; seq: number }>({ section: 'ratings', seq: 0 });
   /** The section Cài đặt opens at, when a link asked for one. */
@@ -146,11 +149,16 @@ function AppShell() {
   const openPart = (p: Part) => {
     openTab('overview');
     setPart(p);
+    if (p === 'track') setTrackStart((cur) => (cur.order ? { order: null, seq: cur.seq + 1 } : cur));
     if (p === 'money') setMoneyStart((cur) => (cur.section === 'costs' ? cur : { section: 'costs', seq: cur.seq + 1 }));
   };
   const openStock = (section: StockSection) => {
     openPart('stock');
     setStockStart((cur) => ({ section, seq: cur.seq + 1 }));
+  };
+  const openTracking = (order: OrderRef) => {
+    openPart('track');
+    setTrackStart((cur) => ({ order, seq: cur.seq + 1 }));
   };
   const openMoney = (section: MoneySection) => {
     openPart('money');
@@ -223,12 +231,12 @@ function AppShell() {
               openConversationId={openConversation?.id ?? null}
             />
           )}
-          {tab === 'orders' && <OrdersView key={ordersStart.seq} initialFilter={ordersStart.filter} initialShopId={ordersStart.shopId} shops={everyShop} onOpenConversation={openConversationInInbox} onOpenShop={openShop} />}
+          {tab === 'orders' && <OrdersView key={ordersStart.seq} initialFilter={ordersStart.filter} initialShopId={ordersStart.shopId} shops={everyShop} onOpenConversation={openConversationInInbox} onOpenShop={openShop} links={{ onOpenLinks: () => openStock('links'), onOpenReturns: () => openStock('returns'), onOpenTracking: openTracking }} />}
           {tab === 'reviews' && loaded && <ReviewsView key={`care-${careStart.seq}`} startAt={careStart.section} shops={shops} onOpenShop={openShop} onOpenConversation={openConversationInInbox} />}
           {tab === 'overview' && part === 'stock' && loaded && !firstRun && <StockView key={`stock-${stockStart.seq}`} startAt={stockStart.section} shops={everyShop} onOpenShop={openShop} />}
           {tab === 'overview' && part === 'purchases' && loaded && !firstRun && <PurchasesView onOpenStock={() => openStock('goods')} />}
           {tab === 'overview' && part === 'wholesale' && loaded && !firstRun && <WholesaleView onOpenStock={() => openStock('goods')} />}
-          {tab === 'overview' && part === 'track' && loaded && !firstRun && <TrackView shops={everyShop} onOpenShop={openShop} />}
+          {tab === 'overview' && part === 'track' && loaded && !firstRun && <TrackView key={`track-${trackStart.seq}`} startWith={trackStart.order} shops={everyShop} onOpenShop={openShop} />}
           {tab === 'overview' && part === 'money' && loaded && !firstRun && <MoneyView key={moneyStart.seq} startAt={moneyStart.section} shops={everyShop} />}
           {tab === 'approvals' && <ApprovalsView items={escalations.items} onChanged={escalations.refresh} onOpenConversation={openConversationInInbox} />}
           {tab === 'history' && <HistoryView shops={shops} onOpenConversation={openConversationInInbox} />}

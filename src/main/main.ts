@@ -69,6 +69,8 @@ import { Purchases } from '../core/trade/purchases';
 import { PHOTO_KINDS, ReturnPhotos } from './return-photos';
 import { watchDeadlines } from './return-watch';
 import { registerTrackIpc } from './track-ipc';
+import { PrepStore } from '../core/orders/prep-store';
+import { registerOrderWorkIpc } from './order-work-ipc';
 import { vi } from '../renderer/i18n/vi';
 import { registerTradeIpc } from './trade-ipc';
 import { goodsToSell } from '../core/stock/to-sell';
@@ -418,7 +420,9 @@ app.whenReady().then(async () => {
   registerReconcileIpc(ipcMain, { db, reconcile, settlements, bank, settings, audit });
   const receipts = new Receipts(db, returns);
   // Declared after what reads it: nothing asks before the window is there.
-  const tracking = new Tracking({ db, returns: returnsStore, settlements, reconcile, receipts, cases: new Cases(db), rules: () => reconcileRules(settings), canRead: (platform) => platform === 'shopee' || platform === 'fake' });
+  const canReadReturns = (platform: string) => platform === 'shopee' || platform === 'fake';
+  const tracking = new Tracking({ db, returns: returnsStore, settlements, reconcile, receipts, cases: new Cases(db), rules: () => reconcileRules(settings), canRead: canReadReturns });
+  registerOrderWorkIpc(ipcMain, { db, orders, stock, settlements, receipts, rules: () => reconcileRules(settings), canRead: canReadReturns, prep: new PrepStore(db), audit, bus, shops: () => manager!.list(), openPdf });
   registerTrackIpc(ipcMain, {
     db,
     tracking,

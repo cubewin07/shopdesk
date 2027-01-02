@@ -3,12 +3,17 @@ import type { Shop } from '../../../core/domain';
 import type { ListedOrder, OrderFlag, OrderSort } from '../../../core/orders/orders-store';
 import { unusualReason } from '../../../shared/unusual.vi';
 import { vi } from '../../i18n/vi';
+import { TO_PREPARE } from '../../../core/orders/pick-list';
 import { PlatformBadge } from '../PlatformBadge';
 import { Flags } from './Flags';
 import { formatDateTime, formatWhen, itemLabel, orderStatusLabel, statusClass, totalText } from './format';
 import { EmptyState } from '../ui/EmptyState';
 
+export const orderKey = (o: { shopId: string; platformOrderId: string }): string => `${o.shopId}|${o.platformOrderId}`;
+
 interface Props {
+  /** Tick boxes, by `orderKey`, where several orders can be worked on at once. */
+  ticks?: { ticked: ReadonlySet<string>; onTick: (keys: string[], on: boolean) => void };
   orders: ListedOrder[];
   shops: Shop[];
   emptyText?: string;
@@ -84,15 +89,33 @@ function When({ iso }: { iso: string }) {
   );
 }
 
-export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, onSort, explain = false, onDismiss, onOpenConversation, onSelectOrder }: Props) {
+export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, onSort, explain = false, ticks, onDismiss, onOpenConversation, onSelectOrder }: Props) {
   const shopById = new Map(shops.map((s) => [s.id, s]));
   if (orders.length === 0) return <EmptyState bare title={emptyText ?? vi.orders.empty} />;
   const c = vi.orders.columns;
   const plain = `${th} py-3 text-left`;
+  const keys = orders.map(orderKey);
+  const every = ticks !== undefined && keys.every((k) => ticks.ticked.has(k));
   return (
     <table className="w-full border-collapse text-[14.5px]">
       <thead className="sticky top-0 z-10 bg-sheet">
         <tr>
+          {ticks && (
+            <th scope="col" className="w-11 p-0">
+              <label className="flex min-h-11 cursor-pointer items-center justify-center pl-2">
+                <input
+                  type="checkbox"
+                  aria-label={vi.orders.prep.tickAll}
+                  checked={every}
+                  ref={(el) => {
+                    if (el) el.indeterminate = !every && keys.some((k) => ticks.ticked.has(k));
+                  }}
+                  onChange={(e) => ticks.onTick(keys, e.target.checked)}
+                  className="h-[18px] w-[18px] accent-cobalt"
+                />
+              </label>
+            </th>
+          )}
           {[c.shop, c.id, c.buyer, c.items].map((h) => (
             <th key={h} scope="col" className={plain}>
               {h}
@@ -107,7 +130,7 @@ export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, 
         {orders.map((o) => {
           const shop = shopById.get(o.shopId);
           const [first, ...rest] = o.items;
-          const key = `${o.shopId}|${o.platformOrderId}`;
+          const key = orderKey(o);
           const selected = selectedOrderKey === key;
           const explained = explain && o.flags.length > 0;
           return (
@@ -128,13 +151,28 @@ export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, 
                   onSelectOrder ? 'cursor-pointer' : ''
                 } ${selected ? 'bg-cobalt-tint' : 'hover:bg-white'}`}
               >
+                {ticks && (
+                  // The whole cell ticks: a near miss must not open the order.
+                  <td className="w-11 p-0" onClick={(e) => e.stopPropagation()}>
+                    <label className="flex min-h-11 cursor-pointer items-center justify-center pl-2">
+                      <input type="checkbox" aria-label={vi.orders.prep.tick(o.platformOrderId)} checked={ticks.ticked.has(key)} onChange={(e) => ticks.onTick([key], e.target.checked)} className="h-[18px] w-[18px] accent-cobalt" />
+                    </label>
+                  </td>
+                )}
                 <td className={td}>
                   <span className="flex items-center gap-2">
                     {shop && <PlatformBadge platform={shop.platform} size="sm" />}
                     {shop?.displayName ?? ''}
                   </span>
                 </td>
-                <td className={`${td} min-w-[76px] font-mono text-[13px] [overflow-wrap:anywhere] xl:whitespace-nowrap`}>#{o.platformOrderId}</td>
+                <td className={`${td} min-w-[76px] font-mono text-[13px] [overflow-wrap:anywhere] xl:whitespace-nowrap`}>
+                  #{o.platformOrderId}
+                  {o.preparedAt && TO_PREPARE.has(o.status) && (
+                    <span title={vi.orders.prep.markedAt(formatDateTime(o.preparedAt))} className="block font-sans text-[12.5px] font-semibold whitespace-nowrap text-jade">
+                      {vi.orders.prep.mark}
+                    </span>
+                  )}
+                </td>
                 <td className={`${td} min-w-[76px] [overflow-wrap:anywhere]`}>
                   <Buyer order={o} inStore={shop?.platform === 'store'} onOpenConversation={onOpenConversation} />
                 </td>
@@ -159,7 +197,7 @@ export function OrdersTable({ orders, shops, emptyText, selectedOrderKey, sort, 
               {/* A row of its own: the reasons need the table's whole width in a small window. */}
               {explained && (
                 <tr>
-                  <td colSpan={7} className="px-2 pb-3 xl:px-3.5">
+                  <td colSpan={ticks ? 8 : 7} className="px-2 pb-3 xl:px-3.5">
                     <Flags order={o} onDismiss={(f) => onDismiss(o, f)} />
                   </td>
                 </tr>

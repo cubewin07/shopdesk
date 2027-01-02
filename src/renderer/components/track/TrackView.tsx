@@ -29,11 +29,11 @@ function months(now: number): string[] {
 export const monthName = (month: string): string => t.monthOf(String(Number(month.slice(5))), month.slice(0, 4));
 
 /** Tổng quan → Theo dõi đơn: which orders went wrong between shipping and money in hand (order-tracking design §6). */
-export function TrackView({ shops, onOpenShop }: { shops: Shop[]; onOpenShop: (shopId: string) => void }) {
+export function TrackView({ shops, startWith = null, onOpenShop }: { shops: Shop[]; /** Opened from an order elsewhere: start with its sheet. */ startWith?: { shopId: string; platformOrderId: string } | null; onOpenShop: (shopId: string) => void }) {
   const [tab, setTab] = useState<TrackTab>('todo');
   const [shopId, setShopId] = useState('');
   const [month, setMonth] = useState('');
-  const [opened, setOpened] = useState<{ shopId: string; platformOrderId: string } | null>(null);
+  const [opened, setOpened] = useState(startWith);
   const [shown, setShown] = useState(PAGE);
   const read = useCallback(() => window.shopdesk.track.page({ ...(shopId && { shopId }), ...(month && { month }) }), [shopId, month]);
   const { data, failed, refresh } = useLive<TrackPage>(read, LOOK_AGAIN);

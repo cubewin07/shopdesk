@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { OrderStatus } from '../../../connectors/types';
 import type { Shop } from '../../../core/domain';
 import type { AppEvent } from '../../../core/events';
 import type { ListedOrder, OrderFilter, OrdersPage } from '../../../core/orders/orders-store';
+import type { OrderWorkApi } from '../../../shared/order-work';
 import type { ShopDeskApi } from '../../../shared/ipc';
 import { ToastProvider } from '../ui/Toast';
 import { keepFilters, NO_FILTERS } from './filters';
@@ -36,15 +37,20 @@ const order = (i: number, over: Partial<ListedOrder> = {}): ListedOrder => ({
 });
 
 let emit: (e: AppEvent) => void;
+const picks = vi.fn<OrderWorkApi['picks']>();
+const prepared = vi.fn(async (refs: unknown[], _on: boolean) => refs.length);
+const print = vi.fn(async () => {});
+const orderWork = { picks, prepared, print, story: async () => null };
 
 /** `answer` stands in for the store, whose own tests cover searching, counting and sorting. */
 function mount(answer: Partial<OrdersPage> | ((f: OrderFilter) => Partial<OrdersPage>), props: { shops?: Shop[]; initialFilter?: OrdersStart; initialShopId?: string; onOpenShop?: (id: string) => void } = {}) {
-  const page = vi.fn(async (f: OrderFilter): Promise<OrdersPage> => ({ orders: [], counts: {}, money: {}, unpriced: {}, unusual: 0, ...(typeof answer === 'function' ? answer(f) : answer) }));
+  const page = vi.fn(async (f: OrderFilter): Promise<OrdersPage> => ({ orders: [], counts: {}, money: {}, unpriced: {}, prepared: {}, unusual: 0, ...(typeof answer === 'function' ? answer(f) : answer) }));
   const dismissUnusual = vi.fn(async () => true);
   window.shopdesk = {
     stock: { openedAt: vi.fn(async () => null) },
     orders: { page, dismissUnusual, reads: vi.fn(async () => []) },
     store: { goods: vi.fn(async () => []), sale: vi.fn(async () => null) },
+    orderWork,
     onEvent: (cb: (e: AppEvent) => void) => {
       emit = cb;
       return () => {};
@@ -156,7 +162,7 @@ test('new warnings refresh the page', async () => {
   const { page } = mount({ orders: [order(1)], counts: { shipping: 1 } });
   await screen.findByTestId('order-1');
   expect(screen.queryByTestId('status-chip-unusual')).toBeNull();
-  page.mockResolvedValue({ orders: [order(1)], counts: { shipping: 1 }, money: {}, unpriced: {}, unusual: 4 });
+  page.mockResolvedValue({ orders: [order(1)], counts: { shipping: 1 }, money: {}, unpriced: {}, prepared: {}, unusual: 4 });
   act(() => emit({ type: 'orders.unusual_changed' }));
   await waitFor(() => expect(screen.getByTestId('status-chip-unusual').textContent).toBe('Đơn bất thường4'));
 });
@@ -231,4 +237,92 @@ test('the filters are as they were left, until they are cleared; a link opens wh
   const gone = mount({ orders: [order(1)], counts: { shipping: 1 } }, { shops });
   await screen.findByTestId('order-1');
   expect(gone.page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest });
+});
+
+describe('gathering orders', () => {
+  const toShip = [order(1, { status: 'to_ship' }), order(2, { status: 'to_ship', shopId: 's2' }), order(3, { status: 'to_ship', preparedAt: '2027-01-02T03:00:00.000Z' })];
+  const open = async () => {
+    const m = mount((f) => ({ orders: toShip.filter((o) => f.prepared === undefined || f.prepared === (o.preparedAt !== undefined)), counts: { to_ship: 3, shipping: 1 }, prepared: { to_ship: 1 } }), { shops: [shopeeShop, tiktokShop], initialFilter: 'to_ship' });
+    await screen.findByTestId('order-1');
+    return m;
+  };
+  const tick = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name }));
+  const refs = (...ids: [string, string][]) => ids.map(([shopId, platformOrderId]) => ({ shopId, platformOrderId }));
+  beforeEach(() => void vi.clearAllMocks());
+
+  test('only orders that still have to be gathered have tick boxes, and ticking opens none of them', async () => {
+    await open();
+    tick('Chọn đơn 1');
+    expect(screen.getByRole('status').textContent).toBe('Đã chọn 1 đơn');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((screen.getByRole('checkbox', { name: 'Chọn mọi đơn đang hiện' }) as HTMLInputElement).indeterminate).toBe(true);
+    expect(screen.getByTestId('order-3').textContent).toContain('Đã soạn');
+    fireEvent.click(screen.getByTestId('status-chip-shipping'));
+    await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull());
+    fireEvent.click(screen.getByTestId('status-chip-to_ship'));
+    expect(screen.queryByText(/^Đã chọn/)).toBeNull();
+    await act(async () => {});
+  });
+
+  test('marking can be undone, and the filter asks the store', async () => {
+    const { page } = await open();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chưa soạn 2' }));
+    expect(page).toHaveBeenLastCalledWith({ limit: ORDERS_PAGE_LIMIT, sort: newest, statuses: ['to_ship'], prepared: false });
+    await waitFor(() => expect(screen.queryByTestId('order-3')).toBeNull());
+    tick('Chọn mọi đơn đang hiện');
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã soạn' }));
+    expect(prepared).toHaveBeenLastCalledWith(refs(['s1', '1'], ['s2', '2']), true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hoàn tác' }));
+    expect(prepared).toHaveBeenLastCalledWith(refs(['s1', '1'], ['s2', '2']), false);
+    fireEvent.click(screen.getByRole('radio', { name: 'Đã soạn 1' }));
+    await waitFor(() => expect(screen.queryByTestId('order-1')).toBeNull());
+    tick('Chọn đơn 3');
+    expect(screen.getByRole('button', { name: 'Bỏ dấu đã soạn' })).toBeTruthy();
+    const calls = page.mock.calls.length;
+    act(() => emit({ type: 'orders.prepared_changed' }));
+    expect(page.mock.calls.length).toBe(calls + 1);
+    await act(async () => {});
+  });
+
+  test('undoing leaves the orders that were prepared before as they were', async () => {
+    await open();
+    tick('Chọn mọi đơn đang hiện');
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã soạn' }));
+    expect(prepared).toHaveBeenLastCalledWith(refs(['s1', '1'], ['s2', '2']), true);
+    expect(await screen.findByText('Đã đánh dấu 2 đơn là đã soạn')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    expect(prepared).toHaveBeenLastCalledWith(refs(['s1', '1'], ['s2', '2']), false);
+    await act(async () => {});
+  });
+
+  test('the list says what is short, not linked and left out, prints, and marks only what is on it', async () => {
+    picks.mockResolvedValue({
+      lines: [
+        { goodsId: 'g', name: 'Chảo 26', variant: '', sku: 'CH26', quantity: 4, onHand: 1, orders: [{ shopId: 's1', platformOrderId: '1', quantity: 4 }] },
+        { goodsId: null, name: 'Quà', variant: 'đỏ', sku: null, quantity: 1, onHand: null, orders: [{ shopId: 's1', platformOrderId: '1', quantity: 1 }] },
+      ],
+      orders: refs(['s1', '1']),
+      left: refs(['s2', '2']),
+      unnamed: [{ shopId: 's1', platformOrderId: '1', quantity: 2 }],
+    });
+    await open();
+    tick('Chọn đơn 1');
+    tick('Chọn đơn 2');
+    fireEvent.click(screen.getByTestId('orders-pick'));
+    const dialog = await screen.findByTestId('pick-dialog');
+    const lines = (await within(dialog).findAllByTestId('pick-line')).map((l) => l.textContent);
+    expect(picks).toHaveBeenCalledWith(refs(['s1', '1'], ['s2', '2']));
+    expect(lines[0]).toContain('Trên kệ chỉ còn 1');
+    expect(lines[1]).toContain('đỏ · Chưa liên kết với kho');
+    expect(dialog.textContent).toContain('5 món cho 1 đơn');
+    expect(dialog.textContent).toContain('không còn: #2');
+    expect(dialog.textContent).toContain('#1 (2 món)');
+    fireEvent.click(within(dialog).getByTestId('pick-print'));
+    await waitFor(() => expect(print).toHaveBeenCalledWith(refs(['s1', '1'], ['s2', '2'])));
+    const mark = within(dialog).getByRole('button', { name: 'Đánh dấu đã soạn' }) as HTMLButtonElement;
+    await waitFor(() => expect(mark.disabled).toBe(false));
+    fireEvent.click(mark);
+    await waitFor(() => expect(screen.queryByTestId('pick-dialog')).toBeNull());
+    expect(prepared).toHaveBeenLastCalledWith(refs(['s1', '1']), true);
+  });
 });
