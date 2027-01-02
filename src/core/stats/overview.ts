@@ -378,6 +378,7 @@ export class Overview {
       waitingTooLong: this.sources.waitingTooLong(),
       badlyRatedProducts: this.sources.badlyRatedProducts(),
       business: this.sources.business(),
+      alerts: this.sources.alerts(),
     };
   }
 

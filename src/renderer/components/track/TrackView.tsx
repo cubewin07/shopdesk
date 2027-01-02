@@ -21,6 +21,11 @@ const LOOK_AGAIN: ReadonlySet<AppEvent['type']> = new Set(['returns.changed', 's
 const LATE_MS = 2 * 3_600_000;
 const MONTHS = 6;
 
+export interface OpenedOrder {
+  shopId: string;
+  platformOrderId: string;
+}
+
 /** This month and the ones before it, `YYYY-MM`. */
 function months(now: number): string[] {
   const [y, m] = vnDate(now).split('-').map(Number) as [number, number];
@@ -29,11 +34,11 @@ function months(now: number): string[] {
 export const monthName = (month: string): string => t.monthOf(String(Number(month.slice(5))), month.slice(0, 4));
 
 /** Tổng quan → Theo dõi đơn: which orders went wrong between shipping and money in hand (order-tracking design §6). */
-export function TrackView({ shops, onOpenShop }: { shops: Shop[]; onOpenShop: (shopId: string) => void }) {
+export function TrackView({ shops, onOpenShop, startAt = null }: { shops: Shop[]; onOpenShop: (shopId: string) => void; /** The order a notification was about. */ startAt?: OpenedOrder | null }) {
   const [tab, setTab] = useState<TrackTab>('todo');
   const [shopId, setShopId] = useState('');
   const [month, setMonth] = useState('');
-  const [opened, setOpened] = useState<{ shopId: string; platformOrderId: string } | null>(null);
+  const [opened, setOpened] = useState<OpenedOrder | null>(startAt);
   const [shown, setShown] = useState(PAGE);
   const read = useCallback(() => window.shopdesk.track.page({ ...(shopId && { shopId }), ...(month && { month }) }), [shopId, month]);
   const { data, failed, refresh } = useLive<TrackPage>(read, LOOK_AGAIN);

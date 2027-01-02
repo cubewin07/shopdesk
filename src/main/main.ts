@@ -87,6 +87,7 @@ import { wireAutopilot } from './autopilot-wiring';
 import { appMenuTemplate } from './menu';
 import { alertSources } from '../core/owner-alerts/sources';
 import { claudeSource } from '../core/owner-alerts/claude-source';
+import { openAlerts } from '../core/owner-alerts/open-alerts';
 import type { OwnerAlerts } from '../core/owner-alerts/owner-alerts';
 import { macNotifications, wireOwnerAlerts } from './owner-alerts';
 import { SafeStorageSecretStore } from './secrets-safe-storage';
@@ -342,7 +343,7 @@ app.whenReady().then(async () => {
   const parties = new Parties(db, cash);
   const returns = new Returns(db, stock);
   const readStock = () => stockPage({ db, goods, links, stock }, Date.now());
-  // `service` is wired further down, before the window can ask for anything.
+  // `service` and `ownerAlerts` are wired further down, before the window can ask for anything.
   const overviewSources: OverviewSources = {
     finance,
     service: { replies: (scope) => service!.source.replies(scope), ratings: (scope) => service!.source.ratings(scope) },
@@ -355,6 +356,7 @@ app.whenReady().then(async () => {
       const toAnswer = toFollow.filter((o) => o.replyBy !== null).length;
       return { listingsToChange: page.toChange.length, notFromStock: page.unknown.length + page.toCheck.length, returnsToReceive: returns.waiting().length, returnsToAnswer: toAnswer, ordersToCheck: toFollow.length - toAnswer };
     },
+    alerts: () => openAlerts(ownerAlerts!.open()),
   };
   const overview = new Overview(db, undefined, overviewSources);
   registerIpc(ipcMain, manager, bus, {

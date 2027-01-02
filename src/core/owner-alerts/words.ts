@@ -25,6 +25,9 @@ const named = (names: string[]): [string[], number] => [names.slice(0, NAMED).ma
 export const ofKind = <K extends Problem['kind']>(list: readonly Problem[], kind: K) => list.filter((p): p is Of<K> => p.kind === kind);
 export const soonestFirst = (list: readonly Of<'return'>[]) => list.toSorted((a, b) => a.replyBy.localeCompare(b.replyBy));
 
+/** Where Claude is got going again. */
+export const claudeSection = (state: Of<'claude'>['state']) => (state === 'off_duty' ? 'settings-mcp' : 'settings-autopilot');
+
 /** One notification for everything of one kind that came together. */
 export function alertMessage(kind: AlertKind, problems: readonly Problem[], c: Context): AlertMessage {
   const [[title, body], open] = WORDS[kind](problems, c);
@@ -89,7 +92,7 @@ const WORDS: Record<AlertKind, (problems: readonly Problem[], c: Context) => Sai
   },
   claude: (list) => {
     const { state } = ofKind(list, 'claude')[0]!;
-    return [t.claude[state], { to: 'settings', section: state === 'off_duty' ? 'settings-mcp' : 'settings-autopilot' }];
+    return [t.claude[state], { to: 'settings', section: claudeSection(state) }];
   },
 };
 

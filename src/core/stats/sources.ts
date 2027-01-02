@@ -1,3 +1,4 @@
+import { NO_ALERTS, type OpenAlerts } from '../owner-alerts/open-alerts';
 import type { FeePart } from '../finance/types';
 
 /**
@@ -109,6 +110,7 @@ export interface AttentionCounts {
   waitingTooLong: number;
   badlyRatedProducts: number;
   business: BusinessTodo;
+  alerts: OpenAlerts;
 }
 
 /** Work that waits in Kho, Nhập hàng and Bán sỉ. */
@@ -132,6 +134,8 @@ export interface OverviewSources {
   waitingTooLong: () => number;
   badlyRatedProducts: () => number;
   business: () => BusinessTodo;
+  /** From the list the owner's notifications come from. */
+  alerts: () => OpenAlerts;
 }
 
 /** Nothing is known: what each part says until it is wired in. */
@@ -166,4 +170,5 @@ export const UNKNOWN_SOURCES: OverviewSources = {
   waitingTooLong: () => 0,
   badlyRatedProducts: () => 0,
   business: () => NO_BUSINESS_TODO,
+  alerts: () => NO_ALERTS,
 };
