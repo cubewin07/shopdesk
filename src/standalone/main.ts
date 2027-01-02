@@ -14,7 +14,7 @@ import { toDetections } from '../connectors/sapo/detection';
 import { parseSapoFrame, SapoPayloadError } from '../connectors/sapo/parse';
 import { ShopManagerClient } from '../connectors/shopmanager/client';
 import { SmSellersSchema } from '../connectors/shopmanager/schema';
-import { ShopManagerConnector } from '../connectors/shopmanager/shopmanager-connector';
+import { SHOP_MANAGER_SILENT, ShopManagerConnector } from '../connectors/shopmanager/shopmanager-connector';
 import type { ConnectorEvent, Message, PageHandle } from '../connectors/types';
 import { startSapoBridge } from '../main/sapo/bridge';
 import { DetectionRouter, type RouteTarget } from '../main/shopmanager/router';
@@ -285,8 +285,10 @@ for (const s of sellers) {
       const job: ChatJob = { platform: s.platform, shopName: s.name, smShopId: s.id, localId: e.conversation.platformConversationId, buyerName: e.conversation.buyerName };
       queued.set(job.localId, { job, connector });
       void drain();
-    } else if (e.type === 'connector.error') log(`${s.name}: ${e.error}`);
-    else if (e.type === 'session.changed' && e.state !== 'ok') tellDown();
+    } else if (e.type === 'connector.error') {
+      log(`${s.name}: ${e.error}`);
+      if (e.error === SHOP_MANAGER_SILENT) tellDown();
+    }
   };
   await connector.attach({ shopId: s.id, worker: noPage, emit });
   connectors.push(connector);

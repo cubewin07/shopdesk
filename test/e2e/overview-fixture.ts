@@ -96,7 +96,7 @@ export function fullReport(): OverviewReport {
         { shopId: 'store', ...STORE },
       ],
     },
-    todo: { needsReply: 5, waitingOwner: 1, toShip: 12, toConfirm: 0, toShipOnPlatform: 0, toShipAt: null, cancelRequested: 0, unpaid: 3, unpaidOnPlatform: 0, shipping: 41, shippingOnPlatform: 0, unusualOrders: 3, waitingTooLong: 2, badlyRatedProducts: 1, business: { listingsToChange: 7, notFromStock: 2, returnsToReceive: 3, returnsToAnswer: 2, ordersToCheck: 4 }, alerts: { shops: 0, shopAt: null, failed: 0, failedAt: null, claude: null, goodsLow: 0 } },
+    todo: { needsReply: 5, waitingOwner: 1, toShip: 12, toConfirm: 0, toShipOnPlatform: 0, toShipAt: null, cancelRequested: 0, unpaid: 3, unpaidOnPlatform: 0, shipping: 41, shippingOnPlatform: 0, unusualOrders: 3, waitingTooLong: 2, badlyRatedProducts: 1, business: { listingsToChange: 7, notFromStock: 2, returnsToReceive: 3, returnsToAnswer: 2, ordersToCheck: 4 }, alerts: { login: 0, loginAt: null, unread: 0, unreadAt: null, failed: 0, failedAt: null, claude: null, goodsLow: 0 } },
     topProducts: {
       units: [LONG, 'Nồi inox 3 đáy', 'Quánh inox có vung', 'Bộ nồi nhôm 5 món', 'Vung kính 26cm', 'Chảo gang 24cm', 'Xửng hấp 2 tầng', 'Ấm đun nước 2 lít', 'Dao thái bản to', 'Thớt gỗ nghiến'].map((name, i) => ({ name, units: 96 - i * 9, revenue: (96 - i * 9) * 240_000, returned: 0, shopIds: ['sp'] })),
       revenue: [],

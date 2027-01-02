@@ -238,6 +238,59 @@ describe('solved problems', () => {
   });
 });
 
+describe('what often solves itself', () => {
+  const MIN = 60_000;
+  const unread = (shopId = 's1'): Found => ({ key: `shop:${shopId}:unread`, problem: { kind: 'shop', shopId, state: 'orders' }, after: 15 * MIN });
+
+  it('is listed at once, and told when it lasts', () => {
+    const alerts = startAt(vn('10:00'));
+    found = [unread()];
+    runTo(vn('10:15'));
+    expect(alerts.open()).toHaveLength(1);
+    expect(said).toEqual([]);
+    runTo(vn('10:17'));
+    expect(said.map((m) => m.title)).toEqual(['Shop Thử: chưa đọc được đơn hàng']);
+  });
+
+  it('is never told when it passes in time, however often', () => {
+    startAt(vn('10:00'));
+    for (let i = 0; i < 4; i++) {
+      found = [unread()];
+      runTo(now + 10 * MIN);
+      found = [];
+      runTo(now + 2 * MIN);
+    }
+    expect(said).toEqual([]);
+  });
+
+  it('does not count the time the Mac slept', () => {
+    startAt(vn('10:00'));
+    found = [unread()];
+    runTo(vn('10:05'));
+    now = vn('13:00');
+    running.at(-1)!.tick();
+    runTo(vn('13:14'));
+    expect(said).toEqual([]);
+    runTo(vn('13:16'));
+    expect(said).toHaveLength(1);
+  });
+
+  it('is left out of the morning summary until it lasts', () => {
+    startAt(vn('07:30'));
+    runTo(vn('07:55'));
+    found = [unread()];
+    runTo(vn('08:00'));
+    expect(said.map((m) => m.body)).toEqual(['Không còn việc gì đang chờ.']);
+  });
+});
+
+it('shops with different causes get a notification each, those with the same one share it', () => {
+  startAt(vn('10:00'));
+  found = [shop('s1'), shop('s2'), { key: 'shops:shopmanager_closed', problem: { kind: 'shops', state: 'shopmanager_closed', shopIds: ['s3'] } }];
+  runTo(vn('10:01'));
+  expect(said.map((m) => m.title)).toEqual(['2 shop cần đăng nhập lại', 'Shop Manager chưa chạy']);
+});
+
 describe('quiet hours', () => {
   it.each(Object.entries(one))('hold back %s until the morning summary', (kind, f) => {
     startAt(vn('22:30'));

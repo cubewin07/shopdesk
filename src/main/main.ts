@@ -116,6 +116,9 @@ if (userData) app.setPath('userData', userData);
 // Recon only (dev, SHOPDESK_RECON_DIR): a DevTools port on 127.0.0.1, random, to reach Shopee's chat worker.
 if (reconOn(process.env, app.isPackaged)) app.commandLine.appendSwitch('remote-debugging-port', '0');
 
+/** Somebody is at the Mac if they touched it in the last ten minutes. */
+const ATTENDED_S = 600;
+
 // The fake platform's site behaves like a real https origin (links, pop-ups, downloads).
 protocol.registerSchemesAsPrivileged([
   { scheme: FAKE_SELLER_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -280,6 +283,7 @@ app.whenReady().then(async () => {
   const chats = new ChatSyncStore(db);
   const returnsStore = new ReturnsStore(db);
   const connectors = new ConnectorHost({
+    isOnline: () => net.isOnline(),
     repo,
     connectorFor: (shop) => {
       const other = sm.connectorFor(shop);
@@ -465,7 +469,7 @@ app.whenReady().then(async () => {
     settings,
     overview,
     sources: [
-      ...alertSources({ db, bus, inbox, escalations, holds, shops: repo, waiting: () => service!.checkWaiting(), badlyRated: () => service!.badlyRated(), toFollow: () => tracking.todo(), stock: readStock }),
+      ...alertSources({ db, bus, inbox, escalations, holds, shops: repo, waiting: () => service!.checkWaiting(), badlyRated: () => service!.badlyRated(), toFollow: () => tracking.todo(), stock: readStock, offline: () => !net.isOnline(), attended: () => powerMonitor.getSystemIdleTime() < ATTENDED_S }),
       claudeSource({
         bus,
         settings,
@@ -480,6 +484,7 @@ app.whenReady().then(async () => {
       }),
     ],
     shopName: (id) => repo.get(id)?.displayName ?? 'ShopDesk',
+    platformOf: (id) => repo.platformOf(id),
     show: macNotifications({
       bus,
       create: (text) => new Notification(text),

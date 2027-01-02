@@ -68,10 +68,11 @@ function UnderWay({ todo, onOpenOrders }: { todo: OverviewTodo; onOpenOrders: To
 
 /** Only what is really waiting, each the way to where it is done. Nothing waiting is said in words, not as zeros. */
 function Waiting({ todo, onOpenTab, onOpenOrders, onOpenToShip, onOpenShop, onOpenCare, onOpenStock, onOpenTracking, onOpenConversation, onOpenSettings }: TodoProps & { onOpenToShip: () => void }) {
-  const { shopAt, failedAt, claude, ...alerts } = todo.alerts;
+  const { loginAt, unreadAt, failedAt, claude, ...alerts } = todo.alerts;
   const items = [
     { id: 'claudeStopped', n: claude ? 1 : 0, urgent: true, open: () => claude && onOpenSettings(claude) },
-    { id: 'shopsDown', n: alerts.shops, urgent: true, open: () => shopAt && onOpenShop(shopAt) },
+    { id: 'shopsLogin', n: alerts.login, urgent: true, open: () => loginAt && onOpenShop(loginAt) },
+    { id: 'shopsUnread', n: alerts.unread, urgent: true, open: () => unreadAt && onOpenShop(unreadAt) },
     { id: 'waitingOwner', n: todo.waitingOwner, urgent: true, open: () => onOpenTab('approvals') },
     { id: 'waitingTooLong', n: todo.waitingTooLong, urgent: true, open: () => onOpenCare('replies') },
     { id: 'failedReplies', n: alerts.failed, urgent: true, open: () => failedAt && onOpenConversation(failedAt) },

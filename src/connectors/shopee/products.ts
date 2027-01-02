@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UnreachableError } from '../registry';
 import type { Product, ProductVariant } from '../types';
 import type { PageRequest, PageResponse } from './page-api';
 
@@ -65,6 +66,7 @@ export async function listShopeeProducts(fetchPage: (req: PageRequest) => Promis
   const out: Product[] = [];
   for (let page = 1, seen = 0; out.length < opts.limit; page++) {
     const r = await fetchPage({ method: 'GET', path: PATH, query: { page_number: page, page_size: pageSize, list_type: 'all' } });
+    if (r.error) throw new UnreachableError('shopee products');
     if (r.status !== 200) throw new Error(`shopee products: HTTP ${r.status}${r.redirect ? ' (redirect)' : ''}`);
     const batch = toProducts(r.json);
     const pageCount = ListSchema.parse(r.json).data.products.length;

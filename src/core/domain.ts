@@ -59,6 +59,13 @@ export function stagePatch(stage: ShopStage): { mode: ShopMode; dryRun?: boolean
 }
 
 export type ShopStatus = 'active' | 'needs_login' | 'degraded' | 'paused';
+/** Why a shop doesn't work, the one to deal with first at the top. */
+export const SHOP_PROBLEMS = ['verification_required', 'logged_out', 'shopmanager_refused', 'shopmanager_closed', 'unreachable', 'changed', 'messages', 'orders', 'products'] as const;
+/**
+ * `messages`, `orders`, `products`: that part could not be read and is tried again. `unreachable`: the shop's page
+ * can't make requests. `changed`: the platform answers in a format ShopDesk doesn't know.
+ */
+export type ShopProblem = (typeof SHOP_PROBLEMS)[number];
 export type SessionState = 'ok' | 'logged_out' | 'verification_required' | 'unknown';
 
 export interface ProxyConfig {
@@ -79,6 +86,8 @@ export interface Shop {
   /** Chạy thử: the outbox records this shop's replies instead of sending them. */
   dryRun: boolean;
   status: ShopStatus;
+  /** Why the status isn't `active`. Ask `shopProblem()`: shops marked by an older version have none. */
+  problem?: ShopProblem | null;
   platformShopId: string | null;
   color: string;
   createdAt: string;
@@ -88,6 +97,12 @@ export interface Shop {
   sapoPageId: string | null;
   /** ShopManager's shop UUID when ShopManager (AutoShopee) serves this shop's chats and orders; null otherwise. */
   shopManagerId: string | null;
+}
+
+/** What is wrong with a shop right now; null when nothing is, or the owner paused it. */
+export function shopProblem(shop: Pick<Shop, 'status'> & Partial<Pick<Shop, 'problem'>>): ShopProblem | null {
+  if (shop.status === 'needs_login') return shop.problem === 'verification_required' ? 'verification_required' : 'logged_out';
+  return shop.status === 'degraded' ? (shop.problem ?? 'messages') : null;
 }
 
 export type ShopSource = 'native' | 'sapo';

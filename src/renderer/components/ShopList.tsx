@@ -1,8 +1,8 @@
-import { ONLINE_PLATFORMS, shopStage, type Platform, type Shop } from '../../core/domain';
+import { ONLINE_PLATFORMS, shopProblem, shopStage, type Platform, type Shop } from '../../core/domain';
 import { vi } from '../i18n/vi';
 import { PlatformBadge } from './PlatformBadge';
 import { RAIL_LIST, RAIL_ROW, railRowTone } from './rail-row';
-import { displayStatus, type DisplayStatus } from './shop-display';
+import { displayStatus, statusText, type DisplayStatus } from './shop-display';
 import { Tooltip } from './ui/Tooltip';
 
 interface Props {
@@ -29,14 +29,13 @@ function statusDotClass(status: DisplayStatus): string {
   return 'hidden';
 }
 
-/** What a platform's shops need, said once: "3 cần đăng nhập", or null when all is well. */
-function platformProblem(shops: Shop[]): string | null {
-  const shown = shops.map(displayStatus);
-  const login = shown.filter((s) => s === 'needs_login').length;
-  const broken = shown.filter((s) => s === 'degraded').length;
-  if (login && broken) return vi.rail.needCheck(login + broken);
-  if (login) return vi.rail.needLogin(login);
-  return broken ? vi.rail.broken(broken) : null;
+/** What a platform's shops need, said once per thing to do: "1 cần đăng nhập", "1 chưa đọc đủ". Empty when all is well. */
+function platformProblems(shops: Shop[]): string[] {
+  const found = shops.map(shopProblem).filter((p) => p !== null);
+  const login = found.filter((p) => p === 'logged_out').length;
+  const verify = found.filter((p) => p === 'verification_required').length;
+  const incomplete = found.length - login - verify;
+  return [login > 0 && vi.rail.needLogin(login), verify > 0 && vi.rail.needVerify(verify), incomplete > 0 && vi.rail.incomplete(incomplete)].filter((s) => s !== false);
 }
 
 /** Rail is 232px with 12px inset: tooltips stay inside it, since a shop's native view covers the rest. */
@@ -55,16 +54,26 @@ export function ShopList({ shops, activeShopId, onSelect, unread = {} }: Props) 
 }
 
 function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Required<Props> & { platform: Platform }) {
-  const problem = platformProblem(shops);
+  const problems = platformProblems(shops);
+  const problem = problems.length > 0;
   return (
     <div className="relative">
       {/* The problem goes to a line of its own when it does not fit, so it is never cut. */}
       <div className={problem ? 'flex min-h-7 flex-wrap items-center justify-between gap-x-1.5 px-3 pt-1 text-note' : 'contents'}>
         <h3 className={problem ? 'shrink-0 font-semibold text-muted' : 'sr-only'}>{vi.platform[platform]}</h3>
         {problem && (
-          <span className="flex items-center gap-1 font-semibold whitespace-nowrap text-turmeric">
-            <WarnIcon />
-            <span data-testid={`platform-problem-${platform}`}>{problem}</span>
+          <span className="flex items-start gap-1 font-semibold text-turmeric">
+            <span className="flex h-[1lh] items-center">
+              <WarnIcon />
+            </span>
+            <span data-testid={`platform-problem-${platform}`}>
+              {problems.map((text, i) => (
+                <span key={text} className="block whitespace-nowrap">
+                  {i > 0 && <span className="sr-only"> · </span>}
+                  {text}
+                </span>
+              ))}
+            </span>
           </span>
         )}
       </div>
@@ -74,10 +83,10 @@ function PlatformGroup({ platform, shops, activeShopId, onSelect, unread }: Requ
           const shown = displayStatus(s);
           const count = unread[s.id] ?? 0;
           const stage = vi.stage[shopStage(s)];
-          const sub = shown === 'active' ? stage : vi.status[shown];
+          const sub = shown === 'active' ? stage : statusText(s);
           return (
             <li key={s.id}>
-              <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={[vi.platform[platform], stage, vi.status[shown], ...(count > 0 ? [vi.rail.unread(count)] : [])].join(' · ')}>
+              <Tooltip side="bottom-start" className="block w-full" maxWidth={RAIL_TOOLTIP_MAX} content={[vi.platform[platform], stage, statusText(s), ...(count > 0 ? [vi.rail.unread(count)] : [])].join(' · ')}>
                 <button
                   type="button"
                   data-testid={`shop-item-${s.displayName}`}

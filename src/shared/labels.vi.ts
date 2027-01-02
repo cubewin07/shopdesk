@@ -1,5 +1,5 @@
 import type { OrderStatus } from '../connectors/types';
-import type { Platform, ShopMode, ShopStage, ShopStatus } from '../core/domain';
+import type { Platform, ShopMode, ShopProblem, ShopStage, ShopStatus } from '../core/domain';
 
 /** Vietnamese labels shared by the app UI and the Telegram bot. */
 
@@ -131,6 +131,37 @@ export const unknownSendFailure = 'sàn không nhận tin';
 
 const plus = (names: string, more: number, what: string) => (more > 0 ? `${names} và ${more} ${what} khác` : names);
 
+const UNREACHABLE = { says: 'không mở được trang bán hàng', body: 'Kiểm tra mạng, hoặc proxy của shop nếu có. ShopDesk đang tự thử lại.' };
+const NO_LOGIN = 'Bạn không cần đăng nhập lại.';
+const changedPage = (platform: string) => `${platform} đã đổi trang, ShopDesk cần cập nhật`;
+
+/** What is wrong with a shop: `short` alone, `says` after its name, `body` what it means and what to do. The same words everywhere. `here`: said above the shop's own page. */
+export function shopProblemText(problem: ShopProblem, platform: Platform | null, here = false): { short: string; says: string; body: string } {
+  // A TikTok shop's chats come from Shop Manager, whatever its login here.
+  const missing = platform === 'tiktok' ? 'đơn mới không về' : 'tin và đơn mới không về';
+  const said = (says: string, body: string) => ({ short: says[0]!.toLocaleUpperCase('vi-VN') + says.slice(1), says, body });
+  switch (problem) {
+    case 'logged_out':
+      return said('cần đăng nhập lại', `${here ? 'Đăng nhập ở trang bên dưới, kể cả mã OTP.' : 'Mở shop để đăng nhập.'} Chưa đăng nhập thì ${missing} ShopDesk.`);
+    case 'verification_required':
+      return said('cần xác minh', `${here ? 'Xác minh ở trang bên dưới.' : 'Mở shop để xác minh.'} Chưa xác minh thì ${missing} ShopDesk.`);
+    case 'shopmanager_closed':
+      return said('chưa nhận được tin mới', 'Shop Manager chưa chạy. Mở Shop Manager trên máy này để nhận tin.');
+    case 'shopmanager_refused':
+      return said('chưa nhận được tin mới', 'Shop Manager từ chối kết nối. Mở Cài đặt → ShopManager.');
+    case 'unreachable':
+      return said(UNREACHABLE.says, UNREACHABLE.body);
+    case 'changed':
+      return said('chưa đọc đủ tin hoặc đơn', `${changedPage(platform ? platformName[platform] : 'Sàn')}. ${NO_LOGIN}`);
+    case 'messages':
+      return said('chưa đọc được tin nhắn', 'ShopDesk đang tự thử lại. Trong lúc đó, xem tin trên trang của shop.');
+    case 'orders':
+      return said('chưa đọc được đơn hàng', 'ShopDesk đang tự thử lại. Đơn mới có thể chưa hiện.');
+    case 'products':
+      return said('chưa đọc được sản phẩm', 'ShopDesk đang tự thử lại. Giá và tồn kho có thể đã cũ.');
+  }
+}
+
 /** What the owner is told (owner-alerts design): on the Mac now, on the iPhone later. The first line is the title. */
 export const alertText = {
   unnamedBuyer: 'Khách',
@@ -160,10 +191,14 @@ export const alertText = {
     title: (n: number) => (n === 1 ? 'Vừa hết hàng' : `Vừa hết ${n} mã hàng`),
     body: (names: string[], more: number, listings: number) => `${plus(names.join(', '), more, 'mã')}. Còn ${listings} sản phẩm trên sàn cần chỉnh về 0.`,
   },
-  shop: {
-    state: { logged_out: 'cần đăng nhập lại', verification_required: 'cần xác minh', connection: 'đang lỗi kết nối' },
-    one: { logged_out: 'Mở shop để đăng nhập. Chưa đăng nhập thì tin và đơn mới không về ShopDesk.', verification_required: 'Mở shop để xác minh. Chưa xác minh thì tin và đơn mới không về ShopDesk.', connection: 'Tin nhắn và đơn hàng có thể chưa đủ.' },
-    many: (n: number) => `${n} shop cần xem lại`,
+  /** What one shop says is in `shopProblemText`. */
+  shops: {
+    many: (n: number, says: string) => `${n} shop ${says}`,
+    offline: ['Mac đang mất mạng', 'ShopDesk tự đọc lại tin và đơn khi có mạng.'],
+    shopmanager_closed: (shops: string) => ['Shop Manager chưa chạy', `Mở Shop Manager trên máy này để nhận tin của ${shops}.`],
+    shopmanager_refused: (shops: string) => ['Shop Manager từ chối kết nối', `Mở Cài đặt → ShopManager. Tin mới của ${shops} chưa về.`],
+    unreachable: (n: number, shops: string) => (n === 1 ? [`${shops}: ${UNREACHABLE.says}`, UNREACHABLE.body] : [`Không mở được trang của ${n} shop`, `${shops}. ${UNREACHABLE.body}`]),
+    changed: (platform: string, shops: string) => [changedPage(platform), `Tin hoặc đơn của ${shops} có thể chưa đủ. ${NO_LOGIN}`],
   },
   claude: {
     off_duty: ['Claude đã ngừng trực', 'Khách nhắn sẽ không được trả lời. Mở Claude và bắt đầu trực lại.'],
@@ -179,7 +214,8 @@ export const alertText = {
     none: 'Không còn việc gì đang chờ.',
     parts: {
       claude: 'Claude đang ngừng',
-      shop: (n: number) => `${n} shop cần xem lại`,
+      login: (n: number) => `${n} shop cần đăng nhập hoặc xác minh`,
+      unread: (n: number) => `${n} shop chưa đọc đủ`,
       draft: (n: number) => `${n} tin cần duyệt`,
       waiting: (n: number) => `${n} khách chờ quá lâu`,
       failed: (n: number) => `${n} tin chưa gửi được`,

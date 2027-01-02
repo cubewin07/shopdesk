@@ -1,6 +1,10 @@
+import type { Platform, ShopProblem } from '../domain';
 import type { AppEvent, AutopilotAlert } from '../events';
 import type { UnusualReason } from '../orders/unusual';
 import type { AlertKind } from '../stats/service-settings';
+
+/** What keeps several shops from being read at the same time. */
+export type SharedCause = Extract<ShopProblem, 'shopmanager_closed' | 'shopmanager_refused' | 'unreachable' | 'changed'>;
 
 /** Something that needs the owner, with what it takes to say it and to open it. */
 export type Problem =
@@ -12,7 +16,10 @@ export type Problem =
   /** `listings`: shop products that still offer it. */
   | { kind: 'stock'; state: 'sold_out' | 'low'; name: string; listings: number }
   | { kind: 'rated'; name: string; low: number; total: number }
-  | { kind: 'shop'; shopId: string; state: 'logged_out' | 'verification_required' | 'connection' }
+  /** One shop's own problem. */
+  | { kind: 'shop'; shopId: string; state: Exclude<ShopProblem, SharedCause> }
+  /** One cause for all these shops, told once. `offline`: the Mac has no network, and no shop is to blame. */
+  | { kind: 'shops'; state: SharedCause | 'offline'; shopIds: string[]; platform?: Platform }
   | { kind: 'claude'; state: 'off_duty' | AutopilotAlert };
 export type ProblemKind = Problem['kind'];
 
@@ -24,6 +31,8 @@ export interface Found {
   old?: boolean;
   /** Listed, but not to be told yet: somebody is typing, or the chats weren't read again since the start. */
   unsure?: boolean;
+  /** Often solves itself: not told, nor summed up, before it has been open this long with the Mac awake. */
+  after?: number;
 }
 
 /** Answers one question from the stores: what is wrong right now? */
@@ -45,7 +54,7 @@ export type AlertTarget =
   | { to: 'order'; shopId: string; orderId: string }
   | { to: 'return'; shopId: string; orderId: string }
   | { to: 'shop'; shopId: string }
-  | { to: 'settings'; section: 'settings-mcp' | 'settings-autopilot' }
+  | { to: 'settings'; section: 'settings-mcp' | 'settings-autopilot' | 'settings-shopmanager' }
   | { to: 'approvals' | 'waiting' | 'inbox' | 'orders' | 'returns' | 'stock' | 'today' };
 
 export interface AlertMessage {

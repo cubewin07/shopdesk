@@ -1,3 +1,5 @@
+import type { ShopProblem } from '../../core/domain';
+import { problemFrom } from '../problem';
 import { NotImplementedError } from '../registry';
 import type { Conversation, ConnectorEvent, Message, Order, OrderItem, PlatformConnector, Product, Review, SendResult, SessionState, ShopContext } from '../types';
 import { ShopManagerError, type ShopManagerClient } from './client';
@@ -32,6 +34,9 @@ const PAGE = 20;
 const MAX_SEARCH_PAGES = 10;
 const DEFAULT_POLL_MS = 90_000;
 const HEALTH_MS = 60_000;
+const RETRY_CHECKS = 5;
+/** The health check's own error: Shop Manager stayed silent, not just one call. */
+export const SHOP_MANAGER_SILENT = 'health: ShopManager does not answer';
 /** Sapo and ShopManager may stamp the same message a little apart. */
 const CLOCK_SLACK_MS = 60_000;
 const MAX_ROWS = 100;
@@ -69,6 +74,9 @@ export class ShopManagerConnector implements PlatformConnector {
   private baselined = false;
   private healthy = true;
   private pollFailed = false;
+  private failedChecks = 0;
+  /** What the last poll that failed said; the health check only knows that something is wrong. */
+  private why: ShopProblem = 'shopmanager_closed';
   private stops: (() => void)[] = [];
 
   constructor(
@@ -95,7 +103,7 @@ export class ShopManagerConnector implements PlatformConnector {
   }
 
   async getSessionState(): Promise<SessionState> {
-    return (await this.client.health()) ? 'ok' : 'logged_out';
+    return (await this.client.health()) ? 'ok' : 'unknown';
   }
 
   getShopIdentity(): Promise<{ platformShopId: string; name: string }> {
@@ -130,11 +138,13 @@ export class ShopManagerConnector implements PlatformConnector {
       await this.refresh();
     } catch (e) {
       this.pollFailed = true;
-      return this.emit({ type: 'connector.error', error: `poll: ${String(e)}` });
+      this.why = problemFrom(e, 'messages');
+      return this.emit({ type: 'connector.error', error: `poll: ${String(e)}`, problem: this.why });
     }
     // The error marked the shop as broken: say that it isn't any more.
     if (this.pollFailed && this.healthy) this.emit({ type: 'session.changed', state: 'ok' });
     this.pollFailed = false;
+    this.why = 'shopmanager_closed';
   }
 
   /** One poll pass. The first pass only records what is already there (no replies to old chats). */
@@ -377,12 +387,19 @@ export class ShopManagerConnector implements PlatformConnector {
     return this.platform === 'shopee' ? 'sm_shopee_order_search' : 'sm_tiktok_order_search';
   }
 
-  /** Reports a change only: logged_out once when ShopManager stops answering, ok once when it is back. */
+  /** Reports a change only: once when ShopManager stops answering, ok once when it is back. The shop is still logged in. */
   private async checkHealth(): Promise<void> {
     const ok = await this.client.health();
-    if (ok === this.healthy) return;
+    if (ok === this.healthy) {
+      // A part that failed while Shop Manager was starting is asked for again, as Shopee does at its session checks.
+      const retry = ok && !this.pollFailed && this.ctx?.syncFailed?.() === true;
+      this.failedChecks = retry ? this.failedChecks + 1 : 0;
+      if (retry && this.failedChecks % RETRY_CHECKS === 0) this.emit({ type: 'session.changed', state: 'ok' });
+      return;
+    }
     this.healthy = ok;
-    this.emit({ type: 'session.changed', state: ok ? 'ok' : 'logged_out' });
+    if (ok) this.emit({ type: 'session.changed', state: 'ok' });
+    else this.emit({ type: 'connector.error', error: SHOP_MANAGER_SILENT, problem: this.why });
   }
 
   /**

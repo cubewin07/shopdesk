@@ -154,7 +154,7 @@ describe('ShopManagerConnector orders, products, health', () => {
     await expect(setup(TIKTOK).connector.listProducts({})).rejects.toBeInstanceOf(NotImplementedError);
   });
 
-  test('health failure reports logged_out once, recovery reports ok', async () => {
+  test('Shop Manager not answering is no logout: said once as what it is, and ok when it is back', async () => {
     const h = setup(SHOPEE);
     await h.connector.attach(h.ctx);
     const sessions = () => h.events.filter((e) => e.type === 'session.changed').map((e) => e.type === 'session.changed' && e.state);
@@ -163,10 +163,40 @@ describe('ShopManagerConnector orders, products, health', () => {
     h.health.ok = false;
     await h.runTimers();
     await h.runTimers();
-    expect(sessions()).toEqual(['logged_out']);
+    expect(sessions()).toEqual([]);
+    expect(h.events.filter((e) => e.type === 'connector.error')).toMatchObject([{ problem: 'shopmanager_closed' }]);
     h.health.ok = true;
     await h.runTimers();
-    expect(sessions()).toEqual(['logged_out', 'ok']);
+    expect(sessions()).toEqual(['ok']);
+  });
+
+  test('a part that failed is asked for again every five minutes, for as long as it fails', async () => {
+    const h = setup(TIKTOK);
+    let failed = true;
+    await h.connector.attach({ ...h.ctx, syncFailed: () => failed });
+    for (let i = 0; i < 4; i++) await h.runTimers();
+    expect(h.events).toEqual([]);
+    await h.runTimers();
+    expect(h.events).toEqual([{ type: 'session.changed', state: 'ok' }]);
+    failed = false;
+    for (let i = 0; i < 6; i++) await h.runTimers();
+    expect(h.events).toHaveLength(1);
+  });
+
+  test.each([
+    ['unreachable', 'shopmanager_closed'],
+    ['unauthorized', 'shopmanager_refused'],
+    ['tool_error', 'messages'],
+  ] as const)('a poll that fails with %s says %s', async (code, problem) => {
+    const h = setup(TIKTOK);
+    await h.connector.attach(h.ctx);
+    vi.spyOn(h.connector['client'], 'call').mockRejectedValue(new ShopManagerError(code, 'x'));
+    await h.runTimers();
+    expect(h.events).toMatchObject([{ type: 'connector.error', problem }]);
+    // The health check knows only that something is wrong: it repeats what the poll learned.
+    h.health.ok = false;
+    await h.runTimers();
+    expect(h.events.every((e) => e.type === 'connector.error' && e.problem === problem)).toBe(true);
   });
 
   describe('ratings', () => {

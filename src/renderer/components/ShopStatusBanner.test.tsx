@@ -28,9 +28,23 @@ test('says nothing while the shop is fine', () => {
   expect(screen.queryByTestId('shop-status-banner')).toBeNull();
 });
 
-test('asks for a new login when the shop is logged out', () => {
-  render(<ShopStatusBanner shop={{ ...shop, status: 'needs_login' }} />);
-  expect(screen.getByTestId('shop-status-banner').textContent).toContain('Mộc Store cần đăng nhập lại');
+const banner = (over: Partial<Shop>) => {
+  cleanup();
+  render(<ShopStatusBanner shop={{ ...shop, ...over }} />);
+  return screen.getByTestId('shop-status-banner').textContent!;
+};
+
+test('asks for a new login, or a verification, and where', () => {
+  expect(banner({ status: 'needs_login' })).toBe('Mộc Store: cần đăng nhập lạiĐăng nhập ở trang bên dưới, kể cả mã OTP. Chưa đăng nhập thì tin và đơn mới không về ShopDesk.');
+  expect(banner({ status: 'needs_login', problem: 'verification_required' })).toContain('Xác minh ở trang bên dưới.');
+  // Its chats come from Shop Manager: only the orders are missing.
+  expect(banner({ status: 'needs_login', platform: 'tiktok' })).toContain('thì đơn mới không về');
+});
+
+test('asks for a login only when that is what helps', () => {
+  for (const problem of ['messages', 'orders', 'products', 'unreachable', 'shopmanager_closed', 'shopmanager_refused'] as const) expect(banner({ status: 'degraded', problem })).not.toMatch(/đăng nhập/i);
+  expect(banner({ status: 'degraded', problem: 'changed', platform: 'shopee' })).toContain('Shopee đã đổi trang, ShopDesk cần cập nhật. Bạn không cần đăng nhập lại.');
+  expect(banner({ status: 'degraded', problem: 'orders' })).toContain('Mộc Store: chưa đọc được đơn hàng');
 });
 
 test('a web-only shop gets a quiet note that its chats are not read yet', () => {

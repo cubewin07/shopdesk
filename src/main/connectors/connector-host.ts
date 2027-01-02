@@ -1,4 +1,4 @@
-import type { OnlineShop } from '../../core/domain';
+import { SHOP_PROBLEMS, shopProblem, type OnlineShop, type ShopProblem } from '../../core/domain';
 import type { EventBus } from '../../core/events';
 import type { SettlementReads } from '../../core/finance/settlement-reads';
 import type { InboxStore } from '../../core/inbox/inbox-store';
@@ -12,7 +12,8 @@ import type { ChatSyncStore } from '../../core/stats/chat-sync-store';
 import type { ShopSyncStore } from '../../core/stats/shop-sync-store';
 import type { ShopsRepo } from '../../core/store/shops-repo';
 import type { ReturnsStore } from '../../core/tracking/returns-store';
-import { connectorFor as defaultConnectorFor, NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
+import { problemFrom } from '../../connectors/problem';
+import { connectorFor as defaultConnectorFor, FormatChangedError, NotImplementedError, NotLoggedInError, SourceUnavailableError } from '../../connectors/registry';
 import type { ConnectorEvent, PlatformConnector } from '../../connectors/types';
 import type { ViewHost } from '../shops/view-host';
 
@@ -40,6 +41,8 @@ export interface ConnectorHostDeps {
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   log?: (msg: string, details?: unknown) => void;
+  /** Whether the Mac has a network. What fails without one says nothing about a shop. */
+  isOnline?: () => boolean;
   /** Repeating timer (injectable for tests); returns a cancel function. */
   every?: (fn: () => void, ms: number) => () => void;
   /** e2e only (SHOPDESK_FAST_PACING=1): near-zero gaps and no typing delay. */
@@ -71,7 +74,7 @@ const RETURN_RESYNC_MS = 30 * 60_000;
 const RETURN_FULL_EVERY_MS = 24 * 60 * 60_000;
 
 /** The orders that could be read are stored; the others came in a format ShopDesk doesn't know. */
-class UnreadableOrdersError extends Error {}
+class UnreadableOrdersError extends FormatChangedError {}
 
 type SyncPart = 'messages' | 'orders' | 'products';
 /** `unsupported`: this platform can't, so don't ask again. `skipped`: not now (logged out, a helper source closed). */
@@ -94,8 +97,8 @@ export class ConnectorHost {
   /** One shop at a time, so several shops never page through Seller Center at once. */
   private reviewQueue: Promise<void> = Promise.resolve();
   private returnQueue: Promise<void> = Promise.resolve();
-  /** Shops degraded by failed syncs, with the parts that failed; not by an error the connector reported. They recover when each part works again, or with the next ok session. */
-  private readonly syncFailed = new Map<string, Set<SyncPart>>();
+  /** The parts of a shop that failed, and why; not an error the connector reported. Each is tried again with the next ok session, and the shop recovers when all work. */
+  private readonly syncFailed = new Map<string, Map<SyncPart, ShopProblem>>();
   private readonly log: (msg: string, details?: unknown) => void;
 
   constructor(private readonly deps: ConnectorHostDeps) {
@@ -136,7 +139,7 @@ export class ConnectorHost {
       emit: (e) => this.onEvent(shop.id, e),
     });
     // A warning from an earlier launch says nothing about this one: reading the chats decides again.
-    if (shop.status === 'degraded' && this.deps.repo.get(shop.id)?.status === 'degraded') this.syncFailed.set(shop.id, new Set(['messages']));
+    if (shop.status === 'degraded' && this.deps.repo.get(shop.id)?.status === 'degraded') this.syncFailed.set(shop.id, new Map([['messages', shopProblem(shop) ?? 'messages']]));
     await this.safely(shop, 'messages', () => this.backfill(shop.id, connector));
     void this.kick(shop.id); // replies queued before a restart
     // Reading orders can take minutes: the next shop and the replies don't wait for it.
@@ -342,24 +345,32 @@ export class ConnectorHost {
   }
 
   private partFailed(shopId: string, part: SyncPart, e: unknown): void {
-    const failed = this.syncFailed.get(shopId);
-    if (failed) failed.add(part);
-    else if (this.deps.repo.get(shopId)?.status !== 'degraded') this.syncFailed.set(shopId, new Set([part]));
-    this.fail(shopId, `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`);
+    const error = `${part} sync failed: ${e instanceof Error ? e.message : String(e)}`;
+    const before = this.deps.repo.get(shopId);
+    let failed = this.syncFailed.get(shopId);
+    if (!failed && before?.status !== 'degraded') this.syncFailed.set(shopId, (failed = new Map()));
+    failed?.set(part, problemFrom(e, part));
+    // Remembered, so that it is read again once there is a network.
+    if (this.offline()) return this.log('not read: the Mac is offline', { shopId, error });
+    this.fail(shopId, error, failed ? worst(failed) : ((before && shopProblem(before)) ?? part));
+  }
+
+  private offline(): boolean {
+    return this.deps.isOnline?.() === false;
   }
 
   /** The shop already carries a warning that covers this part. */
   private marked(shopId: string, part: SyncPart): boolean {
-    return this.syncFailed.get(shopId)?.has(part) ?? this.deps.repo.get(shopId)?.status === 'degraded';
+    return this.deps.repo.get(shopId)?.status === 'degraded' && (this.syncFailed.get(shopId)?.has(part) ?? true);
   }
 
-  /** A part works again. The shop's warning goes once no part is failing. */
+  /** A part works again. The shop's warning goes once no part is failing; until then it names what still does. */
   private recovered(shopId: string, part: SyncPart): void {
     const failed = this.syncFailed.get(shopId);
-    if (!failed?.delete(part) || failed.size > 0) return;
-    this.syncFailed.delete(shopId);
+    if (!failed?.delete(part)) return;
+    if (failed.size === 0) this.syncFailed.delete(shopId);
     if (this.deps.repo.get(shopId)?.status !== 'degraded') return;
-    this.deps.bus.emit({ type: 'shop.updated', shop: this.deps.repo.update(shopId, { status: 'active' }) });
+    this.deps.bus.emit({ type: 'shop.updated', shop: this.deps.repo.update(shopId, failed.size === 0 ? { status: 'active' } : { problem: worst(failed) }) });
   }
 
   /** Whether every order up to now was read: false when newer ones may be missing. */
@@ -464,20 +475,27 @@ export class ConnectorHost {
       }
       case 'session.changed': {
         const before = this.deps.repo.get(shopId)?.status;
-        this.syncFailed.delete(shopId);
-        const shop = this.deps.repo.update(shopId, { status: e.state === 'ok' ? 'active' : 'needs_login' });
+        const ok = e.state === 'ok';
+        const retry = ok && this.syncFailed.has(shopId);
+        // Parts that failed keep their warning until they are read: a working login doesn't solve them.
+        const stays = retry && before === 'degraded';
+        if (!retry) this.syncFailed.delete(shopId);
+        const problem = ok ? null : e.state === 'verification_required' ? 'verification_required' : 'logged_out';
+        const shop = stays ? this.deps.repo.get(shopId)! : this.deps.repo.update(shopId, { status: ok ? 'active' : 'needs_login', problem });
         this.deps.bus.emit({ type: 'shop.updated', shop });
         this.deps.bus.emit({ type: 'session.changed', shopId, state: e.state });
         // Logged in again (or for the first time since launch): catch up on chats and the catalog a logged-out start skipped.
         const connector = this.connectors.get(shopId);
-        if (e.state === 'ok' && before !== 'active' && connector) {
+        if (ok && (before !== 'active' || retry) && connector) {
           void this.safely(shop, 'messages', () => this.backfill(shopId, connector)).then(() => this.syncCatalog(shop, connector));
         }
         return;
       }
       case 'connector.error':
+        // Without a network only what runs on this Mac can be told apart; the connector says the rest again.
+        if (this.offline() && !e.problem.startsWith('shopmanager_')) return this.log('not read: the Mac is offline', { shopId, error: e.error });
         this.syncFailed.delete(shopId);
-        this.fail(shopId, e.error);
+        this.fail(shopId, e.error, e.problem);
         return;
       case 'order.updated': {
         if (this.deps.orders.upsert(shopId, e.order) === 'ignored') return;
@@ -487,10 +505,15 @@ export class ConnectorHost {
     }
   }
 
-  private fail(shopId: string, error: string): void {
+  private fail(shopId: string, error: string, problem: ShopProblem): void {
     this.log('connector error', { shopId, error });
-    const shop = this.deps.repo.update(shopId, { status: 'degraded' });
+    // The login comes first: with it missing, other failures say nothing new.
+    if (this.deps.repo.get(shopId)?.status === 'needs_login') return;
+    const shop = this.deps.repo.update(shopId, { status: 'degraded', problem });
     this.deps.bus.emit({ type: 'shop.updated', shop });
     this.deps.bus.emit({ type: 'connector.error', shopId, error });
   }
 }
+
+/** What to say about several parts that failed. */
+const worst = (failed: ReadonlyMap<SyncPart, ShopProblem>): ShopProblem => SHOP_PROBLEMS.find((p) => [...failed.values()].includes(p))!;

@@ -97,17 +97,18 @@ describe('ShopList', () => {
     expect(names('TikTok Shop')).toEqual(['Tik 1', 'Tik 2']);
   });
 
-  test('a platform says once how many of its shops need something', () => {
-    const shop = (id: string, status: Shop['status']): Shop => ({ ...base, id, displayName: id, platform: 'shopee', status });
+  test('a platform says once what its shops need, each thing on its own', () => {
+    const shop = (id: string, status: Shop['status'], problem?: Shop['problem']): Shop => ({ ...base, id, displayName: id, platform: 'shopee', status, problem });
     const problem = () => screen.queryByTestId('platform-problem-shopee')?.textContent;
     const list = (shops: Shop[]) => <ShopList shops={shops} activeShopId={null} onSelect={() => {}} />;
     const { rerender } = render(list([shop('a', 'needs_login'), shop('b', 'needs_login'), shop('c', 'active')]));
     expect(problem()).toBe('2 cần đăng nhập');
     expect(screen.getByRole('heading').className).not.toContain('sr-only');
-    rerender(list([shop('a', 'degraded')]));
-    expect(problem()).toBe('1 có lỗi');
-    rerender(list([shop('a', 'degraded'), shop('b', 'needs_login')]));
-    expect(problem()).toBe('2 cần xem');
+    rerender(list([shop('a', 'degraded', 'orders'), shop('b', 'degraded')]));
+    expect(problem()).toBe('2 chưa đọc đủ');
+    expect(screen.getByTestId('shop-sub-a').textContent).toContain('Chưa đọc được đơn hàng');
+    rerender(list([shop('a', 'degraded'), shop('b', 'needs_login'), shop('c', 'needs_login', 'verification_required')]));
+    expect(problem()).toBe('1 cần đăng nhập · 1 cần xác minh · 1 chưa đọc đủ');
     rerender(list([shop('a', 'active'), shop('b', 'paused')]));
     expect(problem()).toBeUndefined();
   });

@@ -1,4 +1,4 @@
-import type { Shop } from '../domain';
+import { shopProblem, type Shop } from '../domain';
 import type { EscalationsStore } from '../escalations/escalations-store';
 import type { EventBus } from '../events';
 import type { InboxStore } from '../inbox/inbox-store';
@@ -28,6 +28,10 @@ export interface SourceDeps {
   /** Theo dõi đơn: what needs somebody. */
   toFollow: () => readonly TrackDetail[];
   stock: () => Pick<StockPage, 'openedAt' | 'rows' | 'toChange'>;
+  /** The Mac has no network. */
+  offline?: () => boolean;
+  /** Somebody used the Mac a moment ago. */
+  attended?: () => boolean;
   now?: () => number;
 }
 
@@ -74,7 +78,7 @@ export function alertSources(d: SourceDeps): Source[] {
       every: HOUR_MS,
       read: () => d.badlyRated().map((p) => ({ key: `rated:${p.key}`, problem: { kind: 'rated', name: p.name, low: p.low, total: p.total } })),
     },
-    shopsSource(d.bus, d.shops),
+    shopsSource(d),
   ];
 }
 
@@ -140,20 +144,52 @@ function goodsRunningOut(page: Pick<StockPage, 'openedAt' | 'rows' | 'toChange'>
   });
 }
 
-/** The shop's status outlives a restart. Why it has to log in again is only in the event. */
-function shopsSource(bus: EventBus, shops: SourceDeps['shops']): Source {
-  const verify = new Set<string>();
-  bus.on('session.changed', (e) => void (e.state === 'verification_required' ? verify.add(e.shopId) : verify.delete(e.shopId)));
-  const state = (s: Shop): Extract<Problem, { kind: 'shop' }>['state'] | null =>
-    s.status === 'needs_login' ? (verify.has(s.id) ? 'verification_required' : 'logged_out') : s.status === 'degraded' ? 'connection' : null;
+/** Shop Manager is often started a little after ShopDesk, and answers late when it is busy. */
+const SHOP_MANAGER_AFTER = 5 * MINUTE;
+const OFFLINE_AFTER = 10 * MINUTE;
+/** Three tries of a part that could not be read. */
+const UNREAD_AFTER = 15 * MINUTE;
+
+function shopsSource(d: Pick<SourceDeps, 'shops' | 'offline' | 'attended'>): Source {
   return {
     name: 'shops',
     on: ['session.changed', 'connector.error', 'shop.updated'],
     every: MINUTE,
-    read: () =>
-      shops.list().flatMap((s): Found[] => {
-        const is = state(s);
-        return is ? [{ key: `shop:${s.id}:${is === 'connection' ? 'connection' : 'login'}`, problem: { kind: 'shop', shopId: s.id, state: is } }] : [];
-      }),
+    read: () => {
+      const offline = d.offline?.() ?? false;
+      // At night the Mac wakes for minutes without a network. Nobody is there to do anything about it.
+      const unsure = d.attended?.() === false;
+      const own: Found[] = [];
+      const shared = new Map<string, { found: Omit<Found, 'problem' | 'key'>; problem: Extract<Problem, { kind: 'shops' }> }>();
+      if (offline) shared.set('offline', { found: { after: OFFLINE_AFTER, unsure }, problem: { kind: 'shops', state: 'offline', shopIds: [] } });
+      for (const s of d.shops.list()) {
+        const state = shopProblem(s);
+        switch (state) {
+          case null:
+            break;
+          case 'logged_out':
+          case 'verification_required':
+            own.push({ key: `shop:${s.id}:login`, problem: { kind: 'shop', shopId: s.id, state } });
+            break;
+          case 'messages':
+          case 'orders':
+          case 'products':
+            // Without a network this says nothing about the shop, and with one it is soon read again.
+            if (!offline) own.push({ key: `shop:${s.id}:unread`, problem: { kind: 'shop', shopId: s.id, state }, after: UNREAD_AFTER });
+            break;
+          default: {
+            if (offline && state === 'unreachable') break;
+            const key = state === 'changed' ? `changed:${s.platform}` : state;
+            const group = shared.get(key) ?? {
+              found: state === 'changed' ? {} : state === 'unreachable' ? { after: UNREAD_AFTER, unsure } : { after: SHOP_MANAGER_AFTER },
+              problem: { kind: 'shops', state, shopIds: [], ...(state === 'changed' ? { platform: s.platform } : {}) },
+            };
+            group.problem.shopIds.push(s.id);
+            shared.set(key, group);
+          }
+        }
+      }
+      return [...own, ...[...shared].map(([key, { found, problem }]) => ({ key: `shops:${key}`, problem, ...found }))];
+    },
   };
 }

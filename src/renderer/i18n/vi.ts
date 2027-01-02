@@ -61,14 +61,7 @@ export const vi = {
   pickShop: 'Chọn một shop bên trái để mở Kênh Người Bán.',
   shopBanner: {
     dryRun: 'Chạy thử: ShopDesk đọc chat của shop này, nhưng tin trả lời chỉ được ghi lại, chưa gửi cho khách.',
-    needsLogin: {
-      title: (name: string) => `${name} cần đăng nhập lại`,
-      body: 'Đăng nhập ở trang bên dưới, kể cả mã OTP. Claude không trả lời được khách của shop này cho tới khi bạn đăng nhập.',
-    },
-    degraded: {
-      title: (name: string) => `Kết nối với ${name} đang có lỗi`,
-      body: 'Thử tải lại trang. Nếu vẫn lỗi, hãy đăng nhập lại.',
-    },
+    problem: (name: string, says: string) => `${name}: ${says}`,
     webOnly: 'ShopDesk chưa đọc tin của shop này — tin khách chưa vào Hộp thư và Claude chưa trả lời. Bạn vẫn dùng trang bán hàng bên dưới như bình thường.',
   },
   rail: {
@@ -76,8 +69,8 @@ export const vi = {
     shops: 'Shop',
     unread: (n: number) => `${n} tin chưa đọc`,
     needLogin: (n: number) => `${n} cần đăng nhập`,
-    broken: (n: number) => `${n} có lỗi`,
-    needCheck: (n: number) => `${n} cần xem`,
+    needVerify: (n: number) => `${n} cần xác minh`,
+    incomplete: (n: number) => `${n} chưa đọc đủ`,
     more: 'Mục khác',
   },
   addShop: {
@@ -576,7 +569,8 @@ export const vi = {
     todo: {
       label: 'Việc đang chờ',
       claudeStopped: 'Claude đang ngừng trả lời',
-      shopsDown: 'shop cần đăng nhập lại hoặc đang lỗi',
+      shopsLogin: 'shop cần đăng nhập hoặc xác minh',
+      shopsUnread: 'shop chưa đọc đủ tin hoặc đơn',
       failedReplies: 'tin chưa gửi được',
       goodsLow: 'mã hàng sắp hết',
       waitingOwner: 'tin cần duyệt',
@@ -828,10 +822,8 @@ export const vi = {
       openShop: 'Mở trang shop',
       note: {
         web_only: 'ShopDesk chưa đọc được tin nhắn của shop này.',
-        needs_login: 'Cần đăng nhập để nhận tin mới.',
-        degraded: 'Đang lỗi, tin nhắn có thể chưa đủ.',
         paused: 'Shop đang tạm dừng.',
-      } satisfies Record<Exclude<DisplayStatus, 'active'>, string>,
+      } satisfies Record<Exclude<DisplayStatus, 'active' | 'needs_login' | 'degraded'>, string>,
     },
     /** No conversation open: who to answer next. */
     nextUp: {
